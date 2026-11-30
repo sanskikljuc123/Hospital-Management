@@ -53,6 +53,12 @@ A statement with no label is not used.
 ## Task
 <one line: what was asked, about which code or document>
 
+## Summary
+<three to six short lines in plain language for a person who does not read C# or CI logs: what was found, what
+it means for the users of the system, and what a person must decide. A technical term gets a few words of
+explanation the first time (e.g. "BOLA — one user reaching another user's record"). Every line points to the
+finding numbers it rests on; the summary adds no claim of its own.>
+
 ## Sources read
 - <path or document section>
 - …
@@ -72,3 +78,8 @@ A statement with no label is not used.
 ```
 
 Agents may add sections their own definition requires, after **Findings** and before **Not covered**.
+
+**Questions for a person** are written in business language, each with the options and what each option means
+for a user, and say who decides it: expected business behaviour → the product owner, risk ratings, statuses and
+process → the test owner ([README → Roles](../../../docs/testing/README.md#roles)). Ask only what no code or
+document answers; never answer one yourself.

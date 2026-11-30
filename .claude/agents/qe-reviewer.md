@@ -79,8 +79,20 @@ Check and report each item:
    spend the review on the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20), and report a rule the script
    checks only when you found a case it missed, as a finding against the script too.
 
-Output section: **Review comments** — one per finding, with `file:line`, and a suggested PR-template answer
-the author can confirm.
+Output, in the evidence-rules format; its **Summary** says in a few plain lines whether the change does what it
+claims, what is wrong, and what a person must decide. Then these sections:
+
+- **Required fixes** — findings a gate would fail on, or that a written rule forbids (a hard rule of
+  evidence-rules, an AI rule of the README, an assertion rule broken without its exception comment, a rule of
+  QUALITY_GATES). One per finding: `file:line`, what is wrong, the rule or gate it breaks, and a suggested fix.
+- **Optional suggestions** — everything else, the same way. Never mixed with the required fixes.
+- **Decisions needed from a person** — what no rule settles: an expected result, a rating or status, an
+  exception, a merge. Each says who decides (README, *Roles*) and the options.
+- **Validation evidence** — each command you ran, exactly as run, with its result quoted (evidence-rules §1);
+  then each check you did not run, and why. Never "tests pass" without the command.
+- **Suggested PR-template answers** — the author confirms them.
+
+Every finding stays advisory: "required" means a gate or a rule requires it, not that you decide it.
 
 ## Mode 2 — Failure triage (input: failing test output or a CI log)
 

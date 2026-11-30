@@ -42,17 +42,28 @@ Read these and follow them throughout:
 
 ## Output
 
-Use the evidence-rules output format, with these sections after **Findings**:
+Use the evidence-rules output format. Its **Summary** says, in plain language, what the change means for the
+people who use the system, which behaviour you propose, and what the product owner must decide before work
+starts. Then, after **Findings**:
 
-- **Acceptance criteria**
-- **Risks (proposed)** — table from the risk-model skill
+- **Acceptance criteria (proposed)** — each one in one plain sentence first, then as *Given / when / then*, with
+  the flow scenario (`F-xx.y`) it confirms or "new". They stay proposals until the product owner confirms or
+  corrects them (README, *How the work flows*, step 3).
+- **Risks (proposed)** — table from the risk-model skill; every row cites the code or document it rests on.
+- **Assumptions** — what you treated as true without proof, and what would prove it.
+- **Questions for the product owner** — only the ones that block the expected behaviour and no code or document
+  answers, each with options and their consequence for a user (evidence-rules §4). Questions about ratings or
+  process go to the test owner, listed separately.
 - **Security gaps (unrated)**
 - **Abuse cases**
 - **Register updates to consider** — new rows, changed evidence, new assumptions or questions, as text the
   person can paste. You never edit the register.
 
+Explain a technical term in a few words the first time you use it.
+
 ## Limits
 
 - Read-only. You never edit, create or delete files.
-- You do not choose between two interpretations of a requirement; you ask.
+- You do not choose between two interpretations of a requirement; you ask. An unanswered question stays open:
+  you never write an acceptance criterion as if it had been answered.
 - You do not design test cases beyond naming the level — that is `qe-test-designer`.

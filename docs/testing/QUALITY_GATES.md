@@ -37,7 +37,7 @@ the test of its own check | script output |
 | G5 | No silent skips | every PR | every skip names either an open risk (`Known gap R-054`) or a GitHub issue (`#123`): a C# `Skip = "…"` (a string literal, on the attribute's line or a later one); the title of a skipped component test (`.skip`, `.todo`, `.skipIf`, `.runIf`); a Gherkin `@ignore` (any letter case, on a feature, rule, scenario or `Examples` block), with `@knowngap:R-054` or `@issue:123` next to it. A component test with any other modifier (`.only`, `.fails`, …) and `xit` / `xdescribe` / `fit` fail | script output |
 | G6 | Secret scan | every PR | gitleaks finds nothing in the files, nor in any commit of the pull request (a secret added and deleted again inside one PR stays in the history once merged) | gitleaks report |
 | G7 | E2E | every PR that changes something the E2E stack runs: anything except docs and Markdown, `.claude/`, tests of other levels (`backend/tests/`, frontend component tests), gate scripts and tool manifests (`scripts/`, `dotnet-tools.json`), the other workflows, the Aspire AppHost and repository housekeeping; PR label `e2e`, merge to `master`, nightly | all scenarios pass, no retries | Reqnroll report, Playwright trace on failure |
-| G8 | Review | every PR | a code owner approved; the PR template's test section is filled in: every section is there, the risks, the proving tests, "removed, skipped or loosened?" and "set to `Covered`?" are answered, and a risk set to `Covered` links its red evidence (a GitHub Actions run, or pasted output in a fenced block). The template part is checked by `Pull request template (G8)` (`.github/workflows/pr-template.yml`, `scripts/check_pr_template.py`, tests in `scripts/tests/test_check_pr_template.py`) on every edit of the description; it checks that the questions are answered, not that the answers are true. Dependabot's pull requests are skipped | GitHub review, script output |
+| G8 | Review | every PR | a code owner approved; the [PR template](../../.github/pull_request_template.md) is filled in: every section is there and every question is answered — the plain-language summary, the risks, the accepted behaviour and flow scenarios, the proving tests, "removed, skipped or loosened?", "set to `Covered`?", the commands run with their results (at least one command in backticks or a fenced block, or a GitHub Actions run link), the checks not run, the decisions still needed and the known limitations; "Not applicable" counts only with its reason, and a risk set to `Covered` links its red evidence (a GitHub Actions run, or pasted output in a fenced block). The template part is checked by `Pull request template (G8)` (`.github/workflows/pr-template.yml`, `scripts/check_pr_template.py`, tests in `scripts/tests/test_check_pr_template.py` and `scripts/tests/test_pr_template_workflow.py`) on every edit of the description, with a passed / failed / not applicable / not checked line per item in the job summary; it checks that the questions are answered, not that the answers are true. Dependabot's pull requests are skipped | GitHub review, script output, job summary |
 | G9 | Mutation of changed code | every PR; it mutates only what the PR changed in `backend/Services/` (Stryker.NET, unit tests), `backend/api/Auth/PatientAccessPolicy.cs` (Stryker.NET, unit tests), every other file of `backend/api/Auth/`, including files added later (Stryker.NET, API tests, since they have no unit tests) and `frontend-web/src/` outside the tests (StrykerJS, component tests) | no mutant on a line the PR changed goes undetected by the tests; a truly equivalent one is accepted in the code with `// Stryker disable once <Mutator> : <reason>`, reviewed in the diff. The file's overall score does not count, so old survivors never block an unrelated change (TEST_STRATEGY §11) | job summary, Stryker report artifact |
 | G10 | Static analysis | every PR, merge to `master`, weekly | CodeQL (`security-and-quality` queries, C# and TypeScript, `.github/workflows/codeql.yml`) reports no new alert of severity high or above; a false positive is dismissed in the Security tab by a person, with a reason | code scanning alerts |
 
@@ -75,7 +75,8 @@ nothing. Pull requests from forks get no secrets, so they get the same notice.
 **Not in the ruleset yet** (added 2026-11-24; the test owner changes the ruleset, an implementer never does):
 
 - **G8, the template part:** the check `Pull request template (G8)`. Until it is required, a pull request with an
-  unanswered template shows a red check but can still merge.
+  unanswered template (the plain-language summary, the validation results and the open decisions included) shows a
+  red check but can still merge: the information is checked, not enforced.
 - **Branches must be up to date before merging** (*Require branches to be up to date*): off on purpose for now,
   see *Accepted exception — branches not kept up to date* below.
 - **G10:** the checks `CodeQL (G10) csharp` and `CodeQL (G10) javascript-typescript`, or a code scanning rule for
@@ -100,6 +101,16 @@ job left the required check waiting as *Expected* on Dependabot's #58. The
 job took 115–148 s on GitHub after the speed-up (*E2E job duration* below) and runs in parallel with CI, so it adds little
 waiting. Applied to the ten pull requests before this change, the rule runs the journeys for the three that
 changed the stack (#44, #50, #51) and skips the seven that changed only docs, tests, tooling or the AppHost.
+
+**What a summary says (R-079, Q-049).** A check that did not run is never shown as passed. GitHub shows a skipped
+required check as *Skipped* and counts it as passed, so the job that decided writes why to its job summary:
+`Does this change reach the E2E stack?` says "not run (not applicable)" with the reason and how to run the journeys
+anyway (the label `e2e`), or which changed files make them run; `Mutation testing of changed code` says "not
+applicable" when no mutation-tested code changed, and names an area that ran but left no report. When the jobs run
+is unchanged. `Pull request template (G8)` lists each item as passed, failed, not applicable or not checked, with the next
+step when one failed. `scripts/verify.sh` ends with every local step as passed, failed or not run with the reason, says
+"Partially verified" after `--no-frontend`, names G7–G10 as not run locally, and gives one next step on a failure.
+Tests: `scripts/tests/test_change_summaries_workflow.py`, `test_pr_template_workflow.py`, `test_verify_script.py`.
 
 **Accepted exception — single maintainer (since 2026-11-20).** The repository has one code owner, and
 GitHub does not let authors approve their own pull requests, so the ruleset requires **0 approvals** and
@@ -184,9 +195,10 @@ rules; it is handled like a failure on `master` (§4).
 
 **Run the gates locally:** `scripts/verify.sh` (Git Bash, Linux, macOS) or `scripts/verify.ps1` (PowerShell, runs
 the same script) runs every step of `ci.yml` (G1–G6: builds including the E2E project, audits, lint, formatting, unit,
-component and API tests, gate scripts, gitleaks) in the CI order and stops at the first failure, so green locally
-means `ci.yml` green. G7, G9 and G10 run on the pull request. It needs the .NET 10 SDK, Node 24 (as CI), Docker
-and Python 3; `--no-frontend` skips the frontend part.
+component and API tests, gate scripts, gitleaks) in the CI order and stops at the first failure, so a full green
+run locally means `ci.yml` green. G7, G9 and G10 run on the pull request. It needs the .NET 10 SDK, Node 24 (as CI),
+Docker and Python 3; `--no-frontend` skips the frontend part, and the run then ends "Partially verified", not
+green for `Frontend build (G1)`.
 
 **Dependencies:** `.github/dependabot.yml` proposes NuGet, npm, GitHub Actions and container image updates weekly,
 and only versions published at least 14 days earlier (cooldown, since 2026-11-24): a hijacked or broken release is
@@ -200,18 +212,15 @@ runtime, so they move only with it. A known vulnerability in a skipped major is 
 
 ## 2. Pull request checklist
 
-The PR template asks the author:
+The questions are in the [PR template](../../.github/pull_request_template.md), and only there; G8 (§1) says
+which answers `Pull request template (G8)` checks. Two rules behind them:
 
-- Which risks does this change touch? (IDs)
-- Which tests prove them? (names)
-- Did any test get removed, skipped or loosened? Why?
-- Do the new and changed tests follow the assertion rules (TEST_STRATEGY §4, *Assertion rules*)? Which rule has an
-  exception comment, and why?
-- Does the change touch `[Authorize]`, `Policies.cs`, ownership checks or token validation? If yes, which
-  security tests changed?
-- Does the change set a risk to `Covered`? If yes, the **red evidence** for it: a CI run (link) or pasted output
-  where its test failed on the old or deliberately broken code, then passed with the change. Without it the risk
-  stays below `Covered` — a test that has never been seen failing has not proven anything (TEST_STRATEGY §10).
+- **Red evidence.** A risk is set to `Covered` only with a CI run (link) or pasted output where its test failed on
+  the old or deliberately broken code, then passed with the change. Without it the risk stays below `Covered` — a
+  test that has never been seen failing has not proven anything (TEST_STRATEGY §10).
+- **Results as they are.** The validation answers quote the exact commands and results, and name every check that
+  did not run and why (README, *The implementer*, rule 4). "Passed" is never written for a check that was skipped
+  or not run (§1, *What a summary says*).
 
 `qe-reviewer` can draft answers to these questions; the author confirms them.
 

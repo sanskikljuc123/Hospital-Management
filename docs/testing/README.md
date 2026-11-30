@@ -47,7 +47,7 @@ that changes it.
 | **F**-02, scenario F-02.6 | A business flow: what a real user does and the expected result. This is the requirement a test checks. | [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows) | Product owner, test owner | Product owner | A scenario is expected behaviour, or **Gap**: not handled yet, pointing to its risk |
 | **R**-069 | A risk: something that *could* go wrong, rated Impact × Likelihood. | [RISK_REGISTER §2](RISK_REGISTER.md#2-risks); a web risk is first proposed in [UI_TEST_DESIGN §4](UI_TEST_DESIGN.md#4-proposed-risks) | Anyone; agents propose | Test owner: rating and status | `Proposed` → `Accepted` → `Covered` → `Closed`, or accepted for now in [§5](RISK_REGISTER.md#5-accepted-risks) |
 | **A**-006 | An assumption: treated as true without proof, with an owner and a date to re-check. | [RISK_REGISTER §3](RISK_REGISTER.md#3-assumptions) | Anyone | Test owner | Open, Verified, Closed |
-| **Q**-017 | A question no code or document answers. Its answer decides the expected result of a test. | [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions) | Anyone | A person: test owner or product owner, never an agent or the implementer | Open, or the answer with its date |
+| **Q**-017 | A question no code or document answers. Its answer decides the expected result of a test. | [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions) | Anyone | A person: the product owner for business behaviour, the test owner for risk and process; never an agent or the implementer | Open, or the answer with its date |
 | **Q**-a … Q-l | A question raised while designing the web tests. One that went to the test owner got a Q-0nn row, which names its letter (Q-012 is Q-i). | [UI_TEST_DESIGN §7](UI_TEST_DESIGN.md#7-gaps-and-missing-requirements) | Test designer | As Q-0nn | Question (open), Answered |
 | **D**-2 | A defect in the web frontend: something that *is* wrong now, with evidence. | [UI_TEST_DESIGN §3](UI_TEST_DESIGN.md#3-defects-found-while-designing) | Whoever finds it | Fixed in code; the risk it proves is decided as R | Fact (open), Fact, fixed |
 | **UI**-HP-05 | A web test case. The middle part is its category: HP happy path, NEG negative, BND boundary, ST state, CON concurrency, DI data integrity, A11Y accessibility, RSP responsive, REL reliability, SEC security. | [UI_TEST_DESIGN §6](UI_TEST_DESIGN.md#6-test-catalogue) | Test designer | Test owner accepts it | Design, or implemented (listed at the top of UI_TEST_DESIGN) |
@@ -108,13 +108,13 @@ quality engineering.
 | # | Step | Who | What happens |
 |---|---|---|---|
 | 1 | Input | A person | A requirement, a code change, a new endpoint or a finding (QUALITY_GATES §6 has the finding template). |
-| 2 | Analyse | `qe-analyst` | Turns it into acceptance criteria and finds gaps, proposed risks with ratings, abuse cases and security gaps. Advice only. |
-| 3 | Decide | Test owner | Accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Open questions go to the product owner. |
-| 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and drafts test cases, Gherkin and code as text. |
+| 2 | Analyse | `qe-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; asks only the questions that need a person. Advice only. |
+| 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. |
+| 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. |
 | 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`. `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
-| 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. The PR template asks for red evidence. |
+| 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
 | 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
-| 8 | Merge | Code owner | Reviews the change and merges it once every gate is green (G8). |
+| 8 | Merge | Code owner | Reviews the change and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
 | 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. |
 | 10 | Monitor | CI | Nightly mutation testing of whole files (score at least 90 %), repeated runs that find flaky tests, nightly E2E, weekly CodeQL; Dependabot proposes updates weekly. |
 
@@ -159,7 +159,7 @@ quiet unlink on delete (R-058).
    - **When the hook does not protect:** the hook is skipped if the folder is not trusted in Claude Code, and it
      cannot block if `node` does not start. The permission rules are then the only check. In every other failure
      (unreadable input, a missing list, an error in the check) it blocks the command.
-2. **People decide.** A person accepts every risk rating, every test and every merge. Code owners approve
+2. **People decide.** A person accepts every risk rating, every test and every merge. Code owners review and merge
    pull requests ([.github/CODEOWNERS](../../.github/CODEOWNERS)).
 3. **Agent output is a proposal.** Every statement is labelled *Fact* (with a citation), *Assumption* or
    *Question*. Uncited statements are not used.
@@ -232,10 +232,15 @@ Use qe-reviewer to triage this failing test: <paste output>.
 
 | Role | Who | Responsibility |
 |---|---|---|
-| Test owner | Repository owner | Accepts risk ratings and assumptions, owns this folder, decides on quarantine and accepted risks. |
-| Author | Whoever changes code | Writes or updates the tests for the risks their change touches. |
+| Product owner | Repository owner | Decides expected business behaviour: confirms or corrects acceptance criteria and answers the Questions about it before implementation starts. |
+| Test owner | Repository owner | Accepts risk ratings, statuses and assumptions, answers the Questions about risk and process, owns this folder and the repository settings, decides on quarantine and accepted risks. |
+| Author (developer) | Whoever changes code | Writes the code and the tests, including the C# test code, for the risks their change touches. |
 | Implementer | A person, or an AI coding session working for one | Writes the change within the limits in [The implementer](#the-implementer). An AI implementer is never the author of record: the person it works for is, and that person confirms the PR template. |
-| Code owner | Listed in CODEOWNERS | Approves pull requests. Cannot be an agent. |
+| Code owner | Listed in CODEOWNERS | Reviews and merges pull requests. Cannot be an agent. |
+
+One person may hold several roles; today the repository owner holds all of them. The agents (`qe-analyst`,
+`qe-test-designer`, `qe-reviewer`) and CI only propose, explain and check: none of them confirms behaviour, rates
+a risk, sets a status or merges.
 
 ## Test projects
 
