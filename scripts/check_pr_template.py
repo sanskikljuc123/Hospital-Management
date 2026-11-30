@@ -7,6 +7,8 @@ Fails when the description
     known limitations, ## Security, ## Documentation);
   - leaves one of the questions in ANSWERS empty, as the template's own text, or still offering "No / Yes";
   - answers one with "Not applicable" (or "N/A") without a reason after a dash, hyphen or colon (Q-049);
+  - answers "None" on a question other than "Not run, and why", "Decisions still needed from a person" and "Known
+    limitations" (Q-049);
   - gives validation results that name no command: "Commands run, with their results" needs a command in `backticks` or
     a fenced block, or a link to a GitHub Actions run, and is never "not applicable" (Q-049);
   - answers the `Covered` question with anything but a plain "No" without red evidence: a link to a GitHub Actions run
@@ -40,6 +42,9 @@ COMMAND = re.compile(r"`[^`\n]+`|^\s*```|https://github\.com/[\w.-]+/[\w.-]+/act
 GUIDANCE = re.compile(r"^\([^)]*\)\s*:?")  # the template's "(IDs from docs/testing/RISK_REGISTER.md):"
 CHOICE = re.compile(r"No\s*/\s*Yes\b")
 NOT_APPLICABLE = re.compile(r"(?i)^(?:not applicable|n/a)(?![\w/])\s*(?P<separator>[–—:-])?\s*(?P<reason>.*)$", re.S)
+# "None" says nothing was left out or is still open; on any other question it hides whether the item was considered.
+NONE_ALLOWED = ("Not run, and why", "Decisions still needed from a person", "Known limitations")
+NONE = re.compile(r"(?i)^[*_`\s]*none[*_`\W]*$")  # also *None*, **None**, `None`, _None_
 NEXT_STEP = "Next step: edit the pull request description; this check runs again on every edit."
 
 
@@ -93,6 +98,9 @@ def check(body, template=None):
                                 "link the GitHub Actions run")
         elif label != COVERED and without_reason(text):
             failures.append(f"'{label}' says Not applicable without a reason: answer \"Not applicable – <why>\"")
+        elif label not in NONE_ALLOWED and label != COVERED and NONE.match(normalized(text)):
+            failures.append(f"'{label}' says None, which answers only 'Not run, and why', 'Decisions still needed from "
+                            "a person' and 'Known limitations': name what applies, or answer \"Not applicable – <why>\"")
     covered = answer(body, COVERED) or ""
     # Anything but a plain "No" claims a Covered risk ("Yes", "R-076: yes", "R-076"), so it needs the evidence.
     if covered and not re.match(r"(?i)\s*no\b", covered) and not RED_EVIDENCE.search(covered):

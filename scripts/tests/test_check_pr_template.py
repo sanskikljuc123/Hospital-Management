@@ -79,6 +79,11 @@ def not_applicable_without_reason(label):
     return f"'{label}' says Not applicable without a reason: answer \"Not applicable – <why>\""
 
 
+def none_refused(label):
+    return (f"'{label}' says None, which answers only 'Not run, and why', 'Decisions still needed from a person' and "
+            "'Known limitations': name what applies, or answer \"Not applicable – <why>\"")
+
+
 def answered(label, text):
     """FILLED with the answer to one question replaced by text."""
     return replaced(FILLED, LINES[label][1], f"**{label}**: {text}")
@@ -179,6 +184,34 @@ class TemplateTests(unittest.TestCase):
                        "Not applicable — tooling only", "N/A – tooling only", "n/a: tooling only"):
             with self.subTest(answer):
                 self.assertEqual(check_pr_template.check(answered("Tests that prove them", answer)), [])
+
+    def test_check_none_is_refused_outside_the_three_questions_that_allow_it(self):
+        for label in ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
+                      "Tests that prove them", "Tests removed, skipped or loosened?"):
+            for answer in ("None", "none", "None.", "*None*", "**None**", "`None`", "_None_"):
+                with self.subTest(label=label, answer=answer):
+                    self.assertEqual(check_pr_template.check(answered(label, answer)), [none_refused(label)])
+
+    def test_report_none_refused_is_a_failed_line(self):
+        body = answered("Tests that prove them", "None")
+        report = check_pr_template.report(check_pr_template.check(body), body)
+        self.assertEqual(statuses(report), with_status("Tests that prove them", "failed"))
+        self.assertIn("- Tests that prove them: failed: " + none_refused("Tests that prove them"), report.splitlines())
+
+    def test_check_none_answers_not_run_decisions_and_known_limitations(self):
+        for label in ("Not run, and why", "Decisions still needed from a person", "Known limitations"):
+            with self.subTest(label):
+                self.assertEqual(LINES[label][1], f"**{label}**: None")  # precondition: FILLED answers it "None"
+                self.assertEqual(check_pr_template.check(answered(label, "None.")), [])
+        # positive control for "None" being read at all: the refusal test above
+
+    def test_check_none_in_a_sentence_is_an_answer(self):
+        body = answered("Risks this change touches", "None of the register's risks; tooling only, see R-080")
+        self.assertEqual(check_pr_template.check(body), [])
+
+    def test_check_none_on_commands_run_and_covered_keeps_their_own_rules(self):
+        self.assertEqual(check_pr_template.check(answered("Commands run, with their results", "None")), [NO_COMMAND])
+        self.assertEqual(check_pr_template.check(answered("Risk set to `Covered`?", "None")), [RED_EVIDENCE_MISSING])
 
     def test_check_covered_not_applicable_needs_red_evidence(self):
         self.assertEqual(check_pr_template.check(answered("Risk set to `Covered`?", "Not applicable – tooling only")),
