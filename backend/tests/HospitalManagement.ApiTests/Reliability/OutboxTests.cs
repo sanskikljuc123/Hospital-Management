@@ -22,7 +22,6 @@ public class OutboxTests : IAsyncLifetime
 {
     private readonly ApiFixture _fixture;
     private readonly ControllableEmail _email = new();
-    private readonly HashSet<int> _appointments = new();
     private ApiFactory _factory = null!;
     private TestData _data = null!;
 
@@ -39,18 +38,13 @@ public class OutboxTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    // TEST_STRATEGY §8, rule 4: the outbox is shared, so this class removes the messages of the appointments it booked.
+    // TEST_STRATEGY §8, rule 4: the outbox is shared, so this class removes the notifications of the patients it created.
     // Left behind, a failed one turns /health Degraded and a pending one is delivered by another test's processor run.
     public async Task DisposeAsync()
     {
         try
         {
-            using var scope = _factory.Services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
-            var own = (await NotificationsAsync(db)).Where(n => _appointments.Contains(n.Notification.AppointmentId))
-                .Select(n => n.Message).ToList();
-            db.OutboxMessages.RemoveRange(own);
-            await db.SaveChangesAsync();
+            await _data.RemoveOwnNotificationsAsync();
         }
         finally
         {
@@ -93,8 +87,9 @@ public class OutboxTests : IAsyncLifetime
 
         var message = await MessageForAsync(appointmentId);
         Assert.NotNull(message!.ProcessedAt);
-        // The shared database holds pending messages of other tests, which this run delivers too, so an
-        // "Appointment scheduled" e-mail alone proves nothing: it must go to this patient, once.
+        // The outbox is shared: the other classes delete their notifications when they end, but a test that left one
+        // (or a parallel run) would have it delivered here too, so an "Appointment scheduled" e-mail alone proves
+        // nothing: it must go to this patient, once (TEST_STRATEGY §8, rule 3).
         Assert.Single(_email.Sent, s => s.To == address && s.Subject == "Appointment scheduled");
     }
 
@@ -166,12 +161,8 @@ public class OutboxTests : IAsyncLifetime
     private async Task<(int PatientId, int DoctorId)> PatientAndDoctorAsync() =>
         (await _data.CreatePatientAsync(), await _data.CreateDoctorAsync());
 
-    private async Task<int> BookAsync(int patientId, int doctorId, int daysAhead)
-    {
-        var appointmentId = await _data.CreateAppointmentAsync(patientId, doctorId, daysAhead);
-        _appointments.Add(appointmentId);
-        return appointmentId;
-    }
+    private Task<int> BookAsync(int patientId, int doctorId, int daysAhead) =>
+        _data.CreateAppointmentAsync(patientId, doctorId, daysAhead);
 
     /// <summary>
     /// The appointment notifications in the outbox, oldest first. It is the only type enqueued today
@@ -187,11 +178,24 @@ public class OutboxTests : IAsyncLifetime
         return messages.Select(m => (m, System.Text.Json.JsonSerializer.Deserialize<AppointmentNotification>(m.Payload)!)).ToList();
     }
 
+    /// <summary>
+    /// Runs the processor until nothing is due. Bounded (rule 9, Q-048): in a working drain every pending message is
+    /// claimed at most once, because delivery marks it processed and a failure reschedules it or marks it failed
+    /// (OutboxProcessor.DeliverAsync). More claims than pending messages means one was claimed again: fail with that,
+    /// instead of looping for ever.
+    /// </summary>
     private async Task ProcessAllAsync()
     {
         using var scope = _factory.Services.CreateScope();
         var processor = scope.ServiceProvider.GetRequiredService<OutboxProcessor>();
-        while (await processor.ProcessPendingAsync() > 0) { }
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        var pending = await db.OutboxMessages.CountAsync(m => m.ProcessedAt == null && m.FailedAt == null);
+        var claims = new List<int> { await processor.ProcessPendingAsync() };
+        while (claims[^1] > 0 && claims.Sum() <= pending)
+            claims.Add(await processor.ProcessPendingAsync());
+        Assert.True(claims[^1] == 0,
+            $"The processor claimed {claims.Sum()} message(s) in {claims.Count} rounds ({string.Join(", ", claims)}) with only " +
+            $"{pending} pending: a message was claimed again, so it was neither marked delivered nor rescheduled");
     }
 
     private async Task<Domain.Entities.OutboxMessage?> MessageForAsync(int appointmentId)

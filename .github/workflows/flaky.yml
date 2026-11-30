@@ -1,5 +1,6 @@
 # Flaky-test detection (docs/testing/QUALITY_GATES.md §3): runs the unit and API tests three times on the same
-# commit and reports every test whose outcome changed, and the component tests three times in a shuffled order.
+# commit and reports every test whose outcome changed, the component tests three times in a shuffled order, and the
+# unit and API tests three times each in a seeded shuffled order (R-072, Q-044).
 # Nightly and on demand, never on pull requests, and never a required check: it finds flaky tests before they block
 # someone's pull request. No retries, no AI step.
 name: Flaky tests
@@ -79,3 +80,62 @@ jobs:
             fi
           done
           exit "$status"
+
+  # Unit and API tests in a seeded shuffled order: the test collections, the classes of each collection and the tests
+  # of each class (R-072, TEST_STRATEGY §8, Q-044, Q-048). The shuffle is in the build only with -p:ShuffleTests=true,
+  # so pull requests and Stryker keep xUnit's order. Its own job: the TRX files stay out of `repeat`, which compares
+  # runs of one order. Every run is reported with its seed, no retries. Repeat a failure with
+  # HM_TEST_SEED=<seed> dotnet test <project> -c Release -p:ShuffleTests=true -- xUnit.DiagnosticMessages=true
+  shuffled-backend:
+    name: Unit and API tests in shuffled order
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build with the shuffle
+        run: dotnet build backend/backend.sln -c Release -p:ShuffleTests=true
+
+      # A run without the seed line did not load the shuffle, so it counts as failed.
+      - name: Three shuffled runs per project
+        run: |
+          status=0
+          mkdir -p shuffled
+          for project in UnitTests ApiTests; do
+            for run in 1 2 3; do
+              seed="$(shuf -i 1-2147483647 -n 1)"
+              log="shuffled/$project-run$run.log"
+              # Before the run, so the seed is in the job log even if the job is stopped. A single test that runs for
+              # 10 minutes ends the run (no retry; no memory dump, so no test-host memory goes into the artifact), so
+              # its seed and result still reach the summary.
+              echo "Starting $project run $run with HM_TEST_SEED=$seed"
+              if HM_TEST_SEED="$seed" dotnet test "backend/tests/HospitalManagement.$project" --no-build -c Release \
+                   --blame-hang-timeout 10m --blame-hang-dump-type none \
+                   --logger "trx;LogFileName=$project-run$run.trx" --logger "console;verbosity=normal" \
+                   --results-directory shuffled -- xUnit.DiagnosticMessages=true > "$log" 2>&1; then
+                result="passed"
+              else
+                result="**failed**"
+                status=1
+              fi
+              if ! grep -q "Shuffled with HM_TEST_SEED=$seed" "$log"; then
+                result="$result, **shuffle not active** (no seed line in the log)"
+                status=1
+              fi
+              echo "- $project run $run, seed $seed: $result" >> "$GITHUB_STEP_SUMMARY"
+              cat "$log"
+            done
+          done
+          exit "$status"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: shuffled-test-results
+          path: shuffled
+          retention-days: 14

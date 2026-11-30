@@ -10,7 +10,7 @@ namespace HospitalManagement.ApiTests.Catalog;
 /// DTOs only, no over-posting, references validated, deletes that never lose data, audit without personal data.
 /// </summary>
 [Collection(ApiCollection.Name)]
-public class CatalogTests
+public class CatalogTests : IAsyncLifetime
 {
     // The fields each list may carry, from contracts/openapi.json. An allowlist, not a list of forbidden names: a new
     // field that leaks an account link or navigation data under any name fails here (assertion rule 4).
@@ -29,6 +29,11 @@ public class CatalogTests
         _factory = fixture.Factory;
         _data = new TestData(_factory);
     }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
     [Theory]
     [InlineData("/api/Doctor")]

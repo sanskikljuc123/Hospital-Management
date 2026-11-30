@@ -58,8 +58,9 @@ public class OutboxHealthTests : IAsyncLifetime
         _messageId = message.Id;
 
         var outbox = await OutboxEntryAsync();
-        Assert.Equal(HealthStatus.Degraded, outbox.Status);
+        // The count first: whether Degraded alone would fail depends on the overdue rows other classes may leave.
         Assert.Equal(failedBefore + 1, (int)outbox.Data["recentlyFailed"]);
+        Assert.Equal(HealthStatus.Degraded, outbox.Status);
 
         using var anonymous = _factory.ClientFor(null);
         var response = await anonymous.GetAsync("/health");

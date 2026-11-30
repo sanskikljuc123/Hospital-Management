@@ -13,7 +13,7 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Reliability")]
-public class ConcurrentBookingTests
+public class ConcurrentBookingTests : IAsyncLifetime
 {
     private const int Parallel = 10;
 
@@ -25,6 +25,11 @@ public class ConcurrentBookingTests
         _factory = fixture.Factory;
         _data = new TestData(_factory);
     }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
     [Fact]
     [Trait("Risk", "R-048")]

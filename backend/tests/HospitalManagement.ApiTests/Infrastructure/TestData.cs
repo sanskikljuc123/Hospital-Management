@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Services.Integrations;
 
 namespace HospitalManagement.ApiTests.Infrastructure;
 
@@ -26,6 +29,8 @@ public sealed class TestData
     private readonly ApiFactory _factory;
     private readonly TestUser _admin = TestUser.Admin();
     private int? _serviceId;
+    private readonly HashSet<int> _patients = new();
+    private readonly object _patientsLock = new();
 
     public TestData(ApiFactory factory) => _factory = factory;
 
@@ -68,7 +73,41 @@ public sealed class TestData
             serviceId = await ServiceIdAsync()
         }, Json);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+        var id = (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+        RegisterPatient(id);
+        return id;
+    }
+
+    /// <summary>
+    /// A patient this TestData did not create (a direct POST in a test) whose notifications
+    /// <see cref="RemoveOwnNotificationsAsync"/> must remove too. Every patient of <see cref="CreatePatientAsync"/> is
+    /// registered already.
+    /// </summary>
+    public void RegisterPatient(int patientId)
+    {
+        lock (_patientsLock) _patients.Add(patientId);
+    }
+
+    /// <summary>
+    /// TEST_STRATEGY §8, rule 4: deletes every appointment notification (scheduled or updated; pending, delivered or
+    /// failed) whose payload names a patient this TestData created or registered, and nothing else. Keyed on the
+    /// payload's PatientId, not on appointment ids, so a message whose appointment was never stored goes too. The filter
+    /// runs in PostgreSQL on the type and the jsonb PatientId, so no other test's row is read here: a payload of another
+    /// shape (OutboxHealthTests writes "{}") can neither be deleted nor make this clean-up throw. Call it from
+    /// DisposeAsync, never from a finally in the test, so the test's own failure stays the reported one (rule 19).
+    /// </summary>
+    public async Task RemoveOwnNotificationsAsync()
+    {
+        string[] own;
+        // Compared as text: PostgreSQL may read PatientId of rows of another type too, and a text compare never throws.
+        lock (_patientsLock) own = _patients.Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        if (own.Length == 0) return;
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        await db.Database.ExecuteSqlAsync($"""
+            DELETE FROM "OutboxMessages"
+            WHERE "Type" = {NotificationService.MessageType} AND "Payload" ->> 'PatientId' = ANY({own})
+            """);
     }
 
     public async Task<int> CreateDoctorAsync()

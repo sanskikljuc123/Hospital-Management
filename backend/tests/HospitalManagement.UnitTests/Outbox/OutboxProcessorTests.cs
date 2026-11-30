@@ -47,7 +47,8 @@ public sealed class OutboxProcessorTests : IDisposable
         Assert.Equal(1, await Processor.ProcessPendingAsync());
 
         var message = await LoadAsync(id);
-        Assert.Equal((1, Now.UtcDateTime), (message.Attempts, message.ProcessedAt!.Value));
+        // Rule 19: compared as a nullable, so an unmarked message prints expected and actual instead of throwing.
+        Assert.Equal((1, (DateTime?)Now.UtcDateTime), (message.Attempts, message.ProcessedAt));
         Assert.Single(_handler.Delivered);
     }
 

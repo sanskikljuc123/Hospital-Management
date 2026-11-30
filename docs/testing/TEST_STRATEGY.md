@@ -264,13 +264,41 @@ Every test:
 
 | Level | Runs in parallel | Order |
 |---|---|---|
-| Unit | Test classes run in parallel; the tests of one class run one at a time (xUnit 2 makes each class a collection) | Fixed by xUnit, the same in every run |
-| API | One at a time: every class is in the collection `api` (`PostgresFixture.cs:39`), which shares one database and one host | Fixed by xUnit, the same in every run |
+| Unit | Test classes run in parallel; the tests of one class run one at a time (xUnit 2 makes each class a collection) | Pull requests: fixed by xUnit, the same in every run. Nightly: shuffled with a seed (below) |
+| API | One at a time: every class is in the collection `api` (`PostgresFixture.cs:39`), which shares one database and one host | Pull requests: fixed by xUnit, the same in every run. Nightly: shuffled with a seed (below) |
 | Component | Test files run in parallel, each in its own environment (Vitest defaults, not set in `vitest.config.ts`); the tests of one file run one at a time | Files: Vitest's own order. Tests in a file: as written |
 | E2E | One at a time (`xunit.runner.json`) | Fixed by xUnit, the same in every run |
 
-Nothing runs the tests in a changing order yet, so a test that depends on order would be noticed only when the
-fixed order changes (Q-042, Q-044). The rule was checked once, by hand, on 2026-11-27:
+**Shuffled runs (Q-042, Q-044, Q-048).** Every night `flaky.yml` runs the component tests three times in a shuffled
+order (job `shuffled-components`) and the unit and API tests three times each (job `shuffled-backend`), each run with
+a new seed, every seed and result in the job summary. xUnit 2 has no shuffle of its own: a build with
+`-p:ShuffleTests=true` adds `ShuffledTestFramework` (`backend/tests/Shared/`, imported through `TestOrder.props`), which
+orders the test collections, the classes of each collection and the tests of each class by `HM_TEST_SEED`. All API
+classes share the collection `api`, so their order changes; the unit test collections run in parallel, so for them a
+shuffled collection order changes only the order in which they start. Rows of one theory stay together. Pull
+requests and Stryker build without the switch and keep xUnit's framework: `test_flaky_shuffled_workflow.py` fails if
+any other workflow, Stryker configuration, `Directory.Build.*`, backend or E2E project file or `scripts/verify.*`
+names it (in any case), or if `TestOrder.props` gives it a value of its own, and `ShuffleSwitchTests` checks in each
+build that the framework is there exactly when the switch is.
+Repeat a failure with `HM_TEST_SEED=<seed> dotnet test <project> -c Release -p:ShuffleTests=true -- xUnit.DiagnosticMessages=true`;
+the diagnostic lines print the seed, the collection and class order, and the test order of each class. A single test
+that runs for 10 minutes ends its run (`--blame-hang-timeout`, no memory dump), so the seed and result of that run still
+reach the summary. Locally, rebuild with `--no-incremental` when switching between
+a default and a shuffled build.
+
+Checked on 2026-11-30, locally (not in CI):
+
+- Unit tests, seeds 11, 202, 3003, 40004 and 500005: 186 of 186 passed each time. API tests, seeds 7, 1234 and 98765:
+  344 of 344 passed each time, each seed with another class order. Run on the final version of this change, the API seeds
+  with the end-of-run outbox check in place and no cleanup failure; the first version gave the same counts (that
+  output was seen but not kept).
+- The shuffle finds an order dependence. In a disposable clone, the old defect was put back in both halves (the
+  readers of appointment notifications no longer skip other types, and `OutboxHealthTests` no longer deletes its
+  `{}` message). Seed 1 ran `OutboxHealthTests` first, and `OutboxDispatcherHostTests` failed with
+  `KeyNotFoundException`; seed 5 ran it last, and all passed. With only the first half back, both seeds passed,
+  because the health test's clean-up removed the message. Commands and output: RED_EVIDENCE.md.
+
+The rule was first checked by hand on 2026-11-27, before the shuffled runs existed:
 
 - Component tests shuffled with five seeds (`vitest run --sequence.shuffle --sequence.seed=<n>`): 43 of 43 passed
   each time.
@@ -289,23 +317,38 @@ fixed order changes (Q-042, Q-044). The rule was checked once, by hand, on 2026-
   outbox message; it now counts only the notifications of the patient it created, and first shows that the count
   finds that patient's booking (rule 4). (`CatalogTests` and `RecordAuthorTests` were fixed on 2026-11-27.)
 - **State left for the next test.** `OutboxHealthTests` deletes its failed message in `DisposeAsync`, and `OutboxTests`
-  deletes the messages of the appointments it booked in `DisposeAsync`. Readers of appointment notifications
-  (`OutboxTests`, `OutboxDispatcherHostTests`) skip messages of another type before they read the payload, so a
-  message with another payload shape no longer makes them throw.
+  deletes its own notifications in `DisposeAsync`. Readers of appointment notifications (`OutboxTests`,
+  `OutboxDispatcherHostTests`) skip messages of another type before they read the payload. Without that, only
+  `OutboxDispatcherHostTests` threw on the `{}` message (`GetProperty`); `OutboxTests` deserializes it to default
+  values and filters it out (shown on 2026-11-30, RED_EVIDENCE.md).
 - **Fixed IDs for "not found".** `BolaTests`, `AuthorizationMatrixTests`, `PatientWriteAccessTests`,
   `DataExposureTests` and `CatalogTests` use `TestData.MissingId` instead of 999 999 or 987 654, and the E2E step
   `ClinicalJourneySteps` uses `int.MaxValue` instead of 999 999 999.
 
-Still known, found in the change review of 2026-11-30 and not removed yet:
+Found in the change review of 2026-11-30 and removed later that day:
 
-- **Pending notifications from every booking.** The dispatcher is off in the API test host, so every test class
-  that books an appointment (for example `BolaTests`) leaves an undelivered `AppointmentNotification`. Ten minutes
-  after it was due it counts as overdue and turns `/health` Degraded. No test asserts Healthy, so today this hides
-  a result rather than failing one; it is why `OutboxHealthTests` proves its message by the exact `+1` count and
-  not by Degraded alone.
-- **The outbox processor runs on every due message.** `OutboxTests` and `OutboxDispatcherHostTests` deliver, or
-  in the retry test fail once, the pending notifications other classes left, not only their own. Their own
-  assertions look only at their own patient's messages, so this changes other classes' rows, not these results.
+- **Pending notifications from every booking.** The dispatcher is off in the API test host, so every class that
+  booked, changed or cancelled an appointment left an undelivered `AppointmentNotification`, which turns `/health`
+  Degraded ten minutes after it was due. Every such class now calls `TestData.RemoveOwnNotificationsAsync` in
+  `DisposeAsync`: `BolaTests`, `CatalogTests`, `DataExposureTests`, `RecordAuthorTests`, `RecordLinkedCorrectionTests`,
+  `TimeZoneTests`, `ConcurrentBookingTests`, `OutboxTests` and `OutboxDispatcherHostTests`. It deletes the
+  notifications whose payload names a patient that `TestData` created (or a test registered with `RegisterPatient`),
+  of every kind and state (pending, delivered, failed), and nothing else; the filter runs in PostgreSQL, so no other
+test's row is read. `OutboxCleanupTests` proves both halves. It is enforced:
+  at the end of every API run `ApiFixture.DisposeAsync` fails the run if any `AppointmentNotification` is left, and
+  names the notifications left (patient, appointment, kind), so a new class that books and forgets the clean-up
+  fails G3 on its pull request. Two side effects: xUnit reports that failure once next to every API test, so if it
+  ever happened in the nightly `repeat` job, `flaky_report.py` would list every API test as flaky (G3 stops it before
+  `master`, so it should not get there); and in Stryker runs against the API tests a mutant that leaves a
+  notification behind counts as killed by this check, not by a test with a `Risk` trait. `AccountStateTests`,
+  `AuthorizationMatrixTests` and `PatientWriteAccessTests` write no notification. `OutboxHealthTests` still proves its
+  message by the exact `+1` count and checks it before Degraded, because the count does not depend on other classes.
+- **The outbox processor runs on every due message.** With the clean-up above, no other class leaves a due
+  notification, so the processor runs of `OutboxTests` and `OutboxDispatcherHostTests` find only their own. Their
+  assertions still look only at their own patient's messages. `OutboxTests` drains the outbox in a bounded loop: a
+  message claimed again fails the test with the claim counts instead of hanging it (Q-048).
+
+Still known:
 - **A parallel run.** `OutboxHealthTests` expects the number of recently failed messages to rise by exactly one,
   which holds because the API tests run one at a time (table above); in a parallel run another test's failed
   message could land in between.

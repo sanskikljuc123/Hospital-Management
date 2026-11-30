@@ -1,0 +1,21 @@
+<Project>
+  <!--
+    R-072, Q-044, Q-048: the order code is compiled into both test projects on every build, so its unit tests run on
+    every pull request; only a build with `-p:ShuffleTests=true` (the nightly shuffled job in flaky.yml) loads it as the
+    test framework. Pull requests (G2, G3) and Stryker (G9) keep xUnit's own framework and order.
+    Locally, switch between a default and a shuffled build with `no-incremental` (DefineConstants changes).
+  -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)TestOrder.cs" Link="Shared/TestOrder.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ShuffledTestFramework.cs" Link="Shared/ShuffledTestFramework.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(ShuffleTests)' == 'true'">
+    <DefineConstants>$(DefineConstants);HM_SHUFFLE_TESTS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(ShuffleTests)' == 'true'">
+    <AssemblyAttribute Include="Xunit.TestFrameworkAttribute">
+      <_Parameter1>HospitalManagement.Tests.Ordering.ShuffledTestFramework</_Parameter1>
+      <_Parameter2>$(AssemblyName)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>
