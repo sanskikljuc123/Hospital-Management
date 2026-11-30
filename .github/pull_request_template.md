@@ -5,7 +5,8 @@
 
 ## Risks and tests (docs/testing/QUALITY_GATES.md §2)
 
-<!-- An item that does not apply is answered "Not applicable – <why>"; without the reason it is not an answer. -->
+<!-- An item that does not apply is answered "Not applicable – <why>"; without the reason it is not an answer.
+"None" answers only "Not run, and why", "Decisions still needed from a person" and "Known limitations". -->
 - **Risks this change touches** (IDs from docs/testing/RISK_REGISTER.md):
 - **Accepted behaviour** (risk and flow IDs):
   <!-- What the product owner confirmed before implementation: F-xx.y scenarios and dated Q-0nn answers
