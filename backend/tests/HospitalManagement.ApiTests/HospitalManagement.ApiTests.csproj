@@ -34,4 +34,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- R-072: the seeded test order of the nightly shuffled run (Q-044, Q-048). -->
+  <Import Project="..\Shared\TestOrder.props" />
+
 </Project>

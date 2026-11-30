@@ -52,7 +52,19 @@ public class OutboxDispatcherHostTests : IAsyncLifetime
     }
 
     // Stopping the host stops the dispatcher before the next test class runs.
-    public async Task DisposeAsync() => await _factory.DisposeAsync();
+    // Also TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created; a failed clean-up
+    // must not leave this test's host running.
+    public async Task DisposeAsync()
+    {
+        try
+        {
+            await _data.RemoveOwnNotificationsAsync();
+        }
+        finally
+        {
+            await _factory.DisposeAsync();
+        }
+    }
 
     [Fact]
     [Trait("Risk", "R-042")]

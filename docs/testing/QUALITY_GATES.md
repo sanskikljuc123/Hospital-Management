@@ -229,9 +229,10 @@ A test is **flaky** when it fails and passes on the same code.
 **Found before it blocks someone:** `.github/workflows/flaky.yml` runs the unit and API tests three times on the
 same commit every night (and on demand) and lists every test whose outcome changed (`scripts/flaky_report.py`).
 It only detects: nothing is re-run to green, and it is not a required check. A test it lists starts at step 1.
-The three runs use the same order, so the job does not find a test that depends on the order of the tests
-(TEST_STRATEGY §8, *Test independence*; R-072, Q-044). The component tests run three more times in a shuffled order,
-each seed printed in the job summary (R-071, Q-042). A failed scheduled run of the flaky, E2E, mutation or CodeQL
+The three runs use the same order, so they do not find a test that depends on the order of the tests. A job of its
+own does: it runs the unit and API tests three times each in a seeded shuffled order (TEST_STRATEGY §8, *Test
+independence*; R-072, Q-044, Q-048), and the component tests run three more times in a shuffled order (R-071, Q-042),
+each seed and result in the job summary. A failed scheduled run of the flaky, E2E, mutation or CodeQL
 workflow opens a GitHub issue labelled `nightly-failure`, or comments on the open one
 (`.github/workflows/nightly-failure.yml`, no AI): that issue is the ticket the flaky-test or incident template is filled
 in on, with its owner.

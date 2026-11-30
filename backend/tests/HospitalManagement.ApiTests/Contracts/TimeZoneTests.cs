@@ -12,11 +12,16 @@ namespace HospitalManagement.ApiTests.Contracts;
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Contracts")]
-public class TimeZoneTests
+public class TimeZoneTests : IAsyncLifetime
 {
     private readonly TestData _data;
 
     public TimeZoneTests(ApiFixture fixture) => _data = new TestData(fixture.Factory);
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
     [Fact]
     [Trait("Risk", "R-051")]

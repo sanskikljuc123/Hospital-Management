@@ -29,7 +29,8 @@ public class RecordAuthorTests : IAsyncLifetime
         _patientId = await _data.CreatePatientAsync();
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
     [Fact]
     [Trait("Risk", "R-010")]

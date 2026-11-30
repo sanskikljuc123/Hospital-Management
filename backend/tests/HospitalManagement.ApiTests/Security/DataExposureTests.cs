@@ -39,18 +39,32 @@ public class DataExposureTests : IAsyncLifetime
     private readonly LogCapture _logs = new();
     private readonly List<string> _secrets = new();
     private ApiFactory _factory = null!;
+    private TestData _data = null!;
 
     public DataExposureTests(ApiFixture fixture) => _fixture = fixture;
 
     public Task InitializeAsync()
     {
         _factory = new ApiFactory(_fixture.ConnectionString, _logs.Register);
+        _data = new TestData(_factory);
         _secrets.Add(_fixture.ConnectionString);
         _secrets.Add(new NpgsqlConnectionStringBuilder(_fixture.ConnectionString).Password!); // random per run (Q-047)
         return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync() => await _factory.DisposeAsync();
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created; a failed clean-up
+    // must not leave this test's host running.
+    public async Task DisposeAsync()
+    {
+        try
+        {
+            await _data.RemoveOwnNotificationsAsync();
+        }
+        finally
+        {
+            await _factory.DisposeAsync();
+        }
+    }
 
     // ---- Error bodies ------------------------------------------------------------------------------------------
 
@@ -81,7 +95,7 @@ public class DataExposureTests : IAsyncLifetime
     {
         // CatalogTests.DeleteDoctor_WithAppointments_Returns409 sends the same request on the shared host; this one needs a
         // host with a log capture, to read the database error the handler received.
-        var data = new TestData(_factory);
+        var data = _data; // one per test: xUnit builds the class per test
         var (_, doctorId) = await data.LinkedDoctorAsync();
         var appointmentId = await data.CreateAppointmentAsync(await data.CreatePatientAsync(), doctorId, daysAhead: 12);
         using var admin = Client(TestUser.Admin());
@@ -334,7 +348,7 @@ public class DataExposureTests : IAsyncLifetime
     /// </summary>
     private async Task<Sweep> PatientSweepAsync()
     {
-        var data = new TestData(_factory);
+        var data = _data; // one per test: xUnit builds the class per test
         var (patientA, aId) = await data.LinkedPatientAsync();
         var (_, bId) = await data.LinkedPatientAsync();
         var (doctor, doctorId) = await data.LinkedDoctorAsync();

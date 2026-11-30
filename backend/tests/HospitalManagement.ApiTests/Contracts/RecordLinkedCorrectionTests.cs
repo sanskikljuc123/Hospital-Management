@@ -48,7 +48,19 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    public async Task DisposeAsync() => await _later.DisposeAsync();
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created; a failed clean-up
+    // must not leave this test's host running.
+    public async Task DisposeAsync()
+    {
+        try
+        {
+            await _data.RemoveOwnNotificationsAsync();
+        }
+        finally
+        {
+            await _later.DisposeAsync();
+        }
+    }
 
     [Fact]
     [Trait("Risk", "R-053")]
