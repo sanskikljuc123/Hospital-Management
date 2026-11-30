@@ -67,6 +67,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
     [Fact]
     [Trait("Scenario", "F-08.6")]
+    [Trait("Risk", "R-076")]
     public async Task Create_UnknownPatient_IsInvalid_AndStoresNothing()
     {
         var result = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = 999, Diagnosis = "Flu" }, _doctorA);
@@ -154,6 +155,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-076")]
     public async Task Update_UnknownRecord_IsNotFound()
     {
         Assert.Equal(ResultStatus.NotFound,

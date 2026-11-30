@@ -135,6 +135,7 @@ public sealed class OutboxDispatcherTests : IAsyncDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task Stop_EndsTheLoop_WithoutAnError()
     {
         await _dispatcher.StartAsync(CancellationToken.None);

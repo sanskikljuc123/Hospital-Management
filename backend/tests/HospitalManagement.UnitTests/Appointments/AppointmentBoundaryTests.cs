@@ -79,6 +79,7 @@ public sealed class AppointmentBoundaryTests : IDisposable
     [InlineData("doctor")]
     [InlineData("service")]
     [Trait("Scenario", "F-03.7")]
+    [Trait("Risk", "R-076")]
     public async Task Book_UnknownDoctorOrService_IsInvalid(string unknown)
     {
         var result = await _bed.Service.CreateAsync(new AppointmentCreateDto
@@ -202,6 +203,7 @@ public sealed class AppointmentBoundaryTests : IDisposable
 
     [Fact]
     [Trait("Scenario", "F-03.1")]
+    [Trait("Risk", "R-042")]
     public async Task EveryChange_AsksForTheMatchingPatientNotification()
     {
         var a = await _bed.BookAsync(At(1, 9));
@@ -220,6 +222,7 @@ public sealed class AppointmentBoundaryTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task RejectedChange_SendsNoNotification()
     {
         await _bed.BookAsync(At(1, 9));

@@ -61,7 +61,7 @@ step "G3 API tests (.NET 10)"
 dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release || fail "G3 API tests"
 
 step "G4 and G5 gate scripts"
-"${PYTHON[@]}" scripts/check_test_gates.py || fail "G4/G5"
+"${PYTHON[@]}" -I scripts/check_test_gates.py || fail "G4/G5"
 "${PYTHON[@]}" -I scripts/check_doc_references.py || fail "G4 (c) citations"
 "${PYTHON[@]}" -I scripts/check_gate_names.py || fail "G4 (d) required check names"
 "${PYTHON[@]}" -I -m unittest discover -s scripts/tests || fail "G4 (e, g) tests of the gate scripts"

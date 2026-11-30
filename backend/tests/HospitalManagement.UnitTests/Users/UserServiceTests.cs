@@ -74,6 +74,7 @@ public sealed class UserServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-077")]
     public async Task ProfileFollowsTheToken()
     {
         await Service.SyncCurrentUserAsync();
@@ -120,6 +121,7 @@ public sealed class UserServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-013")]
     public async Task SetActive_NoChange_WritesNoAuditEntry()
     {
         var user = _db.AddUser("sub-x", "x.user");
@@ -173,6 +175,7 @@ public sealed class UserServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-076")]
     public async Task Link_UnknownUserOrRecord_IsRefused()
     {
         var user = _db.AddUser("sub-u", "u");
@@ -284,6 +287,7 @@ public sealed class UserServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-077")]
     public async Task CurrentProfileAndUserList()
     {
         Assert.Null(await Service.GetCurrentAsync());

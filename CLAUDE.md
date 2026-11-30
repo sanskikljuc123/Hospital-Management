@@ -10,7 +10,7 @@ This file is loaded by every Claude Code session here. It only points at the rul
   test owner → `qe-test-designer` → implement → `qe-reviewer` → CI gates → merge.
 - **The gates** every pull request must pass are listed once, in
   [docs/testing/QUALITY_GATES.md §1](docs/testing/QUALITY_GATES.md#1-gates). Run `scripts/verify.sh` (or
-  `scripts/verify.ps1`) before pushing; a new line of service, access-policy or frontend code needs a test that
+  `scripts/verify.ps1`) before pushing; a new line of service, `backend/api/Auth/` or frontend code needs a test that
   would fail if the line broke (G9).
 - **Never weaken a test** to make it pass: no skips without `Known gap R-xxx` or `#issue`, no retries, no broader
   assertions (AI rule 4).

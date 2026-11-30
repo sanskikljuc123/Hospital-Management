@@ -112,7 +112,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Risk coverage and skips (G4 a, b; G5)
-        run: python3 scripts/check_test_gates.py
+        run: python3 -I scripts/check_test_gates.py
       # Part of the same job, so the required check name in the ruleset stays the same.
       - name: Cited paths, lines and code names still exist (G4 c)
         run: python3 -I scripts/check_doc_references.py

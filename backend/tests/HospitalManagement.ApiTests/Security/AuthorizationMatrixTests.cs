@@ -87,6 +87,7 @@ public class AuthorizationMatrixTests
     [Theory]
     [InlineData("/health")]
     [InlineData("/alive")]
+    [Trait("Risk", "R-046")]
     public async Task HealthEndpoints_AreAnonymous(string path)
     {
         using var client = _factory.ClientFor(null);

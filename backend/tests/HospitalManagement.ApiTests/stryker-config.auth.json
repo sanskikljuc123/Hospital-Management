@@ -1,0 +1,15 @@
+{
+  "stryker-config": {
+    "project": "api.csproj",
+    "test-projects": [ "HospitalManagement.ApiTests.csproj" ],
+    "mutate": [
+      "**/Auth/*.cs",
+      "!**/Auth/PatientAccessPolicy.cs"
+    ],
+    "ignore-mutations": [ "string" ],
+    "ignore-methods": [ "*.LogInformation", "*.LogWarning", "*.LogError" ],
+    "reporters": [ "progress", "html", "json" ],
+    "thresholds": { "high": 95, "low": 90, "break": 80 },
+    "concurrency": 2
+  }
+}

@@ -52,6 +52,7 @@ public sealed class OutboxProcessorTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task Processed_Message_IsNotDeliveredAgain()
     {
         await EnqueueAsync();
@@ -85,6 +86,7 @@ public sealed class OutboxProcessorTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task Message_NotYetDue_IsLeftAlone()
     {
         _handler.FailuresLeft = 1;
@@ -100,6 +102,7 @@ public sealed class OutboxProcessorTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task AfterMaxAttempts_MessageIsFailed_AndNeverPickedUpAgain()
     {
         _handler.FailuresLeft = int.MaxValue;
@@ -138,6 +141,7 @@ public sealed class OutboxProcessorTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task LongError_IsCutTo500Characters_ShortErrorIsKeptWhole()
     {
         _handler.FailuresLeft = 1;
@@ -156,6 +160,7 @@ public sealed class OutboxProcessorTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task UnknownType_IsTreatedAsAFailure_NotDropped()
     {
         var id = await EnqueueAsync(type: "NoSuchHandler");
@@ -171,6 +176,7 @@ public sealed class OutboxProcessorTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task Batch_IsLimited_AndOldestFirst()
     {
         for (var i = 0; i < 3; i++) await EnqueueAsync(payload: new { Order = i });
