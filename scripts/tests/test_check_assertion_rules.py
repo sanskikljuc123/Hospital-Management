@@ -1,4 +1,7 @@
-"""Tests for scripts/check_assertion_rules.py (gate G4 g). Run: python3 -m unittest discover -s scripts/tests"""
+"""Tests for scripts/check_assertion_rules.py (gate G4 g). Run: python3 -m unittest discover -s scripts/tests
+
+Risk: R-074
+"""
 import pathlib
 import sys
 import unittest

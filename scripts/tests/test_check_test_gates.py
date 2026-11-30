@@ -1,6 +1,7 @@
 """Tests for scripts/check_test_gates.py (gates G4 a, b, h, i and G5). Run: python3 -m unittest discover -s scripts/tests"""
 import pathlib
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -27,8 +28,8 @@ def cs(body):
     return gates.read_cs_tests(UNIT, body)
 
 
-def failures(risks, tests=(), skips=(), accepted=frozenset(), baseline=frozenset()):
-    return gates.check(risks, set(accepted), list(tests), list(skips), frozenset(baseline))[0]
+def failures(risks, tests=(), skips=(), accepted=frozenset(), baseline=frozenset(), tests_cells=None):
+    return gates.check(risks, set(accepted), list(tests), list(skips), frozenset(baseline), tests_cells)[0]
 
 
 class RegisterTests(unittest.TestCase):
@@ -128,6 +129,56 @@ class GherkinTests(unittest.TestCase):
         _, skips = self.read("Feature: F\n  @R-001 @ignore @knowngap:R-002\n  Scenario: S\n"
                              "  @R-001 @ignore @issue:12\n  Scenario: T\n")
         self.assertEqual([s[2] for s in skips], ["Known gap R-002", "#12"])
+
+
+class TestsColumnAndCiLevelTests(unittest.TestCase):
+    risks = {"R-001": ("High (8)", "Unit", "Covered"), "R-070": ("Medium (6)", "CI", "Covered")}
+
+    def test_a_covered_row_may_name_only_tests_that_carry_it(self):
+        tests = [(UNIT, 3, {"R-001"}, None), (pathlib.Path("scripts/tests/test_check_ids.py"), 1, {"R-070"}, None),
+                 (pathlib.Path("backend/tests/HospitalManagement.UnitTests/X/OtherTests.cs"), 3, {"R-070"}, None)]
+        cells = {"R-001": ["XTests", "OtherTests"], "R-070": ["test_check_ids.py"]}
+        self.assertEqual(failures(self.risks, tests, tests_cells=cells), [
+            "G4(j) R-001 names `OtherTests` in its Tests column, but no test there carries R-001"])
+
+    def test_the_tests_cells_keep_test_names_only(self):
+        text = REGISTER.replace("| API | t | Covered |", "| API | `BolaTests`, `PatientForm.test.tsx`, `.github/workflows/ci.yml` | Covered |")
+        self.assertEqual(gates.read_tests_cells(text)["R-001"], ["BolaTests", "PatientForm.test.tsx"])
+
+    def test_a_gate_script_test_counts_at_level_ci_for_the_risks_it_names(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "scripts" / "tests").mkdir(parents=True)
+            (root / ".claude" / "hooks").mkdir(parents=True)
+            (root / "scripts" / "tests" / "test_a.py").write_text('"""Tests.\n\nRisk: R-070, R-074\n"""\n', encoding="utf-8")
+            (root / "scripts" / "tests" / "test_b.py").write_text('"""No marker."""\n', encoding="utf-8")
+            (root / ".claude" / "hooks" / "h.test.mjs").write_text("// Risk: R-073\n", encoding="utf-8")
+            found = gates.read_ci_tests(root)
+        self.assertEqual([(p.name, r) for p, _, r, _ in found], [("test_a.py", {"R-070", "R-074"}), ("h.test.mjs", {"R-073"})])
+        self.assertEqual(gates.test_level(pathlib.Path("scripts/tests/test_a.py")), "CI")
+
+    def test_a_skip_in_a_ci_level_test_is_a_skip_that_needs_a_reason(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / "scripts" / "tests").mkdir(parents=True)
+            (root / ".claude" / "hooks").mkdir(parents=True)
+            (root / "scripts" / "tests" / "test_a.py").write_text(
+                '"""Risk: R-070"""\n@unittest.skip("later")\ndef test_x(): pass\n', encoding="utf-8")
+            (root / ".claude" / "hooks" / "h.test.mjs").write_text('// Risk: R-073\ntest("x", { skip: true }, () => {});\n',
+                                                                    encoding="utf-8")
+            tests, skips = gates.read_ci_tests(root), gates.read_ci_skips(root)
+        self.assertEqual([t[3] for t in tests], ["skipped test in the file", "skipped test in the file"])
+        self.assertEqual([(p.name, n) for p, n, _ in skips], [("test_a.py", 2), ("h.test.mjs", 2)])
+        self.assertEqual(failures(self.risks, [(pathlib.Path("scripts/tests/test_a.py"), 1, {"R-070"}, None),
+                                               (UNIT, 1, {"R-001"}, None)]), [])
+
+
+class ScenarioTests(unittest.TestCase):
+    def test_scenarios_no_test_names_are_listed_without_the_gaps(self):
+        flows = ("| F-01.1 | Signs in | OK | R-006 |\n| F-01.2 | Signs out | OK | R-006 |\n"
+                 "| F-01.7 | Role removed | **Gap:** old role works | R-052 |\n| F-02.1 | Registers | 201 | R-069 |\n")
+        tests = ['[Trait("Scenario", "F-01.1")]', "@R-069 @F-02.1\nScenario: x"]
+        self.assertEqual(gates.untested_scenarios(flows, tests), ["F-01.2"])
 
 
 class GateTests(unittest.TestCase):

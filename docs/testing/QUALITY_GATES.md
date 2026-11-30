@@ -26,7 +26,14 @@ listed in `scripts/check_test_gates.py` as a baseline that may only shrink: a ba
 accepted must be taken off the list in the same pull request, and a test pins the original list, so adding to it shows
 in the diff; a §5 acceptance counts only with its Reason, Accepted by and Until cells filled in (tests of (a), (b), (h), (i) and G5 in
 `scripts/tests/test_check_test_gates.py`). The script also **lists** — without failing — every `Critical`/`High` risk of
-level API, Unit or CI that is not `Covered` yet | script output |
+level API, Unit or CI that is not `Covered` yet, and every flow scenario no test names (Gap rows left out); (j) every
+test a `Covered` risk names in its Tests column carries that risk; (k) the configuration fixes stay fixed: no client with
+the password grant (R-027), no password reset without SMTP (R-043), no sample data or Swagger in `docker-compose.yml`
+(R-029), every image of the compose files, the Dockerfiles and the gitleaks step pinned to a digest and every action to a
+commit SHA (R-040; not the API tests' Testcontainers image, which cannot take a digest) (`scripts/check_config.py`, tests in
+`scripts/tests/test_check_config.py`). A gate-script or hook test that names a risk in a `Risk: R-xxx` line near its top
+counts as a test of level CI (and a Config risk is proven at that level), so a risk such as R-070 can be `Covered` by
+the test of its own check | script output |
 | G5 | No silent skips | every PR | every skip names either an open risk (`Known gap R-054`) or a GitHub issue (`#123`): a C# `Skip = "…"` (a string literal, on the attribute's line or a later one); the title of a skipped component test (`.skip`, `.todo`, `.skipIf`, `.runIf`); a Gherkin `@ignore` (any letter case, on a feature, rule, scenario or `Examples` block), with `@knowngap:R-054` or `@issue:123` next to it. A component test with any other modifier (`.only`, `.fails`, …) and `xit` / `xdescribe` / `fit` fail | script output |
 | G6 | Secret scan | every PR | gitleaks finds nothing in the files, nor in any commit of the pull request (a secret added and deleted again inside one PR stays in the history once merged) | gitleaks report |
 | G7 | E2E | every PR that changes something the E2E stack runs: anything except docs and Markdown, `.claude/`, tests of other levels (`backend/tests/`, frontend component tests), gate scripts and tool manifests (`scripts/`, `dotnet-tools.json`), the other workflows, the Aspire AppHost and repository housekeeping; PR label `e2e`, merge to `master`, nightly | all scenarios pass, no retries | Reqnroll report, Playwright trace on failure |
@@ -159,7 +166,7 @@ The fix removes the `Skip` and the `KnownGap` trait in the same pull request, an
 known-gap test never asserts the current, wrong behavior. It does not count for G4 (a).
 
 **Branch smoke (early feedback, not a merge gate):** `.github/workflows/smoke.yml` runs the risk/skip,
-documentation-reference, check-name and ID checks (G4, G5) on every push to branches other than `master`. All unit and API tests run
+documentation-reference, check-name, ID, assertion-rule and configuration checks and the hook tests (G4, G5) on every push to branches other than `master`. All unit and API tests run
 when backend code or its build configuration changes; the frontend build runs when `frontend-web/` changes.
 It does not replace the checks required on every PR.
 
@@ -211,7 +218,9 @@ The PR template asks the author:
 **Register changes are shown, not hidden in the diff.** On every pull request the job *Risk coverage and skips*
 writes a table of each Impact, Likelihood, Severity, Level and Status change in the register, and each added or
 removed risk, to its job summary (`scripts/register_changes.py`). It never fails; it makes sure the person who
-merges sees every rating decision before it lands.
+merges sees every rating decision before it lands. The same job lists every assertion-rule exception, `Stryker
+disable`, `eslint-disable`, analyzer suppression, rule switched off in `.editorconfig` and skipped test the pull request
+adds (`scripts/suppression_changes.py`), so each reason is read before it lands.
 
 ## 3. Flaky tests
 
@@ -221,7 +230,11 @@ A test is **flaky** when it fails and passes on the same code.
 same commit every night (and on demand) and lists every test whose outcome changed (`scripts/flaky_report.py`).
 It only detects: nothing is re-run to green, and it is not a required check. A test it lists starts at step 1.
 The three runs use the same order, so the job does not find a test that depends on the order of the tests
-(TEST_STRATEGY §8, *Test independence*; R-072, Q-044).
+(TEST_STRATEGY §8, *Test independence*; R-072, Q-044). The component tests run three more times in a shuffled order,
+each seed printed in the job summary (R-071, Q-042). A failed scheduled run of the flaky, E2E, mutation or CodeQL
+workflow opens a GitHub issue labelled `nightly-failure`, or comments on the open one
+(`.github/workflows/nightly-failure.yml`, no AI): that issue is the ticket the flaky-test or incident template is filled
+in on, with its owner.
 
 1. **Do not re-run to green.** Record the failure with the flaky-test template (§6).
 2. Reproduce: run the test alone and in its collection, 20 times. A test that passes alone and fails only after
@@ -237,7 +250,8 @@ deleting the test.
 
 ## 4. Failures on `master`
 
-1. The person who merged last looks first; they may ask `qe-reviewer` to triage the failure output.
+1. The person who merged last looks first; they may ask `qe-reviewer` to triage the failure output. A failed scheduled
+   run has an issue already (`nightly-failure`, §3); the classification and the template go there.
 2. Classify: **product defect**, **test defect**, **environment**, or **unknown**.
 3. Product defect → fix forward or revert; the failing test stays as it is.
 4. Test defect → fix the test in a PR that explains why the old assertion was wrong.

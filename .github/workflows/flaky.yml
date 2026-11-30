@@ -1,6 +1,7 @@
 # Flaky-test detection (docs/testing/QUALITY_GATES.md §3): runs the unit and API tests three times on the same
-# commit and reports every test whose outcome changed. Nightly and on demand, never on pull requests, and never
-# a required check: it finds flaky tests before they block someone's pull request. No retries, no AI step.
+# commit and reports every test whose outcome changed, and the component tests three times in a shuffled order.
+# Nightly and on demand, never on pull requests, and never a required check: it finds flaky tests before they block
+# someone's pull request. No retries, no AI step.
 name: Flaky tests
 
 on:
@@ -46,3 +47,35 @@ jobs:
           name: repeated-test-results
           path: repeat
           retention-days: 14
+
+  # Component tests three times, each in a shuffled order with its seed printed, so a test that passes only after the
+  # state an earlier test left behind fails here (R-071, TEST_STRATEGY §8, Q-042). Every run is reported, not only the
+  # first that fails; repeat a failure with `npx vitest run --sequence.shuffle --sequence.seed=<seed>`.
+  shuffled-components:
+    name: Component tests in shuffled order
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend-web/package-lock.json
+      - run: npm ci
+      - name: Three shuffled runs
+        run: |
+          status=0
+          for run in 1 2 3; do
+            seed="$(shuf -i 1-2147483647 -n 1)"
+            if npx vitest run --sequence.shuffle --sequence.seed="$seed"; then
+              echo "- run $run, seed $seed: passed" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- run $run, seed $seed: **failed**" >> "$GITHUB_STEP_SUMMARY"
+              status=1
+            fi
+          done
+          exit "$status"

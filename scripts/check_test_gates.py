@@ -14,6 +14,10 @@ G4 (h) every test names at least one risk (on the test, its class, its describe 
 G4 (i) every Critical or High risk is Covered, Closed or accepted in RISK_REGISTER §5, except the ones in
        OPEN_CRITICAL_HIGH_BASELINE (open when the rule became a gate, Q-045). The baseline only shrinks: a baseline
        risk that is Covered, Closed, accepted or no longer Critical/High must be taken off the list;
+G4 (j) every test a Covered risk names in its Tests column (a class, a test file or a feature) carries that risk, so the
+       column cannot claim a proof the traits do not show;
+G4     a gate-script or hook test (scripts/tests/test_*.py, .claude/hooks/*.test.mjs) counts as a test of level CI for
+       the risks it names in a "Risk: R-xxx" line near its top;
 G4     lists, without failing, the Critical/High risks of level API, Unit or CI that are not Covered yet.
 G5     every skip names an open risk ("Known gap R-xxx") or a GitHub issue ("#123"): Skip = "..." in C# (the
        value must be a string literal, on one line or spread over several); the title of a skipped component test
@@ -34,6 +38,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 REGISTER = ROOT / "docs" / "testing" / "RISK_REGISTER.md"
+FLOWS = ROOT / "docs" / "testing" / "BUSINESS_FLOWS.md"
+SCENARIO_ROW = re.compile(r"^\|\s*(F-[0-9]{2}\.[0-9]+)\s*\|(.*)$")
+SCENARIO_ID = re.compile(r"\bF-[0-9]{2}\.[0-9]+\b")
 TEST_DIRS = [ROOT / "backend" / "tests", ROOT / "e2e"]
 COMPONENT_TEST_DIR = ROOT / "frontend-web" / "src"
 
@@ -52,8 +59,17 @@ KNOWN_GAP = re.compile(r"Known gap (R-[0-9]{3})")
 ISSUE = re.compile(r"#[0-9]+")
 DECLARATION = re.compile(r"^\s*(public|internal|private|protected)\b.*\b(class|Task|void)\b")
 STRING = re.compile(r'@?"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)\'')  # a text or char literal
-TEST_LEVELS = ("Unit", "API", "Component", "E2E")
+TEST_LEVELS = ("Unit", "API", "Component", "E2E", "CI")
 PULL_REQUEST_LEVELS = {"Unit", "API"}  # a risk that names no test level needs one of these (G2, G3)
+# CI-level tests: the tests of the gate scripts and of the hooks (run in the G4 job). A file counts for the risks it names
+# in a "Risk: R-xxx" line among its first lines, e.g. the module docstring.
+CI_TEST_FILES = (("scripts/tests", "test_*.py"), (".claude/hooks", "*.test.mjs"))
+STRING_LITERAL = re.compile(r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'")
+CI_SKIP = re.compile(r"@unittest\.skip\w*|\bunittest\.skip\w*\(|\bself\.skipTest\(|\b(?:test|it|describe)\.skip\(|"
+                     r"\{\s*skip\s*:\s*(?!false)|\bt\.skip\(")
+CI_MARKER = re.compile(r"\bRisk:\s*(R-[0-9]{3}(?:\s*,\s*R-[0-9]{3})*)")
+# A name in a register row's Tests column that is a test (class, test file, feature), not a workflow or a path.
+TEST_NAME = re.compile(r"^[A-Za-z][\w.-]*?(?:Tests|\.test\.tsx?|\.feature|\.py|\.test\.mjs)$")
 
 # Frontend component tests (Vitest): it(...) / test(...) / describe(...) with a chain of modifiers, some of them calls
 # (it.each(rows)(...), it.skipIf(cond)(...)). The title is the first string literal; it may be on the next line
@@ -77,6 +93,8 @@ def test_level(path):
     """The level of a test from where it lives: the unit project, the API project, a frontend test or a .feature file."""
     if path.suffix == ".feature":
         return "E2E"
+    if path.suffix in (".py", ".mjs"):
+        return "CI"
     if path.suffix in (".ts", ".tsx"):
         return "Component"
     if "HospitalManagement.UnitTests" in path.parts:
@@ -89,6 +107,8 @@ def test_level(path):
 def risk_levels(level_cell):
     """The test levels a register row names, e.g. "Unit, API" -> {"Unit", "API"}; none -> Unit or API."""
     named = {level for level in TEST_LEVELS if re.search(rf"\b{level}\b", level_cell)}
+    if re.search(r"\bConfig\b", level_cell):
+        named.add("CI")  # a configuration fix is proven by a CI check of the files (G4 k, check_config.py)
     return named or PULL_REQUEST_LEVELS
 
 
@@ -210,8 +230,80 @@ def read_tests():
             found, skipped = read_feature_scenarios(path, path.read_text(encoding="utf-8"))
             tests += found
             skips += skipped
+    tests += read_ci_tests(ROOT)
+    skips += read_ci_skips(ROOT)
     component_tests, component_skips, findings = read_component_tests(COMPONENT_TEST_DIR)
     return tests + component_tests, skips + component_skips, findings
+
+
+def read_ci_tests(root):
+    """The gate-script and hook tests that name their risks (CI_MARKER in their first 10 lines), one entry per file."""
+    tests = []
+    for folder, pattern in CI_TEST_FILES:
+        for path in sorted((root / folder).glob(pattern)):
+            head = "\n".join(path.read_text(encoding="utf-8").splitlines()[:10])
+            risks = {r.strip() for m in CI_MARKER.finditer(head) for r in m.group(1).split(",")}
+            skip = any(CI_SKIP.search(without_literals(line)) for line in path.read_text(encoding="utf-8").splitlines())
+            if risks:
+                tests.append((path, 1, risks, "skipped test in the file" if skip else None))
+    return tests
+
+
+def without_literals(line):
+    """The line with its string literals emptied, so a skip written inside a test's sample text is not a skip."""
+    return STRING_LITERAL.sub('""', line)
+
+
+def read_ci_skips(root):
+    """G5 for the gate-script and hook tests: a skip there needs a reason, like any other skip (the line is the reason)."""
+    skips = []
+    for folder, pattern in CI_TEST_FILES:
+        for path in sorted((root / folder).glob(pattern)):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                if CI_SKIP.search(without_literals(line)):
+                    skips.append((path, number, line.strip()))
+    return skips
+
+
+def read_tests_cells(text=None):
+    """{risk id: the names in its Tests column that are tests} for the rows of §2."""
+    text = REGISTER.read_text(encoding="utf-8") if text is None else text
+    cells, section = {}, None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            section = line[3:].split(".", 1)[0]
+            continue
+        match = RISK_ROW.match(line)
+        if match and section == "2":
+            tests_cell = [c.strip() for c in line.strip().strip("|").split("|")][-2]
+            cells[match.group(1)] = [n for n in re.findall(r"`([^`]+)`", tests_cell) if TEST_NAME.match(n)]
+    return cells
+
+
+def untested_scenarios(flows_text, test_texts):
+    """The flow scenarios (BUSINESS_FLOWS §3) no test names, without those marked Gap (not handled yet: a known-gap
+    risk covers them). Listed, not failed (TEST_STRATEGY §6: every scenario is covered at the lowest level)."""
+    named = {s for text in test_texts for s in SCENARIO_ID.findall(text)}
+    rows = [(m.group(1), m.group(2)) for m in map(SCENARIO_ROW.match, flows_text.splitlines()) if m]
+    return [scenario for scenario, rest in rows if scenario not in named and "**Gap" not in rest]
+
+
+def test_files():
+    """Every test source the gates read: C#, Gherkin, component tests."""
+    for directory, patterns in ((ROOT / "backend" / "tests", ("*.cs",)), (ROOT / "e2e", ("*.cs", "*.feature")),
+                                (COMPONENT_TEST_DIR, ("*.test.ts", "*.test.tsx"))):
+        for pattern in patterns:
+            for path in directory.rglob(pattern):
+                if not {"bin", "obj", "node_modules"}.intersection(path.parts):
+                    yield path
+
+
+def test_key(name):
+    """A test's file or class name without its extension: `PatientForm.test.tsx` and `PatientForm` both -> PatientForm."""
+    for suffix in (".test.tsx", ".test.ts", ".test.mjs", ".feature", ".py", ".cs"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return name
 
 
 def modifiers(chain):
@@ -331,9 +423,18 @@ def read_feature_scenarios(path, text):
     return scenarios, skips
 
 
-def check(risks, accepted, tests, skips, baseline=OPEN_CRITICAL_HIGH_BASELINE):
+def check(risks, accepted, tests, skips, baseline=OPEN_CRITICAL_HIGH_BASELINE, tests_cells=None):
     """The gate's failures and the informational list of uncovered Critical/High risks."""
     failures = []
+    carried = {}  # test file or class name -> the risks its tests carry
+    for path, _, test_risks, _ in tests:
+        carried.setdefault(test_key(pathlib.Path(path).name), set()).update(test_risks)
+    for risk, names in sorted((tests_cells or {}).items()):
+        if risks.get(risk, ("", "", ""))[2] != "Covered":
+            continue
+        for name in names:
+            if risk not in carried.get(test_key(name), set()):
+                failures.append(f"G4(j) {risk} names `{name}` in its Tests column, but no test there carries {risk}")
 
     active = {}  # risk -> {test level: number of active tests}
     for path, number, test_risks, skip in tests:
@@ -392,7 +493,7 @@ def check(risks, accepted, tests, skips, baseline=OPEN_CRITICAL_HIGH_BASELINE):
 def main():
     risks, accepted = read_register()
     tests, skips, findings = read_tests()
-    failures, uncovered, active = check(risks, accepted, tests, skips)
+    failures, uncovered, active = check(risks, accepted, tests, skips, tests_cells=read_tests_cells())
     failures = findings + failures
 
     print(f"Register: {len(risks)} risks. Tests: {len(tests)} test methods, {len(skips)} skipped.")
@@ -400,6 +501,10 @@ def main():
     print(f"Open Critical/High risks in the baseline (G4 i, may only shrink): {len(OPEN_CRITICAL_HIGH_BASELINE)}")
     print("Critical/High risks of level API, Unit, Component or CI not yet Covered (informational):")
     print("\n".join(uncovered) if uncovered else "  none")
+    scenarios = untested_scenarios(FLOWS.read_text(encoding="utf-8"),
+                                   (path.read_text(encoding="utf-8") for path in test_files()))
+    print(f"Flow scenarios no test names, Gap rows left out (informational, TEST_STRATEGY §6): {len(scenarios)}")
+    print("  " + (", ".join(scenarios) if scenarios else "none"))
 
     if failures:
         print("\nFAILED:")

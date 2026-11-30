@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace HospitalManagement.UnitTests.Architecture;
 
 /// <summary>
@@ -53,6 +55,124 @@ public class ArchitectureRulesTests
             .ToList();
 
         Assert.True(offenders.Count == 0, "Entities in service contracts:\n" + string.Join("\n", offenders));
+    }
+
+    /// <summary>
+    /// ARCHITECTURE D-8: a side effect is never made directly by a change; it goes through the outbox. So the e-mail or
+    /// SMS gateway may be named only by an outbox handler (IOutboxHandler), by the gateways that implement it, and in a
+    /// DI registration (Add...&lt;IEmailService, ...&gt;). Any other mention fails: a constructor or primary-constructor
+    /// parameter, [FromServices], GetRequiredService&lt;IEmailService&gt;, a generic wrapper, or code outside a class.
+    /// </summary>
+    [Fact]
+    [Trait("Risk", "R-042")]
+    public void Gateways_AreUsedOnlyByOutboxHandlers()
+    {
+        var gateway = new Regex(@"\bI(?:Email|Sms)Service\b");
+        var registration = new Regex(@"\bAdd\w*<\s*I(?:Email|Sms)Service\b");
+        var handlers = new List<string>();
+        var offenders = new List<string>();
+        foreach (var file in SourceFiles("Services", "api"))
+        {
+            // Comments (a <see cref="IEmailService"/>) name the type without using it.
+            var code = Regex.Replace(File.ReadAllText(file.FullName), @"//.*$", "", RegexOptions.Multiline);
+            var text = registration.Replace(code, "Add<registered");
+            var outside = text;
+            foreach (var c in Classes(text))
+            {
+                outside = outside.Replace(c.Whole, "", StringComparison.Ordinal);
+                var named = gateway.IsMatch(c.Header + c.Body) && !gateway.IsMatch(c.Bases); // not a gateway itself
+                var handler = Regex.IsMatch(c.Bases, @"\bIOutboxHandler\b");
+                if (named && handler) handlers.Add(c.Name);
+                if (named && !handler) offenders.Add($"{file.Name}: class {c.Name}");
+            }
+            if (gateway.IsMatch(Regex.Replace(outside, @"\binterface\s+I(?:Email|Sms)Service\b", "")))
+                offenders.Add($"{file.Name}: outside a class");
+        }
+
+        Assert.Contains("AppointmentNotificationHandler", handlers); // positive control (assertion rule 4)
+        Assert.True(offenders.Count == 0,
+            "These name the e-mail or SMS gateway but are not outbox handlers; enqueue an outbox message instead " +
+            "(ARCHITECTURE D-8):\n" + string.Join("\n", offenders));
+    }
+
+    /// <summary>
+    /// ARCHITECTURE D-16 and D-8: every change a service makes is audited. Every public service method that saves to the
+    /// database (SaveChangesAsync, itself or through a private helper of its class) calls IAuditService.LogAsync, itself
+    /// or through such a helper; whatever its name or return type. A LogAsync in one branch only is not seen (known limit).
+    /// </summary>
+    [Fact]
+    [Trait("Risk", "R-013")]
+    public void ServiceWrites_AreAudited()
+    {
+        var writes = new List<string>();
+        var offenders = new List<string>();
+        // The audit store and the outbox are the infrastructure of a change (they write the audit entry and the message in
+        // the change's own transaction, and record delivery), not business changes.
+        var infrastructure = new[] { "AuditService", "Outbox" };
+        foreach (var file in SourceFiles("Services").Where(f => !f.Name.StartsWith('I') && !infrastructure.Contains(f.Directory!.Name)))
+        {
+            var text = File.ReadAllText(file.FullName);
+            var helpers = Regex.Matches(text, @"private\s+(?:static\s+)?(?:async\s+)?[\w<>?,\s]+?\s+(\w+)\s*\(")
+                .Select(m => (Name: m.Groups[1].Value, Body: MethodBody(text, m.Index + m.Length)))
+                .ToList();
+            bool Reaches(string body, string call) => body.Contains(call, StringComparison.Ordinal)
+                || helpers.Any(h => h.Body.Contains(call, StringComparison.Ordinal) && body.Contains(h.Name + "(", StringComparison.Ordinal));
+            foreach (Match method in Regex.Matches(text, @"public\s+(?:virtual\s+|override\s+)?(?:async\s+)?[\w<>?,\[\]\s]+?\s+(\w+)\s*\("))
+            {
+                var body = MethodBody(text, method.Index + method.Length);
+                var name = $"{file.Name}: {method.Groups[1].Value}";
+                var saves = Reaches(body, "SaveChangesAsync(");
+                if (saves) writes.Add(name);
+                if (saves && !Reaches(body, "LogAsync(")) offenders.Add(name);
+            }
+        }
+
+        Assert.Contains("AppointmentService.cs: CancelAsync", writes); // positive control: the scan finds the writes
+        // The service methods that save, on 2026-11-30. A new one changes this number on purpose: review its audit.
+        Assert.Equal(WritesOn20261130, writes.Count);
+        Assert.True(offenders.Count == 0, "Service writes without an audit entry:\n" + string.Join("\n", offenders));
+    }
+
+    private const int WritesOn20261130 = 22;
+
+    /// <summary>
+    /// The classes of a C# file: name, header (with a primary constructor's parameters), base list, body and the whole
+    /// text (text heuristics, enough for the rules above).
+    /// </summary>
+    private static IEnumerable<(string Name, string Header, string Bases, string Body, string Whole)> Classes(string text) =>
+        Regex.Matches(text, @"\bclass\s+(\w+)(\s*\([^)]*\))?\s*(?::\s*([^{\n]+))?")
+            .Select(m =>
+            {
+                var body = BodyAt(text, m.Index + m.Length);
+                var bodyStart = body.Length > 0 ? text.IndexOf(body, m.Index, StringComparison.Ordinal) : m.Index + m.Length;
+                return (m.Groups[1].Value, m.Groups[2].Value, m.Groups[3].Value, body, text[m.Index..(bodyStart + body.Length)]);
+            });
+
+    /// <summary>A method's body: its block, or for an expression body (=> ...;) the text up to the semicolon.</summary>
+    private static string MethodBody(string text, int from)
+    {
+        var block = text.IndexOf('{', from);
+        var arrow = text.IndexOf("=>", from, StringComparison.Ordinal);
+        if (arrow >= 0 && (block < 0 || arrow < block))
+        {
+            var end = text.IndexOf(';', arrow);
+            return end < 0 ? text[arrow..] : text[arrow..(end + 1)];
+        }
+        return BodyAt(text, from);
+    }
+
+    /// <summary>The text from the first '{' at or after <paramref name="from"/> to its matching '}'.</summary>
+    private static string BodyAt(string text, int from)
+    {
+        var start = text.IndexOf('{', from);
+        if (start < 0) return "";
+        var depth = 0;
+        for (var i = start; i < text.Length; i++)
+        {
+            if (text[i] == '{') depth++;
+            else if (text[i] == '}' && --depth == 0) return text[start..(i + 1)];
+        }
+        return text[start..];
     }
 
     private static IEnumerable<FileInfo> SourceFiles(params string[] folders) =>

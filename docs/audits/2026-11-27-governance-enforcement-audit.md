@@ -3,7 +3,9 @@
 **Status (same day):** branch `quality/p1-enforcement-gaps` addresses GA-01 (G4 i, Q-045), GA-04 (G5), GA-05 (G4 h,
 rule 13), GA-07 (G9 over `backend/api/Auth/`) and GA-09 (`Pull request template (G8)`, not yet in the ruleset). GA-15
 (R-017 tests) is designed and validated and waits for the test owner's answers. GA-02 and GA-03b were set aside by the
-test owner. The findings below describe the state before that branch.
+test owner. GA-15 was merged in #77. P2 (branch `quality/p2-enforcement-gaps`): GA-03 (workflow claim corrected; the
+ruleset rule stays the test owner's), GA-06, GA-08, GA-10, GA-11, GA-12, GA-12b, GA-13, GA-14, GA-19 and GA-25.
+The findings below describe the state before those branches.
 
 Scope: every rule, gate, duty and process in `CLAUDE.md`, `docs/testing/*.md`, `ARCHITECTURE.md`, `.claude/agents`,
 `.claude/skills`, `.claude/hooks`, `.claude/settings.json`, `.github/` (workflows, ruleset, CODEOWNERS, PR template,

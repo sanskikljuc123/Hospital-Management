@@ -129,16 +129,27 @@ jobs:
       # without a message, Assert.All that may run on an empty list, IsCompleted alone, a count with >=.
       - name: Assertion rules (G4 g)
         run: python3 -I scripts/check_assertion_rules.py
+      # The configuration fixes stay fixed: no password grant, no password reset without SMTP, no sample data or
+      # Swagger in docker-compose.yml, the compose, Dockerfile and gitleaks images and every action pinned (level Config).
+      - name: Configuration fixes stay fixed (G4 k)
+        run: python3 -I scripts/check_config.py
       # The hook that limits qe-reviewer's Bash commands denies what it must and blocks when it cannot check
       # (README, AI rule 1). Node is preinstalled on the runner.
       - name: Tests of the agent Bash hook (G4 f)
-        run: node --test .claude/hooks/restrict-agent-bash.test.mjs
+        run: node --test .claude/hooks/restrict-agent-bash.test.mjs .claude/hooks/secret-files.test.mjs
       # Shows the person who merges every rating and status change in the register; never fails (G8).
       - name: Risk register changes in this pull request
         if: always() && github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 -I scripts/register_changes.py "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      # Every assertion-rule exception, Stryker/eslint disable, analyzer suppression and skip the pull request adds, so
+      # the person who merges checks each reason (G8). Never fails.
+      - name: Exceptions, suppressions and skips in this pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I scripts/suppression_changes.py "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   secrets:
     name: Secret scan (G6)

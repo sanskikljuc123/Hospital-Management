@@ -11,6 +11,7 @@ public sealed class ApiFixture : IAsyncLifetime
 {
     // A password of its own per run, so a test can search the logs for it (R-017, Q-047): the default equals the user name.
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
+        // The tag of docker-compose.yml. Not pinned to its digest: Testcontainers 3.10 cannot take one (R-040).
         .WithImage("postgres:17-alpine")
         .WithPassword("pw" + Guid.NewGuid().ToString("N"))
         .Build();
