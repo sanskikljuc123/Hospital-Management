@@ -1,4 +1,7 @@
-"""Tests for scripts/check_ids.py (gate G4 e). Run: python3 -m unittest discover -s scripts/tests"""
+"""Tests for scripts/check_ids.py (gate G4 e). Run: python3 -m unittest discover -s scripts/tests
+
+Risk: R-070
+"""
 import pathlib
 import sys
 import tempfile

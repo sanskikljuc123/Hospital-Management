@@ -1,5 +1,7 @@
 """R-075: the advisory AI review must never be able to post a secret. Run: python3 -m unittest discover -s scripts/tests
 
+Risk: R-075
+
 The workflow cannot be unit-tested by running it, so these tests read .github/workflows/assertion-review.yml and keep
 the properties that prevent a leak from being edited away: the agent job has a read-only token and cannot post; the
 agent may only read the checkout and run `gh pr diff`; reading outside the checkout is denied; and the posting job,

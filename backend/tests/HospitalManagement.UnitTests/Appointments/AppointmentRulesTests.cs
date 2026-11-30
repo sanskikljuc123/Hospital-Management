@@ -22,6 +22,7 @@ public sealed class AppointmentRulesTests : IDisposable
     [Trait("Suite", "Smoke")]
     [Trait("Risk", "R-009")]
     [Trait("Scenario", "F-03.1")]
+    [Trait("Risk", "R-013")]
     public async Task Book_FreeFutureSlot_IsScheduledAndAudited()
     {
         var a = await _bed.BookAsync(At(1, 9));
@@ -263,6 +264,7 @@ public sealed class AppointmentRulesTests : IDisposable
     [Fact]
     [Trait("Risk", "R-014")]
     [Trait("Scenario", "F-06.1")]
+    [Trait("Risk", "R-013")]
     public async Task Cancel_BeforeStart_IsCancelledAndAudited()
     {
         var a = await _bed.BookAsync(At(1, 9));
@@ -382,6 +384,7 @@ public sealed class AppointmentRulesTests : IDisposable
     [InlineData(AppointmentStatus.Completed, AppointmentStatus.NoShow)]
     [Trait("Risk", "R-022")]
     [Trait("Scenario", "F-11.1")]
+    [Trait("Risk", "R-013")]
     public async Task Correct_BetweenCompletedAndNoShow_IsAppliedAndAuditedWithReason(AppointmentStatus from, AppointmentStatus to)
     {
         var a = await MakeFinalAsync(from);

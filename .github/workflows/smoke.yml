@@ -59,6 +59,10 @@ jobs:
         run: python3 -I scripts/check_gate_names.py
       - name: Validate IDs
         run: python3 -I -m unittest discover -s scripts/tests && python3 -I scripts/check_ids.py
+      - name: Validate assertion rules and configuration
+        run: python3 -I scripts/check_assertion_rules.py && python3 -I scripts/check_config.py
+      - name: Validate the hooks
+        run: node --test .claude/hooks/restrict-agent-bash.test.mjs .claude/hooks/secret-files.test.mjs
 
   # Backend tests compile the services and use Testcontainers for PostgreSQL, so skip them for unrelated pushes.
   # All unit and API tests, not only the Suite=Smoke ones: the tests themselves take about 25 s; restore, build and

@@ -33,7 +33,7 @@ saved about 10 s and skipped 160 tests. The `Suite=Smoke` trait stays for a quic
 push; the frontend production build and the component tests run only when a push changes `frontend-web/`.
 
 The component level was added on 2026-11-23 (UI_TEST_DESIGN Q-a): edit bugs in the frontend had passed every
-gate because nothing below E2E tested the frontend. The 12 tests run in about 30 s on a developer machine;
+gate because nothing below E2E tested the frontend. The first 12 tests ran in about 30 s on a developer machine;
 antd and the icon packs are pre-bundled once (`vitest.config.ts`), which took the run from 88 s to 30 s.
 
 ### API contract between the levels (R-061)
@@ -339,7 +339,8 @@ How they run:
 A test is done when it is tagged with its risk, follows the assertion rules (§4, *Assertion rules*), fails when
 the behavior is broken (checked once by breaking the code or by mutation), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
 names it. The check that it fails is not taken on trust: the pull request that sets a risk to `Covered` links
-the run where the test failed (red evidence, QUALITY_GATES §2).
+the run where the test failed (red evidence, QUALITY_GATES §2). For the risks set to `Covered` before that rule, the
+breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.md).
 
 ## 11. Mutation testing
 
@@ -351,7 +352,7 @@ some unit test fails. A change that no test notices is a test that is missing.
 | Scope | `AppointmentService`, `MedicalRecordService`, `OutboxProcessor`, `UserService` — the business, access-identity and reliability rules; `PatientAccessPolicy` — which patient's data a caller reaches (BOLA, R-001 … R-004); every other file of `backend/api/Auth/` (`Policies`, `AuthenticationExtensions`, `UserSyncMiddleware`, `HttpCurrentUserContext`, `KeycloakOptions`) — who may call what (R-005, R-006, R-007, R-015, R-069), mutated against the API tests because they have no unit tests |
 | Config | `backend/tests/HospitalManagement.UnitTests/stryker-config.json` (services) and `stryker-config.api.json` (access policy, `--config-file`); `backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json` (the rest of `backend/api/Auth/`, against the API tests); tool pinned in `dotnet-tools.json`. Frontend: `frontend-web/stryker.config.mjs` |
 | Run locally | `dotnet tool restore`, then `dotnet tool run dotnet-stryker --concurrency 2` in that folder (about 25 minutes; report in `StrykerOutput/`) |
-| CI | `.github/workflows/mutation.yml`: the four services, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request: only what it changed (G9, below) |
+| CI | `.github/workflows/mutation.yml`: the four services, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request, and again on every merge to `master` against the commit before it: only what it changed (G9, below) |
 | Threshold | The run fails below **90 %** (`break`); the rest of `backend/api/Auth/` below **80 %** for now: its first run on 2026-11-27 scored 82.61 % (34 killed, 4 timeout, 2 survived, 6 without coverage, below; the three `KeycloakOptions` mutants time out, which Stryker counts as detected), and the threshold is raised to 90 % once those have tests |
 | SDK | Pinned to 10.0.x in `global.json`. The GitHub runner also has a newer SDK preinstalled; built with it, the VSTest that Stryker 4.16 ships aborts test discovery (`NullReferenceException` in `GetTestHostPath`, 0 tests found), while `dotnet test` itself still works. The same pin keeps local and CI builds on one SDK |
 
@@ -406,7 +407,7 @@ checked yet). `Policies.cs` and
 | Location | Mutation | Why it is accepted |
 |---|---|---|
 | `AppointmentService` slot query, `ScheduledAt > windowStart` → `>=` | Boundary of the database pre-filter | Equivalent: an appointment starting exactly at the window start with the maximum duration ends exactly when the new one starts, which the in-memory overlap check already treats as free |
-| `AppointmentService.ToUtc`, unspecified kind → `ToUniversalTime()` | Treats a time without offset as local instead of UTC | That is the open decision ARCHITECTURE D-13 / risk R-051 (known-gap test in the API tests); the expected behavior is not decided yet |
+| `AppointmentService.ToUtc`, unspecified kind → `ToUniversalTime()` | Treats a time without offset as local instead of UTC | No longer present: since R-051 was fixed (PR #14, ARCHITECTURE D-13) a time without an offset is refused with 400, and the method is gone. Kept as history |
 | `OutboxProcessor` and `UserService.LinkAsync` transaction handling | Begin/commit removed or forced | Equivalent on the in-memory database (it has no transactions); the real transactional behavior is covered by the API tests on PostgreSQL (`OutboxTests`, `TransactionalWriteTests`, linking in every API test) |
 | `OutboxProcessor.Truncate`, `<=` → `<` | Cut at exactly 500 characters | Equivalent: cutting a 500-character string to 500 characters returns the same string |
 | `UserService` concurrent first sign-in (`DbUpdateException` branch) | Not covered | Needs two requests racing on the unique index of a real database; not reachable on the in-memory database |

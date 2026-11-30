@@ -1,0 +1,43 @@
+# Red evidence
+
+A test that has never been seen failing has proved nothing (TEST_STRATEGY §10, QUALITY_GATES §2). This file records,
+for each risk set to `Covered` before that rule existed (2026-11-20), the deliberate break of its control and the
+tests that failed on it. New `Covered` risks link their red evidence in the pull request that sets them; this file
+is the back-fill (governance audit GA-10).
+
+**How it was run (2026-11-30):** one break at a time in the production code the risk row's Evidence cell names;
+`dotnet build backend/backend.sln -c Release`; `dotnet test backend/backend.sln --no-build -c Release --filter "Risk=R-xxx"`, so exactly the tests that carry the risk ran; the file restored with `git checkout` before the next break. Every break below made
+at least one of the risk's own tests fail. Five first attempts did not compile (an `if (false)` is unreachable code, an
+error under the analyzers; a replacement carried a backslash into the C#; a null check made the compiler treat a parameter
+as possibly null) and were repeated in a form that compiles. The runs were local, on
+the branch of the governance audit's P2 findings; there is no CI link, and the raw output was not kept beyond this table.
+
+| Risk | Break (production code) | Tests that failed |
+|---|---|---|
+| R-001, R-002, R-003 | A patient may reach every patient's data (`backend/api/Auth/PatientAccessPolicy.cs`) | 12 failed (a theory counts once per data row): `BolaTests.Patient_BooksForAnotherPatient_Returns403_AndCreatesNothing`, `BolaTests.Patient_CancelsAnotherPatientsAppointment_Returns403_AndLeavesItUnchanged`, `BolaTests.Patient_ReadsOtherPatientsItem_Returns403(…)`, `BolaTests.UnlinkedPatient_ReadsAPatientsItem_Returns403_AndNothingLeaks(…)`, `DataExposureTests.Patient_EveryResponse_ContainsNoOtherPatientsNameEmailOrDiagnosis`, `PatientAccessPolicyTests.LinkedPatient_ReachesOnlyOwnRecord_AndMissingLooksLikeForeign(…)`, `PatientAccessPolicyTests.UnlinkedPatient_ReachesNothing` |
+| R-004 | A patient asking for a missing ID gets 404 instead of 403 (`backend/api/Auth/PatientAccessPolicy.cs`) | 5 failed (a theory counts once per data row): `BolaTests.Patient_ReadsMissingId_Returns403LikeOtherPatientsId(…)`, `PatientAccessPolicyTests.LinkedPatient_ReachesOnlyOwnRecord_AndMissingLooksLikeForeign(…)` |
+| R-005 | The admin-only policy also lets nurses in (`backend/api/Auth/Policies.cs`) | 18 failed (a theory counts once per data row): `AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus(…)`, `DataExposureTests.AuthorizationMatrix_EveryEndpointAndIdentity_WritesNoTokenToTheLog` |
+| R-006 | The token's audience is not validated (`backend/api/Auth/AuthenticationExtensions.cs`) | 2 failed (a theory counts once per data row): `DataExposureTests.TokenValidation_EveryRefusedAndAcceptedToken_IsNotWrittenToTheLog`, `TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401(…)` |
+| R-007 | A deactivated account is not stopped (`backend/api/Auth/UserSyncMiddleware.cs`) | 3 failed (a theory counts once per data row): `AccountStateTests.DeactivatedUser_NextRequest_Returns403AccountDeactivated(…)` |
+| R-009 | The doctor's overlapping appointments are ignored (`backend/Services/AppointmentService/AppointmentService.cs`) | 5 failed (a theory counts once per data row): `AppointmentRulesTests.Book_OverlappingSameDoctor_IsConflict(…)`, `AppointmentRulesTests.Move_OntoBusySlotOfOtherDoctor_IsConflict` |
+| R-010 | A record may be attached to another doctor's appointment (`backend/Services/MedicalRecordService/MedicalRecordService.cs`) | 3 failed (a theory counts once per data row): `MedicalRecordServiceTests.Create_ForAnAppointmentOfAnotherDoctorOrPatient_IsInvalid(…)`, `MedicalRecordServiceTests.Create_ForSomeoneElsesAppointmentThatHasNotStarted_IsInvalid_NotConflict(…)`, `RecordAuthorTests.CreateRecord_ForAnotherDoctorsAppointment_Returns400_AndCreatesNothing` |
+| R-011 | An edit stores no revision (`backend/Services/MedicalRecordService/MedicalRecordService.cs`) | 3 failed (a theory counts once per data row): `MedicalRecordServiceTests.History_ListsEveryVersionOldestFirst_AndIsNullForUnknownRecord`, `MedicalRecordServiceTests.Update_ByAnotherDoctor_AddsRevisionWithEditorAndChangedFields`, `RecordAuthorTests.AnotherDoctorAmendsRecord_EditorAndRevisionAreRecorded` |
+| R-013 | Booking an appointment writes no audit entry (`backend/Services/AppointmentService/AppointmentService.cs`) | 2 failed (a theory counts once per data row): `AppointmentRulesTests.Book_FreeFutureSlot_IsScheduledAndAudited`, `ArchitectureRulesTests.ServiceWrites_AreAudited` |
+| R-014 | A final appointment (Completed, NoShow, Cancelled) can be changed (`backend/Services/AppointmentService/AppointmentService.cs`) | 3 failed (a theory counts once per data row): `AppointmentRulesTests.FinalStatus_CannotBeChangedThroughUpdate(…)` |
+| R-015 | A token without a hospital role passes the default and fallback policies (`backend/api/Auth/Policies.cs`) | 7 failed (a theory counts once per data row): `AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus(…)` |
+| R-016 | A created service takes the id from the request (`backend/Services/ServiceService/ServiceServiceImp.cs`) | 1 failed (a theory counts once per data row): `CatalogTests.CreateService_WithExtraFields_SetsOnlyDocumentedFields` |
+| R-018 | An appointment may be booked in the past (`backend/Services/AppointmentService/AppointmentService.cs`) | 2 failed (a theory counts once per data row): `AppointmentRulesTests.Book_PastOrNow_IsInvalid(…)` |
+| R-019, R-048 | A database refusal (reference, overlap, deadlock) becomes a 500 instead of a 409 (`backend/api/Infrastructure/DbUpdateExceptionHandler.cs`) | 3 failed (a theory counts once per data row): `CatalogTests.DeleteDoctor_WithAppointments_Returns409`, `ConcurrentBookingTests.SameSlotBookedInParallel_ExactlyOneSucceeds_TheOthersGet409`, `DataExposureTests.DeleteDoctor_RefusedByTheDatabase_Returns409WithoutTheDatabaseError` |
+| R-020 | An administrator may read medical records (`backend/api/Controllers/MedicalRecordController.cs`) | 1 failed (a theory counts once per data row): `AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus(…)` |
+| R-022 | A status correction allows any change (`backend/Services/AppointmentService/AppointmentService.cs`) | 2 failed (a theory counts once per data row): `AppointmentRulesTests.Correct_NotAllowedTransition_IsConflict(…)` |
+| R-051 | A time without an offset is accepted (`backend/Services/AppointmentService/AppointmentService.cs`) | 2 failed (a theory counts once per data row): `AppointmentBoundaryTests.Book_TimeWithoutTimeZone_IsInvalid_AndNothingIsBooked`, `TimeZoneTests.Booking_LocalTimeWithoutOffset_IsRejected_AndNothingIsBooked` |
+| R-053 | A record may be attached to a future, cancelled or missed appointment (`backend/Services/MedicalRecordService/MedicalRecordService.cs`) | 7 failed (a theory counts once per data row): `MedicalRecordServiceTests.Create_ForOwnAppointmentNotStartedOrNotHeld_IsConflict_AndWritesNothing(…)`, `RecordAuthorTests.CreateRecord_ForOwnAppointmentThatHasNotStarted_Returns409_AndCreatesNothing`, `RecordLinkedCorrectionTests.RecordAndNoShowAtTheSameMoment_NeverBothSucceed` |
+| R-054 | The doctor DTO carries the account link (`backend/Domain/Dtos/DoctorCreationDto.cs`) | 1 failed (a theory counts once per data row): `CatalogTests.Lists_DoNotExposeAccountLinksOrNavigationData(…)` |
+| R-057 | Deleting a service still in use is not refused by the service (`backend/Services/ServiceService/ServiceServiceImp.cs`) | 2 failed (a theory counts once per data row): `CatalogServiceTests.Service_OfferedByADoctor_CannotBeDeleted`, `CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays` |
+| R-069 | Recorded in its own pull request (#66, Q-036): 8 Doctor cases failed before the change, and four deliberate breaks | see RISK_REGISTER R-069 |
+
+**Notes.**
+
+- R-007: the unit tests that carry R-007 stayed green (they test the user service, not the middleware); the API tests of `AccountStateTests` failed, which is the level the risk is rated at.
+- R-019 and R-048 share one control at the HTTP level (`DbUpdateExceptionHandler` turns a refused write into a 409). The database constraint behind R-048 (`EX_Appointments_DoctorNoOverlap`) was proven before its fix (8 of 10 parallel bookings saved, RISK_REGISTER R-048) and was not removed here.
+- R-057: the break removed only the service's own in-use check. The unit tests failed (their in-memory database has no foreign key); the API test passed, because the foreign key (`Restrict`) still refuses the delete and the handler answers 409. The risk is held by two controls, and each has a test that sees it.

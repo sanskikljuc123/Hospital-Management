@@ -448,7 +448,7 @@ with ratings and a fix order in [docs/testing/RISK_REGISTER.md](docs/testing/RIS
 | ~~Mixed error contract~~ — resolved 2026-11-23: every error with a reason is ProblemDetails; only 401 and the 403 of ownership and role checks are empty, on purpose (R-004) | `HospitalControllerBase` | – |
 | **Every `DbUpdateException` becomes 409** | `DbUpdateExceptionHandler` | Map only unique and foreign-key violations to 409 |
 | **No optimistic concurrency**, no database constraint against overlapping bookings | Appointments, medical records | Concurrency token; exclusion constraint |
-| **Instance-local state.** User-sync cache in memory; migrations and seed at startup | `UserService`, `DatabaseInitializer` | Decide single vs. multiple instances first (D-6) |
+| **Instance-local state.** User-sync cache in memory; migrations and seed at startup | `UserService`, `DatabaseInitializer` | Decided: one instance (D-6); comes back with a second instance (R-038, R-039) |
 | **Domain model.** `Patient` requires a `Service`, has no identity fields, `Phone` is an integer; entities hold no behavior | `Domain/Entities` | Remodel `Patient`; move state transitions into the entities |
 | **No paging** on list endpoints | All `GET` lists | One paging convention |
 | **Leftover project** `backend/Service` (`Servicest.csproj`) | – | Delete |
@@ -480,14 +480,14 @@ blocks the gap named next to it.
 | D-3 | Every endpoint requires a hospital role unless it opts out with `[AllowAnonymous]` | Taken (`cd15a5e`) |
 | D-4 | Medical records keep every version, saved in the same transaction as the edit | Taken (`871484e`) |
 | D-5 | Synthetic data only, but everything built and tested as in production (`docs/testing/BUSINESS_FLOWS.md`) | Taken (Q-007) |
-| D-6 | One API instance or several | **Open** (Q-008) — blocks the instance-local state gap (§9) |
-| D-7 | Deployment target and reference topology (compose vs. Aspire publish vs. Kubernetes) | **Open** (Q-006) |
+| D-6 | One API instance or several | Taken: **one instance**, because the system runs locally only (Q-008, 2026-11-20); revisited with D-7 |
+| D-7 | Deployment target and reference topology (compose vs. Aspire publish vs. Kubernetes) | Taken: **local docker compose only**, tests in GitHub Actions (Q-006, 2026-11-20); the deployment risks are accepted for local use (RISK_REGISTER §5) |
 | D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
 | D-9 | Where authorization decisions live: role attributes and policies for *which endpoints*, `IPatientAccessPolicy` for *which patient's data*, services for business invariants (§3); enforced by an architecture test | Taken (architecture review C-3) |
-| D-10 | Error contract: ProblemDetails only | **Open** |
+| D-10 | Error contract: ProblemDetails only | Taken: every error with a reason is ProblemDetails (`HospitalControllerBase`), an ownership or role 403 is empty; pinned by `ErrorContractTests` and described in `contracts/openapi.json` (R-061) |
 | D-11 | API contracts: where DTOs live, versioning, how the front end gets its types | **Open** |
 | D-12 | Concurrency control mechanism | **Open** |
-| D-13 | Time-zone contract of the API (offsets required?) | **Open** (R-051) |
+| D-13 | Time-zone contract of the API (offsets required?) | Taken: **an offset is required**; a time without one is refused with 400, `Z` and offsets are stored as the same instant in UTC (R-051, PR #14; `TimeZoneTests`) |
 | D-14 | Data lifecycle: soft or hard delete of patients, retention of audit log and revisions | **Open** |
 | D-15 | Reference runtime: .NET 10 for the API, container, AppHost and tests | Taken |
 | D-16 | One service contract for every module: DTOs in and out, `ServiceResult<T>`, cancellation, audit of every change (§1) | Taken (architecture review C-2) |

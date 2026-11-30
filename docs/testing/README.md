@@ -29,6 +29,7 @@ reliability, and every important scenario and edge case — while all data is fa
 | [SECURITY_TESTING.md](SECURITY_TESTING.md) | Who may call which endpoint, per-record access rules, token and leakage checks. |
 | [UI_TEST_DESIGN.md](UI_TEST_DESIGN.md) | Tests for `frontend-web`: defects found, proposed risks, the test catalogue by category, open questions and automation approach. Which tests are implemented is stated at the top of the document. |
 | [QUALITY_GATES.md](QUALITY_GATES.md) | What must pass before merge and release, the flaky-test and skip policy, and how failures and findings are handled. |
+| [RED_EVIDENCE.md](RED_EVIDENCE.md) | For each risk set to `Covered` before the red-evidence rule: which deliberate break made its tests fail. |
 
 These documents are the **single source of truth**. Agents and skills point to them; they do not copy them.
 This table says what each document *answers*, never what state it is in: a state written in two places goes
@@ -165,8 +166,14 @@ quiet unlink on delete (R-058).
 4. **Agents never weaken a test.** They never propose retries, skips, longer timeouts, broader assertions
    or deleting a failing test as a fix.
 5. **No secrets or real patient data** are given to an agent. Test data is synthetic. This is enforced, not
-   only asked for: [.claude/settings.json](../../.claude/settings.json) denies reading the local `.env`
-   files and key files, for every Claude session in this repository.
+   only asked for: [.claude/settings.json](../../.claude/settings.json) denies the Read tool on the local `.env` files
+   and key files and the Edit tool on the two `.env` files, and a PreToolUse hook (`.claude/hooks/deny-secret-files.mjs`, rules in
+   `.claude/hooks/secret-files-policy.mjs`, tests in `.claude/hooks/secret-files.test.mjs`, run in G4 f) denies any
+   Bash or PowerShell command that names one (`cat`, `head`, `Get-Content`, `grep`, a copy), for every Claude session in
+   this repository (risk R-078). The hook blocks when it cannot check; it cannot block if `node` does not start. It
+   sees file *names*: a command that reads a secret file without naming it (a recursive `grep`, `cat *`,
+   `docker compose config`, which prints the resolved `.env` values) is not caught, and a commit message or
+   pull request text that names `.env` is refused too (use `-F <file>` or `--body-file`).
 6. **The implementer is governed too.** The rules above cover the three agents. The session that
    changes code — a person, or an AI coding session such as Claude Code — follows
    [The implementer](#the-implementer) below.
@@ -198,8 +205,9 @@ Rules for an AI implementer:
 5. **Work is visible.** The PR says which agents ran and what they found.
 6. **Limits are enforced where possible.** [.claude/settings.json](../../.claude/settings.json) denies
    force pushes, direct pushes to `master` and `git reset --hard`, and asks the person before every commit,
-   push, merge and rebase. These rules match command prefixes, so they guard against mistakes, not against
-   a session that sets out to get around them; branch protection on GitHub is the control that holds.
+   push, merge and rebase, in the Bash and the PowerShell tool alike (a test in `.claude/hooks/secret-files.test.mjs`
+   fails when a Bash rule has no PowerShell twin). These rules match command prefixes, so they guard against mistakes,
+   not against a session that sets out to get around them; branch protection on GitHub is the control that holds.
 
 ## Agents and skills
 

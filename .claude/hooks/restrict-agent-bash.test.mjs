@@ -1,3 +1,4 @@
+// Risk: R-073 (gate G4 f): the hook keeps qe-reviewer to its listed Bash commands.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -33,6 +34,10 @@ test("the reviewer may run the listed test and gate commands", () => {
     "py -3 -I scripts/flaky_report.py repeat",
     "python3 -I -m unittest discover -s scripts/tests",
     "node --test .claude/hooks/restrict-agent-bash.test.mjs",
+    "node --test .claude/hooks/secret-files.test.mjs",
+    "py -3 -I scripts/check_config.py",
+    "python3 -I scripts/check_pr_template.py",
+    "py -3 -I scripts/suppression_changes.py origin/master",
   ]) {
     assert.equal(isAllowed("qe-reviewer", command), true, command);
   }
@@ -41,6 +46,9 @@ test("the reviewer may run the listed test and gate commands", () => {
 test("unlisted commands and shell tricks are refused", () => {
   for (const command of [
     "git status",
+    "py -3 -I scripts/check_config.py ../../outside",
+    "py -3 -I scripts/suppression_changes.py /etc/passwd",
+    "node --test .claude/hooks/other.test.mjs",
     "git push origin HEAD:master",
     "git commit -m x",
     "bash scripts/verify.sh",

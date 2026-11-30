@@ -4,9 +4,9 @@
 # TypeScript of frontend-web from its source. Runs on every pull request, on merges to master and weekly, with the
 # security-and-quality query suite. No AI step.
 #
-# A finding fails the check through the ruleset's code scanning rule (alerts of severity "high" or above, and
-# security alerts "high" or above, block the merge); the results are in the Security tab. A false positive is
-# dismissed there with a reason, by a person.
+# Not blocking yet: the ruleset has no code scanning rule and these checks are not required (QUALITY_GATES §1, "Not
+# in the ruleset yet"), so an alert shows on the pull request but does not stop the merge. The results are in the
+# Security tab. A false positive is dismissed there with a reason, by a person.
 name: CodeQL
 
 on:

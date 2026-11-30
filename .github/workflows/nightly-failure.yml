@@ -1,0 +1,56 @@
+# A failed scheduled run opens a GitHub issue, or comments on the open one for the same workflow, so a nightly failure
+# is not seen only by whoever reads the e-mail (QUALITY_GATES §3 and §4). The issue is where the flaky-test or incident
+# template is filled in and an owner is named. Plain gh, no AI step.
+#
+# Runs after the scheduled workflows below; scripts/tests/test_nightly_failure_workflow.py keeps this list equal to the
+# names of every workflow with a schedule. Only a failed run that a schedule started counts: a failure on a pull
+# request already shows on the pull request.
+name: Nightly failure report
+
+on:
+  workflow_run:
+    workflows: [CodeQL, E2E, Flaky tests, Mutation]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  issue:
+    name: Open or update the nightly failure issue
+    # Failure, timed out, startup failure, action required: anything but a pass, a cancel or a skip.
+    if: >-
+      github.event.workflow_run.event == 'schedule'
+      && github.event.workflow_run.conclusion != 'success'
+      && github.event.workflow_run.conclusion != 'cancelled'
+      && github.event.workflow_run.conclusion != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          title="Nightly failure: $WORKFLOW"
+          gh label create nightly-failure --repo "$REPO" --color B60205 \
+            --description "A scheduled workflow failed (QUALITY_GATES §3, §4)" 2>/dev/null || true
+          number="$(gh issue list --repo "$REPO" --state open --label nightly-failure --limit 100 --json number,title \
+            | jq -r --arg title "$title" 'map(select(.title == $title))[0].number // empty')"
+          {
+            echo "The scheduled run of **$WORKFLOW** ended \`$CONCLUSION\` on \`$SHA\`: $RUN_URL"
+            echo
+            echo "Next step (QUALITY_GATES §3, §4): do not re-run it to green. Classify the failure (product defect, test"
+            echo "defect, environment, unknown), fill in the flaky-test or incident template (§6) here, and name an owner."
+          } > body.md
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$REPO" --body-file body.md
+          else
+            gh issue create --repo "$REPO" --title "$title" --label nightly-failure --body-file body.md
+          fi

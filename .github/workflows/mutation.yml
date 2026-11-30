@@ -4,7 +4,7 @@
 #   policy (backend/api/Auth/PatientAccessPolicy.cs) and the rest of backend/api/Auth/ (against the API tests), in
 #   full. Fails when a score drops below the "break" threshold in backend/tests/HospitalManagement.UnitTests/
 #   stryker-config.json, stryker-config.api.json or backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json.
-# - On every pull request (G9): the changed code of four areas, each only when it changed: any service in
+# - On every pull request (G9), and again on every merge to master: the changed code of four areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
 #   backend/api/Auth/ (Stryker.NET, API tests) and the web frontend's source in frontend-web/src (StrykerJS,
 #   component tests). Fails when a mutant on a line the pull
@@ -17,6 +17,10 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
   pull_request:
+  # Every merge to master checks its changed lines again, against the master commit before it: two pull requests that
+  # were each green can together leave a mutant on a changed line (QUALITY_GATES, branches not kept up to date).
+  push:
+    branches: [master]
 
 permissions:
   contents: read
@@ -32,7 +36,7 @@ jobs:
   # Which areas with a mutation gate does this pull request change? Plain git, no third-party action.
   changes:
     name: Does this change touch mutation-tested code?
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-24.04
     outputs:
       services: ${{ steps.diff.outputs.services }}
@@ -46,7 +50,7 @@ jobs:
 
       - id: diff
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           # Deleted files have nothing left to mutate.
           changed="$(git diff --name-only --diff-filter=d "$BASE_SHA"...HEAD)"
@@ -80,11 +84,11 @@ jobs:
   changed-code:
     name: Mutation testing of changed code
     needs: changes
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       SERVICES: ${{ needs.changes.outputs.services }}
       API: ${{ needs.changes.outputs.api }}
       AUTH: ${{ needs.changes.outputs.auth }}
@@ -188,7 +192,7 @@ jobs:
 
   stryker:
     name: Stryker.NET mutation score
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
