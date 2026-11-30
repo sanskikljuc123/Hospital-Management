@@ -33,7 +33,7 @@ public class DataExposureTests : IAsyncLifetime
     // The fixed 409 text for a refused reference (docs/API_ENDPOINTS.md: "the record is still referenced by other data").
     // Pinned on purpose (rule 11): a change that puts the database's own message here must fail.
     private const string ReferencedDetail = "The record is referenced by other data or violates a uniqueness rule.";
-    private const int MissingId = int.MaxValue; // no run creates this many rows, so a write to it touches nothing (§8)
+    private const int MissingId = TestData.MissingId;
 
     private readonly ApiFixture _fixture;
     private readonly LogCapture _logs = new();

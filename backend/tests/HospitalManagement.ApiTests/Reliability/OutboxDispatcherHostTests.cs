@@ -84,7 +84,9 @@ public class OutboxDispatcherHostTests : IAsyncLifetime
             using (var scope = _factory.Services.CreateScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
-                var messages = await db.OutboxMessages.AsNoTracking().ToListAsync();
+                // Only appointment notifications: another test may leave a message of its own type with another payload shape.
+                var messages = await db.OutboxMessages.AsNoTracking()
+                    .Where(m => m.Type == NotificationService.MessageType).ToListAsync();
                 var message = messages.Single(m =>
                     JsonDocument.Parse(m.Payload).RootElement.GetProperty("AppointmentId").GetInt32() == appointmentId);
                 if (message.ProcessedAt != null) return message;

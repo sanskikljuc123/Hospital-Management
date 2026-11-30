@@ -137,8 +137,10 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_otherRecordId}")).Status);
 
     [Then("opening a medical record that does not exist is refused with 403")]
+    // int.MaxValue: the stack persists between runs, so a guessed id could exist one day; this one never does
+    // (TEST_STRATEGY §6, identity integers counted up from 1).
     public async Task MissingRecordRefused() =>
-        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync("/api/MedicalRecord/999999999")).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{int.MaxValue}")).Status);
 
     [When("the doctor amends the diagnosis to {string}")]
     public async Task Amend(string diagnosis)

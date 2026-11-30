@@ -211,7 +211,8 @@ must produce the same shape, and the test host must trust only the test key.
   directly in an in-memory database (unit tests). The seed data (`Database:SeedOnStartup`) is not relied on.
 - **Isolation by data:** one PostgreSQL container and one API host per test run; every test creates its own
   users, patients, doctors and appointments with unique values and asserts only on what it created. Tests
-  never depend on IDs or rows created by another test. Four tests still count every row (§8, *Known breaches*).
+  never depend on IDs or rows created by another test. A "not found" or unknown reference uses `TestData.MissingId`
+  (`int.MaxValue`), an id no identity column reaches in a run, never a guessed number.
 - **Unique, not fixed, values:** a test makes its values unique with a new GUID (`TestUser.cs`, `TestData.cs`).
   This way two tests in one run, and two E2E runs against the same stack, never share data. The fixed-seed rule in BUSINESS_FLOWS §4 is for the sample-data
   generator, not for the values a test creates.
@@ -282,20 +283,32 @@ fixed order changes (Q-042, Q-044). The rule was checked once, by hand, on 2026-
   not run alone.
 - Not checked: the E2E scenarios in another order, and a test repeated twice in one run.
 
-**Known breaches** (R-072). Found by reading the code, not by a failing run:
+**Known breaches** (R-072). The three found by reading the code were removed on 2026-11-30:
 
-- **Counts across the shared database.** `OutboxTests.cs:116` counts every outbox message before and after the
-  request. A message another test adds in between would change the count, so it passes only because the API tests
-  run one at a time. (Fixed on 2026-11-27 with the assertion rules: `CatalogTests` now looks for its own named
-  rows, and `RecordAuthorTests` counts only its own patient's records.)
-- **State left for the next test.** `OutboxHealthTests.cs` and a retry test in `OutboxTests.cs` (`:84`) leave failed
-  outbox messages in the shared database. The health test's message has the payload `{}`, and the test now
-  expects its own message to raise the count by exactly one, so other tests' messages no longer make it pass.
-  `OutboxDispatcherHostTests.cs:87` reads `AppointmentId` from the payload of every message, so it would throw on
-  that row if `OutboxHealthTests` ran first. It passes today only because of the fixed order of the classes. This
-  depends on order, not on parallel runs.
-- **Fixed IDs for "not found".** `BolaTests.cs:17` and `CatalogTests.cs:155` use IDs such as 999 999. They rely on no
-  run creating that many rows. (`BolaTests` no longer books with `doctorId = 1`, a doctor it did not create.)
+- **Counts across the shared database.** `OutboxTests.FailedBooking_LeavesNoNotificationBehind` counted every
+  outbox message; it now counts only the notifications of the patient it created, and first shows that the count
+  finds that patient's booking (rule 4). (`CatalogTests` and `RecordAuthorTests` were fixed on 2026-11-27.)
+- **State left for the next test.** `OutboxHealthTests` deletes its failed message in `DisposeAsync`, and `OutboxTests`
+  deletes the messages of the appointments it booked in `DisposeAsync`. Readers of appointment notifications
+  (`OutboxTests`, `OutboxDispatcherHostTests`) skip messages of another type before they read the payload, so a
+  message with another payload shape no longer makes them throw.
+- **Fixed IDs for "not found".** `BolaTests`, `AuthorizationMatrixTests`, `PatientWriteAccessTests`,
+  `DataExposureTests` and `CatalogTests` use `TestData.MissingId` instead of 999 999 or 987 654, and the E2E step
+  `ClinicalJourneySteps` uses `int.MaxValue` instead of 999 999 999.
+
+Still known, found in the change review of 2026-11-30 and not removed yet:
+
+- **Pending notifications from every booking.** The dispatcher is off in the API test host, so every test class
+  that books an appointment (for example `BolaTests`) leaves an undelivered `AppointmentNotification`. Ten minutes
+  after it was due it counts as overdue and turns `/health` Degraded. No test asserts Healthy, so today this hides
+  a result rather than failing one; it is why `OutboxHealthTests` proves its message by the exact `+1` count and
+  not by Degraded alone.
+- **The outbox processor runs on every due message.** `OutboxTests` and `OutboxDispatcherHostTests` deliver, or
+  in the retry test fail once, the pending notifications other classes left, not only their own. Their own
+  assertions look only at their own patient's messages, so this changes other classes' rows, not these results.
+- **A parallel run.** `OutboxHealthTests` expects the number of recently failed messages to rise by exactly one,
+  which holds because the API tests run one at a time (table above); in a parallel run another test's failed
+  message could land in between.
 
 ## 9. End-to-end approach
 
