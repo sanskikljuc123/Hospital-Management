@@ -121,6 +121,23 @@ A user deactivated through `PUT /api/User/{id}/status` gets **403 "Account deact
 - A patient's responses never contain another patient's ID, name or medical content.
 - Logs written during a security test contain no access tokens or passwords.
 
+**How it is tested** (`DataExposureTests`, decisions in RISK_REGISTER Q-047):
+
+- Every error body `ErrorContractTests` and `DataExposureTests` read holds only the ProblemDetails members
+  `type`, `title`, `status`, `detail`, `instance`, `traceId` and `errors`, and none of the patterns in `Leaks.cs`
+  (a JWT or `Bearer` value, token claims, a password, a stack frame or source line, an exception type, SQL, a
+  database error, a connection string), nor the test run's connection string or database password. Error bodies read
+  by other test classes (e.g. the 403 "Account deactivated" in `AccountStateTests`) are not checked this way. A 500 is produced
+  twice without changing production code: an audit store that throws, and a database that cannot be reached.
+- A patient calls every endpoint the matrix lets a patient use (own data, filtered lists, the catalogue lists and
+  items, booking and cancelling their own appointment) and another patient's items and writes; the joined bodies
+  contain their own name, e-mail and diagnosis (the positive control) and none of another patient's. The ownership
+  403s are empty. Not checked: another patient's numeric ID in a body (an ID can equal an unrelated record's ID), and
+  F-10.4's "no internal fields" (R-054's DTO tests).
+- A log capture of every level (`LogCapture.cs`) records what the API host writes while it handles the token cases,
+  the whole authorization matrix and the patient's requests; no entry holds a token, its claims, a password or the
+  connection string. A control line written at Debug proves that the capture and the patterns see such a value.
+
 ## 7. Over-posting (R-016)
 
 For endpoints that bind an entity directly (`POST/PUT /api/Service`), send extra properties

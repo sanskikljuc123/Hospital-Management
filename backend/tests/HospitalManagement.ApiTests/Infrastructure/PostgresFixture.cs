@@ -9,8 +9,10 @@ namespace HospitalManagement.ApiTests.Infrastructure;
 /// </summary>
 public sealed class ApiFixture : IAsyncLifetime
 {
+    // A password of its own per run, so a test can search the logs for it (R-017, Q-047): the default equals the user name.
     private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
         .WithImage("postgres:17-alpine")
+        .WithPassword("pw" + Guid.NewGuid().ToString("N"))
         .Build();
 
     public ApiFactory Factory { get; private set; } = null!;

@@ -264,7 +264,7 @@ Every test:
 | Level | Runs in parallel | Order |
 |---|---|---|
 | Unit | Test classes run in parallel; the tests of one class run one at a time (xUnit 2 makes each class a collection) | Fixed by xUnit, the same in every run |
-| API | One at a time: every class is in the collection `api` (`PostgresFixture.cs:37`), which shares one database and one host | Fixed by xUnit, the same in every run |
+| API | One at a time: every class is in the collection `api` (`PostgresFixture.cs:39`), which shares one database and one host | Fixed by xUnit, the same in every run |
 | Component | Test files run in parallel, each in its own environment (Vitest defaults, not set in `vitest.config.ts`); the tests of one file run one at a time | Files: Vitest's own order. Tests in a file: as written |
 | E2E | One at a time (`xunit.runner.json`) | Fixed by xUnit, the same in every run |
 

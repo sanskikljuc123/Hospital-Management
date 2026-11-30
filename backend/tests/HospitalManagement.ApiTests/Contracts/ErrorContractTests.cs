@@ -10,7 +10,8 @@ namespace HospitalManagement.ApiTests.Contracts;
 /// R-061: the API's error responses have one format, described in contracts/openapi.json, so the web frontend can
 /// show their message. Every 400, 404 and 409, and a 403 that explains itself, is ProblemDetails
 /// (<c>application/problem+json</c>) with the message in <c>detail</c>. A 403 from an ownership or role check stays
-/// empty, so it reveals nothing (R-004; asserted in BolaTests).
+/// empty, so it reveals nothing (R-004; asserted in BolaTests). Every error body is also checked for internals and
+/// secrets (R-017): only ProblemDetails members, no stack trace, SQL, database error, connection string or token.
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Contracts")]
@@ -19,11 +20,14 @@ public class ErrorContractTests
     private const int Missing = int.MaxValue;
     private readonly ApiFactory _factory;
     private readonly TestData _data;
+    private readonly string[] _secrets;
 
     public ErrorContractTests(ApiFixture fixture)
     {
         _factory = fixture.Factory;
         _data = new TestData(fixture.Factory);
+        // The connection string and the database password on its own (random per run, Q-047).
+        _secrets = [fixture.ConnectionString, new Npgsql.NpgsqlConnectionStringBuilder(fixture.ConnectionString).Password!];
     }
 
     [Theory]
@@ -35,6 +39,7 @@ public class ErrorContractTests
     [InlineData("DELETE", "/api/Doctor/{0}")]
     [InlineData("DELETE", "/api/Service/{0}")]
     [Trait("Risk", "R-061")]
+    [Trait("Risk", "R-017")]
     public async Task MissingRecord_Returns404ProblemDetails_WithMessage(string method, string pathFormat)
     {
         using var admin = _data.Admin;
@@ -48,6 +53,7 @@ public class ErrorContractTests
 
     [Fact]
     [Trait("Risk", "R-061")]
+    [Trait("Risk", "R-017")]
     public async Task BusinessRuleBroken_Returns400ProblemDetails_WithMessage()
     {
         using var admin = _data.Admin;
@@ -61,6 +67,7 @@ public class ErrorContractTests
 
     [Fact]
     [Trait("Risk", "R-061")]
+    [Trait("Risk", "R-017")]
     public async Task InvalidBody_Returns400ProblemDetails_WithFieldErrors()
     {
         using var admin = _data.Admin;
@@ -78,6 +85,7 @@ public class ErrorContractTests
 
     [Fact]
     [Trait("Risk", "R-061")]
+    [Trait("Risk", "R-017")]
     public async Task DeleteServiceStillInUse_Returns409ProblemDetails_WithMessage()
     {
         await _data.CreatePatientAsync(); // registered to the shared test service
@@ -91,6 +99,7 @@ public class ErrorContractTests
 
     [Fact]
     [Trait("Risk", "R-061")]
+    [Trait("Risk", "R-017")]
     public async Task UnlinkedDoctorWritesRecord_Returns403ProblemDetails_WithReason()
     {
         var patientId = await _data.CreatePatientAsync();
@@ -103,12 +112,6 @@ public class ErrorContractTests
         Assert.Contains("not linked to a doctor profile", problem.GetProperty("detail").GetString());
     }
 
-    private static async Task<JsonElement> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode expected)
-    {
-        Assert.Equal(expected, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
-        var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
-        Assert.Equal((int)expected, problem.GetProperty("status").GetInt32());
-        return problem;
-    }
+    private async Task<JsonElement> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode expected) =>
+        ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), expected, _secrets);
 }

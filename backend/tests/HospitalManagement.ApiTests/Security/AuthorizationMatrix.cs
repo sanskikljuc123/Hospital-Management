@@ -1,3 +1,5 @@
+using HospitalManagement.ApiTests.Infrastructure;
+
 namespace HospitalManagement.ApiTests.Security;
 
 /// <summary>
@@ -61,6 +63,18 @@ public static class AuthorizationMatrix
     };
 
     public static readonly string[] Identities = { "Anonymous", "NoRole", "Admin", "Doctor", "Nurse", "Patient" };
+
+    /// <summary>A new test user for an identity of the matrix; <c>null</c> for an anonymous caller.</summary>
+    public static TestUser? UserFor(string identity) => identity switch
+    {
+        "Anonymous" => null,
+        "NoRole" => TestUser.NoRole(),
+        "Admin" => TestUser.Admin(),
+        "Doctor" => TestUser.Doctor(),
+        "Nurse" => TestUser.Nurse(),
+        "Patient" => TestUser.Patient(),
+        _ => throw new ArgumentOutOfRangeException(nameof(identity))
+    };
 
     /// <summary>Every (row, identity) pair, with "401", "403" or "allowed".</summary>
     public static IEnumerable<(Row Row, string Identity, string Expected)> Cases()

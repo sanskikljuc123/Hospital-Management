@@ -163,6 +163,7 @@ public class BolaTests : IAsyncLifetime
 
     [Fact]
     [Trait("Risk", "R-002")]
+    [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-03.8")]
     public async Task Patient_BooksForAnotherPatient_Returns403_AndCreatesNothing()
     {
@@ -178,11 +179,13 @@ public class BolaTests : IAsyncLifetime
         }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync()); // an ownership 403 reveals nothing (R-017)
         Assert.Equal(before, await CountAppointmentsAsync(staff, _patientBId));
     }
 
     [Fact]
     [Trait("Risk", "R-002")]
+    [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-06.4")]
     public async Task Patient_CancelsAnotherPatientsAppointment_Returns403_AndLeavesItUnchanged()
     {
@@ -192,6 +195,7 @@ public class BolaTests : IAsyncLifetime
         var response = await client.PostAsync($"/api/Appointment/{_appointmentB}/cancel", null);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync()); // an ownership 403 reveals nothing (R-017)
         var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentB}", TestData.Json);
         Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
     }
