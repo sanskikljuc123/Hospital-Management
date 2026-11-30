@@ -49,9 +49,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # Also writes the job summary, so a skipped G7 never looks verified: GitHub shows the skipped required check as
+      # Skipped and counts it as passed (QUALITY_GATES §1, What a summary says; R-079). It changes nothing about when
+      # the journeys run.
       - id: diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELLED: ${{ contains(github.event.pull_request.labels.*.name, 'e2e') }}
         run: |
           changed="$(git diff --name-only "$BASE_SHA"...HEAD)"
           echo "Changed files:"; echo "$changed"
@@ -63,9 +67,17 @@ jobs:
           if [ -n "$reaching" ]; then
             echo "journeys=true" >> "$GITHUB_OUTPUT"
             echo "These changes reach the E2E stack, the journeys run:"; echo "$reaching"
+            echo "End-to-end journeys (G7) run, because these changed files reach the E2E stack:" >> "$GITHUB_STEP_SUMMARY"
+            echo "$reaching" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
           else
             echo "journeys=false" >> "$GITHUB_OUTPUT"
             echo "Only docs, other tests, tooling or housekeeping changed: the journeys are skipped."
+            if [ "$LABELLED" = true ]; then
+              echo "End-to-end journeys (G7) run, because the pull request has the label \`e2e\`; the changed files alone would not need them." >> "$GITHUB_STEP_SUMMARY"
+            else
+              { echo "End-to-end journeys (G7): not run (not applicable): only docs, other tests, tooling or housekeeping changed."
+                echo "Next step: to run the journeys anyway, add the label \`e2e\` to the pull request."; } >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
   e2e:

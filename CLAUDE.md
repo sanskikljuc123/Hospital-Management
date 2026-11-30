@@ -7,8 +7,9 @@ This file is loaded by every Claude Code session here. It only points at the rul
   verbatim hand-offs, one step at a time, results reported as they are.
 - **The workflow** for a new feature, endpoint or fix is the ten steps in
   [docs/testing/README.md → How the work flows](docs/testing/README.md#how-the-work-flows): `qe-analyst` →
-  test owner → `qe-test-designer` → implement → `qe-reviewer` → CI gates → merge.
-- **The gates** every pull request must pass are listed once, in
+  product owner and test owner decide → `qe-test-designer` → implement → `qe-reviewer` → CI gates → merge. No
+  implementation while an acceptance criterion is unconfirmed or a blocking question is open.
+- **The gates** are listed once, with which of them GitHub requires, in
   [docs/testing/QUALITY_GATES.md §1](docs/testing/QUALITY_GATES.md#1-gates). Run `scripts/verify.sh` (or
   `scripts/verify.ps1`) before pushing; a new line of service, `backend/api/Auth/` or frontend code needs a test that
   would fail if the line broke (G9).

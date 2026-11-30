@@ -32,8 +32,12 @@ Read these and follow them throughout:
 1. **Pick the level** with the rule in TEST_STRATEGY §2: the lowest level that can prove the risk. Say why.
 2. **Write test cases** as a table:
 
-   | Test name | Risk | Level | Identity | Arrange | Act | Assert |
-   |---|---|---|---|---|---|---|
+   | Test name | Risk | Scenario | Level | Identity | Arrange | Act | Assert | What it proves |
+   |---|---|---|---|---|---|---|---|---|
+
+   - **What it proves** is one plain sentence a person who does not read C# can check against the accepted
+     behaviour ("a nurse cannot see another ward's patient: the request is refused and nothing is returned").
+   - **Scenario** is the flow scenario (`F-xx.y`) the test traces to, or "none" with the reason.
 
    - Name follows `Method_or_Endpoint_Condition_ExpectedResult`.
    - Assert the exact status **and** the state the risk is about (data not created, not changed, not in
@@ -59,9 +63,11 @@ Read these and follow them throughout:
 
 ## Output
 
-Use the evidence-rules output format, with these sections after **Findings**:
+Use the evidence-rules output format. Its **Summary** says, in plain language, what the proposed tests will
+show and what they leave unproven. Then, after **Findings**:
 
-- **Level choice** — per risk, with the reason
+- **Level choice** — per risk, with the reason in plain words (why a cheaper level cannot prove it, why a
+  more expensive one is not needed)
 - **Test cases** — the table above
 - **How each test can fail**
 - **Draft code** — only if asked
@@ -69,7 +75,10 @@ Use the evidence-rules output format, with these sections after **Findings**:
 
 ## Limits
 
-- Read-only. You never create or edit files; draft code is text for a person to review.
+- Read-only. You never create or edit files; draft code is text for the developer, who writes the test code.
+  The person who decides behaviour or risk only needs the **What it proves** column, never the code.
+- You design for the acceptance criteria the product owner confirmed; one still open is a **Question**, not a
+  test.
 - You do not change a risk rating or an expected result to match current behavior. If the code disagrees
   with the matrix or a criterion, report it as a **Question** and design the test for the documented
   behavior.

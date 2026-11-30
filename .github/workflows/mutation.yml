@@ -104,6 +104,10 @@ jobs:
         run: |
           if [ "$RESULT" != success ]; then echo "Change detection: $RESULT. G9 cannot decide."; exit 1; fi
           echo "services=${SERVICES:-false} access-policy=${API:-false} auth=${AUTH:-false} frontend=${FRONTEND:-none}"
+          # The check turns green without a mutant run; the summary says so (QUALITY_GATES §1, What a summary says).
+          if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ]; then
+            echo "Mutation testing of changed code: not applicable: no mutation-tested code changed." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''
@@ -162,16 +166,22 @@ jobs:
           npm ci
           npx stryker run --mutate "$FRONTEND"
 
-      # One summary for every area that ran. A missing report means Stryker found no mutable code there.
+      # One summary for every area that ran. A missing report means Stryker found no mutable code there; the summary
+      # names that area instead of leaving it out, so it is never read as a mutant run that passed.
       - name: Undetected mutants on changed lines
         if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''
         run: |
           status=0
-          for report in "$RUNNER_TEMP/stryker-services/reports/mutation-report.json" \
-                        "$RUNNER_TEMP/stryker-api/reports/mutation-report.json" \
-                        "$RUNNER_TEMP/stryker-auth/reports/mutation-report.json" \
-                        frontend-web/reports/mutation/mutation.json; do
-            [ -f "$report" ] || continue
+          for area in "Services|$SERVICES|$RUNNER_TEMP/stryker-services/reports/mutation-report.json" \
+                      "Access policy|$API|$RUNNER_TEMP/stryker-api/reports/mutation-report.json" \
+                      "Authentication and authorization|$AUTH|$RUNNER_TEMP/stryker-auth/reports/mutation-report.json" \
+                      "Frontend|${FRONTEND:+true}|frontend-web/reports/mutation/mutation.json"; do
+            IFS='|' read -r name ran report <<< "$area"
+            [ "$ran" = true ] || continue
+            if [ ! -f "$report" ]; then
+              echo "- $name: not applicable: Stryker found no mutable code on the changed lines (no report)." >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
             python3 -I scripts/mutation_summary.py "$report" "$BASE_SHA" --fail-on-changed | tee -a "$GITHUB_STEP_SUMMARY"
             [ "${PIPESTATUS[0]}" = 0 ] || status=1
           done

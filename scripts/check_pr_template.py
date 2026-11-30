@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Gate G8 (the part a script can check), docs/testing/QUALITY_GATES.md §1 and §2: the pull request template's test
-section is filled in.
+"""Gate G8 (the part a script can check), docs/testing/QUALITY_GATES.md §1 and §2: the pull request template is filled
+in, so a person can follow the change without reading the code or the CI logs.
 
 Fails when the description
-  - lacks one of the template's sections (## Risks and tests, ## Security, ## Documentation);
-  - leaves one of the required answers empty, as the template's own text, or still offering "No / Yes": the risks the
-    change touches, the tests that prove them, whether tests were removed, skipped or loosened, whether a risk was set
-    to `Covered`;
-  - answers the `Covered` question with anything but a plain "No" without red evidence: a link to a GitHub Actions run or a fenced block of pasted
-    output (QUALITY_GATES §2, TEST_STRATEGY §10).
+  - lacks one of the template's sections (## What and why, ## Risks and tests, ## Validation, ## Open decisions and
+    known limitations, ## Security, ## Documentation);
+  - leaves one of the questions in ANSWERS empty, as the template's own text, or still offering "No / Yes";
+  - answers one with "Not applicable" (or "N/A") without a reason after a dash, hyphen or colon (Q-049);
+  - gives validation results that name no command: "Commands run, with their results" needs a command in `backticks` or
+    a fenced block, or a link to a GitHub Actions run, and is never "not applicable" (Q-049);
+  - answers the `Covered` question with anything but a plain "No" without red evidence: a link to a GitHub Actions run
+    or a fenced block of pasted output (QUALITY_GATES §2, TEST_STRATEGY §10).
 
 It checks that the questions are answered, not that the answers are true: that stays with the person who merges (G8).
-Dependabot's pull requests carry no template and are not checked (the workflow skips them).
+It prints a Markdown report for the job summary: each item passed, failed or not applicable, and the next step when
+one failed. Dependabot's pull requests carry no template and are not checked (the workflow skips them).
 
 The description is read from the environment variable PR_BODY, never from the command line, so its text is never
 parsed by a shell. Besides it, the script reads only .github/pull_request_template.md. Exit code 1 when the template is
@@ -23,12 +26,21 @@ import re
 import sys
 
 TEMPLATE = pathlib.Path(__file__).resolve().parent.parent / ".github" / "pull_request_template.md"
-SECTIONS = ("## Risks and tests", "## Security", "## Documentation")
-ANSWERS = ("Risks this change touches", "Tests that prove them", "Tests removed, skipped or loosened?",
-           "Risk set to `Covered`?")
+SECTIONS = ("## What and why", "## Risks and tests", "## Validation", "## Open decisions and known limitations",
+            "## Security", "## Documentation")
+ANSWERS = ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
+           "Tests that prove them", "Tests removed, skipped or loosened?", "Risk set to `Covered`?",
+           "Commands run, with their results", "Not run, and why", "Decisions still needed from a person",
+           "Known limitations")
+COVERED = "Risk set to `Covered`?"
+COMMANDS = "Commands run, with their results"
 RED_EVIDENCE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+|^\s*```", re.M)
+# A command in backticks (not empty), a fenced block, or a GitHub Actions run.
+COMMAND = re.compile(r"`[^`\n]+`|^\s*```|https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+", re.M)
 GUIDANCE = re.compile(r"^\([^)]*\)\s*:?")  # the template's "(IDs from docs/testing/RISK_REGISTER.md):"
 CHOICE = re.compile(r"No\s*/\s*Yes\b")
+NOT_APPLICABLE = re.compile(r"(?i)^(?:not applicable|n/a)(?![\w/])\s*(?P<separator>[–—:-])?\s*(?P<reason>.*)$", re.S)
+NEXT_STEP = "Next step: edit the pull request description; this check runs again on every edit."
 
 
 def strip_comments(body):
@@ -54,9 +66,19 @@ def unanswered(text, default):
     return not text or text == normalized(default) or CHOICE.match(text) is not None
 
 
+def without_reason(text):
+    """True for "Not applicable" or "N/A" with no reason after a dash, hyphen or colon."""
+    match = NOT_APPLICABLE.match(normalized(text))
+    return match is not None and not (match.group("separator") and re.search(r"\w", match.group("reason")))
+
+
+def prepared(body):
+    return strip_comments(body or "").replace("\r\n", "\n")
+
+
 def check(body, template=None):
     template = (TEMPLATE.read_text(encoding="utf-8") if template is None else template).replace("\r\n", "\n")
-    body = strip_comments(body or "").replace("\r\n", "\n")
+    body = prepared(body)
     failures = [f"the section '{section}' of the pull request template is missing"
                 for section in SECTIONS if not re.search(rf"^{re.escape(section)}\b", body, re.M)]
     for label in ANSWERS:
@@ -65,7 +87,13 @@ def check(body, template=None):
             failures.append(f"the question '{label}' of the template is missing")
         elif unanswered(text, answer(template, label)):
             failures.append(f"'{label}' is not answered")
-    covered = answer(body, "Risk set to `Covered`?") or ""
+        elif label == COMMANDS:
+            if not COMMAND.search(text) or NOT_APPLICABLE.match(normalized(text)):
+                failures.append(f"'{label}' names no command: put each command in `backticks` or a fenced block, or "
+                                "link the GitHub Actions run")
+        elif label != COVERED and without_reason(text):
+            failures.append(f"'{label}' says Not applicable without a reason: answer \"Not applicable – <why>\"")
+    covered = answer(body, COVERED) or ""
     # Anything but a plain "No" claims a Covered risk ("Yes", "R-076: yes", "R-076"), so it needs the evidence.
     if covered and not re.match(r"(?i)\s*no\b", covered) and not RED_EVIDENCE.search(covered):
         failures.append("a risk is set to Covered without red evidence: link the GitHub Actions run, or paste the "
@@ -73,15 +101,40 @@ def check(body, template=None):
     return failures
 
 
-def main():
-    failures = check(os.environ.get("PR_BODY", ""))
+def report(failures, body):
+    """The job summary: one line per section and question, passed or failed with the reason, the red evidence passed,
+    failed, not applicable (no risk set to Covered) or not checked, and one next step when anything failed."""
+    body = prepared(body)
+    lines = [f"### Pull request template (G8): {'failed' if failures else 'passed'}",
+             "",
+             "Checks that every section is there and every question is answered, not that the answers are true.",
+             ""]
+    for section in SECTIONS:
+        message = f"the section '{section}' of the pull request template is missing"
+        lines.append(f"- {section}: failed: {message}" if message in failures else f"- {section}: passed")
+    for label in ANSWERS:
+        own = [f for f in failures if f.startswith(f"'{label}' ") or f == f"the question '{label}' of the template is missing"]
+        lines.append(f"- {label}: failed: {'; '.join(own)}" if own else f"- {label}: passed")
+    covered = answer(body, COVERED)
+    evidence = [f for f in failures if f.startswith("a risk is set to Covered without red evidence")]
+    if covered is None or any(f.startswith(f"'{COVERED}' ") for f in failures):
+        lines.append("- Red evidence for `Covered`: not checked: the `Covered` question is not answered")
+    elif re.match(r"(?i)\s*no\b", covered):
+        lines.append("- Red evidence for `Covered`: not applicable: no risk is set to Covered")
+    elif evidence:
+        lines.append(f"- Red evidence for `Covered`: failed: {evidence[0]}")
+    else:
+        lines.append("- Red evidence for `Covered`: passed")
     if failures:
-        print("G8 failed: the pull request template is not filled in (QUALITY_GATES §2):")
-        print("\n".join(f"  - {f}" for f in failures))
-        print("Edit the pull request description; this check runs again on every edit.")
-        return 1
-    print("G8 (template) passed: every section is present and the test questions are answered.")
-    return 0
+        lines += ["", NEXT_STEP]
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    body = os.environ.get("PR_BODY", "")
+    failures = check(body)
+    sys.stdout.write(report(failures, body))
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

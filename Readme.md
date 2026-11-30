@@ -99,8 +99,9 @@ find risks, design tests and review changes, but they only advise; the automated
 
 ![How a change is tested: ten steps from input to monitoring](docs/images/testing-flow-overview.png)
 
-In short: a change starts as a requirement or a finding (1). It is analysed for risks (2), and the test owner
-rates them in the risk register (3). Tests are designed at the lowest level that can prove each risk (4), written
+In short: a change starts as a requirement or a finding (1). It is analysed in plain language for behaviour and risks (2); the product
+owner confirms the expected behaviour and the test owner rates the risks in the risk register, before any code
+is written (3). Tests are designed at the lowest level that can prove each risk (4), written
 together with the code (5) and reviewed (6). Every pull request must pass the automated gates (7) before the code
 owner merges it (8); a risk counts as covered only once a passing test proves it (9). Nightly runs keep watching
 (10), and any failure starts the loop again at step 2.

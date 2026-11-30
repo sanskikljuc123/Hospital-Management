@@ -1,10 +1,15 @@
 ## What and why
 
-<!-- One or two sentences. -->
+<!-- One or two sentences a person who does not read code can follow: what changes for the users, and why. -->
+- **In plain language**:
 
 ## Risks and tests (docs/testing/QUALITY_GATES.md §2)
 
+<!-- An item that does not apply is answered "Not applicable – <why>"; without the reason it is not an answer. -->
 - **Risks this change touches** (IDs from docs/testing/RISK_REGISTER.md):
+- **Accepted behaviour** (risk and flow IDs):
+  <!-- What the product owner confirmed before implementation: F-xx.y scenarios and dated Q-0nn answers
+  (README, How the work flows, step 3). "Not applicable – <why>" when no behaviour changes. -->
 - **Flow scenarios** (IDs from docs/testing/BUSINESS_FLOWS.md):
 - **Tests that prove them** (names):
 - **Tests removed, skipped or loosened?** No / Yes — why:
@@ -15,6 +20,20 @@
 - **Known gaps closed?** (removed `Skip = "Known gap R-xxx"`): No / Yes — which:
 - **Risk set to `Covered`?** No / Yes — **red evidence** for each: link to a CI run (or pasted output) where its
   test failed on the old or deliberately broken code, then passed with the change. No red evidence, no `Covered`.
+
+## Validation
+
+<!-- Results as they are: the exact commands and what they printed (a summary line such as "212 passed, 0 failed"),
+or a link to the GitHub Actions run. A check that was skipped or not run is never written as passed. -->
+- **Commands run, with their results**:
+- **Not run, and why**:
+
+## Open decisions and known limitations
+
+<!-- What a person still has to decide (who: product owner or test owner, and the options), and what this change
+knowingly does not cover. "None" when there is nothing. -->
+- **Decisions still needed from a person**:
+- **Known limitations**:
 
 ## Security
 
