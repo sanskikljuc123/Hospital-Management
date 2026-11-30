@@ -145,6 +145,7 @@ public class CatalogTests
     [Theory]
     [InlineData("serviceIds")]
     [InlineData("departmentId")]
+    [Trait("Risk", "R-076")]
     public async Task CreateDoctor_UnknownReference_Returns400(string field)
     {
         using var admin = _data.Admin;
@@ -164,6 +165,7 @@ public class CatalogTests
 
     [Fact]
     [Trait("Scenario", "F-02.2")]
+    [Trait("Risk", "R-076")]
     public async Task CreatePatient_UnknownService_Returns400()
     {
         using var admin = _data.Admin;

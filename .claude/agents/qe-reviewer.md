@@ -59,7 +59,7 @@ Check and report each item:
    another test can see, or fixes the order of tests (an xUnit test case orderer, `shuffle: false`) without an exception
    listed in §8.
 8. **Mutation testing (G9, TEST_STRATEGY §11):** a changed line in `backend/Services/`,
-   `backend/api/Auth/PatientAccessPolicy.cs` or `frontend-web/src/` (not tests) with no test that would fail if the
+   `backend/api/Auth/` or `frontend-web/src/` (not tests) with no test that would fail if the
    line broke — the pull request's check `Mutation testing of changed code` fails then. Also a new
    `Stryker disable` comment: its reason must show the mutant is truly equivalent, not just inconvenient.
 9. **Frontend and the API contract (R-061):** a changed route, method, query parameter or field in
@@ -75,7 +75,7 @@ Check and report each item:
    often: a status-only check of a business outcome (1), an absence with no positive control or an `Assert.All`
    that may run on an empty list (4, 7), a rejection without its side-effect checks (5), a fake whose recipient or
    content is not asserted (10), `IsCompleted` for "no error" (12), and a race test that trusts status codes (20).
-   Rules 7, 12, 15, 16 and 19 are also checked by gate G4 (g) (`scripts/check_assertion_rules.py`, which you may run);
+   Rules 7, 12, 15, 16 and 19, and a test with no assertion at all (13), are also checked by gate G4 (g) (`scripts/check_assertion_rules.py`, which you may run);
    spend the review on the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20), and report a rule the script
    checks only when you found a case it missed, as a finding against the script too.
 

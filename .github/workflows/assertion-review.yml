@@ -92,8 +92,8 @@ jobs:
             Task: mode 1, item 11 only. Get the diff with `gh pr diff ${{ github.event.pull_request.number }}`. For
             every added or changed test (in `backend/tests/`, `e2e/`, or a `*.test.ts(x)` file in `frontend-web/src/`),
             report each assertion rule it breaks, unless the assertion carries an `// Assertion rule N exception:
-            <reason>` comment. Rules 7, 12, 15, 16 and 19 are checked by `scripts/check_assertion_rules.py` (gate
-            G4 g); spend your effort on the rules that need judgement: 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 13, 14, 17, 18
+            <reason>` comment. Rules 7, 12, 15, 16 and 19, and a test with no assertion at all (13), are checked by
+            `scripts/check_assertion_rules.py` (gate G4 g); spend your effort on the rules that need judgement: 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 13, 14, 17, 18
             and 20. For each finding give the `file:line`, the rule, the assertion quoted, and the concrete bug that
             would still pass it. Open the code under test to check that bug is real; a finding you could not ground in
             the code is labelled Assumption, never Fact.

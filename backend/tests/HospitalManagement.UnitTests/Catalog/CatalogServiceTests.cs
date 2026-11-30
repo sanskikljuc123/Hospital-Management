@@ -49,6 +49,7 @@ public sealed class CatalogServiceTests : IDisposable
 
     [Fact]
     [Trait("Scenario", "F-02.2")]
+    [Trait("Risk", "R-076")]
     public async Task Patient_UnknownService_IsInvalid_AndStoresNothing()
     {
         var result = await new PatientServiceImp(_db, _audit).CreateAsync(new PatientCreationDto { UserName = "X", ServiceId = 999 });
@@ -103,6 +104,7 @@ public sealed class CatalogServiceTests : IDisposable
     [Theory]
     [InlineData("service")]
     [InlineData("department")]
+    [Trait("Risk", "R-076")]
     public async Task Doctor_UnknownReference_IsInvalid_AndStoresNothing(string reference)
     {
         var dto = new DoctorCreationDto { FirstName = "Test", LastName = "Doctor" };
@@ -118,6 +120,7 @@ public sealed class CatalogServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-077")]
     public async Task Doctor_Update_ReplacesServices()
     {
         var a = _db.AddService("A").Id;

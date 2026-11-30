@@ -1,0 +1,34 @@
+# Gate G8, the part a script can check (docs/testing/QUALITY_GATES.md §1, §2): the pull request template's test section
+# is filled in, and a risk set to Covered comes with red evidence. Whether the answers are true stays with the person
+# who merges. No AI step.
+#
+# Runs again whenever the description is edited, so a fixed description turns the check green without a new push.
+# Dependabot's pull requests have no template; the job is skipped for them, which GitHub counts as passed.
+# The description reaches the script only through an environment variable, never through the shell command line.
+name: PR template
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-template-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  template:
+    name: Pull request template (G8)
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The template's test questions are answered (G8)
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 -I scripts/check_pr_template.py

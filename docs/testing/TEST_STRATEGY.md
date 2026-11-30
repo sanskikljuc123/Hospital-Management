@@ -100,7 +100,7 @@ in a row since.
 | Frontend component tests | Vitest in jsdom, React Testing Library and user-event, MSW for the API, jest-dom matchers |
 | E2E scenarios | Reqnroll (Gherkin) |
 | E2E driver | Playwright for .NET: browser for user journeys through `frontend-web`, API request context for API-only journeys |
-| Mutation testing (phase 5) | Stryker.NET on the services and the patient access policy; StrykerJS (Vitest runner) on `frontend-web` (§11) |
+| Mutation testing (phase 5) | Stryker.NET on the services and the patient access policy (unit tests) and on the rest of `backend/api/Auth/` (API tests); StrykerJS (Vitest runner) on `frontend-web` (§11) |
 | Lint | ESLint with typescript-eslint and the React hook rules (`frontend-web/eslint.config.js`) |
 | Formatting | `dotnet format whitespace` with `.editorconfig`; Prettier with `frontend-web/.prettierrc.json` (G1) |
 | Code analysis | .NET analyzers, rule set `10.0-recommended`, every warning an error (`Directory.Build.props`, G1) |
@@ -147,7 +147,7 @@ assertion review on 2026-11-27 found such tests in this repository; the examples
 How they are enforced:
 
 - **Gate G4 (g)**, on every pull request: `scripts/check_assertion_rules.py` fails the build on the rules a script can
-  see in the text, 7, 12, 15, 16 and 19 (QUALITY_GATES §1). Same result on every run; it blocks the merge. It is a
+  see in the text, 7, 12, 15, 16 and 19, and on the simplest case of 13, a test with no assertion (QUALITY_GATES §1). Same result on every run; it blocks the merge. It is a
   text heuristic with known limits, listed at the top of the script.
 - **Review**, for the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20): `qe-reviewer` checks every rule in a
   change review (mode 1, item 11), also as the advisory CI job *Assertion review* when the repository has an API key;
@@ -284,7 +284,7 @@ fixed order changes (Q-042, Q-044). The rule was checked once, by hand, on 2026-
 
 **Known breaches** (R-072). Found by reading the code, not by a failing run:
 
-- **Counts across the shared database.** `OutboxTests.cs:115` counts every outbox message before and after the
+- **Counts across the shared database.** `OutboxTests.cs:116` counts every outbox message before and after the
   request. A message another test adds in between would change the count, so it passes only because the API tests
   run one at a time. (Fixed on 2026-11-27 with the assertion rules: `CatalogTests` now looks for its own named
   rows, and `RecordAuthorTests` counts only its own patient's records.)
@@ -294,7 +294,7 @@ fixed order changes (Q-042, Q-044). The rule was checked once, by hand, on 2026-
   `OutboxDispatcherHostTests.cs:87` reads `AppointmentId` from the payload of every message, so it would throw on
   that row if `OutboxHealthTests` ran first. It passes today only because of the fixed order of the classes. This
   depends on order, not on parallel runs.
-- **Fixed IDs for "not found".** `BolaTests.cs:17` and `CatalogTests.cs:154` use IDs such as 999 999. They rely on no
+- **Fixed IDs for "not found".** `BolaTests.cs:17` and `CatalogTests.cs:155` use IDs such as 999 999. They rely on no
   run creating that many rows. (`BolaTests` no longer books with `doctorId = 1`, a doctor it did not create.)
 
 ## 9. End-to-end approach
@@ -348,18 +348,20 @@ some unit test fails. A change that no test notices is a test that is missing.
 
 | | |
 |---|---|
-| Scope | `AppointmentService`, `MedicalRecordService`, `OutboxProcessor`, `UserService` — the business, access-identity and reliability rules; `PatientAccessPolicy` — which patient's data a caller reaches (BOLA, R-001 … R-004) |
-| Config | `backend/tests/HospitalManagement.UnitTests/stryker-config.json` (services) and `stryker-config.api.json` (access policy, `--config-file`); tool pinned in `dotnet-tools.json`. Frontend: `frontend-web/stryker.config.mjs` |
+| Scope | `AppointmentService`, `MedicalRecordService`, `OutboxProcessor`, `UserService` — the business, access-identity and reliability rules; `PatientAccessPolicy` — which patient's data a caller reaches (BOLA, R-001 … R-004); every other file of `backend/api/Auth/` (`Policies`, `AuthenticationExtensions`, `UserSyncMiddleware`, `HttpCurrentUserContext`, `KeycloakOptions`) — who may call what (R-005, R-006, R-007, R-015, R-069), mutated against the API tests because they have no unit tests |
+| Config | `backend/tests/HospitalManagement.UnitTests/stryker-config.json` (services) and `stryker-config.api.json` (access policy, `--config-file`); `backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json` (the rest of `backend/api/Auth/`, against the API tests); tool pinned in `dotnet-tools.json`. Frontend: `frontend-web/stryker.config.mjs` |
 | Run locally | `dotnet tool restore`, then `dotnet tool run dotnet-stryker --concurrency 2` in that folder (about 25 minutes; report in `StrykerOutput/`) |
-| CI | `.github/workflows/mutation.yml`: the four services and the access policy in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request: only what it changed (G9, below) |
-| Threshold | The run fails below **90 %** (`break`) |
+| CI | `.github/workflows/mutation.yml`: the four services, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request: only what it changed (G9, below) |
+| Threshold | The run fails below **90 %** (`break`); the rest of `backend/api/Auth/` below **80 %** for now: its first run on 2026-11-27 scored 82.61 % (34 killed, 4 timeout, 2 survived, 6 without coverage, below; the three `KeycloakOptions` mutants time out, which Stryker counts as detected), and the threshold is raised to 90 % once those have tests |
 | SDK | Pinned to 10.0.x in `global.json`. The GitHub runner also has a newer SDK preinstalled; built with it, the VSTest that Stryker 4.16 ships aborts test discovery (`NullReferenceException` in `GetTestHostPath`, 0 tests found), while `dotnet test` itself still works. The same pin keeps local and CI builds on one SDK |
 
 ### Mutation testing of changed code (G9)
 
-On every pull request the job mutates only what the pull request changed, in three areas: the files changed in
+On every pull request the job mutates only what the pull request changed, in four areas: the files changed in
 `backend/Services/` (`--since`, any service, not only the four above), `PatientAccessPolicy.cs` when it changed
-(`--since`, unit tests), and the changed lines of `frontend-web/src/` outside the tests (StrykerJS gets them as
+(`--since`, unit tests), the other files of `backend/api/Auth/` when they changed (`--since`, API tests, with
+`stryker-config.auth.json`; minutes per file, because a mutant of start-up code is covered by every API test), and the
+changed lines of `frontend-web/src/` outside the tests (StrykerJS gets them as
 line ranges such as src/a.tsx:10-18, and runs the component tests). StrykerJS runs in place, not in a sandbox copy,
 because the component tests read `contracts/openapi.json` outside `frontend-web`. `scripts/mutation_summary.py` then fails the job when a
 mutant on a line the pull request changed went undetected, and lists every undetected mutant in the job summary,
@@ -390,6 +392,14 @@ names are not business rules), and logging calls (they do not change behavior).
 filters and ordering, notifications, unknown references, deletes, audit details, session and cache handling,
 role-less users and error truncation. 25 tests were added (`AppointmentBoundaryTests` and additions to the
 service tests). Second full run: **95.32 %**.
+
+**Open survivors in `backend/api/Auth/`** (first run 2026-11-27, against the API tests; tests still to write, not
+accepted): in `AuthenticationExtensions.cs`, a `roles` claim that is not an array (`:67`, the `||` mutated to drop the
+array check) and a role already on the identity (`:73`, `&&` to `||`) survived; the missing-Authority error (`:17`),
+a token without `realm_access` (`:62`) and the return on a non-array `roles` (`:68`) are not reached by any test; in
+`HttpCurrentUserContext.cs`, `IsAuthenticated` (`:14`) and the empty-roles fallback (`:24`) are not reached (why is not
+checked yet). `Policies.cs` and
+`UserSyncMiddleware.cs`: every mutant killed.
 
 **Accepted survivors** (reviewed; a test cannot or should not kill them):
 

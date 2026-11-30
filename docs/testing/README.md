@@ -263,7 +263,7 @@ Run them (Docker must be running for the API tests):
 ```bash
 dotnet test backend/tests/HospitalManagement.UnitTests
 dotnet test backend/tests/HospitalManagement.ApiTests
-python3 scripts/check_test_gates.py
+python3 -I scripts/check_test_gates.py
 ```
 
 The API and every test project target .NET 10. Which workflow runs which gate: [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates). See [TEST_STRATEGY.md](TEST_STRATEGY.md)

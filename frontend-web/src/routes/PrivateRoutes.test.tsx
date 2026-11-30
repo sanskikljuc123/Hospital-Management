@@ -15,7 +15,7 @@ function renderAt(path: string) {
   return screen.getByRole("heading", { level: 4 });
 }
 
-describe("page title in the header", () => {
+describe("page title in the header @R-065", () => {
   it("names the page of the address", () => {
     expect(renderAt("/home")).toHaveTextContent(/^Home Page$/);
   });

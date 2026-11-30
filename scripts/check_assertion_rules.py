@@ -16,6 +16,11 @@ and are checked here, on every pull request:
            False, Assert.NotEqual(0, ...), toBeGreaterThan(OrEqual) in a component test; and a partial body:
            toMatchObject on a submitted body (mock.calls, a received request body) or expect.objectContaining.
   rule 19  Assert.True / Assert.False without a message, or with an empty or null one.
+  rule 13  (its simplest case) a test with no assertion at all: no Assert / expect in its body, and no call to a method
+           or function, in any test file, that asserts (directly, through another helper, or with Assert.Fail).
+           Helpers are matched by name only, so a test that calls an unrelated method of the same name passes, and an
+           arrange helper that asserts its own precondition (TestData's Assert.Equal(Created, ...)) counts as the test's
+           assertion: a test that only arranges through such helpers is not caught.
 
 A finding is accepted only with a comment on the assertion's line or directly above it (it covers the next
 assertion within ten lines, and only that one):
@@ -420,9 +425,131 @@ def check_file(path, text):
             if rule == "exception" or rule not in excepted.get(index, set())]
 
 
+CS_TEST_ATTRIBUTE = re.compile(r"^\s*\[(?:Fact|Theory)\b")
+CS_METHOD = re.compile(r"^\s*(?:\[[^\]]*\]\s*)*(?:(?:public|private|internal|protected|static|async|override|virtual|"
+                       r"sealed|new)\s+)+[\w<>\[\],.?() ]*?\b(\w+)\s*(?:<[^<>()]*>)?\s*\(")
+CS_LOCAL_FUNCTION = re.compile(r"^\s*(?:static\s+)?(?:async\s+)?(?:Task|void|[A-Z]\w*(?:<[^<>()]*>)?)\s+(\w+)\s*\(")
+TS_FUNCTION = re.compile(r"^\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*[(<]"
+                         r"|^\s*(?:export\s+)?(?:const|let)\s+(\w+)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*(?::[^=]*)?=>")
+TS_TEST = re.compile(r"^\s*(?:it|test)(?:\.\w+(?:\(.*?\))?)*\s*\(")
+CALL = re.compile(r"\b(\w+)\s*(?:<[^<>()]*>)?\s*\(")
+ASSERT_FAIL = re.compile(r"\bAssert\.Fail\s*\(")
+
+
+def block(codes, start, open_char, close_char, column=0):
+    """(index of the last line, text) of the block that opens with the first open_char at or after line `start`
+    (from `column` on that line); a C# expression body (=> ...;) when '=>' comes first. None when it does not close."""
+    depth, opened, parts = 0, False, []
+    for index in range(start, len(codes)):
+        code = codes[index][column:] if index == start else codes[index]
+        if not opened and open_char == "{":
+            arrow, brace = code.find("=>"), code.find("{")
+            if arrow >= 0 and (brace < 0 or arrow < brace) and not code.strip().startswith("["):
+                rest = [code[arrow:]]
+                for j in range(index, len(codes)):
+                    if j > index:
+                        rest.append(codes[j])
+                    if ";" in codes[j]:
+                        return j, "\n".join(rest)
+                return None
+        for position, c in enumerate(code):
+            if c == open_char:
+                depth, opened = depth + 1, True
+            elif c == close_char and opened:
+                depth -= 1
+                if depth == 0:
+                    parts.append(code[:position + 1])
+                    return index, "\n".join(parts)
+        if opened:
+            parts.append(code)
+    return None
+
+
+def definitions(path, codes):
+    """{name: body} of every method or function in one file that a test could call."""
+    found = {}
+    for index, code in enumerate(codes):
+        if path.suffix == ".cs":
+            match = CS_METHOD.match(code) or CS_LOCAL_FUNCTION.match(code)
+            name = match.group(1) if match else None
+            if name in ("if", "for", "foreach", "while", "switch", "catch", "using", "return", "new", "await"):
+                name = None
+            found_block = block(codes, index, "{", "}") if name else None
+        else:
+            match = TS_FUNCTION.match(code)
+            name = (match.group(1) or match.group(2)) if match else None
+            found_block = None
+            if name:
+                found_block = block(codes, index, "{", "}") if "{" in code[match.end():] or code.rstrip().endswith(
+                    "=>") else (index, code)
+        if name and found_block:
+            found.setdefault(name, []).append(found_block[1])
+    return found
+
+
+def asserts(body, asserting):
+    """Assert.Fail counts here: in a helper it is how a wait with a deadline fails the test (rule 9)."""
+    return (bool(ASSERTION.search(body) or ASSERT_FAIL.search(body))
+            or any(name in asserting for name in CALL.findall(body)))
+
+
+def no_assertion_findings(files):
+    """Rule 13: a test with no assertion, directly or through a helper that asserts, passes whatever the code does."""
+    parsed = {path: [code_only(line) for line in text.splitlines()] for path, text in files.items()}
+    bodies = {}
+    for path, codes in parsed.items():
+        for name, found in definitions(pathlib.Path(path), codes).items():
+            bodies.setdefault(name, []).extend(found)
+    asserting, changed = set(), True
+    while changed:
+        changed = False
+        for name, found in bodies.items():
+            if name not in asserting and any(asserts(body, asserting) for body in found):
+                asserting.add(name)
+                changed = True
+
+    findings = []
+    for path, codes in parsed.items():
+        lines = files[path].splitlines()
+        suffix = pathlib.Path(path).suffix
+        index, previous_end = 0, -1
+        while index < len(codes):
+            code = codes[index]
+            start = None
+            if suffix == ".cs" and CS_TEST_ATTRIBUTE.match(code):
+                start = index
+            elif suffix in (".ts", ".tsx") and TS_TEST.match(code) and not re.match(r"\s*(?:it|test)\.(?:todo|skip)\b", code):
+                start = index
+            if start is None:
+                index += 1
+                continue
+            if suffix == ".cs":
+                declaration = next((j for j in range(start, min(start + 15, len(codes)))
+                                    if not codes[j].strip().startswith("[") and "(" in codes[j]), None)
+                found = block(codes, declaration, "{", "}") if declaration is not None else None
+            else:
+                declaration = start
+                found = block(codes, start, "(", ")", TS_TEST.match(code).end() - 1)
+            if not found:
+                index += 1
+                continue
+            end, body = found
+            if not asserts(body, asserting):
+                window = range(max(0, previous_end + 1, start - EXCEPTION_WINDOW), end + 1)  # not the test above
+                excepted = any((m := EXCEPTION.search(comment_text(lines[j]))) and m.group(1) == "13"
+                               and len(m.group(2).strip()) >= 10 for j in window)
+                if not excepted:
+                    findings.append((path, declaration, "the test has no assertion (directly or in a helper it "
+                                                        "calls), so it passes whatever the code does"))
+            index, previous_end = end + 1, end
+    return findings
+
+
 def check(files):
     """files: {path relative to the root: text}. Returns the findings as printable lines."""
     result = []
+    for path, index, message in sorted(no_assertion_findings(files)):
+        result.append(f"G4(g) {pathlib.PurePosixPath(path)}:{index + 1} rule 13: {message}")
     for path, text in sorted(files.items()):
         for index, rule, message in sorted(check_file(pathlib.Path(path), text), key=lambda f: f[0]):
             label = "exception comment" if rule == "exception" else f"rule {rule}"
@@ -440,7 +567,7 @@ def main():
               "'// Assertion rule N exception: <reason>' where the rule truly does not apply (TEST_STRATEGY, "
               "Assertion rules).")
         return 1
-    print(f"G4 (g) passed: {len(files)} test files, rules 7, 12, 15, 16 and 19 checked.")
+    print(f"G4 (g) passed: {len(files)} test files, rules 7, 12, 13 (a test with no assertion), 15, 16 and 19 checked.")
     return 0
 
 

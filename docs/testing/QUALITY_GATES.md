@@ -16,14 +16,22 @@ script can see in the text (TEST_STRATEGY §4, *Assertion rules*): an assertion 
 `Assert.Fail` are allowed); `Assert.True` / `False` without a message, or with an empty one (19); `Assert.All` or a
 `foreach` with assertions over a collection not first shown to have content (7); `IsCompleted` without `IsFaulted`
 (12); a lower bound where the exact value is known (`>=`, `> 0`, `NotEqual(0, …)`, `toBeGreaterThan`) and a partial
-body (`toMatchObject` on a submitted body, `expect.objectContaining`) (16). A finding stands unless the assertion
+body (`toMatchObject` on a submitted body, `expect.objectContaining`) (16); a test with no assertion, directly or in a
+helper it calls (13). A finding stands unless the assertion
 carries an `// Assertion rule N exception: <reason>` comment on its line or directly above it
-(`scripts/check_assertion_rules.py`, its tests in `scripts/tests/test_check_assertion_rules.py`). The check-ids script also **lists** — without failing — every `Critical`/`High` risk of level API, Unit or CI that is not `Covered` yet | script output |
-| G5 | No silent skips | every PR | every `Skip = "…"` names either an open risk (`Known gap R-054`) or a GitHub issue (`#123`) | script output |
+(`scripts/check_assertion_rules.py`, its tests in `scripts/tests/test_check_assertion_rules.py`); (h) every test names
+at least one risk, on the test, its class, a `describe` title in its file (any of them: a known limit), its Gherkin rule or its feature; (i) every `Critical` or `High` risk is
+`Covered`, `Closed` or accepted in RISK_REGISTER §5, except the risks that were open when this became a gate (Q-045),
+listed in `scripts/check_test_gates.py` as a baseline that may only shrink: a baseline risk that is Covered, Closed or
+accepted must be taken off the list in the same pull request, and a test pins the original list, so adding to it shows
+in the diff; a §5 acceptance counts only with its Reason, Accepted by and Until cells filled in (tests of (a), (b), (h), (i) and G5 in
+`scripts/tests/test_check_test_gates.py`). The script also **lists** — without failing — every `Critical`/`High` risk of
+level API, Unit or CI that is not `Covered` yet | script output |
+| G5 | No silent skips | every PR | every skip names either an open risk (`Known gap R-054`) or a GitHub issue (`#123`): a C# `Skip = "…"` (a string literal, on the attribute's line or a later one); the title of a skipped component test (`.skip`, `.todo`, `.skipIf`, `.runIf`); a Gherkin `@ignore` (any letter case, on a feature, rule, scenario or `Examples` block), with `@knowngap:R-054` or `@issue:123` next to it. A component test with any other modifier (`.only`, `.fails`, …) and `xit` / `xdescribe` / `fit` fail | script output |
 | G6 | Secret scan | every PR | gitleaks finds nothing in the files, nor in any commit of the pull request (a secret added and deleted again inside one PR stays in the history once merged) | gitleaks report |
 | G7 | E2E | every PR that changes something the E2E stack runs: anything except docs and Markdown, `.claude/`, tests of other levels (`backend/tests/`, frontend component tests), gate scripts and tool manifests (`scripts/`, `dotnet-tools.json`), the other workflows, the Aspire AppHost and repository housekeeping; PR label `e2e`, merge to `master`, nightly | all scenarios pass, no retries | Reqnroll report, Playwright trace on failure |
-| G8 | Review | every PR | a code owner approved; the PR template's test section is filled in | GitHub review |
-| G9 | Mutation of changed code | every PR; it mutates only what the PR changed in `backend/Services/` (Stryker.NET, unit tests), `backend/api/Auth/PatientAccessPolicy.cs` (Stryker.NET, unit tests) and `frontend-web/src/` outside the tests (StrykerJS, component tests) | no mutant on a line the PR changed goes undetected by the tests; a truly equivalent one is accepted in the code with `// Stryker disable once <Mutator> : <reason>`, reviewed in the diff. The file's overall score does not count, so old survivors never block an unrelated change (TEST_STRATEGY §11) | job summary, Stryker report artifact |
+| G8 | Review | every PR | a code owner approved; the PR template's test section is filled in: every section is there, the risks, the proving tests, "removed, skipped or loosened?" and "set to `Covered`?" are answered, and a risk set to `Covered` links its red evidence (a GitHub Actions run, or pasted output in a fenced block). The template part is checked by `Pull request template (G8)` (`.github/workflows/pr-template.yml`, `scripts/check_pr_template.py`, tests in `scripts/tests/test_check_pr_template.py`) on every edit of the description; it checks that the questions are answered, not that the answers are true. Dependabot's pull requests are skipped | GitHub review, script output |
+| G9 | Mutation of changed code | every PR; it mutates only what the PR changed in `backend/Services/` (Stryker.NET, unit tests), `backend/api/Auth/PatientAccessPolicy.cs` (Stryker.NET, unit tests), every other file of `backend/api/Auth/`, including files added later (Stryker.NET, API tests, since they have no unit tests) and `frontend-web/src/` outside the tests (StrykerJS, component tests) | no mutant on a line the PR changed goes undetected by the tests; a truly equivalent one is accepted in the code with `// Stryker disable once <Mutator> : <reason>`, reviewed in the diff. The file's overall score does not count, so old survivors never block an unrelated change (TEST_STRATEGY §11) | job summary, Stryker report artifact |
 | G10 | Static analysis | every PR, merge to `master`, weekly | CodeQL (`security-and-quality` queries, C# and TypeScript, `.github/workflows/codeql.yml`) reports no new alert of severity high or above; a false positive is dismissed in the Security tab by a person, with a reason | code scanning alerts |
 
 **Enforcement on GitHub.** The ruleset *Protect master* (repository settings → Rulesets) makes G1–G7 and G9
@@ -59,14 +67,16 @@ nothing. Pull requests from forks get no secrets, so they get the same notice.
 
 **Not in the ruleset yet** (added 2026-11-24; the test owner changes the ruleset, an implementer never does):
 
+- **G8, the template part:** the check `Pull request template (G8)`. Until it is required, a pull request with an
+  unanswered template shows a red check but can still merge.
 - **Branches must be up to date before merging** (*Require branches to be up to date*): off on purpose for now,
   see *Accepted exception — branches not kept up to date* below.
 - **G10:** the checks `CodeQL (G10) csharp` and `CodeQL (G10) javascript-typescript`, or a code scanning rule for
   alerts of severity high and above. Until then an alert shows on the pull request but does not block the merge.
 
 **G9 in the ruleset** (since 2026-11-23). A pull request cannot merge while a mutant on one of its changed lines
-goes undetected. Since 2026-11-24 the check runs on every pull request and covers three areas, each only when the
-pull request changes it: services, the patient access policy and the web frontend. A pull request that changes
+goes undetected. Since 2026-11-24 the check runs on every pull request and covers its areas, each only when the
+pull request changes it: services, the patient access policy, the rest of the authentication and authorization code (since 2026-11-27, with the API tests) and the web frontend. A pull request that changes
 none of them passes at once; if the change detection itself fails, the check fails rather than pass unchecked. Before the check became required it had run on GitHub: on #52 Stryker
 found the four changed files, none of them service code, and passed; on #53 and #54 it was skipped.
 

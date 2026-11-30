@@ -107,6 +107,7 @@ public class OutboxTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Risk", "R-042")]
     public async Task FailedBooking_LeavesNoNotificationBehind()
     {
         var (patientId, doctorId) = await PatientAndDoctorAsync();

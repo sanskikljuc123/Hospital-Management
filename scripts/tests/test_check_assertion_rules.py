@@ -102,6 +102,36 @@ class Rule16Specificity(unittest.TestCase):
         self.assertEqual([], rules("expect(state).toMatchObject({ a: 1 });", TS))
 
 
+class Rule13NoAssertion(unittest.TestCase):
+    def test_a_test_without_an_assertion_is_flagged(self):
+        self.assertEqual(["rule 13"], rules(cs_test("await Service.RunAsync();")))
+
+    def test_an_assertion_in_a_helper_counts_also_through_assert_fail(self):
+        text = cs_test("await Within(Service.RunAsync());")[:-1] + (
+            "    private static async Task Within(Task t)\n    {\n        try { await t; }\n        finally { }\n"
+            "        Assert.Fail(\"timed out\");\n    }\n}")
+        self.assertEqual([], rules(text))
+
+    def test_a_helper_through_another_helper_counts(self):
+        text = cs_test("Outer();")[:-1] + (
+            "    private void Outer() => Inner();\n    private void Inner() { Assert.Equal(1, 1); }\n}")
+        self.assertEqual([], rules(text))
+
+    def test_a_component_test_each_reads_the_body_not_the_table(self):
+        text = ('it.each(["a", "b"])(\n  "shows %s",\n  async (x) => {\n    render(x);\n  },\n);\n'
+                'it.each(["c"])(\n  "keeps %s",\n  (x) => {\n    expect(x).toBe("c");\n  },\n);\n')
+        self.assertEqual(["rule 13"], rules(text, TS))
+
+    def test_an_exception_comment_names_rule_13(self):
+        text = cs_test("// Assertion rule 13 exception: the call itself throws on a broken contract\nRun();")
+        self.assertEqual([], rules(text))
+
+    def test_an_exception_comment_does_not_reach_the_next_test(self):
+        text = cs_test("// Assertion rule 13 exception: the call itself throws on a broken contract\nRun();")[:-1] + (
+            "    [Fact]\n    public void Next()\n    {\n        Run();\n    }\n}")
+        self.assertEqual(["rule 13"], rules(text))
+
+
 class ExceptionComments(unittest.TestCase):
     def test_a_reasoned_exception_accepts_the_finding_below_it(self):
         text = cs_test("// Assertion rule 19 exception: the bool is the whole contract here\nAssert.True(ok);")
@@ -112,8 +142,9 @@ class ExceptionComments(unittest.TestCase):
         self.assertEqual(["rule 19"], rules(text))
 
     def test_an_exception_without_reason_or_with_an_unknown_rule_is_a_finding(self):
-        self.assertEqual(["exception comment"], rules(cs_test("// Assertion rule 3 exception:\nx = 1;")))
-        self.assertEqual(["exception comment"], rules(cs_test("// Assertion rule 21 exception: no such rule here\nx = 1;")))
+        self.assertEqual(["exception comment"], rules(cs_test("// Assertion rule 3 exception:\nx = 1;\nAssert.Equal(1, x);")))
+        self.assertEqual(["exception comment"],
+                         rules(cs_test("// Assertion rule 21 exception: no such rule here\nx = 1;\nAssert.Equal(1, x);")))
 
     def test_the_exception_reaches_ten_lines_and_no_further(self):
         filler = "\n".join(["x = 1;"] * 11)
@@ -178,7 +209,7 @@ class ReviewFindingsOfPR74(unittest.TestCase):
         self.assertEqual([], rules(cs_test('Assert.True(token.Length <= 64, "at most 64 characters");')))
 
     def test_an_assertion_inside_a_comment_is_ignored(self):
-        self.assertEqual([], rules(cs_test("// before: Assert.True(ok);\nx = 1;")))
+        self.assertEqual([], rules(cs_test("// before: Assert.True(ok);\nx = 1;\nAssert.Equal(1, x);")))
 
     def test_try_finally_is_not_a_branch(self):
         self.assertEqual([], rules(cs_test("try\n{\n    Assert.Equal(1, x);\n}\nfinally\n{\n    Cleanup();\n}")))
