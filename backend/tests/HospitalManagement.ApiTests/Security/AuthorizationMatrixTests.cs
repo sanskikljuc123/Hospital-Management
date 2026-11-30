@@ -51,7 +51,7 @@ public class AuthorizationMatrixTests
 
     private async Task<HttpResponseMessage> SendAsync(string method, string template, string identity)
     {
-        using var client = _factory.ClientFor(UserFor(identity));
+        using var client = _factory.ClientFor(AuthorizationMatrix.UserFor(identity));
         using var request = new HttpRequestMessage(new HttpMethod(method), template.Replace("{id}", MissingId.ToString(CultureInfo.InvariantCulture)));
         request.Content = method is "POST" or "PUT" ? new StringContent("{}", Encoding.UTF8, "application/json") : null;
         return await client.SendAsync(request);
@@ -93,15 +93,4 @@ public class AuthorizationMatrixTests
         using var client = _factory.ClientFor(null);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);
     }
-
-    private static TestUser? UserFor(string identity) => identity switch
-    {
-        "Anonymous" => null,
-        "NoRole" => TestUser.NoRole(),
-        "Admin" => TestUser.Admin(),
-        "Doctor" => TestUser.Doctor(),
-        "Nurse" => TestUser.Nurse(),
-        "Patient" => TestUser.Patient(),
-        _ => throw new ArgumentOutOfRangeException(nameof(identity))
-    };
 }
