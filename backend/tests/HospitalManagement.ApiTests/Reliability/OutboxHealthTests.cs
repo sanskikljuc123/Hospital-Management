@@ -2,6 +2,7 @@ using System.Net;
 using Data;
 using Domain.Entities;
 using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
@@ -14,11 +15,24 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Reliability")]
-public class OutboxHealthTests
+public class OutboxHealthTests : IAsyncLifetime
 {
     private readonly ApiFactory _factory;
+    private long? _messageId;
 
     public OutboxHealthTests(ApiFixture fixture) => _factory = fixture.Factory;
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: left behind, the failed message keeps /health Degraded for every later test within the
+    // 24 h window. Removed here rather than in a finally, so a failed assertion stays the reported failure (rule 19).
+    public async Task DisposeAsync()
+    {
+        if (_messageId is not { } id) return;
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.OutboxMessages.Where(m => m.Id == id).ExecuteDeleteAsync();
+    }
 
     [Fact]
     [Trait("Risk", "R-046")]
@@ -28,18 +42,20 @@ public class OutboxHealthTests
         // Only an exact increase shows that this message was counted.
         var failedBefore = (int)(await OutboxEntryAsync()).Data["recentlyFailed"];
 
+        var now = DateTime.UtcNow;
+        var message = new OutboxMessage
+        {
+            Type = "HealthTestNotification", Payload = "{}", CreatedAt = now.AddMinutes(-40),
+            NextAttemptAt = now.AddMinutes(-20), Attempts = 5, FailedAt = now.AddMinutes(-1),
+            LastError = "InvalidOperationException: provider unavailable"
+        };
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var now = DateTime.UtcNow;
-            db.OutboxMessages.Add(new OutboxMessage
-            {
-                Type = "HealthTestNotification", Payload = "{}", CreatedAt = now.AddMinutes(-40),
-                NextAttemptAt = now.AddMinutes(-20), Attempts = 5, FailedAt = now.AddMinutes(-1),
-                LastError = "InvalidOperationException: provider unavailable"
-            });
+            db.OutboxMessages.Add(message);
             await db.SaveChangesAsync();
         }
+        _messageId = message.Id;
 
         var outbox = await OutboxEntryAsync();
         Assert.Equal(HealthStatus.Degraded, outbox.Status);

@@ -152,8 +152,8 @@ public class CatalogTests
         await _data.CreateDoctorAsync(); // the list below is not empty, so the absence can be seen
         var lastName = "Refused " + Guid.NewGuid().ToString("N")[..8];
         object body = field == "serviceIds"
-            ? new { firstName = "Test", lastName, serviceIds = new[] { 987_654 } }
-            : new { firstName = "Test", lastName, departmentId = 987_654 };
+            ? new { firstName = "Test", lastName, serviceIds = new[] { TestData.MissingId } }
+            : new { firstName = "Test", lastName, departmentId = TestData.MissingId };
 
         var response = await admin.PostAsJsonAsync("/api/Doctor", body, TestData.Json);
 
@@ -173,7 +173,7 @@ public class CatalogTests
         var userName = "Refused Patient " + Guid.NewGuid().ToString("N")[..8];
 
         var response = await admin.PostAsJsonAsync("/api/Patient",
-            new { userName, email = "p@hospital.test", serviceId = 987_654 }, TestData.Json);
+            new { userName, email = "p@hospital.test", serviceId = TestData.MissingId }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var patients = (await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray().ToList();

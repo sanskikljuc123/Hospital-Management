@@ -12,6 +12,12 @@ namespace HospitalManagement.ApiTests.Infrastructure;
 /// </summary>
 public sealed class TestData
 {
+    /// <summary>
+    /// An id no row has (TEST_STRATEGY §6): ids are PostgreSQL identity integers counted up from 1, so a row with this
+    /// id would need about 2.1 billion inserts first. Used for "not found" and "unknown reference" instead of a guessed number.
+    /// </summary>
+    public const int MissingId = int.MaxValue;
+
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -24,6 +30,9 @@ public sealed class TestData
     public TestData(ApiFactory factory) => _factory = factory;
 
     public HttpClient Admin => _factory.ClientFor(_admin);
+
+    /// <summary>The administrator behind <see cref="Admin"/>, new for each TestData: its audit entries are this test's.</summary>
+    public TestUser AdminUser => _admin;
 
     /// <summary>First call of a user: the API creates the local profile. Returns the profile id.</summary>
     public async Task<int> ProvisionAsync(TestUser user)

@@ -14,7 +14,7 @@ namespace HospitalManagement.ApiTests.Security;
 [Trait("Category", "Security")]
 public class BolaTests : IAsyncLifetime
 {
-    private const int MissingId = 999_999;
+    private const int MissingId = TestData.MissingId;
     private readonly ApiFactory _factory;
     private readonly TestData _data;
 

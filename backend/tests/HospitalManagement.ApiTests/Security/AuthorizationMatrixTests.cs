@@ -11,7 +11,7 @@ namespace HospitalManagement.ApiTests.Security;
 [Trait("Category", "Security")]
 public class AuthorizationMatrixTests
 {
-    private const int MissingId = 999_999;
+    private const int MissingId = TestData.MissingId;
     private readonly ApiFactory _factory;
 
     public AuthorizationMatrixTests(ApiFixture fixture) => _factory = fixture.Factory;
