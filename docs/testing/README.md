@@ -5,12 +5,48 @@ deterministic test project** (xUnit, Reqnroll, Playwright) that runs in GitHub A
 **assist the people** who design, write and review tests. Nothing in the pipeline depends on AI: if every
 agent were removed tomorrow, every test and every quality gate would still run the same way.
 
+## Start here
+
+New to the team? Read this section, then only what your first task needs. Everything under
+[Reference](#reference) is there for when you need it.
+
+1. **Run the platform.** [Getting Started](../../Readme.md#getting-started) in the root Readme: Docker or .NET
+   Aspire, and the four sample users.
+2. **Run the tests.** The commands are in [Test projects](#test-projects). Before every push, run
+   `scripts/verify.ps1` (or `scripts/verify.sh`): it runs the gates that can run on your machine, and its summary
+   says which ran and which run only on the pull request.
+3. **Follow the ten steps.** A new feature, endpoint or fix goes through [How the work flows](#how-the-work-flows):
+   it is analysed, and a person decides the expected behaviour and the risks, before any code is written.
+4. **Open a pull request** from a feature branch, never from `master`. Answer every item of the
+   [PR template](../../.github/pull_request_template.md); a person reviews and merges it.
+5. **Open a document only when your task needs it.** The *Open it when* column under [Documents](#documents)
+   says which one.
+
+Three rules that are never broken:
+
+- **A test is never weakened to make it pass** ([AI rules](#ai-rules), rule 4). A skip needs `Known gap R-xxx`
+  or an issue (gate G5, [QUALITY_GATES §1](QUALITY_GATES.md#1-gates)).
+- **A Question is answered by a person,** never assumed: the product owner for business behaviour, the test owner
+  for risk and process ([Roles](#roles)).
+- **Every test names the risk it proves:** `[Trait("Risk", "R-xxx")]` in C#, `@R-xxx` in a frontend test title
+  or a Gherkin tag ([How the IDs link](#how-the-ids-link)).
+
+The marks you will meet first. Each is defined once, in the document [Identifiers](#identifiers) names for it:
+
+| You see | It is |
+|---|---|
+| `R-xxx` | A risk: something that could go wrong, with a rating a person sets; once `Covered`, a passing test proves it. |
+| `F-xx.y` | A flow scenario: what a real user does and the expected result. |
+| `Q-0nn` | A question only a person answers; the answer decides what a test expects. |
+| `G9` | A quality gate: one row of [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), which says when it runs and when it passes. |
+| `Covered` | A risk status: a passing test proves the risk, and gate G4 fails if that test disappears. |
+
 ## Testing philosophy
 
 | Principle | What it means here |
 |---|---|
 | **Confidence over coverage** | There is no coverage-percentage gate. The gate is: every Critical and High risk has a passing test that would fail if the risk happened. |
-| **Risk over quantity** | Every test traces to a risk ID (`[Trait("Risk", "R-001")]`). A test with no risk behind it is questioned in review. |
+| **Risk over quantity** | Every test must name a valid risk ID (`[Trait("Risk", "R-001")]`). Gate G4 (h) enforces the tag; review checks that the test actually proves the risk. |
 | **Reliability over speed** | No automatic retries, no `Thread.Sleep` / fixed waits, isolated test data. Every test arranges its own data and passes alone and in any order ([TEST_STRATEGY §8](TEST_STRATEGY.md#test-independence)). A flaky test is quarantined with an owner and a ticket — never silently skipped. |
 | **Evidence over assumptions** | A claim cites code (`file:line`), a test, or a test run. Anything unproven is recorded as an assumption with an owner and a review date. |
 
@@ -21,19 +57,87 @@ reliability, and every important scenario and edge case — while all data is fa
 
 ## Documents
 
-| Document | Answers |
-|---|---|
-| [BUSINESS_FLOWS.md](BUSINESS_FLOWS.md) | The real-life flows of each actor, their edge cases, the synthetic data rules and the leakage checklist. |
-| [TEST_STRATEGY.md](TEST_STRATEGY.md) | What we test at which level, with which tools, data and environments, and how tests are written. |
-| [RISK_REGISTER.md](RISK_REGISTER.md) | How risks are rated, the current risks, the open assumptions, and which test covers which risk. |
-| [SECURITY_TESTING.md](SECURITY_TESTING.md) | Who may call which endpoint, per-record access rules, token and leakage checks. |
-| [UI_TEST_DESIGN.md](UI_TEST_DESIGN.md) | Tests for `frontend-web`: defects found, proposed risks, the test catalogue by category, open questions and automation approach. Which tests are implemented is stated at the top of the document. |
-| [QUALITY_GATES.md](QUALITY_GATES.md) | What must pass before merge and release, the flaky-test and skip policy, and how failures and findings are handled. |
-| [RED_EVIDENCE.md](RED_EVIDENCE.md) | For each risk set to `Covered` before the red-evidence rule: which deliberate break made its tests fail. |
+| Document | Answers | Open it when |
+|---|---|---|
+| [BUSINESS_FLOWS.md](BUSINESS_FLOWS.md) | The real-life flows of each actor, their edge cases, the synthetic data rules and the leakage checklist. | You need the expected behaviour of a user journey or the flow scenario a test traces to, or you change what a response, error or log shows. |
+| [TEST_STRATEGY.md](TEST_STRATEGY.md) | What we test at which level, with which tools, data and environments, and how tests are written. | You write or change a test: which level and tool, its test data, and the assertion rules it must follow. |
+| [RISK_REGISTER.md](RISK_REGISTER.md) | How risks are rated, the current risks, the open assumptions, and which test covers which risk. | A test needs its risk ID, an agent proposes a risk, or you meet an assumption or a question by its ID. |
+| [SECURITY_TESTING.md](SECURITY_TESTING.md) | Who may call which endpoint, per-record access rules, token and leakage checks. | You add or change an endpoint, a role or ownership check, or token handling. |
+| [UI_TEST_DESIGN.md](UI_TEST_DESIGN.md) | Tests for `frontend-web`: defects found, proposed risks, the test catalogue by category, open questions and automation approach. Which tests are implemented is stated at the top of the document. | You change `frontend-web` or its tests, or you meet a web test case or a web defect by its ID. |
+| [QUALITY_GATES.md](QUALITY_GATES.md) | What must pass before merge and release, the flaky-test and skip policy, and how failures and findings are handled. | A check fails on your branch or pull request, or you need the skip, flaky-test or finding rules. |
+| [RED_EVIDENCE.md](RED_EVIDENCE.md) | For each risk set to `Covered` before the red-evidence rule: which deliberate break made its tests fail. | You want an example of red evidence before you prove a risk `Covered` in your pull request. |
 
 These documents are the **single source of truth**. Agents and skills point to them; they do not copy them.
 This table says what each document *answers*, never what state it is in: a state written in two places goes
 stale in one of them.
+
+## Test projects
+
+```
+backend/tests/HospitalManagement.UnitTests/   business rules of every service, access policy,    phase 2 ✅, phase 3 ✅
+                                               outbox delivery, architecture rules (fixed clock)
+backend/tests/HospitalManagement.ApiTests/    authorization matrix, tokens, BOLA, record author, phase 2 ✅ — real PostgreSQL
+                                               catalogue, transactions, outbox
+frontend-web/src/**/*.test.ts(x)               forms, tables and slices of the web frontend —     2026-11-23 ✅
+                                               Vitest in jsdom, API mocked with MSW
+e2e/HospitalManagement.E2E/                    sign-in and clinical journeys — real Keycloak,      phase 4 ✅
+                                               API, PostgreSQL and the production frontend build
+```
+
+Mutation testing (phase 5 ✅) checks that the tests notice broken rules: on every pull request for the lines it
+changes (G9), and nightly for whole files — see [TEST_STRATEGY.md §11](TEST_STRATEGY.md#11-mutation-testing).
+
+Risk/skip and documentation-reference checks run on every push to a non-`master` branch. All unit and API tests
+run when backend code changes, and the frontend build and component tests run when `frontend-web/` changes. These provide early
+feedback before a pull request exists and do not replace the required PR checks.
+
+Run the E2E journeys against a running stack (`docker compose up -d --build`, then
+`npm run build` and `npx vite preview --port 3000` in `frontend-web`), with the passwords from `.env`:
+
+```bash
+set -a; . ./.env; set +a; dotnet test e2e/HospitalManagement.E2E
+```
+
+Install Chromium once with `pwsh e2e/HospitalManagement.E2E/bin/Debug/net10.0/playwright.ps1 install chromium`.
+
+Run them (Docker must be running for the API tests):
+
+```bash
+dotnet test backend/tests/HospitalManagement.UnitTests
+dotnet test backend/tests/HospitalManagement.ApiTests
+python3 -I scripts/check_test_gates.py
+```
+
+The API and every test project target .NET 10. Which workflow runs which gate: [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates). See [TEST_STRATEGY.md](TEST_STRATEGY.md)
+for what belongs where.
+
+## How the work flows
+
+![The testing flow as three lanes: AI agents advise, people decide, CI checks automatically](../images/testing-flow-lanes.png)
+
+The picture is drawn by `docs/images/make_testing_flow.py` from one list of steps, which also draws the overview in
+the root [Readme](../../Readme.md); change a step there and run the script again. The agents are named `qe-` for
+quality engineering.
+
+| # | Step | Who | What happens |
+|---|---|---|---|
+| 1 | Input | A person | A requirement, a code change, a new endpoint or a finding (QUALITY_GATES §6 has the finding template). |
+| 2 | Analyse | `qe-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; asks only the questions that need a person. Advice only. |
+| 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. |
+| 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. |
+| 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`. `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
+| 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
+| 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
+| 8 | Merge | Code owner | Reviews the change and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
+| 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. |
+| 10 | Monitor | CI | Nightly mutation testing of whole files (score at least 90 %), repeated runs that find flaky tests, nightly E2E, weekly CodeQL; Dependabot proposes updates weekly. |
+
+A failure in step 7 or 10 starts the loop again at step 2. The reviewer also validates the analyst's and the test
+designer's output, so no agent checks its own work, and no CI gate calls an AI agent.
+
+## Reference
+
+The sections below are reference: open one when your task needs it.
 
 ## Identifiers
 
@@ -97,31 +201,7 @@ That contradiction became question **Q-017**; the test owner answered "follow F-
 **R-069**, rated Critical (12). The fix was proven by `PatientWriteAccessTests`, which carries
 `[Trait("Risk", "R-069")]` and `[Trait("Scenario", "F-02.6")]`, and G4 keeps that link from breaking.
 
-## How the work flows
-
-![The testing flow as three lanes: AI agents advise, people decide, CI checks automatically](../images/testing-flow-lanes.png)
-
-The picture is drawn by `docs/images/make_testing_flow.py` from one list of steps, which also draws the overview in
-the root [Readme](../../Readme.md); change a step there and run the script again. The agents are named `qe-` for
-quality engineering.
-
-| # | Step | Who | What happens |
-|---|---|---|---|
-| 1 | Input | A person | A requirement, a code change, a new endpoint or a finding (QUALITY_GATES §6 has the finding template). |
-| 2 | Analyse | `qe-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; asks only the questions that need a person. Advice only. |
-| 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. |
-| 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. |
-| 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`. `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
-| 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
-| 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
-| 8 | Merge | Code owner | Reviews the change and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
-| 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. |
-| 10 | Monitor | CI | Nightly mutation testing of whole files (score at least 90 %), repeated runs that find flaky tests, nightly E2E, weekly CodeQL; Dependabot proposes updates weekly. |
-
-A failure in step 7 or 10 starts the loop again at step 2. The reviewer also validates the analyst's and the test
-designer's output, so no agent checks its own work, and no CI gate calls an AI agent.
-
-### Running the workflow — what the R-053 pilot taught
+## Running the workflow — what the R-053 pilot taught
 
 The full loop was first run on R-053 (a medical record attached to a visit that never took place), on
 2026-11-15/16:
@@ -241,43 +321,3 @@ Use qe-reviewer to triage this failing test: <paste output>.
 One person may hold several roles; today the repository owner holds all of them. The agents (`qe-analyst`,
 `qe-test-designer`, `qe-reviewer`) and CI only propose, explain and check: none of them confirms behaviour, rates
 a risk, sets a status or merges.
-
-## Test projects
-
-```
-backend/tests/HospitalManagement.UnitTests/   business rules of every service, access policy,    phase 2 ✅, phase 3 ✅
-                                               outbox delivery, architecture rules (fixed clock)
-backend/tests/HospitalManagement.ApiTests/    authorization matrix, tokens, BOLA, record author, phase 2 ✅ — real PostgreSQL
-                                               catalogue, transactions, outbox
-frontend-web/src/**/*.test.ts(x)               forms, tables and slices of the web frontend —     2026-11-23 ✅
-                                               Vitest in jsdom, API mocked with MSW
-e2e/HospitalManagement.E2E/                    sign-in and clinical journeys — real Keycloak,      phase 4 ✅
-                                               API, PostgreSQL and the production frontend build
-```
-
-Mutation testing (phase 5 ✅) checks that the tests notice broken rules: on every pull request for the lines it
-changes (G9), and nightly for whole files — see [TEST_STRATEGY.md §11](TEST_STRATEGY.md#11-mutation-testing).
-
-Risk/skip and documentation-reference checks run on every push to a non-`master` branch. All unit and API tests
-run when backend code changes, and the frontend build and component tests run when `frontend-web/` changes. These provide early
-feedback before a pull request exists and do not replace the required PR checks.
-
-Run the E2E journeys against a running stack (`docker compose up -d --build`, then
-`npm run build` and `npx vite preview --port 3000` in `frontend-web`), with the passwords from `.env`:
-
-```bash
-set -a; . ./.env; set +a; dotnet test e2e/HospitalManagement.E2E
-```
-
-Install Chromium once with `pwsh e2e/HospitalManagement.E2E/bin/Debug/net10.0/playwright.ps1 install chromium`.
-
-Run them (Docker must be running for the API tests):
-
-```bash
-dotnet test backend/tests/HospitalManagement.UnitTests
-dotnet test backend/tests/HospitalManagement.ApiTests
-python3 -I scripts/check_test_gates.py
-```
-
-The API and every test project target .NET 10. Which workflow runs which gate: [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates). See [TEST_STRATEGY.md](TEST_STRATEGY.md)
-for what belongs where.

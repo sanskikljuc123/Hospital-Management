@@ -87,11 +87,6 @@ Run the development server:
 Or using docker:
 `docker compose up`
 
-## Contributing
-
-    If you find any bugs or would like to optimize the code, feel free to contribute. Pull requests are welcome!
-
-
 ## Quality and testing
 
 Every change is tested against the risks it could cause, and a person makes every decision. AI agents help to
@@ -106,4 +101,5 @@ together with the code (5) and reviewed (6). Every pull request must pass the au
 owner merges it (8); a risk counts as covered only once a passing test proves it (9). Nightly runs keep watching
 (10), and any failure starts the loop again at step 2.
 
-Details: [docs/testing/README.md](docs/testing/README.md).
+New to the team? Start with [Start here](docs/testing/README.md#start-here) in docs/testing/README.md: how to run
+the tests, the ten steps, your first pull request and which document to open when.
