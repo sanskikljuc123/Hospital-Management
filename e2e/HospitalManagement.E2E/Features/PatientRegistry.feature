@@ -4,10 +4,13 @@ Feature: A patient sees no other patient on the Patients page
   explanation instead of the registry (R-067; RISK_REGISTER Q-015, Q-018, Q-019, Q-030). The browser signs in on
   the real Keycloak page; data is synthetic and created for each scenario (BUSINESS_FLOWS §4).
 
-  To repeat a scenario by hand: as admin.user, create a patient record (POST /api/Patient) and link patient.user to
-  it (PUT /api/User/{id}/link with its patientId), then create a second patient with a name and email address you
-  will search for. Open the browser's developer tools on the Network tab before you open the Patients page. The
-  Patients menu item is hidden from patients (Q-018), so every scenario reaches the page by typing its address.
+  To repeat a scenario by hand: call GET /api/User/me once with patient.user's token, because the user's profile
+  exists only after their first API call. Then, as admin.user, create a service if none exists (POST /api/Service;
+  a patient needs one), create a patient record (POST /api/Patient) and link patient.user to it
+  (PUT /api/User/:id/link with its patientId), then create a second patient with a name and email address you will
+  search for. Open the browser's developer tools on the Network tab before you open the Patients page. The Patients
+  menu item is hidden from patients (Q-018), so every scenario reaches the page by typing its address. Only fetch
+  and XHR responses carry data to the page; the HTML, JavaScript and CSS come from the static build.
 
   Background:
     Given the administrator has linked "patient.user" to a new patient record
@@ -17,7 +20,7 @@ Feature: A patient sees no other patient on the Patients page
   Scenario: Nothing of another patient reaches a patient's browser on the Patients page
     Given "patient.user" has signed in to the web application through the Keycloak login page
     When they open the Patients page by typing its address, because their menu has no link to it
-    Then no response in the browser's network log contains the other patient's name or email address
+    Then no fetch or XHR response in the browser's network log contains the other patient's name or email address
     And the page shows nothing of the other patient
     And GET /api/Patient with their own token is refused with 403, with nothing of the other patient
 

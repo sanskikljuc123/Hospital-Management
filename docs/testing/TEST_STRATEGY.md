@@ -166,7 +166,7 @@ after it. A deviation without that comment is a finding.
 | 4 | **Negative assertions can fail** | Give every "absent / empty / not called / not contains" a positive control: the same query or filter shown to find a matching item (in the same test or a named one). Prefer an allowlist of what may appear over a denylist of what may not. | `Assert.All` on a list that was empty because of the bug; a denylist of internal fields that a new field name passes. |
 | 5 | **Error side effects** | On every rejection (4xx, `Invalid`, `Conflict`, `Forbidden`, `NotFound`), assert that nothing the test created changed: stored state, audit entries, outbox messages and notifications. | A refused booking checked only for `Conflict`. |
 | 6 | **Boundaries** | Test a boundary at the exact value and at the nearest value on each side, so `<` and `<=` give different results. | Start time, 10 min overdue, 24 h failed window, 30 s clock skew. |
-| 7 | **Collections** | Assert the exact content (and the order, where the contract defines one) with `Equal` on the sequence, `Single` or `Contains` on the item the test created. `Assert.All` / `every` only after asserting the collection holds the expected item, since it passes on an empty one. | The E2E "every appointment belongs to the patient" over an empty list. |
+| 7 | **Collections** | Assert the exact content (and the order, where the contract defines one) with `Equal` on the sequence, `Single` or `Contains` on the item the test created. `Assert.All` / `every` only after asserting the collection holds the expected item, since it passes on an empty one. | The E2E "GET /api/Appointment?patientId= with the other patient's id still returns only the patient's own appointments", whose list would be empty if the API obeyed the filter. |
 | 8 | **Null and empty** | Assert explicitly where the contract says null or empty (an empty 403 body, `lastEditedByDoctorId` null before the first edit), and test null, empty and whitespace inputs that the endpoint accepts. | |
 | 9 | **Async** | Await every task. Wait for a condition with a deadline and a message that says what the loop was doing, never a fixed sleep. Assert an absence only after the work that could produce it has provably finished. | `OutboxDispatcherTests` waits on a signal with a deadline and reports the loop's state. |
 | 10 | **Mock verification** | Let a fake record every argument the behavior depends on (recipient, content, entity ID) and assert them, with an exact count (`Single`, `toHaveBeenCalledTimes(1)`). Assert the calls that must not happen. | An e-mail checked only by subject while other tests' messages were delivered in the same run. |
@@ -357,8 +357,11 @@ Still known:
 
 - **Few journeys, high value.** 3–5 scenarios: sign in per role, book an appointment as a patient, a doctor
   records a diagnosis, a patient cannot see another patient's record.
-- **Gherkin describes behavior,** not clicks: `Given a linked patient`, `When they book an appointment for next week`.
-  It also hides nothing a person needs to repeat the scenario by hand:
+- **Gherkin describes behavior first:** what the user does and gets, in domain words
+  (`Given the administrator has linked "patient.user" to a new patient record`, `When the patient books an
+  appointment with the linked doctor`), not a script of every click. A step names a page or button only where a
+  person must use it to repeat the step (`on the Doctors page and clicks "Update Doctor"`). Gherkin also hides
+  nothing a person needs to repeat the scenario by hand:
   - a step that does not take the usual way in (the menu, a button) says how the user gets there
     (`by typing its address, because their menu has no link to it`);
   - a check the screen cannot show says where to look (`the browser's network log`, `GET /api/Patient with their

@@ -12,7 +12,7 @@ namespace HospitalManagement.E2E.Steps;
 [Binding]
 public sealed class PatientRegistrySteps : IDisposable
 {
-    // The signed-in names of the sample users (SignIn.feature:16-18): they prove which user the browser is (rule 18).
+    // The signed-in names of the sample users (SignIn.feature:19-22): they prove which user the browser is (rule 18).
     private static readonly Dictionary<string, string> DisplayNames = new(StringComparer.Ordinal)
     {
         ["patient.user"] = "Pat Patient",
@@ -78,7 +78,7 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // ---------- Assert: R-003 ----------
 
-    [Then("no response in the browser's network log contains the other patient's name or email address")]
+    [Then("no fetch or XHR response in the browser's network log contains the other patient's name or email address")]
     public void NoDataCarriesTheOtherPatient()
     {
         AssertPageLoadRecorded();
