@@ -31,7 +31,7 @@ public sealed class CatalogueEditingSteps : IDisposable
     private string LastName => $"E2E-{_tag}";
     private string ServiceName => $"E2E service {_tag}";
 
-    [Given("the administrator works in the web application")]
+    [Given("the administrator has signed in to the web application through the Keycloak login page")]
     public async Task AdministratorSignedIn()
     {
         await _browser.SignInFromStartAsync("admin.user", E2EConfig.UsersPassword);
@@ -73,42 +73,44 @@ public sealed class CatalogueEditingSteps : IDisposable
 
     // ---------- Actions in the web application ----------
 
-    [When("the administrator renames the doctor in the web application")]
-    public async Task RenameDoctor()
+    [When("the administrator changes the doctor's first name on the Doctors page and clicks {string}")]
+    public async Task RenameDoctor(string button)
     {
         var page = CataloguePage.Doctors(_browser.Page);
         await page.OpenAsync();
         await page.EditAsync(LastName);
         _newValue = $"After{_tag}";
         await page.Field("Doctor First Name").FillAsync(_newValue);
-        _lastWrite = await page.SubmitAsync("Update Doctor");
+        _lastWrite = await page.SubmitAsync(button);
     }
 
-    [When("the administrator renames the patient in the web application")]
-    public async Task RenamePatient()
+    [When("the administrator changes the patient's name on the Patients page and clicks {string}")]
+    public async Task RenamePatient(string button)
     {
         var page = CataloguePage.Patients(_browser.Page);
         await page.OpenAsync();
         await page.EditAsync($"E2E Patient {_tag}");
         _newValue = $"E2E Patient {_tag} renamed";
         await page.Field("Patient Name").FillAsync(_newValue);
-        _lastWrite = await page.SubmitAsync("Update Patient");
+        _lastWrite = await page.SubmitAsync(button);
     }
 
-    [When("the administrator changes the service's description in the web application")]
-    public async Task ChangeServiceDescription()
+    [When("the administrator changes the service's description on the Services page and clicks {string}")]
+    public async Task ChangeServiceDescription(string button)
     {
         var page = CataloguePage.Services(_browser.Page);
         await page.OpenAsync();
         await page.EditAsync(ServiceName);
         _newValue = $"Changed {_tag}";
         await page.Field("Description").FillAsync(_newValue);
-        _lastWrite = await page.SubmitAsync("Update Service");
+        _lastWrite = await page.SubmitAsync(button);
     }
 
-    [When("the administrator adds a doctor born on {string} in the web application")]
-    public async Task AddDoctor(string birthday)
+    [When("the administrator, in the time zone {word}, adds a doctor born on {string} on the Doctors page with that service")]
+    public async Task AddDoctor(string zone, string birthday)
     {
+        // Precondition (rule 18): the @timezone tag set the browser's zone that the step names.
+        Assert.Equal(zone, await _browser.Page.EvaluateAsync<string>("Intl.DateTimeFormat().resolvedOptions().timeZone"));
         var page = CataloguePage.Doctors(_browser.Page);
         await page.OpenAsync();
         await page.ClickAsync("Add a new Doctor");
@@ -127,7 +129,7 @@ public sealed class CatalogueEditingSteps : IDisposable
 
     // ---------- Outcomes ----------
 
-    [Then("the web application saves the change with PUT")]
+    [Then("the browser's network log shows the save as a PUT answered with 200")]
     public void SavedWithPut()
     {
         Assert.NotNull(_lastWrite);
@@ -135,10 +137,11 @@ public sealed class CatalogueEditingSteps : IDisposable
         Assert.Equal((int)HttpStatusCode.OK, _lastWrite.Status);
     }
 
-    [Then("the web application saves the new record")]
+    [Then("the browser's network log shows the save as a POST answered with 201")]
     public void SavedNewRecord()
     {
         Assert.NotNull(_lastWrite);
+        Assert.Equal("POST", _lastWrite!.Request.Method);
         Assert.Equal((int)HttpStatusCode.Created, _lastWrite!.Status);
     }
 
@@ -150,7 +153,7 @@ public sealed class CatalogueEditingSteps : IDisposable
     public Task PatientListUpdated() =>
         Assertions.Expect(CataloguePage.Patients(_browser.Page).Row(_newValue)).ToBeVisibleAsync();
 
-    [Then("the doctor's birthday, department and services are unchanged")]
+    [Then("GET \\/api\\/Doctor\\/:id shows the new first name and every other field unchanged, including birthday, department and services")]
     public async Task DoctorUnchanged()
     {
         var after = await GetAsync($"/api/Doctor/{_doctorId}");
@@ -162,7 +165,7 @@ public sealed class CatalogueEditingSteps : IDisposable
         AssertOnlyChanged(_before, after, "firstName");
     }
 
-    [Then("the patient's email address, phone and service are unchanged")]
+    [Then("GET \\/api\\/Patient\\/:id shows the new name and every other field unchanged, including email address, phone and service")]
     public async Task PatientUnchanged()
     {
         var after = await GetAsync($"/api/Patient/{_patientId}");
@@ -173,7 +176,7 @@ public sealed class CatalogueEditingSteps : IDisposable
         AssertOnlyChanged(_before, after, "userName");
     }
 
-    [Then("the service's new description is stored and its department is unchanged")]
+    [Then("GET \\/api\\/Service\\/:id shows the new description and every other field unchanged, including the department")]
     public async Task ServiceUnchanged()
     {
         var after = await GetAsync($"/api/Service/{_serviceId}");
@@ -183,7 +186,7 @@ public sealed class CatalogueEditingSteps : IDisposable
         AssertOnlyChanged(_before, after, "description");
     }
 
-    [Then("the new doctor's stored birthday is {string}")]
+    [Then("GET \\/api\\/Doctor\\/:id for the new doctor returns the birthday {string} at 00:00 UTC")]
     public async Task StoredBirthday(string birthday)
     {
         var doctor = await GetAsync($"/api/Doctor/{_doctorId}");

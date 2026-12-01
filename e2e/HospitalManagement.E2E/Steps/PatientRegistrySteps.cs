@@ -48,8 +48,9 @@ public sealed class PatientRegistrySteps : IDisposable
         _otherPatientId = patient.GetProperty("id").GetInt32();
     }
 
-    // Not "{string} is signed in" (ClinicalJourneySteps.cs:62): that step only picks an API client, and after the
-    // Background the browser is signed in as admin.user (ClinicalJourneySteps.cs:27-34).
+    // Not "{string} calls the API with the token from their own Keycloak sign-in" (ClinicalJourneySteps.cs:62): that
+    // step only picks an API client, and after the Background the browser is signed in as admin.user
+    // (ClinicalJourneySteps.cs:27-34).
     [Given("{string} has signed in to the web application through the Keycloak login page")]
     public async Task WorksInTheWebApplication(string user)
     {
