@@ -10,19 +10,25 @@ import { MdOutlineSpaceDashboard } from "react-icons/md";
 import { FaUserDoctor } from "react-icons/fa6";
 import { MdOutlineSick } from "react-icons/md";
 import { RiServiceLine } from "react-icons/ri";
-import { getDisplayName, logout } from "../auth/keycloak";
+import { getDisplayName, getHospitalRoles, logout } from "../auth/keycloak";
+import { canOpenPatientList } from "../auth/access";
+import PatientListUnavailable from "../pages/Patient/PatientListUnavailable";
 
 const PrivateRouts = () => {
   const location = useLocation();
   // The title follows the address on every render, so it cannot lag behind a navigation.
   const page = menuItems.find((item) => item.key === location.pathname);
+  // Only staff may open the patient registry; others get neither the menu item nor the list (RISK_REGISTER Q-018).
+  // The title above still comes from the full list, so a patient on /patient sees "Patients List Page" (Q-030).
+  const mayOpenPatientList = canOpenPatientList(getHospitalRoles());
+  const visibleMenuItems = mayOpenPatientList ? menuItems : menuItems.filter((item) => item.key !== "/patient");
 
   // Ends the Keycloak session as well, so the next visit asks for a login again.
   const handelLogOut = () => logout();
   return (
     <>
       <Layout style={{ overflow: "auto", display: "flex", flexDirection: "row", flexWrap: "nowrap", height: "100vh" }}>
-        <SideMenu menuItems={menuItems} logOut={handelLogOut}></SideMenu>
+        <SideMenu menuItems={visibleMenuItems} logOut={handelLogOut}></SideMenu>
 
         <Layout>
           <NavBar
@@ -43,7 +49,7 @@ const PrivateRouts = () => {
               <Route path='/home' element={<Home />}></Route>
               <Route path='/service' element={<Service />}></Route>
               <Route path='/doctor' element={<Doctor />}></Route>
-              <Route path='/patient' element={<Patient />}></Route>
+              <Route path='/patient' element={mayOpenPatientList ? <Patient /> : <PatientListUnavailable />}></Route>
             </Routes>
           </Content>
         </Layout>

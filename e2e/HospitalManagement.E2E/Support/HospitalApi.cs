@@ -26,6 +26,13 @@ public sealed class HospitalApi : IDisposable
         return (response.StatusCode, await ReadAsync(response));
     }
 
+    /// <summary>The body as the raw text the API sent, for checks that nothing leaks in it, whatever its type.</summary>
+    public async Task<(HttpStatusCode Status, string Body)> GetTextAsync(string path)
+    {
+        var response = await _http.GetAsync(path);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
     public async Task<(HttpStatusCode Status, JsonElement Body)> PostAsync(string path, object body)
     {
         var response = await _http.PostAsJsonAsync(path, body, Json);

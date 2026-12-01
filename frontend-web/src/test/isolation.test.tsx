@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { getHospitalRoles } from "../auth/keycloak";
 import { screen } from "@testing-library/react";
 import { message } from "antd";
 import { renderWithStore } from "./render";
@@ -33,5 +34,15 @@ describe("component tests do not inherit state from earlier tests @R-071", { shu
 
   it("starts the next test without the earlier toast", () => {
     expect(screen.queryByText("Toast left by an earlier test")).not.toBeInTheDocument();
+  });
+
+  it("signs the user in as a patient", () => {
+    vi.mocked(getHospitalRoles).mockReturnValue(["Patient"]);
+
+    expect(getHospitalRoles()).toEqual(["Patient"]);
+  });
+
+  it("starts the next test as an administrator again", () => {
+    expect(getHospitalRoles()).toEqual(["Admin"]);
   });
 });
