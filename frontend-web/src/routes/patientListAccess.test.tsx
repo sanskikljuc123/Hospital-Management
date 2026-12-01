@@ -1,0 +1,111 @@
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { http, HttpResponse } from "msw";
+import { getHospitalRoles, type HospitalRole } from "../auth/keycloak";
+import { store } from "../store/store";
+import { API, server } from "../test/server";
+import { renderWithStore } from "../test/render";
+import PrivateRoutes from "./PrivateRoutes";
+
+// Decided in RISK_REGISTER Q-018, Q-019, Q-020, Q-030; literals, not read from the code under test (rule 2).
+const EXPLANATION = "The patient list is only available to hospital staff.";
+const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List"];
+const PATIENT_MENU = ["Home", "Doctors List", "Services List"];
+const listed = {
+  id: 7,
+  userName: "Test Patient B",
+  phone: 10000000,
+  email: "test.b@hospital.test",
+  serviceId: 1,
+  serviceName: "Test Service A",
+};
+
+/** Opens /patient as a user with `roles`; returns every request the page sends ("METHOD /path"). */
+function openPatientsPageAs(roles: HospitalRole[]) {
+  vi.mocked(getHospitalRoles).mockReturnValue(roles);
+  const requests: string[] = [];
+  const record = ({ request }: { request: Request }) => {
+    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+  };
+  server.events.on("request:start", record);
+  onTestFinished(() => {
+    server.events.removeListener("request:start", record);
+  });
+  // Handled on purpose: a list request must show up in `requests`, not depend on onUnhandledRequest.
+  server.use(http.get(`${API}/Patient`, () => HttpResponse.json([listed])));
+  renderWithStore(
+    <MemoryRouter initialEntries={["/patient"]}>
+      <PrivateRoutes />
+    </MemoryRouter>,
+  );
+  return requests;
+}
+
+const menuItems = () =>
+  within(screen.getByRole("menu"))
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+
+describe("the Patients page follows the user's roles @R-067", () => {
+  it("shows a patient only the explanation", () => {
+    openPatientsPageAs(["Patient"]);
+
+    // The whole main area is the sentence: no heading, search, Add or table (Q-019). Allowlist (rule 4).
+    expect(screen.getByRole("main").textContent).toBe(EXPLANATION);
+    expect(within(screen.getByRole("main")).queryAllByRole("button")).toEqual([]);
+  });
+
+  it("names the page in the title for a patient", () => {
+    openPatientsPageAs(["Patient"]);
+
+    expect(within(screen.getByRole("banner")).getByRole("heading", { level: 4 }).textContent).toBe(
+      "Patients List Page",
+    );
+  });
+
+  it("hides the Patients List menu item from a patient", () => {
+    openPatientsPageAs(["Patient"]);
+
+    expect(menuItems()).toEqual(PATIENT_MENU);
+  });
+
+  it("asks the API for nothing and shows no 'not allowed' message to a patient", () => {
+    const requests = openPatientsPageAs(["Patient"]);
+
+    // A list load marks the slice "loading" as it starts (patientSlice.ts:74-76), and render() has run the page's
+    // effects, so "idle" proves no load was ever started (rule 9). Positive control: the staff tests below.
+    // `requests` alone cannot catch a list request here: the API client awaits the token first, so a request would
+    // start only after these synchronous checks. The "idle" check above carries the proof; keep it.
+    expect(store.getState().patient.status).toBe("idle");
+    expect(requests).toEqual([]);
+    // Positive control for this text: catalogueErrors.test.tsx, the empty 403 on the Patients page.
+    expect(screen.queryByText("You are not allowed to do this.")).not.toBeInTheDocument();
+  });
+
+  const staff: { roles: HospitalRole[] }[] = [
+    { roles: ["Nurse"] },
+    { roles: ["Doctor"] },
+    { roles: ["Admin"] },
+    { roles: ["Admin", "Patient"] }, // the union of roles: the admin view (Q-020)
+  ];
+  it.each(staff)("shows $roles the patient list and its menu item, loaded with one request", async ({ roles }) => {
+    const requests = openPatientsPageAs(roles);
+
+    expect(await screen.findByRole("row", { name: /Test Patient B/ })).toBeInTheDocument();
+    expect(menuItems()).toEqual(STAFF_MENU);
+    expect(requests).toEqual(["GET /api/Patient"]);
+    // Positive control for the patient's "no button in the main area" check: the same query finds Add here (rule 4).
+    expect(within(screen.getByRole("main")).getByRole("button", { name: "Add a new Patient" })).toBeInTheDocument();
+  });
+
+  it("fails closed without a recognised role: explanation, no menu item, no request", () => {
+    const requests = openPatientsPageAs([]);
+
+    expect(screen.getByRole("main").textContent).toBe(EXPLANATION);
+    expect(menuItems()).toEqual(PATIENT_MENU);
+    // "idle" proves no list load ever started (patientSlice.ts:74-76); `requests` alone cannot, see above (rule 9).
+    expect(store.getState().patient.status).toBe("idle");
+    expect(requests).toEqual([]);
+  });
+});

@@ -7,12 +7,14 @@ import { reducer, store } from "../store/store";
 import { afterAll, afterEach, beforeAll, expect, vi } from "vitest";
 import { server } from "./server";
 import { checkMockedResponse, checkRequest } from "./contract";
+import { getHospitalRoles } from "../auth/keycloak";
 
-// No Keycloak in component tests: the API client gets a fixed token, and the user has the roles a test sets.
+// No Keycloak in component tests: the API client gets a fixed token, and the user is an Admin unless a test sets
+// other roles with vi.mocked(getHospitalRoles).mockReturnValue(...); afterEach brings Admin back.
 vi.mock("../auth/keycloak", () => ({
   HOSPITAL_ROLES: ["Admin", "Doctor", "Nurse", "Patient"],
   getAccessToken: async () => "component-test-token",
-  getHospitalRoles: () => ["Admin"],
+  getHospitalRoles: vi.fn(() => ["Admin"]),
   getDisplayName: () => "Test User",
   initKeycloak: async () => true,
   logout: () => {},
@@ -73,6 +75,9 @@ afterEach(async () => {
   cleanup();
   // After cleanup(), so no mounted page re-renders with the reset state.
   store.dispatch({ type: RESET });
+  vi.mocked(getHospitalRoles)
+    .mockReset()
+    .mockImplementation(() => ["Admin"]);
   server.resetHandlers();
   expect(problems, "The frontend or a test mock disagrees with the API contract (contracts/openapi.json)").toEqual([]);
 });

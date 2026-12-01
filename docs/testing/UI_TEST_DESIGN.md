@@ -86,7 +86,7 @@ Existing risks reused where they fit. New ones are labelled `new` until the test
 | R-062 — a failed write looks like a successful one, so users believe data was saved | T, R | 2 | 4 | **High (8)** | Every 400/403/409/5xx in normal use; misleading | D-6 |
 | R-060 — a date chosen in the UI is saved as a different date | T | 2 | 4 | **High (8)** | Every user east of UTC; the clinic's own time zone is UTC+1 | D-5 |
 | new — a UI feature is broken for every user and nothing notices (no frontend tests in CI) | D | 3 | 3 | **High (9)** | D-1 shipped with every gate green; G1 only builds the frontend | D-1; QUALITY_GATES §1 G1 |
-| R-067 — the UI offers actions the role may not use | E | 1 | 4 | Medium (4) — proposed | The API refuses them (R-005), so no access is gained; users are confused. Expected: hidden (Q-015) | D-7 |
+| R-067 — the UI offers actions the role may not use | E | 1 | 4 | Medium (4) — rated by the test owner (Q-051) | The API refuses them (R-005), so no access is gained; users are confused. Expected: hidden (Q-015) | D-7 |
 | new — work in a form is lost when the session ends | D | 1 | 2 | Low (2) | `getAccessToken` redirects to the login page without saving input | `keycloak.ts:30-38` |
 | R-023 — XSS steals the access token | I, E | 4 | 1 | Medium (4) | Existing; still `Proposed`, no test | §6.10 |
 | R-049 — the same person registered twice | T | 3 | 3 | High (9) | Existing; the UI adds a way: a double click submits a form twice (D-21: shown on the service form; two patient records assumed until UI-CON-01) | §6.5 |
@@ -150,7 +150,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-NEG-02 | High | Delete a service still in use (R-019) — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a service cannot be deleted and keeps its row (409)"), E2E not written | Service used by a patient → Delete → confirm | Message "still used…"; row stays | 409 swallowed | Comp + E2E | P1 |
 | UI-NEG-03 | High | Delete a patient who has appointments — fixed (D-6), no test yet | Patient with an appointment → Delete | Message; row stays | 409 swallowed | E2E | P2 |
 | UI-NEG-04 | Medium | Doctor, nurse, patient cannot change doctors or services — **fails today (D-7)** | Each role → Doctors and Services pages | Add/Edit/Delete not shown (Q-015); forcing the request shows "not allowed" | Actions shown to wrong roles; 403 swallowed | Comp + E2E | P1 |
-| UI-NEG-05 | Critical | A patient sees no other patient (R-003) | `patient.user` → Patients page | No patient data in the page **or in any network response**; a short explanation instead of an empty table (Q-015) | Data leak through UI; confusing empty page | E2E | P1 |
+| UI-NEG-05 | Critical | A patient sees no other patient (R-003). **Known limitation:** the E2E signs in as Patient and Nurse only (the nurse is the positive control, Q-050); a Doctor's real Keycloak sign-in on this page is not covered E2E. Doctor is covered by the component tests (`patientListAccess.test.tsx`) and the API matrix (`AuthorizationMatrix.cs`). This is a deliberate choice, not evidence that every staff role passes E2E | `patient.user` → Patients page | No patient data in the page **or in any network response**; a short explanation instead of an empty table (Q-015) | Data leak through UI; confusing empty page | Comp + E2E (Q-050) | P1 |
 | UI-NEG-06 | Medium | Nurse cannot delete a patient | Nurse → Patients | Delete not shown (Q-015); forced request shows "not allowed"; row stays | Wrong role mapping in UI | Comp | P2 |
 | UI-NEG-07 | Low | Unknown URL — **fails today (D-14)** | Signed in → `/does-not-exist` | "Page not found" with a link home | Blank page | Comp | P3 |
 | UI-NEG-08 | Medium | Account without a hospital role (R-015) | Covered by `SignIn.feature` | "No access", token gets 403 | — | E2E | exists |
@@ -335,9 +335,9 @@ All use Playwright route interception on API requests; the stack itself stays re
 | new — broken UI feature unnoticed (High) | everything in §6; specifically UI-HP-04 | Comp, E2E | component level runs on every PR (Q-a); D-8, D-18, D-20 … D-22 were still found only by a probe |
 | R-065 — data reads as a different value (Medium) | UI-HP-08, UI-DI-06, UI-DI-07 | Comp (register level: Component, E2E; no E2E test designed yet) | **fails** (D-8, D-18, D-19) |
 | R-066 — stored value cannot be removed (Medium) | UI-NEG-11 | Comp, E2E | **fails** (D-20) |
-| R-067 — actions offered to the wrong role (Medium, proposed) | UI-NEG-04, UI-NEG-06, UI-SEC-03 | Comp, E2E | **fails** (D-7) |
+| R-067 — actions offered to the wrong role (Medium) | UI-NEG-04, UI-NEG-05, UI-NEG-06, UI-SEC-03 | Comp, E2E | Patients page fixed (UI-NEG-05, Q-051): component tests pass (`patientListAccess.test.tsx`); `PatientRegistry.feature` passes locally against the compose stack (2026-12-01; G7 on the pull request still to run); the rest **fails** (D-7) |
 | new — input lost when the session ends (Low) | UI-ST-06 | E2E | unknown (Q-e) |
-| R-001, R-002, R-003 | UI-NEG-05, UI-SEC-04 | E2E | expected to pass (API enforces) |
+| R-001, R-002, R-003 | UI-NEG-05, UI-SEC-04 | E2E | UI-NEG-05 passes locally (`PatientRegistry.feature`, with a nurse as positive control, 2026-12-01; no Doctor scenario, see the UI-NEG-05 row); UI-SEC-04 not written |
 | R-015 | UI-NEG-08 (`SignIn.feature`) | E2E | passes |
 | R-019 | UI-NEG-02, UI-NEG-03 | E2E | API passes, UI message missing |
 | R-023 | UI-SEC-01, UI-SEC-02 | E2E | not tested |
