@@ -50,7 +50,7 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // Not "{string} is signed in" (ClinicalJourneySteps.cs:62): that step only picks an API client, and after the
     // Background the browser is signed in as admin.user (ClinicalJourneySteps.cs:27-34).
-    [Given("{string} works in the web application")]
+    [Given("{string} has signed in to the web application through the Keycloak login page")]
     public async Task WorksInTheWebApplication(string user)
     {
         await SignInAsync(user);
@@ -59,13 +59,14 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // ---------- Act ----------
 
-    [When("they open the Patients page")]
+    [When("they open the Patients page by typing its address")]
+    [When("they open the Patients page by typing its address, because their menu has no link to it")]
     public async Task OpenPatientsPage()
     {
         var page = _browser.Page;
         page.Request += OnRequest;
         page.Response += OnResponse;
-        await _browser.OpenAppAsync("/patient"); // by its address: the menu item is hidden from patients (Q-018)
+        await _browser.OpenAppAsync("/patient");
         await Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(DisplayNames[_user]);
         // Absence is asserted only after the page's load-time requests have finished (rule 9).
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
@@ -76,7 +77,7 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // ---------- Assert: R-003 ----------
 
-    [Then("no data the browser received contains the other patient's name or email address")]
+    [Then("no response in the browser's network log contains the other patient's name or email address")]
     public void NoDataCarriesTheOtherPatient()
     {
         AssertPageLoadRecorded();
@@ -91,10 +92,10 @@ public sealed class PatientRegistrySteps : IDisposable
         // Positive control: "the page lists the other patient" in the nurse scenario.
         Assertions.Expect(_browser.Page.Locator("body")).Not.ToContainTextAsync(OtherName);
 
-    [Then("the patient list the browser received contains the other patient's name and email address")]
+    [Then("the browser's network log has one GET \\/api\\/Patient whose response contains the other patient's name and email address")]
     public void PatientListCarriesTheOtherPatient()
     {
-        // Positive control for "does not ask the API for the patient list": the same request filter finds one here.
+        // Positive control for "shows no request to /api/Patient": the same request filter finds one here.
         Assert.Single(_recorded, IsPatientListRequest);
         var list = Assert.Single(_recorded, r => r.IsResponse && r.Method == "GET" && IsPatientList(r.Url));
         Assert.Equal(200, list.Status);
@@ -108,7 +109,7 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // The patient's browser no longer asks for the list (Q-018), so these two steps reach the API's control with the
     // user's own real token (Q-052). The same call is the positive control in the nurse scenario (rule 4).
-    [Then("the API refuses the patient list to their own token with 403, with nothing of the other patient")]
+    [Then("GET \\/api\\/Patient with their own token is refused with 403, with nothing of the other patient")]
     public async Task ApiRefusesThePatientList()
     {
         var (status, body) = await PatientListWithOwnTokenAsync();
@@ -117,7 +118,7 @@ public sealed class PatientRegistrySteps : IDisposable
         Assert.DoesNotContain(OtherEmail, body, StringComparison.Ordinal);
     }
 
-    [Then("the API gives the patient list to their own token, with the other patient")]
+    [Then("GET \\/api\\/Patient with their own token answers 200, with the other patient")]
     public async Task ApiGivesThePatientList()
     {
         var (status, body) = await PatientListWithOwnTokenAsync();
@@ -138,7 +139,7 @@ public sealed class PatientRegistrySteps : IDisposable
         Assertions.Expect(_browser.Page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Heading, new() { Level = 4 }))
             .ToHaveTextAsync(title);
 
-    [Then("the web application does not ask the API for the patient list")]
+    [Then("the browser's network log shows no request to \\/api\\/Patient")]
     public void NoPatientListRequest()
     {
         AssertPageLoadRecorded();
