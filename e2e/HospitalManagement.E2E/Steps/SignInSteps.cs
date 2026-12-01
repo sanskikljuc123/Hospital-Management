@@ -48,7 +48,7 @@ public sealed class SignInSteps : IDisposable
     [Then("the application shows {string}")]
     public Task ExpectText(string text) => Assertions.Expect(_browser.Page.GetByText(text, new() { Exact = true })).ToBeVisibleAsync();
 
-    [Then("the API refuses that account's token with 403")]
+    [Then("GET \\/api\\/User\\/me with that account's token is refused with 403")]
     public async Task ApiRefusesTemporaryAccount()
     {
         // The "No access" screen makes no API call, so obtain the account's real token from its Keycloak session.

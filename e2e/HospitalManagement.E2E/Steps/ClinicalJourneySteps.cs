@@ -59,12 +59,12 @@ public sealed class ClinicalJourneySteps : IDisposable
 
     // ---------- Who is acting ----------
 
-    [Given("{string} is signed in")]
+    [Given("{string} calls the API with the token from their own Keycloak sign-in")]
     public async Task SignedIn(string user) => _current = await ApiFor(user);
 
     // ---------- Booking (F-03, F-10) ----------
 
-    [When("the patient books an appointment with the linked doctor")]
+    [When("the patient books an appointment with the linked doctor through POST \\/api\\/Appointment")]
     public async Task Book()
     {
         var (status, appointment) = await _current!.PostAsync("/api/Appointment", new
@@ -76,7 +76,7 @@ public sealed class ClinicalJourneySteps : IDisposable
         _appointmentId = appointment.GetProperty("id").GetInt32();
     }
 
-    [Then("the appointment is in the patient's list with status {string}")]
+    [Then("GET \\/api\\/Appointment lists the appointment with status {string}")]
     public async Task AppointmentListed(string expectedStatus)
     {
         var (_, list) = await _current!.GetAsync("/api/Appointment");
@@ -84,7 +84,7 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Equal(expectedStatus, appointment.GetProperty("status").GetString());
     }
 
-    [Then("every appointment in the patient's list belongs to the patient")]
+    [Then("GET \\/api\\/Appointment?patientId= with the other patient's id still returns only the patient's own appointments")]
     public async Task OnlyOwnAppointments()
     {
         var (status, list) = await _current!.GetAsync($"/api/Appointment?patientId={_otherPatientId}");
@@ -95,7 +95,7 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.All(list.EnumerateArray(), a => Assert.Equal(_patientId, a.GetProperty("patientId").GetInt32()));
     }
 
-    [When("the patient tries to book an appointment for the other patient")]
+    [When("the patient tries to book an appointment for the other patient through POST \\/api\\/Appointment")]
     public async Task BookForOther() =>
         (_lastStatus, _) = await _current!.PostAsync("/api/Appointment", new
         {
@@ -107,8 +107,8 @@ public sealed class ClinicalJourneySteps : IDisposable
 
     // ---------- Medical records (F-08, F-09) ----------
 
-    [When("the doctor records the diagnosis {string} for the linked patient")]
-    [Given("the doctor has recorded the diagnosis {string} for the linked patient")]
+    [When("the doctor records the diagnosis {string} for the linked patient through POST \\/api\\/MedicalRecord")]
+    [Given("the doctor has recorded the diagnosis {string} for the linked patient through POST \\/api\\/MedicalRecord")]
     public async Task RecordDiagnosis(string diagnosis)
     {
         var (status, record) = await _current!.PostAsync("/api/MedicalRecord", new { patientId = _patientId, diagnosis });
@@ -116,14 +116,14 @@ public sealed class ClinicalJourneySteps : IDisposable
         _recordId = record.GetProperty("id").GetInt32();
     }
 
-    [Then("the record's author is the linked doctor profile")]
+    [Then("GET \\/api\\/MedicalRecord\\/:id shows the linked doctor profile as the record's author")]
     public async Task AuthorIsLinkedDoctor()
     {
         var (_, record) = await _current!.GetAsync($"/api/MedicalRecord/{_recordId}");
         Assert.Equal(_doctorId, record.GetProperty("doctorId").GetInt32());
     }
 
-    [Then("the patient sees the diagnosis {string} in their medical records")]
+    [Then("GET \\/api\\/MedicalRecord lists the diagnosis {string} and only the patient's own records")]
     public async Task PatientSeesDiagnosis(string diagnosis)
     {
         var (status, list) = await _current!.GetAsync("/api/MedicalRecord");
@@ -132,24 +132,24 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.All(list.EnumerateArray(), r => Assert.Equal(_patientId, r.GetProperty("patientId").GetInt32()));
     }
 
-    [Then("opening the other patient's medical record is refused with 403")]
+    [Then("GET \\/api\\/MedicalRecord\\/:id for the other patient's record is refused with 403")]
     public async Task OtherRecordRefused() =>
         Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_otherRecordId}")).Status);
 
-    [Then("opening a medical record that does not exist is refused with 403")]
+    [Then("GET \\/api\\/MedicalRecord\\/2147483647, a record that does not exist, is refused with 403")]
     // int.MaxValue: the stack persists between runs, so a guessed id could exist one day; this one never does
     // (TEST_STRATEGY §6, identity integers counted up from 1).
     public async Task MissingRecordRefused() =>
         Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{int.MaxValue}")).Status);
 
-    [When("the doctor amends the diagnosis to {string}")]
+    [When("the doctor amends the diagnosis to {string} through PUT \\/api\\/MedicalRecord\\/:id")]
     public async Task Amend(string diagnosis)
     {
         var (status, _) = await _current!.PutAsync($"/api/MedicalRecord/{_recordId}", new { diagnosis });
         Assert.Equal(HttpStatusCode.OK, status);
     }
 
-    [Then("the record's history shows {string} then {string}")]
+    [Then("GET \\/api\\/MedicalRecord\\/:id\\/history shows {string} then {string}")]
     public async Task HistoryShows(string first, string second)
     {
         var (status, history) = await _current!.GetAsync($"/api/MedicalRecord/{_recordId}/history");
@@ -158,7 +158,7 @@ public sealed class ClinicalJourneySteps : IDisposable
             history.EnumerateArray().Select(r => r.GetProperty("diagnosis").GetString()).ToArray());
     }
 
-    [Then("reading the record's history is refused with 403")]
+    [Then("GET \\/api\\/MedicalRecord\\/:id\\/history is refused with 403")]
     public async Task HistoryRefused() =>
         Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_recordId}/history")).Status);
 

@@ -358,6 +358,15 @@ Still known:
 - **Few journeys, high value.** 3–5 scenarios: sign in per role, book an appointment as a patient, a doctor
   records a diagnosis, a patient cannot see another patient's record.
 - **Gherkin describes behavior,** not clicks: `Given a linked patient`, `When they book an appointment for next week`.
+  It also hides nothing a person needs to repeat the scenario by hand:
+  - a step that does not take the usual way in (the menu, a button) says how the user gets there
+    (`by typing its address, because their menu has no link to it`);
+  - a check the screen cannot show says where to look (`the browser's network log`, `GET /api/Patient with their
+    own token`);
+  - a `Given` names the state the person has to reach, not an abstract one (`has signed in to the web application
+    through the Keycloak login page`, not `works in the web application`);
+  - a comment in step code never carries what the scenario means: if a reader needs it, it belongs in the step or
+    in the feature description, together with how to prepare data the steps create through the API.
 - **The frontend signs in through Keycloak** (`frontend-web/src/auth/`, since `d96bba1`; A-002 closed).
   Browser journeys start at `http://localhost:3000`, are redirected to the real Keycloak login page and
   sign in as a sample user. Journeys that the frontend does not offer yet (appointments, medical records)

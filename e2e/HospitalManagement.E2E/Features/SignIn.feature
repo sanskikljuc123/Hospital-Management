@@ -3,6 +3,10 @@ Feature: Signing in to the hospital web application
   Staff and patients sign in on the Keycloak login page of the hospital realm (Authorization Code + PKCE).
   The application shows only to users with a hospital role, and signing out ends the Keycloak session.
 
+  To repeat a scenario by hand: the web application is at http://localhost:3000 and redirects to Keycloak. For the
+  account without a hospital role, create a user in the Keycloak admin console (hospital realm) with a password and
+  no realm role, and delete it afterwards.
+
   @F-13.1
   Scenario Outline: Each hospital role signs in and sees their own name
     Given I open the web application
@@ -28,7 +32,7 @@ Feature: Signing in to the hospital web application
     Given a Keycloak account without a hospital role
     When that account signs in to the web application
     Then the application shows "No access"
-    And the API refuses that account's token with 403
+    And GET /api/User/me with that account's token is refused with 403
 
   @F-13.3
   Scenario: Signing out ends the session

@@ -3,6 +3,13 @@ Feature: A visit from booking to medical record
   A patient books an appointment, the doctor records a diagnosis, the patient reads their own record and nothing
   of another patient. Every step uses a real Keycloak token from a browser sign-in against the deployed API.
 
+  The web application has no appointment or medical record pages yet, so after the sign-in every step is an API
+  call. To repeat a scenario by hand: sign in to the web application as the user, copy the bearer token from any
+  /api request in the browser's network log, and send the request the step names with that token. Setup as
+  admin.user: create a patient record (POST /api/Patient) or doctor profile (POST /api/Doctor) and link the user to
+  it (PUT /api/User/:id/link with its patientId or doctorId). The user's profile exists only after their first API call, so call GET /api/User/me with their token
+  before linking.
+
   Background:
     Given the administrator has linked "patient.user" to a new patient record
     And the administrator has linked "doctor.user" to a new doctor profile
@@ -10,33 +17,33 @@ Feature: A visit from booking to medical record
 
   @F-03.1 @F-10.1
   Scenario: A patient books an appointment and sees only their own appointments
-    Given "patient.user" is signed in
-    When the patient books an appointment with the linked doctor
-    Then the appointment is in the patient's list with status "Scheduled"
-    And every appointment in the patient's list belongs to the patient
+    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    When the patient books an appointment with the linked doctor through POST /api/Appointment
+    Then GET /api/Appointment lists the appointment with status "Scheduled"
+    And GET /api/Appointment?patientId= with the other patient's id still returns only the patient's own appointments
 
   @F-03.8
   Scenario: A patient cannot book for another patient
-    Given "patient.user" is signed in
-    When the patient tries to book an appointment for the other patient
+    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    When the patient tries to book an appointment for the other patient through POST /api/Appointment
     Then the API refuses it with 403
 
   @F-08.1 @F-08.2 @F-10.2
   Scenario: The doctor's diagnosis reaches the patient, another patient's record stays hidden
-    Given "doctor.user" is signed in
-    When the doctor records the diagnosis "Seasonal influenza" for the linked patient
-    Then the record's author is the linked doctor profile
-    Given "patient.user" is signed in
-    Then the patient sees the diagnosis "Seasonal influenza" in their medical records
-    And opening the other patient's medical record is refused with 403
-    And opening a medical record that does not exist is refused with 403
+    Given "doctor.user" calls the API with the token from their own Keycloak sign-in
+    When the doctor records the diagnosis "Seasonal influenza" for the linked patient through POST /api/MedicalRecord
+    Then GET /api/MedicalRecord/:id shows the linked doctor profile as the record's author
+    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    Then GET /api/MedicalRecord lists the diagnosis "Seasonal influenza" and only the patient's own records
+    And GET /api/MedicalRecord/:id for the other patient's record is refused with 403
+    And GET /api/MedicalRecord/2147483647, a record that does not exist, is refused with 403
 
   @F-09.1 @F-09.4 @F-09.5
   Scenario: An amendment is kept as a new version that clinical staff can read
-    Given "doctor.user" is signed in
-    And the doctor has recorded the diagnosis "Common cold" for the linked patient
-    When the doctor amends the diagnosis to "Seasonal influenza"
-    Given "nurse.user" is signed in
-    Then the record's history shows "Common cold" then "Seasonal influenza"
-    Given "patient.user" is signed in
-    Then reading the record's history is refused with 403
+    Given "doctor.user" calls the API with the token from their own Keycloak sign-in
+    And the doctor has recorded the diagnosis "Common cold" for the linked patient through POST /api/MedicalRecord
+    When the doctor amends the diagnosis to "Seasonal influenza" through PUT /api/MedicalRecord/:id
+    Given "nurse.user" calls the API with the token from their own Keycloak sign-in
+    Then GET /api/MedicalRecord/:id/history shows "Common cold" then "Seasonal influenza"
+    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    Then GET /api/MedicalRecord/:id/history is refused with 403
