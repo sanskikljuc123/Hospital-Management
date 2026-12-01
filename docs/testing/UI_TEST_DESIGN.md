@@ -150,7 +150,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-NEG-02 | High | Delete a service still in use (R-019) — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a service cannot be deleted and keeps its row (409)"), E2E not written | Service used by a patient → Delete → confirm | Message "still used…"; row stays | 409 swallowed | Comp + E2E | P1 |
 | UI-NEG-03 | High | Delete a patient who has appointments — fixed (D-6), no test yet | Patient with an appointment → Delete | Message; row stays | 409 swallowed | E2E | P2 |
 | UI-NEG-04 | Medium | Doctor, nurse, patient cannot change doctors or services — **fails today (D-7)** | Each role → Doctors and Services pages | Add/Edit/Delete not shown (Q-015); forcing the request shows "not allowed" | Actions shown to wrong roles; 403 swallowed | Comp + E2E | P1 |
-| UI-NEG-05 | Critical | A patient sees no other patient (R-003) | `patient.user` → Patients page | No patient data in the page **or in any network response**; a short explanation instead of an empty table (Q-015) | Data leak through UI; confusing empty page | E2E | P1 |
+| UI-NEG-05 | Critical | A patient sees no other patient (R-003) | `patient.user` → Patients page | No patient data in the page **or in any network response**; a short explanation instead of an empty table (Q-015) | Data leak through UI; confusing empty page | Comp + E2E (Q-050) | P1 |
 | UI-NEG-06 | Medium | Nurse cannot delete a patient | Nurse → Patients | Delete not shown (Q-015); forced request shows "not allowed"; row stays | Wrong role mapping in UI | Comp | P2 |
 | UI-NEG-07 | Low | Unknown URL — **fails today (D-14)** | Signed in → `/does-not-exist` | "Page not found" with a link home | Blank page | Comp | P3 |
 | UI-NEG-08 | Medium | Account without a hospital role (R-015) | Covered by `SignIn.feature` | "No access", token gets 403 | — | E2E | exists |
@@ -335,7 +335,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | new — broken UI feature unnoticed (High) | everything in §6; specifically UI-HP-04 | Comp, E2E | component level runs on every PR (Q-a); D-8, D-18, D-20 … D-22 were still found only by a probe |
 | R-065 — data reads as a different value (Medium) | UI-HP-08, UI-DI-06, UI-DI-07 | Comp (register level: Component, E2E; no E2E test designed yet) | **fails** (D-8, D-18, D-19) |
 | R-066 — stored value cannot be removed (Medium) | UI-NEG-11 | Comp, E2E | **fails** (D-20) |
-| R-067 — actions offered to the wrong role (Medium, proposed) | UI-NEG-04, UI-NEG-06, UI-SEC-03 | Comp, E2E | **fails** (D-7) |
+| R-067 — actions offered to the wrong role (Medium, proposed) | UI-NEG-04, UI-NEG-05, UI-NEG-06, UI-SEC-03 | Comp, E2E | **fails** (D-7) |
 | new — input lost when the session ends (Low) | UI-ST-06 | E2E | unknown (Q-e) |
 | R-001, R-002, R-003 | UI-NEG-05, UI-SEC-04 | E2E | expected to pass (API enforces) |
 | R-015 | UI-NEG-08 (`SignIn.feature`) | E2E | passes |
