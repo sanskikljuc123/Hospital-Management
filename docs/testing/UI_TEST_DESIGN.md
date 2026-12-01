@@ -312,7 +312,7 @@ All use Playwright route interception on API requests; the stack itself stays re
   `BrowserSession.cs`; steps call page objects, page objects never assert business rules.
 - **Isolation:** data created through the API as admin (`HospitalApi.cs`) with a unique suffix, and assertions only
   on that data (TEST_STRATEGY §8, *Test independence*). Clean-up today: `CatalogueEditing.feature` deletes the
-  records it created after each scenario (`CatalogueEditingSteps.cs:217`), and `SignIn.feature` deletes the
+  records it created after each scenario (`CatalogueEditingSteps.cs:239`), and `SignIn.feature` deletes the
   role-less Keycloak account it creates (`SignInSteps.cs:96`). `ClinicalJourney.feature` deletes nothing. Its patients, doctor profiles and records stay,
   and `doctor.user` stays linked to the profile of the last scenario; the temporary patient account of each scenario
   is deleted at its end (`ScenarioAccounts`), its local profile stays. This is safe because every scenario links its

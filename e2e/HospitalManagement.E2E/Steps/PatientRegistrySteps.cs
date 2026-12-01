@@ -82,7 +82,7 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // ---------- Assert: R-003 ----------
 
-    [Then("no response in the browser's network log contains the other patient's name or email address")]
+    [Then("no fetch or XHR response in the browser's network log contains the other patient's name or email address")]
     public void NoDataCarriesTheOtherPatient()
     {
         AssertPageLoadRecorded();
