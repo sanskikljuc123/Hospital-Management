@@ -85,6 +85,7 @@ public class AppointmentValidationTests : IAsyncLifetime
     [InlineData("empty")]
     [InlineData("whitespace")]
     [InlineData("nineCharacters")]
+    [InlineData("paddedNineCharacters")] // Q-062: spaces count, so "a" and eight spaces is 9 characters, one short
     [Trait("Risk", "R-022")]
     [Trait("Scenario", "F-11.4")]
     public async Task CorrectStatus_ReasonMissingOrShorterThan10_Returns400_AndChangesNothing(string kind)
@@ -129,15 +130,15 @@ public class AppointmentValidationTests : IAsyncLifetime
         Assert.Equal(3, await _data.NotificationCountAsync(patientId));
     }
 
-    // Q-062 (product owner, 2026-12-02): the length is counted as typed, spaces included, so a reason padded to 10
-    // characters is accepted and kept as sent. A deliberate pin (rule 11): trimming before counting, or before storing,
-    // is a change of that decision and must fail here.
+    // A deliberate pin of R-022 under Q-062 (rule 11; product owner, 2026-12-02): the length is counted as typed,
+    // spaces included, so a reason padded to 10 characters is accepted and kept as sent. Trimming before counting, or
+    // before storing, is a change of that decision and must fail here.
     [Fact]
     [Trait("Risk", "R-022")]
     [Trait("Scenario", "F-11.4")]
     public async Task CorrectStatus_ReasonPaddedWithSpacesTo10Characters_Returns200_AndKeepsItAsTyped()
     {
-        var reason = "a" + new string(' ', 9);
+        const string reason = "a         ";
         Assert.Equal(10, reason.Length); // the boundary value itself (rule 6)
         var (appointmentId, patientId) = await CancelledAppointmentAsync();
         using var admin = _data.Admin;
@@ -183,6 +184,7 @@ public class AppointmentValidationTests : IAsyncLifetime
         "empty" => new { status = "Scheduled", reason = "" },
         "whitespace" => new { status = "Scheduled", reason = new string(' ', 10) },
         "nineCharacters" => new { status = "Scheduled", reason = "Wrong day" },
+        "paddedNineCharacters" => new { status = "Scheduled", reason = "a        " },
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 }
