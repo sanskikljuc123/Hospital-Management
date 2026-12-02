@@ -66,6 +66,16 @@ public sealed class CataloguePage
     }
 
     /// <summary>
+    /// Selects the option of a single-choice antd select by its title, as <see cref="SelectAsync"/> does, but without
+    /// Escape: picking the option already closes the list, so an Escape would close the drawer with the form.
+    /// </summary>
+    public async Task SelectOneAsync(string label, string optionText)
+    {
+        await Field(label).ClickAsync();
+        await _page.GetByTitle(optionText, new() { Exact = true }).ClickAsync();
+    }
+
+    /// <summary>
     /// Clicks the form's submit button and returns the API's answer to the write it sends. The page closes the
     /// drawer before the request finishes, so the response — not the drawer — tells whether the save worked.
     /// </summary>

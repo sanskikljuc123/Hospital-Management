@@ -47,6 +47,7 @@ namespace api.Controllers
         [ProducesResponseType<PatientDto>(StatusCodes.Status201Created)]
         [Authorize(Policy = Policies.PatientRegistration)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> CreatePatient([FromBody] PatientCreationDto dto, CancellationToken cancellationToken)
         {
             var result = await _patients.CreateAsync(dto, cancellationToken);
@@ -60,6 +61,7 @@ namespace api.Controllers
         [Authorize(Policy = Policies.PatientRegistration)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> UpdatePatient([FromRoute] int id, [FromBody] PatientCreationDto dto, CancellationToken cancellationToken) =>
             FromResult(await _patients.UpdateAsync(id, dto, cancellationToken));
 

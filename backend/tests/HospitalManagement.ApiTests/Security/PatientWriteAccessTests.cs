@@ -210,6 +210,78 @@ public class PatientWriteAccessTests
             entries.EnumerateArray().Select(e => e.GetProperty("action").GetString()).ToArray());
     }
 
+    // ---------- A registered email gets the same refusal (F-02.9, R-049) ----------
+
+    [Theory]
+    [InlineData("linkedDoctor")]
+    [InlineData("unlinkedDoctor")]
+    [InlineData("linkedPatient")]
+    [InlineData("unlinkedPatient")]
+    [InlineData("noRole")]
+    [Trait("Risk", "R-049")]
+    [Trait("Risk", "R-069")]
+    [Trait("Scenario", "F-02.9")]
+    public async Task CreatePatient_AsRefusedRole_RegisteredEmail_Returns403LikeANewEmail_AndCreatesNothing(string kind)
+    {
+        var existingId = await _data.CreatePatientAsync();
+        using var admin = _data.Admin;
+        var email = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{existingId}", TestData.Json)).GetProperty("email").GetString()!;
+        var user = await RefusedUserAsync(kind);
+        var userName = $"Test Patient R049 {Tag()}";
+        using var client = _factory.ClientFor(user);
+
+        var response = await client.PostAsJsonAsync("/api/Patient", await BodyAsync(userName, email), TestData.Json);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync()); // as for a new email (CreatePatient_AsDoctor_ValidBody_…)
+        // Precondition (rule 18): the email is registered — the same body from a nurse is refused as a duplicate.
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await nurse.PostAsJsonAsync("/api/Patient", await BodyAsync(userName, email), TestData.Json)).StatusCode);
+        var patients = await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json);
+        Assert.Contains(patients.EnumerateArray(), p => p.GetProperty("id").GetInt32() == existingId); // the list is read (rule 4)
+        Assert.DoesNotContain(patients.EnumerateArray(), p => p.GetProperty("userName").GetString() == userName);
+        var created = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?action=Patient.Created&userId={Uri.EscapeDataString(user.Subject)}", TestData.Json);
+        Assert.Empty(created.EnumerateArray()); // positive control: CreatePatient_AsAdminOrNurse_Returns201_AndStoresThePatient
+    }
+
+    [Theory]
+    [InlineData("linkedDoctor")]
+    [InlineData("unlinkedDoctor")]
+    [InlineData("linkedPatient")]
+    [InlineData("unlinkedPatient")]
+    [InlineData("noRole")]
+    [Trait("Risk", "R-049")]
+    [Trait("Risk", "R-069")]
+    [Trait("Scenario", "F-02.9")]
+    public async Task UpdatePatient_AsRefusedRole_ToAnotherPatientsEmail_Returns403_AndChangesNothing(string kind)
+    {
+        var otherId = await _data.CreatePatientAsync();
+        var patientId = await _data.CreatePatientAsync();
+        using var admin = _data.Admin;
+        var other = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{otherId}", TestData.Json)).GetRawText();
+        var before = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetRawText();
+        var email = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{otherId}", TestData.Json)).GetProperty("email").GetString()!;
+        using var client = _factory.ClientFor(await RefusedUserAsync(kind));
+        var body = await BodyAsync($"Changed R049 {Tag()}", email);
+
+        var response = await client.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        // Precondition (rule 18): the same body from a nurse is refused as a duplicate.
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        Assert.Equal(HttpStatusCode.Conflict, (await nurse.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json)).StatusCode);
+        Assert.Equal((before, other), (
+            (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetRawText(),
+            (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{otherId}", TestData.Json)).GetRawText()));
+        var entries = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?entityType=Patient&entityId={patientId}", TestData.Json);
+        Assert.Equal(new[] { "Patient.Created" },
+            entries.EnumerateArray().Select(e => e.GetProperty("action").GetString()).ToArray());
+    }
+
     private async Task<TestUser> RefusedUserAsync(string kind) => kind switch
     {
         "linkedDoctor" => (await _data.LinkedDoctorAsync()).User,

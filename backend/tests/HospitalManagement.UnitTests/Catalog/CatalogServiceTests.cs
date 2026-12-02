@@ -52,7 +52,7 @@ public sealed class CatalogServiceTests : IDisposable
     [Trait("Risk", "R-076")]
     public async Task Patient_UnknownService_IsInvalid_AndStoresNothing()
     {
-        var result = await new PatientServiceImp(_db, _audit).CreateAsync(new PatientCreationDto { UserName = "X", ServiceId = 999 });
+        var result = await new PatientServiceImp(_db, _audit).CreateAsync(new PatientCreationDto { UserName = "X", Email = "unknown.service@hospital.test", ServiceId = 999 });
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         Assert.Empty(_db.Patients);
@@ -67,7 +67,7 @@ public sealed class CatalogServiceTests : IDisposable
         var serviceId = _db.AddService().Id;
 
         Assert.Equal(ResultStatus.NotFound,
-            (await patients.UpdateAsync(999, new PatientCreationDto { UserName = "X", ServiceId = serviceId })).Status);
+            (await patients.UpdateAsync(999, new PatientCreationDto { UserName = "X", Email = "missing.patient@hospital.test", ServiceId = serviceId })).Status);
         Assert.False(await patients.DeleteAsync(999), "deleting an unknown patient must report that it is not found");
         Assert.Empty(_db.Patients);
         Assert.Empty(_audit.Entries); // nothing was changed, so nothing is audited (rule 5)

@@ -8,7 +8,8 @@ namespace Domain.Dtos
         [Required, MaxLength(200)]
         public string? UserName { get; set; }
         public int Phone { get; set; }
-        [EmailAddress, MaxLength(254)]
+        /// <summary>Required, one patient per email; stored trimmed and in lower case (RISK_REGISTER Q-053).</summary>
+        [Required, EmailAddress, MaxLength(254)]
         public string? Email { get; set; }
         [Range(1, int.MaxValue)]
         public int ServiceId { get; set; }

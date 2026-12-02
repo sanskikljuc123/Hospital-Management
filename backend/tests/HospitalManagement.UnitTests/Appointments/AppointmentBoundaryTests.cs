@@ -165,7 +165,7 @@ public sealed class AppointmentBoundaryTests : IDisposable
     [Trait("Risk", "R-002")]
     public async Task List_FiltersByPatientDoctorAndInclusiveTimeRange_OldestFirst()
     {
-        var other = new Patient { UserName = "Other Patient", ServiceId = _bed.Db.Services.First().Id };
+        var other = new Patient { UserName = "Other Patient", Email = "other.patient@hospital.test", ServiceId = _bed.Db.Services.First().Id };
         _bed.Db.Patients.Add(other);
         await _bed.Db.SaveChangesAsync();
         var late = await _bed.BookAsync(At(2, 10));                               // patient, doctor A
