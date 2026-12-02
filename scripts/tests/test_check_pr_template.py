@@ -2,7 +2,7 @@
 
 Risk: R-079, R-080, R-081
 
-R-080: a pull request merges with required information missing. R-081: behaviour is settled without the product owner,
+R-080: a pull request merges with required information missing, the documentation questions included. R-081: behaviour is settled without the product owner,
 so the description names the accepted behaviour and the decisions still open. R-079: the report never shows an item
 that was not checked as passed. Every expected message is written out here, never read from check_pr_template, so a
 dropped item or a changed message fails a test (assertion rule 2).
@@ -28,6 +28,9 @@ def replaced(text, old, new):
     return text.replace(old, new)
 
 
+SEARCHED = "Searched the owning document for an existing entry before adding one?"
+DOC_LABELS = ("Documents updated", SEARCHED)
+
 # label: (line as in the template, answered line).
 LINES = {
     "In plain language": ("**In plain language**:", "**In plain language**: the template asks what was checked."),
@@ -50,15 +53,22 @@ LINES = {
     "Decisions still needed from a person": ("**Decisions still needed from a person**:",
                                              "**Decisions still needed from a person**: None"),
     "Known limitations": ("**Known limitations**:", "**Known limitations**: None"),
+    "Documents updated": ("**Documents updated** (file and section):",
+                          "**Documents updated** (file and section): docs/testing/QUALITY_GATES.md §1, G8"),
+    SEARCHED: (f"**{SEARCHED}** No / Yes — where:", f"**{SEARCHED}** Yes — QUALITY_GATES §1, the G8 row"),
 }
 FILLED = TEMPLATE
 for template_line, answered_line in LINES.values():
     FILLED = replaced(FILLED, template_line, answered_line)
 
 NEW_LABELS = ("In plain language", "Accepted behaviour", "Flow scenarios", "Commands run, with their results",
-              "Not run, and why", "Decisions still needed from a person", "Known limitations")
+              "Not run, and why", "Decisions still needed from a person", "Known limitations") + DOC_LABELS
 NO_COMMAND = ("'Commands run, with their results' names no command: put each command in `backticks` or a fenced "
               "block, or link the GitHub Actions run")
+NO_FILE_AND_SECTION = ("'Documents updated' names no file and section: write the path and the section, e.g. "
+                       "\"docs/testing/RISK_REGISTER.md §4\", or answer \"Not applicable – <why>\"")
+SEARCH_NOT_CONFIRMED = (f"'{SEARCHED}' is not Yes: search the document that owns the topic and update its existing "
+                        "entry before adding one (README, Making a change), or answer \"Not applicable – <why>\"")
 RED_EVIDENCE_MISSING = ("a risk is set to Covered without red evidence: link the GitHub Actions run, or paste the "
                         "output in a fenced block, where its test failed before the change (QUALITY_GATES §2)")
 NEXT_STEP = "Next step: edit the pull request description; this check runs again on every edit."
@@ -71,6 +81,7 @@ ALL_PASSED = [
     ("Flow scenarios", "passed"), ("Tests that prove them", "passed"), ("Tests removed, skipped or loosened?", "passed"),
     ("Risk set to `Covered`?", "passed"), ("Commands run, with their results", "passed"), ("Not run, and why", "passed"),
     ("Decisions still needed from a person", "passed"), ("Known limitations", "passed"),
+    ("Documents updated", "passed"), (SEARCHED, "passed"),
     ("Red evidence for `Covered`", "not applicable"),
 ]
 
@@ -117,6 +128,8 @@ class TemplateTests(unittest.TestCase):
             "'Not run, and why' is not answered",
             "'Decisions still needed from a person' is not answered",
             "'Known limitations' is not answered",
+            "'Documents updated' is not answered",
+            f"'{SEARCHED}' is not answered",
         ])
 
     def test_check_empty_description_names_every_section_and_question(self):
@@ -138,6 +151,8 @@ class TemplateTests(unittest.TestCase):
             "the question 'Not run, and why' of the template is missing",
             "the question 'Decisions still needed from a person' of the template is missing",
             "the question 'Known limitations' of the template is missing",
+            "the question 'Documents updated' of the template is missing",
+            f"the question '{SEARCHED}' of the template is missing",
         ])
 
     def test_a_filled_template_passes(self):
@@ -174,7 +189,7 @@ class TemplateTests(unittest.TestCase):
         # Covered and Commands run have rules of their own (the tests below).
         for label in ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
                       "Tests that prove them", "Tests removed, skipped or loosened?", "Not run, and why",
-                      "Decisions still needed from a person", "Known limitations"):
+                      "Decisions still needed from a person", "Known limitations") + DOC_LABELS:
             with self.subTest(label):
                 self.assertEqual(check_pr_template.check(answered(label, "Not applicable")),
                                  [not_applicable_without_reason(label)])
@@ -187,7 +202,7 @@ class TemplateTests(unittest.TestCase):
 
     def test_check_none_is_refused_outside_the_three_questions_that_allow_it(self):
         for label in ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
-                      "Tests that prove them", "Tests removed, skipped or loosened?"):
+                      "Tests that prove them", "Tests removed, skipped or loosened?") + DOC_LABELS:
             for answer in ("None", "none", "None.", "*None*", "**None**", "`None`", "_None_"):
                 with self.subTest(label=label, answer=answer):
                     self.assertEqual(check_pr_template.check(answered(label, answer)), [none_refused(label)])
@@ -212,6 +227,48 @@ class TemplateTests(unittest.TestCase):
     def test_check_none_on_commands_run_and_covered_keeps_their_own_rules(self):
         self.assertEqual(check_pr_template.check(answered("Commands run, with their results", "None")), [NO_COMMAND])
         self.assertEqual(check_pr_template.check(answered("Risk set to `Covered`?", "None")), [RED_EVIDENCE_MISSING])
+
+    # Documentation (README, Making a change): the file and section updated, and the search for an existing entry.
+
+    def test_check_documents_updated_without_file_and_section_fails(self):
+        for answer in ("updated the docs", "README", "README.md", "docs/testing/README.md", "section Gates",
+                       "QUALITY_GATES §1", "→ Making a change", "e.g. section 4"):
+            with self.subTest(answer):
+                self.assertEqual(check_pr_template.check(answered("Documents updated", answer)), [NO_FILE_AND_SECTION])
+
+    def test_check_documents_updated_with_file_and_section_passes(self):
+        for answer in ("docs/testing/RISK_REGISTER.md §4, Q-049", "docs/testing/README.md#making-a-change",
+                       "docs/testing/README.md → Making a change", "`contracts/openapi.json` -> /api/patients",
+                       "ARCHITECTURE.md, section 11", "docs/API_ENDPOINTS.md Patients section"):
+            with self.subTest(answer):
+                self.assertEqual(check_pr_template.check(answered("Documents updated", answer)), [])
+
+    def test_check_documents_updated_not_applicable_with_reason_passes(self):
+        self.assertEqual(check_pr_template.check(answered("Documents updated", "Not applicable – test-only change")), [])
+
+    def test_check_search_not_confirmed_fails(self):
+        for answer in ("No", "no – there was no time", "Not yet", "Will do", "docs/testing/README.md §1"):
+            with self.subTest(answer):
+                self.assertEqual(check_pr_template.check(answered(SEARCHED, answer)), [SEARCH_NOT_CONFIRMED])
+
+    def test_check_search_confirmed_or_not_applicable_passes(self):
+        for answer in ("Yes", "yes", "**Yes**", "Yes — RISK_REGISTER §4 had no entry, added Q-050",
+                       "Not applicable – no document changed"):
+            with self.subTest(answer):
+                self.assertEqual(check_pr_template.check(answered(SEARCHED, answer)), [])
+
+    def test_check_documentation_answer_inside_html_comment_does_not_answer(self):
+        body = answered("Documents updated", "<!-- docs/testing/README.md §1 -->")
+        self.assertEqual(check_pr_template.check(body), ["'Documents updated' is not answered"])
+
+    def test_report_documentation_failures_are_failed_lines(self):
+        body = replaced(answered("Documents updated", "the README"), LINES[SEARCHED][1], f"**{SEARCHED}** No")
+        report = check_pr_template.report(check_pr_template.check(body), body)
+        self.assertEqual(report.splitlines()[0], "### Pull request template (G8): failed")
+        self.assertEqual(statuses(report), [(name, "failed" if name in DOC_LABELS else old) for name, old in ALL_PASSED])
+        self.assertIn("- Documents updated: failed: " + NO_FILE_AND_SECTION, report.splitlines())
+        self.assertIn(f"- {SEARCHED}: failed: " + SEARCH_NOT_CONFIRMED, report.splitlines())
+        self.assertEqual([line for line in report.splitlines() if line.startswith("Next step:")], [NEXT_STEP])
 
     def test_check_covered_not_applicable_needs_red_evidence(self):
         self.assertEqual(check_pr_template.check(answered("Risk set to `Covered`?", "Not applicable – tooling only")),

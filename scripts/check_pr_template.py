@@ -12,9 +12,15 @@ Fails when the description
   - gives validation results that name no command: "Commands run, with their results" needs a command in `backticks` or
     a fenced block, or a link to a GitHub Actions run, and is never "not applicable" (Q-049);
   - answers the `Covered` question with anything but a plain "No" without red evidence: a link to a GitHub Actions run
-    or a fenced block of pasted output (QUALITY_GATES §2, TEST_STRATEGY §10).
+    or a fenced block of pasted output (QUALITY_GATES §2, TEST_STRATEGY §10);
+  - names no file and section under "Documents updated" (a path such as docs/testing/RISK_REGISTER.md and a section:
+    "§4", "#anchor", "→ Heading" or the word "section"), unless it is "Not applicable" with a reason;
+  - answers "Searched the owning document for an existing entry before adding one?" with anything but "Yes …" or
+    "Not applicable" with a reason (docs/testing/README.md, Making a change).
 
 It checks that the questions are answered, not that the answers are true: that stays with the person who merges (G8).
+In particular it cannot tell whether a rule was written twice in different words; scripts/check_ids.py (G4 e) catches
+only an ID defined twice or a reference that does not resolve, and the reviewer checks the rest.
 It prints a Markdown report for the job summary: each item passed, failed or not applicable, and the next step when
 one failed. Dependabot's pull requests carry no template and are not checked (the workflow skips them).
 
@@ -33,8 +39,14 @@ SECTIONS = ("## What and why", "## Risks and tests", "## Validation", "## Open d
 ANSWERS = ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
            "Tests that prove them", "Tests removed, skipped or loosened?", "Risk set to `Covered`?",
            "Commands run, with their results", "Not run, and why", "Decisions still needed from a person",
-           "Known limitations")
+           "Known limitations", "Documents updated",
+           "Searched the owning document for an existing entry before adding one?")
 COVERED = "Risk set to `Covered`?"
+DOCUMENTS = "Documents updated"
+SEARCHED = "Searched the owning document for an existing entry before adding one?"
+DOC_FILE = re.compile(r"[\w./-]*\w\.(?:md|json|ya?ml|cs|csproj|props|py|mjs|tsx?|feature|sql)\b")
+DOC_SECTION = re.compile(r"§\s*\d|#[\w-]+|→|->|(?i:\bsections?\b)")
+YES = re.compile(r"(?i)^[*_`\s]*yes\b")
 COMMANDS = "Commands run, with their results"
 RED_EVIDENCE = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/actions/runs/\d+|^\s*```", re.M)
 # A command in backticks (not empty), a fenced block, or a GitHub Actions run.
@@ -101,6 +113,14 @@ def check(body, template=None):
         elif label not in NONE_ALLOWED and label != COVERED and NONE.match(normalized(text)):
             failures.append(f"'{label}' says None, which answers only 'Not run, and why', 'Decisions still needed from "
                             "a person' and 'Known limitations': name what applies, or answer \"Not applicable – <why>\"")
+        elif NOT_APPLICABLE.match(normalized(text)):
+            pass  # "Not applicable" with its reason answers the two documentation questions too
+        elif label == DOCUMENTS and not (DOC_FILE.search(normalized(text)) and DOC_SECTION.search(normalized(text))):
+            failures.append(f"'{label}' names no file and section: write the path and the section, e.g. "
+                            "\"docs/testing/RISK_REGISTER.md §4\", or answer \"Not applicable – <why>\"")
+        elif label == SEARCHED and not YES.match(normalized(text)):
+            failures.append(f"'{label}' is not Yes: search the document that owns the topic and update its existing "
+                            "entry before adding one (README, Making a change), or answer \"Not applicable – <why>\"")
     covered = answer(body, COVERED) or ""
     # Anything but a plain "No" claims a Covered risk ("Yes", "R-076: yes", "R-076"), so it needs the evidence.
     if covered and not re.match(r"(?i)\s*no\b", covered) and not RED_EVIDENCE.search(covered):

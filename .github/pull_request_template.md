@@ -46,4 +46,9 @@ knowingly does not cover. "None" when there is nothing. -->
 
 ## Documentation
 
-- [ ] API_ENDPOINTS / ARCHITECTURE / testing docs updated, or not needed because:
+<!-- README, How the work flows, Making a change: search the document that owns the topic and update its entry in
+place; a decision goes only to its designated document. Name each file and section, e.g.
+"docs/testing/BUSINESS_FLOWS.md §3, F-02" or "docs/testing/README.md#making-a-change", or "Not applicable – <why>".
+check_ids.py (G4) catches an ID defined twice; the same rule written twice in other words is for the reviewer. -->
+- **Documents updated** (file and section):
+- **Searched the owning document for an existing entry before adding one?** No / Yes — where:
