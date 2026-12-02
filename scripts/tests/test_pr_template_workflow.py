@@ -3,6 +3,8 @@ Dependabot, and passes the description only through the environment. Run: python
 
 Risk: R-079, R-080
 
+The step also lists the files the pull request changes (git diff, stubbed here) for the documents check.
+
 The step's script is taken from .github/workflows/pr-template.yml and run with `bash -e`, as GitHub runs it, with the
 real check script and stub commands (bash_support.py).
 """
@@ -19,11 +21,13 @@ TEXT = (ROOT / ".github" / "workflows" / "pr-template.yml").read_text(encoding="
 STEP = "- name: The template's test questions are answered (G8)"
 
 
-def run_check_step(body):
+def run_check_step(body, changed="docs/testing/QUALITY_GATES.md\n", **env):
+    """The step, with `changed` as what the stubbed `git diff` prints."""
     with tempfile.TemporaryDirectory() as folder:
         make_stubs(folder, real_python=True)
         script = write(pathlib.Path(folder) / "step.sh", step_script(TEXT, STEP))
-        return run_bash(["-e", script.as_posix()], folder, ROOT, PR_BODY=body)
+        return run_bash(["-e", script.as_posix()], folder, ROOT, PR_BODY=body, RUNNER_TEMP=folder,
+                        STUB_CHANGED=changed, **env)
 
 
 class PrTemplateWorkflowTests(unittest.TestCase):
@@ -36,6 +40,24 @@ class PrTemplateWorkflowTests(unittest.TestCase):
         self.assertIn("python3 -I scripts/check_pr_template.py", script)  # positive control: the right script
         self.assertIn("          PR_BODY: ${{ github.event.pull_request.body }}\n", TEXT)
         self.assertNotIn("${{", script)
+
+    def test_step_checkout_keeps_the_parent_the_diff_needs(self):
+        self.assertIn("          persist-credentials: false\n          fetch-depth: 2", TEXT)
+
+    def test_step_lists_the_changed_files_and_holds_the_documents_against_them(self):
+        run = run_check_step(FILLED)
+        self.assertEqual(run.code, 0, run.stderr)
+        self.assertIn("git diff --name-only HEAD^1 HEAD", run.calls)
+        self.assertIn("- Documents against the changed files: passed", run.summary.splitlines())
+        unnamed = run_check_step(FILLED, changed="docs/testing/QUALITY_GATES.md\ndocs/testing/README.md\n")
+        self.assertEqual(unnamed.code, 1, unnamed.stderr)
+        self.assertIn("- Documents against the changed files: failed: 'Documents updated' leaves out "
+                      "docs/testing/README.md, which the pull request changes", unnamed.summary.splitlines())
+
+    def test_step_git_diff_failing_stops_the_step_before_the_check(self):
+        run = run_check_step(FILLED, STUB_FAIL="diff --name-only")
+        self.assertNotEqual(run.code, 0)
+        self.assertEqual(run.summary, "")
 
     def test_step_template_as_is_fails_and_the_report_reaches_the_summary(self):
         run = run_check_step(TEMPLATE)

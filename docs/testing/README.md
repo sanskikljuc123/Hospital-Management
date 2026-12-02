@@ -125,7 +125,7 @@ quality engineering.
 | 2 | Analyse | `qe-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; asks only the questions that need a person. Advice only. |
 | 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. |
 | 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. |
-| 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`. `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
+| 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`, following [Making a change](#making-a-change). `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
 | 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
 | 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
 | 8 | Merge | Code owner | Reviews the change and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
@@ -134,6 +134,33 @@ quality engineering.
 
 A failure in step 7 or 10 starts the loop again at step 2. The reviewer also validates the analyst's and the test
 designer's output, so no agent checks its own work, and no CI gate calls an AI agent.
+
+### Making a change
+
+Step 5 follows these rules, whether a person or an AI session makes the change. This is the only place they are
+written; other files link here.
+
+1. **Read before editing.** Inspect the code the change touches, its API contract (`contracts/openapi.json`,
+   [API_ENDPOINTS](../API_ENDPOINTS.md)), the confirmed scenarios and answered questions it depends on, and the
+   decisions already recorded ([ARCHITECTURE §11](../../ARCHITECTURE.md#11-decision-log)).
+2. **Ask, do not guess.** When the expected behaviour, or the order in which validations apply, is not decided, it
+   is a Question for a person ([The implementer](#the-implementer), rule 3), and the change waits for the answer.
+3. **The smallest complete change.** Change only what the request needs, but all of it: the tests, documents, API
+   contract and database migrations it directly requires go in the same pull request. Existing behaviour stays as it
+   is unless the request changes it; a deliberate change to what a caller, a client or a stored record sees is named
+   in the pull request with its compatibility impact.
+4. **One home for each fact, updated in place.** Before adding to a document, search the document that owns the
+   topic ([Documents](#documents), [Identifiers](#identifiers)) and update its existing entry when there is one,
+   rather than adding a second. A decision is written only in its designated document — a person's answer in
+   [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), confirmed behaviour in
+   [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows), an architecture decision in ARCHITECTURE §11, a gate in
+   [QUALITY_GATES §1](QUALITY_GATES.md#1-gates) — and linked, never copied, everywhere else.
+5. **How it is checked.** The *Documentation* section of the [PR template](../../.github/pull_request_template.md)
+   names each document the pull request changes, with its section and whether the entry is existing or new, or
+   says "Not applicable" with the reason. `Pull request template (G8)` fails when that is missing, when a file named
+   is not changed, or when a changed document is not named. `scripts/check_ids.py` (G4 e) fails when an ID is defined
+   twice or a reference does not resolve. Neither can see the same rule written twice in different words: the
+   reviewer checks that (step 6, G8).
 
 ## Reference
 

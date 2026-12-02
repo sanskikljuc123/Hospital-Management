@@ -46,4 +46,9 @@ knowingly does not cover. "None" when there is nothing. -->
 
 ## Documentation
 
-- [ ] API_ENDPOINTS / ARCHITECTURE / testing docs updated, or not needed because:
+<!-- README, How the work flows, Making a change: search the document that owns the topic and update its existing
+entry in place; a decision goes only to its designated document. Name each document the pull request changes, with
+its section and whether the entry is existing or new, e.g. "docs/testing/RISK_REGISTER.md §2, R-049 (existing entry
+updated)", or "Not applicable – <why>" when it changes none. The check compares the files named with the files changed.
+check_ids.py (G4) catches an ID defined twice; the same rule written twice in other words is for the reviewer. -->
+- **Documents updated** (file, section, existing entry or new):

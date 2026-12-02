@@ -9,6 +9,8 @@ This file is loaded by every Claude Code session here. It only points at the rul
   [docs/testing/README.md → How the work flows](docs/testing/README.md#how-the-work-flows): `qe-analyst` →
   product owner and test owner decide → `qe-test-designer` → implement → `qe-reviewer` → CI gates → merge. No
   implementation while an acceptance criterion is unconfirmed or a blocking question is open.
+- **Making a change** (read first, ask rather than guess, smallest complete change, update the owning document in
+  place): [docs/testing/README.md → Making a change](docs/testing/README.md#making-a-change).
 - **The gates** are listed once, with which of them GitHub requires, in
   [docs/testing/QUALITY_GATES.md §1](docs/testing/QUALITY_GATES.md#1-gates). Run `scripts/verify.sh` (or
   `scripts/verify.ps1`) before pushing; a new line of service, `backend/api/Auth/` or frontend code needs a test that

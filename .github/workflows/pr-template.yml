@@ -1,8 +1,8 @@
 # Gate G8, the part a script can check (docs/testing/QUALITY_GATES.md §1, §2): the pull request template is filled in
 # (plain-language summary, accepted behaviour, tests, exact validation results, checks not run, open decisions), and a
 # risk set to Covered comes with red evidence. Each item's result (passed, failed, not applicable, not checked) and
-# the next step go to the job summary. Not in the ruleset yet: a red check here does not block the merge
-# (QUALITY_GATES §1). Whether the answers are true stays with the person who merges. No AI step.
+# the next step go to the job summary. Required by the ruleset: a red check here blocks the merge
+# (QUALITY_GATES §1, Enforcement on GitHub). Whether the answers are true stays with the person who merges. No AI step.
 #
 # Runs again whenever the description is edited, so a fixed description turns the check green without a new push.
 # Dependabot's pull requests have no template; the job is skipped for them, which GitHub counts as passed.
@@ -30,10 +30,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2  # the merge commit and its first parent, master: their diff is what the pull request changes
+      # The changed files let the check hold "Documents updated" against the diff; git diff failing stops the step
+      # (bash -e), so the comparison is never skipped silently.
       # tee shows the report in the log and the job summary; PIPESTATUS keeps the check's exit code, not tee's.
       - name: The template's test questions are answered (G8)
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          python3 -I scripts/check_pr_template.py | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed-files.txt"
+          CHANGED_FILES="$RUNNER_TEMP/changed-files.txt" python3 -I scripts/check_pr_template.py | tee -a "$GITHUB_STEP_SUMMARY"
           exit "${PIPESTATUS[0]}"
