@@ -207,6 +207,8 @@ must produce the same shape, and the test host must trust only the test key.
 - **Scenarios come from the flows.** Every scenario in [BUSINESS_FLOWS.md](BUSINESS_FLOWS.md) is covered at
   the lowest level that can prove it; the test carries the scenario ID as a trait
   (`[Trait("Scenario", "F-03.4")]`) next to the risk, and E2E scenarios carry it as a Gherkin tag (`@F-03.4`).
+  Frontend component tests carry no scenario ID, only their risk tag: with a mocked API they cannot prove a scenario,
+  and `scripts/check_test_gates.py` would count the ID as the scenario being named (RISK_REGISTER Q-032).
 - **Created by the test** through the API as an authorized identity (`TestData` in the API tests) or
   directly in an in-memory database (unit tests). The seed data (`Database:SeedOnStartup`) is not relied on.
 - **Isolation by data:** one PostgreSQL container and one API host per test run; every test creates its own

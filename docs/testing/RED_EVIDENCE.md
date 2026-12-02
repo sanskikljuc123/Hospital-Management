@@ -94,3 +94,80 @@ runs and differed for seed 12 (each unit test collection holds one class, so its
 services together. The survivors are the ones already accepted in TEST_STRATEGY §11: the transaction condition
 (`IsRelational()` forced to true and to false) and `Truncate`'s `<=` to `<`. The mutant without coverage is the
 commit of that transaction, which the in-memory database never starts; the API tests cover it on PostgreSQL.
+
+## 2026-12-02: duplicate patients, the web frontend and patient deletes (R-019, R-049, R-059 … R-062), local, not CI
+
+Evidence for risks in the G4 (i) baseline whose tests already pass; nothing here changes a status, which the test owner
+sets (README, *The implementer*). R-049 is the evidence Q-059 asks for (unit and component next to the API one); its
+G7 and G9 runs passed on #86 (`End-to-end journeys (G7)` in
+[run 46838701154](https://github.com/sanskikljuc123/Hospital-Management/actions/runs/46838701154), `Mutation testing of
+changed code` in [run 46838701116](https://github.com/sanskikljuc123/Hospital-Management/actions/runs/46838701116)), and
+the counts "#86 recorded" below are from its description. Run locally on Windows in one disposable clone of master at
+`c873220` (`git clone -c core.autocrlf=false`), so no break touched the working tree. Each break alone, restored with
+`git checkout` before the next. Backend: `dotnet build backend/backend.sln -c Release`, then
+`dotnet test <project> --no-build -c Release --filter "Risk=R-xxx"`. Frontend: an exact text replacement, then the
+whole suite, `npx vitest run` in `frontend-web`; the R-049 frontend row is the exception, it reverted files (as its
+backend rows) and ran `src/pages/Patient` only. Controls on the unchanged code, all green: unit R-049 13 of 13, API
+R-049 38 of 38, API R-061 12 of 12, Vitest 70 of 70 in 13 files. For the rows that name the added tests, the new
+`catalogueErrors.test.tsx` was copied into the clone, and the control with it passed 74 of 74. The raw output stayed in
+the session's scratch folder.
+E2E (`CatalogueEditing.feature`, `PatientRegistration.feature`) was not run against any break.
+
+| Risk | Break | Run | Result |
+|---|---|---|---|
+| R-049 | The production files of #86 back at its base `4f58050` (`PatientServiceImp.cs`, `PatientCreationDto.cs`, `PatientController.cs`, `DbUpdateExceptionHandler.cs`, `ApplicationDbContext.cs`, the model snapshot, `patientSlice.ts`, `PatientForm.tsx`) and the migration `PatientEmailUnique` removed; tests unchanged | UnitTests, `Risk=R-049` | 11 of 13 failed, all in `PatientDuplicateEmailTests` (duplicate create and update, trimmed and lower-cased storage, Turkish culture, changed-fields audit). Passed: `Update_KeepingOwnEmail_IsOk_AndEmailIsNotListedAsChanged("ana@hospital.test")` (positive control) and `Create_UnknownServiceAndEmailOfAnotherPatient_IsInvalid_NotConflict` (pins today's 400 order, Q-059) |
+| R-049 | same | ApiTests, `Risk=R-049` | 35 of 38 failed: `PatientDuplicateTests` 18, `PatientWriteAccessTests` 10, `PatientEmailMigrationTests` 6, `ConcurrentRegistrationTests` 1. Same count as recorded on #86 |
+| R-049 | same | Vitest, `src/pages/Patient` | 7 of 15 failed (#86 recorded 6 of 14; one test was added since): the double click sent two POSTs, the contract check on the phone and the `id` in the PUT body, the required-email rule ("Please enter the patient email" not shown), the save not shown as running |
+| R-059 | Editing a doctor sends POST instead of PUT (`doctorSlice.ts`, `updateDoctor`; UI_TEST_DESIGN D-1) | Vitest, all | 1 failed: `doctorSlice.test.ts` "saves an edited doctor with PUT …" (no handler for the POST, then the contract check) |
+| R-059 | The doctors table hands Edit a row without `departmentId` (`Doctors.tsx`; D-2) | Vitest, all | 2 failed: `catalogueTables.test.tsx` "passes the whole doctor record to Edit, including fields not shown", and "passes the clicked doctor to View" (R-063) |
+| R-059 | The patient form has no email field (`PatientForm.tsx`; D-3) | Vitest, all | 10 failed: 6 in `PatientForm.test.tsx` (among them "keeps the email when only the name is changed"), 4 in `patientRegistration.test.tsx` |
+| R-059 | The doctor form no longer sends `departmentId` (`DoctorForm.tsx`; D-4) | Vitest, all | 1 failed: `DoctorForm.test.tsx` "sends back every field the API replaces when a doctor is saved unchanged" |
+| R-059 | The service form no longer sends `departmentId` (`ServiceForm.tsx`; D-4) | Vitest, all | 1 failed: `ServiceForm.test.tsx` "keeps the department when only the description is changed" |
+| R-060 | The doctor form sends the birthday as `toISOString()` of local midnight (`DoctorForm.tsx`, `handleSubmit`; D-5) | Vitest, all | 4 failed in `DoctorForm.test.tsx`: the unchanged save, the stored birthday in Europe/Sarajevo and in America/New_York, and a new doctor's picked birthday |
+| R-060 | The doctor form reads the stored birthday as a full timestamp, not its date part (`DoctorForm.tsx`, `initialValues`; D-5) | Vitest, all | 1 failed: `DoctorForm.test.tsx` "shows and sends the stored birthday as the same day in America/New_York" (west of UTC, where the day moves) |
+| R-061 | The API offers `GET /api/Service/by-id/{id}` instead of `/api/Service/{id}` (`ServiceController.cs`) | ApiTests, `Risk=R-061` | 2 of 12 failed: `OpenApiContractTests.OpenApiContract_MatchesTheCommittedFile` (the API differs from `contracts/openapi.json`) and `ErrorContractTests.MissingRecord_Returns404ProblemDetails_WithMessage("GET", "/api/Service/{0}")` (Expected NotFound, Actual MethodNotAllowed) |
+| R-061 | The frontend asks for `GET /doctors`, a route the API does not offer (`doctorSlice.ts`, `fetchDoctors`) | Vitest, all | 3 failed in `catalogueErrors.test.tsx`: the contract check ("The frontend or a test mock disagrees with the API contract") and MSW's unhandled request |
+| R-062 | The API's `detail` no longer reaches the user (`apiError.ts`) | Vitest, all | 4 failed: 2 in `catalogueErrors.test.tsx` (the service delete 409, the doctor 400), 2 in `patientRegistration.test.tsx` (the email 409, and correcting it) |
+| R-062 | The doctor drawer closes although the save was refused (`Doctor.tsx`) | Vitest, all | 1 failed: `catalogueErrors.test.tsx` "keeps the form open with the API's reason when a new doctor is refused (400)" |
+| R-062 | The patient drawer closes although the save was refused (`Patient.tsx`) | Vitest, all | 2 failed in `patientRegistration.test.tsx`: the email 409, and correcting it |
+| R-062 | The service drawer closes although the save was refused (`Service.tsx`) | Vitest, all | **None failed: 70 of 70 passed.** No test refuses a service save |
+| R-062 | A refused doctor delete is treated as done, so its row disappears (`doctorSlice.ts`, `deleteDoctor` returns the id on an error) | Vitest, all | **None failed: 70 of 70 passed.** Only the service delete is refused in a test (`catalogueErrors.test.tsx`, 409); no test refuses a doctor or patient delete |
+| R-062 | The service drawer break above, again, after four tests were added to `catalogueErrors.test.tsx` (designed by `qe-test-designer`) | Vitest, all | 2 of 74 failed: "keeps the edit form open with the API's reason when a changed service is refused (400)" and "keeps the new-service form open when the save is refused with an empty 403" |
+| R-062 | The doctor delete break above, again, with the added tests | Vitest, all | 1 of 74 failed: "shows why a doctor cannot be deleted and keeps the row (409)" |
+| R-062 | A refused patient delete is treated as done, so its row disappears (`patientSlice.ts`, `deletePatient` returns the id on an error), with the added tests | Vitest, all | 1 of 74 failed: "shows why a patient cannot be deleted and keeps the row (409)" |
+| R-062 | A refused doctor delete still removes the row, and the API's reason is shown (`doctorSlice.ts`, the `deleteDoctor.rejected` reducer filters the row out), so only the row check can fail | Vitest, all | 1 of 74 failed: "shows why a doctor cannot be deleted and keeps the row (409)", at the row check after the reason was found (`catalogueErrors.test.tsx:110`): `Unable to find an accessible element with the role "row" and name /11 Test Street/` |
+| R-062 | The same for the patient (`patientSlice.ts`, `deletePatient.rejected`) | Vitest, all | 1 of 74 failed: "shows why a patient cannot be deleted and keeps the row (409)", at the row check (`catalogueErrors.test.tsx:125`): `Unable to find an accessible element with the role "row" and name /Test Patient Kept/` |
+
+**Notes.**
+
+- R-062: its Evidence cell names the drawer and the refused delete on the doctor, patient and service pages. On the
+  first run two of these controls had no test that saw them break (70 of 70 passed), and a refused patient delete was
+  not tested either. Four tests were added to `catalogueErrors.test.tsx` the same day; the control with them passed 74
+  of 74, and each of the three breaks then failed at least one of them. Those breaks fail the delete tests at the
+  reason, before the row check, so two more breaks keep the reason and remove the row: each failed at the row check
+  (the last five rows). What is still untested is kept in UI_TEST_DESIGN UI-DI-03. The other risks of this section
+  had at least one failing test of their own on every break.
+- The first R-061 API control ran on binaries still built from the R-049 break (the clone was reset without a
+  rebuild) and failed the contract test; after a rebuild of the unchanged code it passed 12 of 12, the control above.
+
+### Refused patient delete at the API level (R-019, F-02.5)
+
+The component test for a refused patient delete mocks a 409 that no API test proved (F-02.5 was named by no test).
+Two API tests were added to `CatalogTests` (designed by `qe-test-designer`):
+`DeletePatient_WithAppointment_Returns409_AndDeletesNothing` and `DeletePatient_WithMedicalRecord_Returns409_AndDeletesNothing`.
+Same clone, with the new `CatalogTests.cs` copied in; control: both passed. Each break applied alone by a Python script
+(exact text replacement), `dotnet build backend/backend.sln -c Release`, then `dotnet test
+backend/tests/HospitalManagement.ApiTests --no-build -c Release --filter
+"FullyQualifiedName~CatalogTests.DeletePatient_With"`, restored with `git checkout`. After the change review the
+appointment test also compares the patient's outbox notifications before and after (assertion rule 5); the whole
+`CatalogTests` class passed with it, 15 of 15, and the last two rows ran on that version. Breaking the foreign key itself
+(`OnDelete` Cascade) was not used: the test database is built from the migrations, so a model-only change does not reach
+it.
+
+| Risk | Break (production code) | Result |
+|---|---|---|
+| R-019 | `PatientServiceImp.DeleteAsync` deletes the patient's appointments first | 1 of 2 failed: `DeletePatient_WithAppointment_Returns409_AndDeletesNothing`, Expected Conflict, Actual NoContent. The record test passed: its patient has no appointment, and the record still blocks the delete |
+| R-019 | `PatientServiceImp.DeleteAsync` deletes the patient's medical records and their revisions first | 1 of 2 failed: `DeletePatient_WithMedicalRecord_Returns409_AndDeletesNothing`, Expected Conflict, Actual NoContent. The appointment test passed: its appointment still blocks the delete |
+| R-019 | `DbUpdateExceptionHandler.cs`: the fallback `detail` becomes "The record is referenced by other data." | 2 of 2 failed at the detail (`Assert.Equal() Failure: Strings differ`) |
+| R-019 | `PatientServiceImp.DeleteAsync` first marks the patient's outbox notifications failed (`UPDATE "OutboxMessages" SET "FailedAt" = now()`), inside the request transaction | 2 of 2 passed: the foreign-key refusal rolls the transaction back, so the notification is unchanged. A control for the next row, not a red result |
+| R-019 | The same, and `TransactionalWriteFilter` no longer wraps writes in a transaction (`!WriteMethods.Contains` becomes `WriteMethods.Contains`) | 1 of 2 failed: `DeletePatient_WithAppointment_Returns409_AndDeletesNothing` at the outbox check added for assertion rule 5 (`CatalogTests.cs:187`): `Collections differ`, the booking's notification now with `FailedAt` set. The record test passed: its patient has no notification. The 409, the patient and the audit checks before it passed |
