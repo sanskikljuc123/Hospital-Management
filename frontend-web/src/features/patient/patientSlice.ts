@@ -5,6 +5,18 @@ import { RootState } from "../../store/store";
 import api from "../../api/AxiosConfig";
 import { apiErrorMessage } from "../../api/apiError";
 
+/**
+ * The body the API takes (PatientCreationDto in contracts/openapi.json; RISK_REGISTER Q-058): only its fields, so the
+ * id stays in the URL, and the phone as an integer although the form keeps it as typed text. The phone changes again
+ * with R-044, when it becomes text (Q-016).
+ */
+const toBody = ({ userName, phone, email, serviceId }: Partial<Patient>) => ({
+  userName,
+  phone: Number(phone),
+  email,
+  serviceId,
+});
+
 interface PatientState {
   patients: Patient[];
   status: "idle" | "loading" | "failed";
@@ -34,7 +46,7 @@ export const addPatient = createAsyncThunk<Patient, Partial<Patient>, { state: R
   "patients/addPatient",
   async (newPatient, { rejectWithValue }) => {
     try {
-      return (await api.post("/Patient", newPatient)).data;
+      return (await api.post("/Patient", toBody(newPatient))).data;
     } catch (error) {
       return rejectWithValue(apiErrorMessage(error));
     }
@@ -58,7 +70,7 @@ export const updatePatient = createAsyncThunk<Patient, Patient, { state: RootSta
   async (updatedPatient, { rejectWithValue }) => {
     try {
       // The API returns the updated patient (PatientDto).
-      return (await api.put("/Patient/" + updatedPatient.id, updatedPatient)).data as Patient;
+      return (await api.put("/Patient/" + updatedPatient.id, toBody(updatedPatient))).data as Patient;
     } catch (error) {
       return rejectWithValue(apiErrorMessage(error));
     }

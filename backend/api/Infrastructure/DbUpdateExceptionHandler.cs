@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Diagnostics;
+﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -12,6 +12,7 @@ namespace api.Infrastructure
     public class DbUpdateExceptionHandler : IExceptionHandler
     {
         private const string DoctorNoOverlap = "EX_Appointments_DoctorNoOverlap";
+        private const string PatientEmail = "IX_Patients_Email";
 
         private readonly ILogger<DbUpdateExceptionHandler> _logger;
 
@@ -31,11 +32,15 @@ namespace api.Infrastructure
             // Two bookings for one doctor at the same time that both passed the service's check: the database's
             // exclusion constraint refused one (R-048). Same message as the service's own check.
             var slotTaken = postgres is { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: DoctorNoOverlap };
+            // Two registrations of one email that both passed the service's check: the unique index refused one
+            // (R-049). Same `detail` as the service's own check (Q-054, Q-056).
+            var emailTaken = postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: PatientEmail };
 
             await Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "The change conflicts with existing data",
                 detail: slotTaken ? "The doctor already has an appointment in that time slot"
+                    : emailTaken ? Services.PatientService.PatientServiceImp.DuplicateEmail
                     : deadlock ? "Another change to the same data was saved at the same moment; reload and try again."
                     : "The record is referenced by other data or violates a uniqueness rule.").ExecuteAsync(httpContext);
             return true;

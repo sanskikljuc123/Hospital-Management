@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Form, Input, Button, Select } from "antd";
 import { Patient } from "../../../../types/Patient";
 import { store } from "../../../../store/store";
@@ -7,7 +7,7 @@ import { useSelector } from "react-redux";
 
 interface ServiceFormProps {
   patient?: Patient;
-  onSubmit: (values: Patient) => void;
+  onSubmit: (values: Patient) => void | Promise<void>;
 }
 
 const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
@@ -20,9 +20,21 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
 
   // Set initial form values if service is provided (for updating)
   const initialValues = patient ? { ...patient } : {};
-  // Handle form submission
+  // One save at a time: a double click must not register the person twice (UI-CON-01, RISK_REGISTER Q-054). The ref
+  // blocks a second submit before React re-renders; the button shows the save is running and works again after it,
+  // also after a refusal, so a corrected email can be sent.
+  const saving = useRef(false);
+  const [isSaving, setIsSaving] = useState(false);
   const handleSubmit = async (values: Patient) => {
-    onSubmit(values);
+    if (saving.current) return;
+    saving.current = true;
+    setIsSaving(true);
+    try {
+      await onSubmit(values);
+    } finally {
+      saving.current = false;
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -47,11 +59,13 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
       >
         <Input type='number' />
       </Form.Item>
-      {/* The API's PUT replaces every field, so a field missing from the form is cleared on every edit. */}
+      {/* The API's PUT replaces every field, so a field missing from the form is cleared on every edit. The email is
+          required and cannot be removed (RISK_REGISTER Q-053, Q-056). */}
       <Form.Item
         label='Patient email'
         name='email'
         rules={[
+          { required: true, whitespace: true, message: "Please enter the patient email" },
           { type: "email", message: "Please enter a valid email address" },
           { max: 254, message: "The email address can have at most 254 characters" },
         ]}
@@ -73,7 +87,7 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
         </Select>
       </Form.Item>
       <Form.Item>
-        <Button type='primary' htmlType='submit'>
+        <Button type='primary' htmlType='submit' loading={isSaving}>
           {patient ? "Update Patient" : "Create Patient"}
         </Button>
       </Form.Item>

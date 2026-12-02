@@ -1,4 +1,4 @@
-using Domain.Entities;
+﻿using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -67,7 +67,10 @@ namespace Data
 
             modelBuilder.Entity<Patient>(e =>
             {
-                e.Property(p => p.Email).HasMaxLength(320);
+                // One patient per email, stored trimmed and in lower case (R-049, Q-053); the service checks first, the
+                // index decides between two requests at the same moment (Q-055).
+                e.Property(p => p.Email).HasMaxLength(320).IsRequired();
+                e.HasIndex(p => p.Email).IsUnique();
                 // Deleting a service must never delete its patients (it used to cascade).
                 e.HasOne(p => p.Service).WithMany(s => s.Patients)
                     .HasForeignKey(p => p.ServiceId).OnDelete(DeleteBehavior.Restrict);

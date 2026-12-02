@@ -178,7 +178,7 @@ public class CatalogTests : IAsyncLifetime
         var userName = "Refused Patient " + Guid.NewGuid().ToString("N")[..8];
 
         var response = await admin.PostAsJsonAsync("/api/Patient",
-            new { userName, email = "p@hospital.test", serviceId = TestData.MissingId }, TestData.Json);
+            new { userName, email = $"unknown.service.{Guid.NewGuid():N}@hospital.test", serviceId = TestData.MissingId }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var patients = (await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray().ToList();
@@ -193,10 +193,11 @@ public class CatalogTests : IAsyncLifetime
     {
         var patientId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
+        var email = $"renamed.{Guid.NewGuid():N}@hospital.test"; // one patient per email (Q-053), so unique per run
 
         var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}", new
         {
-            userName = "Renamed Patient", phone = 20000000, email = "renamed@hospital.test",
+            userName = "Renamed Patient", phone = 20000000, email,
             serviceId = await _data.ServiceIdAsync()
         }, TestData.Json);
 
@@ -214,9 +215,10 @@ public class CatalogTests : IAsyncLifetime
     {
         var patientId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
+        var email = $"auditcheck.{Guid.NewGuid():N}@hospital.test"; // one patient per email (Q-053), so unique per run
         var update = await admin.PutAsJsonAsync($"/api/Patient/{patientId}", new
         {
-            userName = "Audit Check Patient", phone = 30000000, email = "auditcheck@hospital.test",
+            userName = "Audit Check Patient", phone = 30000000, email,
             serviceId = await _data.ServiceIdAsync()
         }, TestData.Json);
         Assert.Equal(HttpStatusCode.OK, update.StatusCode); // otherwise the absence checks below prove nothing
@@ -229,7 +231,7 @@ public class CatalogTests : IAsyncLifetime
         Assert.Contains("Patient.Updated", actions);
         var raw = entries.GetRawText();
         Assert.DoesNotContain("Audit Check Patient", raw);
-        Assert.DoesNotContain("auditcheck@hospital.test", raw);
+        Assert.DoesNotContain(email, raw);
         Assert.DoesNotContain("30000000", raw);
     }
 }

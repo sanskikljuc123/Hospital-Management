@@ -21,7 +21,7 @@ public sealed class AppointmentNotificationHandlerTests : IDisposable
 
     private AppointmentNotificationHandler Handler => new(_db, _gateways, _gateways);
 
-    private async Task<int> PatientAsync(int phone, string? email)
+    private async Task<int> PatientAsync(int phone, string email)
     {
         var patient = _db.AddPatient(_db.AddService().Id);
         patient.Phone = phone;
@@ -60,12 +60,12 @@ public sealed class AppointmentNotificationHandlerTests : IDisposable
         Assert.Equal("patient.two@hospital.test", Assert.Single(_gateways.Email).To);
     }
 
+    // The null row was removed (RISK_REGISTER Q-057): a patient without an email cannot be stored since Q-053.
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
     [Trait("Risk", "R-042")]
-    public async Task HandleAsync_PatientWithoutEmail_SendsTheSmsButNoEmail(string? email)
+    public async Task HandleAsync_PatientWithoutEmail_SendsTheSmsButNoEmail(string email)
     {
         var patientId = await PatientAsync(38761234, email);
 

@@ -62,11 +62,14 @@ API ✅ · UI ✅ (patients list and form)
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-02.1 | Register a new patient | 201, patient visible to staff only | R-003, R-069 |
-| F-02.2 | Required data missing or invalid | 400 with field errors, nothing saved | – |
-| F-02.3 | Same person registered twice | **Gap:** no duplicate detection; two records split the history | R-049 |
+| F-02.2 | Required data missing or invalid (the email is required, RISK_REGISTER Q-053) | 400 with field errors, nothing saved | – |
+| F-02.3 | Same person registered twice: an email another patient has, in any letter case or with spaces around it | 409 ProblemDetails with a generic message, no id, name or email in it; nothing saved, no audit entry (Q-053, Q-054) | R-049 |
 | F-02.4 | Patient tries to register or edit patients | 403 with an empty body, nothing saved or changed | R-069 |
 | F-02.5 | Delete a patient who has appointments or records | 409, nothing deleted | R-019 |
 | F-02.6 | Doctor tries to register or edit a patient (an existing or a missing id) | 403 with an empty body, nothing saved or changed | R-069 |
+| F-02.7 | Staff edit a patient: keeping the patient's own email, or giving them another patient's email | Own email: 200. Another patient's email: 409 as in F-02.3, the patient unchanged (Q-053) | R-049 |
+| F-02.8 | The same person is registered twice at the same moment (two requests, or a double click on "Create Patient") | Exactly one patient saved; every other request 409; the form sends one request per click (UI-CON-01) (Q-054) | R-049 |
+| F-02.9 | A doctor, a patient or a user without a hospital role sends an email that is already registered | 403 with an empty body, the same as for a new email, so the answer does not tell whether the person is registered | R-049, R-069 |
 
 ### F-03 Booking an appointment
 

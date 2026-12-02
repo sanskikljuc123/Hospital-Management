@@ -28,9 +28,13 @@ public static class TestDb
         return service;
     }
 
-    public static Patient AddPatient(this ApplicationDbContext db, int serviceId, string name = "Test Patient")
+    /// <summary>A patient with a unique email unless the test names one (one patient per email, RISK_REGISTER Q-053).</summary>
+    public static Patient AddPatient(this ApplicationDbContext db, int serviceId, string name = "Test Patient", string? email = null)
     {
-        var patient = new Patient { UserName = name, Email = "patient@hospital.test", Phone = 10000000, ServiceId = serviceId };
+        var patient = new Patient
+        {
+            UserName = name, Email = email ?? $"patient.{Guid.NewGuid():N}@hospital.test", Phone = 10000000, ServiceId = serviceId
+        };
         db.Patients.Add(patient);
         db.SaveChanges();
         return patient;

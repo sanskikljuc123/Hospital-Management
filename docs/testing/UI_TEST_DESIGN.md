@@ -62,7 +62,7 @@ missing from the edit form (UTC−5). With the fix, three full runs in a row pas
 | D-8 | Fact | Doctor details show the **first name as the last name** (still open 2026-11-24) | `DoctorDetails.tsx:15`; probe: First "First", Last "Last" → `Doctor Last Name: First` |
 | D-9 | Fact | The last-name column of the doctors table is titled "Phone Last name" | `Doctors.tsx:46` |
 | D-10 | Fact | The **search boxes do nothing** (they only log to the console) | `Doctors.tsx:19` |
-| D-11 | Fact | **A phone number with 10 or more digits cannot be saved** (the API field is an `int`); the form gives no hint and the 400 is not shown (D-6). Overlaps R-044 | `PatientCreationDto.cs:10`, `PatientForm.tsx:48`; probe: `38761123456` → 400 |
+| D-11 | Fact | **A phone number with 10 or more digits cannot be saved** (the API field is an `int`); the form gives no hint and the 400 is not shown (D-6). Overlaps R-044. Since RISK_REGISTER Q-058 the web app sends the phone as an integer, as the contract says | `PatientCreationDto.cs:10`, `PatientForm.tsx:48`; probe: `38761123456` → 400 |
 | D-12 | Fact | Form rules and API rules disagree: the form has no length limits (API: name 200, description 1000), and it requires a description the API does not | `ServiceDto.cs:12-15`; probes: 201-character name → 400, no description → 201 |
 | D-13 | Fact | Patient details called React hooks inside an `if` and wrote into the `patient` prop, so the drawer could show the service of the patient opened before. Fixed on 2026-11-24 (R-063); ESLint now fails the build on this class of defect | `PatientDetails.tsx:9-18`, `PatientDetails.test.tsx` |
 | D-14 | Fact | An unknown URL shows an empty page instead of "not found" | `PrivateRoutes.tsx:36-42` (no catch-all route) |
@@ -156,7 +156,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-NEG-08 | Medium | Account without a hospital role (R-015) | Covered by `SignIn.feature` | "No access", token gets 403 | — | E2E | exists |
 | UI-NEG-09 | High | API down when a page opens — **fails in part today (D-23)**: the toast is shown ("says the server cannot be reached…" in `catalogueErrors.test.tsx`), the lasting error state is not | API stopped / route aborted → open Doctors | Error state with "Try again" that stays; **not** "Total Doctors number : 0" | Error shown as empty data | Comp + E2E fault | P2 |
 | UI-NEG-10 | Medium | Keycloak unreachable at start | Keycloak URL unreachable → open app | "Sign-in is unavailable" with Try again (`AuthGate.tsx:40-48`) | Endless spinner | E2E fault | P3 |
-| UI-NEG-11 | Medium | Clear a patient's email — **fails today (D-20)**; removal is allowed (Q-012) | Patient with email created via API → Edit → clear email → Update | Saved; API email `null`; no 400 | Empty string sent instead of no value | Comp + E2E | P2 |
+| UI-NEG-11 | Medium | Clear a patient's email — the email is required since RISK_REGISTER Q-053 (Q-012 superseded; rewritten by Q-057) | Patient with email created via API → Edit → clear email → Update | "Please enter the patient email" at the field; no request sent; the stored email is kept | The empty email is sent, or the form closes as if saved | Comp + E2E | P2 |
 | UI-NEG-12 | Medium | A field error from the API is shown at its field | Mock 400 with `errors: { Name: [...] }` on create service | Message under "Name", form stays open | Field errors joined into one toast (`apiError.ts:19-20`) | Comp | P3 (after Q-b) |
 
 ### 6.3 Boundary — limits, empty values, special characters
@@ -192,7 +192,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 
 | ID | Sev | Test | Preconditions → Steps | Expected | Failure modes detected | Lvl | Auto |
 |---|---|---|---|---|---|---|---|
-| UI-CON-01 | High | Double-click "Create Patient" (R-049) — **fails today (D-21)** | Fill form → double-click submit; component: slow MSW handler + `dblClick` | Exactly one `POST` (count requests) and one patient in the API; button shows loading and is disabled while saving | Duplicate records | Comp + E2E | P1 |
+| UI-CON-01 | High | Double-click "Create Patient" (R-049) — fixed 2026-12-01 for the patient form (D-21 remains on the doctor and service forms) | Fill form → double-click submit; component: slow MSW handler + `dblClick` | Exactly one `POST` (count requests) and one patient in the API; button shows loading and is disabled while saving | Duplicate records | Comp + E2E | P1 |
 | UI-CON-06 | Medium | Confirm a delete twice | Slow MSW handler → Delete → confirm → Delete again → confirm while the first is pending | One `DELETE`, or the second answered without an error toast that contradicts the success | Two requests, a 404 toast after "deleted" | Comp | P3 |
 | UI-CON-02 | Medium | Two deletes in quick succession | Two unused services → delete both quickly | Both gone; table equals API | Lost update in list state | E2E | P3 |
 | UI-CON-03 | Medium | Two admins edit the same service | Two contexts load the service → both save different descriptions | Per Q-f: conflict shown, or last write wins as documented | Silent overwrite (no concurrency token, ARCHITECTURE §9) | E2E | P3 |
@@ -343,7 +343,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | R-023 | UI-SEC-01, UI-SEC-02 | E2E | not tested |
 | R-037 | UI-BND-09 | E2E | not tested |
 | R-044 | UI-BND-04 | Comp, E2E | **fails** (D-11) |
-| R-049 | UI-CON-01 | Comp, E2E | **fails** at form level (D-21); duplicate records assumed, not counted |
+| R-049 | UI-CON-01 | Comp, E2E | component test passes for the patient form since 2026-12-01 (`patientRegistration.test.tsx`, requests counted); `PatientRegistration.feature` written, not run yet (G7) |
 | R-052 | UI-ST-09 | E2E | not tested |
 
 ### B. Edge-case coverage by page

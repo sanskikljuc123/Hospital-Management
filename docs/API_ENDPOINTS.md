@@ -72,14 +72,20 @@ Create, update and delete are audited (`Doctor.*`).
 |---|---|---|---|---|---|
 | GET | `/api/Patient` | List patients | Staff | – | `PatientDto[]` |
 | GET | `/api/Patient/{id}` | Get one patient | Staff; Patient (own record only) | – | `PatientDto` |
-| POST | `/api/Patient` | Register a patient (400 for an unknown service) | Admin, Nurse | `PatientCreationDto` | 201 + `PatientDto` |
-| PUT | `/api/Patient/{id}` | Update a patient | Admin, Nurse | `PatientCreationDto` | `PatientDto` |
+| POST | `/api/Patient` | Register a patient (400 for an unknown service or a missing email; 409 if another patient has the email) | Admin, Nurse | `PatientCreationDto` | 201 + `PatientDto` |
+| PUT | `/api/Patient/{id}` | Update a patient (400 for a missing email; 409 if another patient has the email) | Admin, Nurse | `PatientCreationDto` | `PatientDto` |
 | DELETE | `/api/Patient/{id}` | Delete a patient (409 if they have appointments or records) | Admin | – | 204 |
 
 Create, update and delete are audited (`Patient.*`) with ids and changed field names only, never personal data.
 
+One patient per email (RISK_REGISTER Q-053, Q-054, Q-056): the email is required, stored without surrounding spaces and
+in lower case, and compared the same way. A create, or an update to another patient's email, gets 409 with the detail
+"A patient with this email is already registered." and nothing is saved or audited; an update that keeps the
+patient's own email (in any case) is allowed. A unique index on the email decides between two requests at the same
+moment, with the same detail.
+
 ```jsonc
-// PatientCreationDto (userName and serviceId are required)
+// PatientCreationDto (userName, email and serviceId are required)
 { "userName": "patient1", "phone": 12345678, "email": "patient1@hospital.local", "serviceId": 1 }
 
 // PatientDto
