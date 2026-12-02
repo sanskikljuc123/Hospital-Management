@@ -46,9 +46,9 @@ knowingly does not cover. "None" when there is nothing. -->
 
 ## Documentation
 
-<!-- README, How the work flows, Making a change: search the document that owns the topic and update its entry in
-place; a decision goes only to its designated document. Name each file and section, e.g.
-"docs/testing/BUSINESS_FLOWS.md §3, F-02" or "docs/testing/README.md#making-a-change", or "Not applicable – <why>".
+<!-- README, How the work flows, Making a change: search the document that owns the topic and update its existing
+entry in place; a decision goes only to its designated document. Name each document the pull request changes, with
+its section and whether the entry is existing or new, e.g. "docs/testing/RISK_REGISTER.md §2, R-049 (existing entry
+updated)", or "Not applicable – <why>" when it changes none. The check compares the files named with the files changed.
 check_ids.py (G4) catches an ID defined twice; the same rule written twice in other words is for the reviewer. -->
-- **Documents updated** (file and section):
-- **Searched the owning document for an existing entry before adding one?** No / Yes — where:
+- **Documents updated** (file, section, existing entry or new):

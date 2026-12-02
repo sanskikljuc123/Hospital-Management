@@ -30,10 +30,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2  # the merge commit and its first parent, master: their diff is what the pull request changes
+      # The changed files let the check hold "Documents updated" against the diff; git diff failing stops the step
+      # (bash -e), so the comparison is never skipped silently.
       # tee shows the report in the log and the job summary; PIPESTATUS keeps the check's exit code, not tee's.
       - name: The template's test questions are answered (G8)
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
-          python3 -I scripts/check_pr_template.py | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed-files.txt"
+          CHANGED_FILES="$RUNNER_TEMP/changed-files.txt" python3 -I scripts/check_pr_template.py | tee -a "$GITHUB_STEP_SUMMARY"
           exit "${PIPESTATUS[0]}"

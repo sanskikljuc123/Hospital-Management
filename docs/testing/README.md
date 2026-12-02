@@ -156,10 +156,11 @@ written; other files link here.
    [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows), an architecture decision in ARCHITECTURE §11, a gate in
    [QUALITY_GATES §1](QUALITY_GATES.md#1-gates) — and linked, never copied, everywhere else.
 5. **How it is checked.** The *Documentation* section of the [PR template](../../.github/pull_request_template.md)
-   names each document and section updated, or says "Not applicable" with the reason, and confirms the search;
-   `Pull request template (G8)` fails when either is unanswered. `scripts/check_ids.py` (G4 e) fails when an ID is
-   defined twice or a reference does not resolve. Neither can see the same rule written twice in different words:
-   the reviewer checks that (step 6, G8).
+   names each document the pull request changes, with its section and whether the entry is existing or new, or
+   says "Not applicable" with the reason. `Pull request template (G8)` fails when that is missing, when a file named
+   is not changed, or when a changed document is not named. `scripts/check_ids.py` (G4 e) fails when an ID is defined
+   twice or a reference does not resolve. Neither can see the same rule written twice in different words: the
+   reviewer checks that (step 6, G8).
 
 ## Reference
 
