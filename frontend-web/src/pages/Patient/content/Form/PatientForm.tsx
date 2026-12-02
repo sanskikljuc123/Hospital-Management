@@ -65,7 +65,7 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
         label='Patient email'
         name='email'
         rules={[
-          { required: true, whitespace: true, message: "Please enter the patient email" },
+          { required: true, message: "Please enter the patient email" },
           { type: "email", message: "Please enter a valid email address" },
           { max: 254, message: "The email address can have at most 254 characters" },
         ]}

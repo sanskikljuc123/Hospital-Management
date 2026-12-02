@@ -45,7 +45,7 @@ public sealed class PatientRegistrationSteps : IDisposable
         await page.Field("Patient Name").FillAsync(Name);
         await page.Field("Patient phone number").FillAsync("12345678");
         await page.Field("Patient email").FillAsync(Email);
-        await page.SelectAsync("Select Service", ServiceName);
+        await page.SelectOneAsync("Select Service", ServiceName); // single choice: no Escape, which would close the drawer
     }
 
     [When("they double-click \"Create Patient\"")]
