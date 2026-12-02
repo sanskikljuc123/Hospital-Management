@@ -85,6 +85,7 @@ public class AppointmentValidationTests : IAsyncLifetime
     [InlineData("empty")]
     [InlineData("whitespace")]
     [InlineData("nineCharacters")]
+    [InlineData("paddedNineCharacters")] // Q-062: spaces count, so "a" and eight spaces is 9 characters, one short
     [Trait("Risk", "R-022")]
     [Trait("Scenario", "F-11.4")]
     public async Task CorrectStatus_ReasonMissingOrShorterThan10_Returns400_AndChangesNothing(string kind)
@@ -129,6 +130,34 @@ public class AppointmentValidationTests : IAsyncLifetime
         Assert.Equal(3, await _data.NotificationCountAsync(patientId));
     }
 
+    // A deliberate pin of R-022 under Q-062 (rule 11; product owner, 2026-12-02): the length is counted as typed,
+    // spaces included, so a reason padded to 10 characters is accepted and kept as sent. Trimming before counting, or
+    // before storing, is a change of that decision and must fail here.
+    [Fact]
+    [Trait("Risk", "R-022")]
+    [Trait("Scenario", "F-11.4")]
+    public async Task CorrectStatus_ReasonPaddedWithSpacesTo10Characters_Returns200_AndKeepsItAsTyped()
+    {
+        const string reason = "a         ";
+        Assert.Equal(10, reason.Length); // the boundary value itself (rule 6)
+        var (appointmentId, patientId) = await CancelledAppointmentAsync();
+        using var admin = _data.Admin;
+
+        var response = await admin.PostAsJsonAsync($"/api/Appointment/{appointmentId}/correct-status",
+            new { status = "Scheduled", reason }, TestData.Json);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Scheduled", (await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment/{appointmentId}", TestData.Json))
+            .GetProperty("status").GetString());
+        Assert.Equal(new[] { "Appointment.StatusCorrected", "Appointment.Updated", "Appointment.Created" },
+            await _data.AuditActionsAsync("Appointment", appointmentId));
+        var corrected = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?action=Appointment.StatusCorrected&entityType=Appointment&entityId={appointmentId}", TestData.Json);
+        using var details = JsonDocument.Parse(Assert.Single(corrected.EnumerateArray()).GetProperty("details").GetString()!);
+        Assert.Equal("a         ", details.RootElement.GetProperty("Reason").GetString());
+        Assert.Equal(3, await _data.NotificationCountAsync(patientId));
+    }
+
     private static object Booking(int patientId, int doctorId, int minutes) => new
     {
         patientId, doctorId, scheduledAt = DateTime.UtcNow.Date.AddDays(14).AddHours(9), durationMinutes = minutes,
@@ -155,6 +184,7 @@ public class AppointmentValidationTests : IAsyncLifetime
         "empty" => new { status = "Scheduled", reason = "" },
         "whitespace" => new { status = "Scheduled", reason = new string(' ', 10) },
         "nineCharacters" => new { status = "Scheduled", reason = "Wrong day" },
+        "paddedNineCharacters" => new { status = "Scheduled", reason = "a        " },
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 }

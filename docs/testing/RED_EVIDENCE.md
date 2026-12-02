@@ -201,3 +201,19 @@ with the filter `Scenario=F-01.3|…|Scenario=F-14.2` (the nine scenarios), unit
 
 `BolaTests.UnlinkedPatient_ReadsAPatientsItem_Returns403_AndNothingLeaks` only gained a trait and was not broken again: the
 R-001 to R-003 row of the back-fill above shows it failing.
+
+### A correction reason padded with spaces (R-022, F-11.4, Q-062)
+
+Added after #89: Q-062 counts the reason as typed, spaces included, and no test held it. Run locally on Windows in the
+working tree of branch quality/q062-padded-reason-test (from master at `3cbb41f`). Each break alone, applied with `sed`
+(break 1 inserts a line after the not-final check in `AppointmentService.cs:181`; break 2 changes the audit details at
+`AppointmentService.cs:216`; break 3 changes `AppointmentDtos.cs:40`), then `dotnet build <project> -c Debug` and
+`dotnet test backend/tests/HospitalManagement.ApiTests --no-build --filter "Scenario=F-11.4"`, the file restored with
+`git checkout` before the next; afterwards `git status` showed no production file changed. Control on the unchanged code:
+8 of 8 for `Scenario=F-11.4`.
+
+| Break (production code) | Result |
+|---|---|
+| `CorrectStatusAsync` refuses a reason whose trimmed length is under 10 (`Invalid`) | 1 of 8 failed: `CorrectStatus_ReasonPaddedWithSpacesTo10Characters_Returns200_AndKeepsItAsTyped`, Expected OK, Actual BadRequest |
+| `CorrectStatusAsync` writes `Reason = dto.Reason.Trim()` to the audit entry | 1 of 8 failed: the same test, at the stored reason (Expected `"a         "`, Actual `"a"`) |
+| `MinLength(10)` becomes `MinLength(9)` | 2 of 8 failed: `CorrectStatus_ReasonMissingOrShorterThan10_Returns400_AndChangesNothing("paddedNineCharacters")` and `("nineCharacters")`, Expected BadRequest, Actual OK |
