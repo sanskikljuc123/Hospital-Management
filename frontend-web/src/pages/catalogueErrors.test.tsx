@@ -19,6 +19,30 @@ const problem = (status: number, title: string, detail: string) =>
     },
   );
 
+// The API's fixed 409 when the database refuses a delete (DbUpdateExceptionHandler.cs), pinned at the API level for the
+// doctor by DataExposureTests.DeleteDoctor_RefusedByTheDatabase_Returns409WithoutTheDatabaseError and for the patient by
+// CatalogTests.DeletePatient_WithAppointment_Returns409_AndDeletesNothing. Literals, not read from the code under test.
+const REFERENCED = "The record is referenced by other data or violates a uniqueness rule.";
+const CONFLICT_TITLE = "The change conflicts with existing data";
+// DoctorDto and PatientDto shapes from contracts/openapi.json; synthetic values (BUSINESS_FLOWS §4).
+const keptDoctor = {
+  id: 11,
+  firstName: "Test",
+  lastName: "Doctor Kept",
+  birthday: "1980-01-02T00:00:00Z",
+  address: "11 Test Street",
+  departmentId: 1,
+  serviceIds: [1],
+};
+const keptPatient = {
+  id: 41,
+  userName: "Test Patient Kept",
+  phone: 12345678,
+  email: "test.kept@hospital.test",
+  serviceId: 1,
+  serviceName: services[0].name,
+};
+
 describe("catalogue pages show the API's errors @R-061 @R-062", () => {
   it("shows why a service cannot be deleted and keeps its row (409)", async () => {
     server.use(
@@ -34,6 +58,71 @@ describe("catalogue pages show the API's errors @R-061 @R-062", () => {
 
     expect(await screen.findByText("The service is still used by patients or doctors")).toBeInTheDocument();
     expect(screen.getByRole("row", { name: new RegExp(services[0].name) })).toBeInTheDocument();
+  });
+
+  it("keeps the edit form open with the API's reason when a changed service is refused (400)", async () => {
+    // ServiceServiceImp.cs: a departmentId that no longer exists (the department was deleted after the list loaded).
+    server.use(http.put(`${API}/service/1`, () => problem(400, "Bad Request", "Department with ID 1 not found")));
+    const { user } = renderWithStore(<Service />);
+    const row = await screen.findByRole("row", { name: new RegExp(services[0].name) });
+    await user.click(within(row).getByRole("button", { name: "Edit" }));
+    await user.clear(screen.getByLabelText("Description"));
+    await user.type(screen.getByLabelText("Description"), "Changed description");
+
+    await user.click(screen.getByRole("button", { name: "Update Service" }));
+
+    expect(await screen.findByText("Department with ID 1 not found")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Update Service" })).toBeVisible();
+    expect(screen.getByLabelText("Description")).toHaveValue("Changed description");
+    const unchanged = screen.getByRole("row", { name: new RegExp(services[0].name) });
+    expect(within(unchanged).getByRole("cell", { name: "Synthetic" })).toBeInTheDocument();
+  });
+
+  it("keeps the new-service form open when the save is refused with an empty 403", async () => {
+    // The AdminOnly policy refuses with an empty 403, which the contract therefore does not describe
+    // (ServiceController.cs); apiError.ts gives the text.
+    server.use(http.post(`${API}/service`, () => new HttpResponse(null, { status: 403 })));
+    const { user } = renderWithStore(<Service />);
+    await user.click(await screen.findByRole("button", { name: "Add a new service" }));
+    await user.type(screen.getByLabelText("Name"), "Test Service New");
+    await user.type(screen.getByLabelText("Description"), "Synthetic");
+
+    await user.click(screen.getByRole("button", { name: "Create Service" }));
+
+    expect(await screen.findByText("You are not allowed to do this.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create Service" })).toBeVisible();
+    expect(screen.getByLabelText("Name")).toHaveValue("Test Service New");
+    expect(screen.getByRole("heading", { name: "Total Services number: 2" })).toBeInTheDocument();
+  });
+
+  it("shows why a doctor cannot be deleted and keeps the row (409)", async () => {
+    server.use(
+      http.get(`${API}/doctor`, () => HttpResponse.json([keptDoctor])),
+      http.delete(`${API}/doctor/11`, () => problem(409, CONFLICT_TITLE, REFERENCED)),
+    );
+    const { user } = renderWithStore(<Doctor />);
+
+    const row = await screen.findByRole("row", { name: /11 Test Street/ });
+    await user.click(within(row).getByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "OK" }));
+
+    expect(await screen.findByText(REFERENCED)).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /11 Test Street/ })).toBeInTheDocument();
+  });
+
+  it("shows why a patient cannot be deleted and keeps the row (409)", async () => {
+    server.use(
+      http.get(`${API}/Patient`, () => HttpResponse.json([keptPatient])),
+      http.delete(`${API}/Patient/41`, () => problem(409, CONFLICT_TITLE, REFERENCED)),
+    );
+    const { user } = renderWithStore(<Patient />);
+
+    const row = await screen.findByRole("row", { name: /Test Patient Kept/ });
+    await user.click(within(row).getByRole("button", { name: "Delete" }));
+    await user.click(await screen.findByRole("button", { name: "OK" }));
+
+    expect(await screen.findByText(REFERENCED)).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Test Patient Kept/ })).toBeInTheDocument();
   });
 
   it("keeps the form open with the API's reason when a new doctor is refused (400)", async () => {

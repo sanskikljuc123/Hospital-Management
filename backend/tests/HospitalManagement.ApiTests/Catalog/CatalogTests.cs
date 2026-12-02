@@ -1,7 +1,12 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Data;
 using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Services.Integrations;
 
 namespace HospitalManagement.ApiTests.Catalog;
 
@@ -145,6 +150,126 @@ public class CatalogTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Doctor/{doctorId}")).StatusCode);
+    }
+
+    // F-02.5, R-019: the fixed 409 text for a refused reference, as DbUpdateExceptionHandler.cs writes it. Pinned on
+    // purpose (rule 11), as in DataExposureTests: the web client shows this text (catalogueErrors.test.tsx), so a change
+    // to it, or the database's own message in its place, must fail here.
+    private const string ConflictTitle = "The change conflicts with existing data";
+    private const string ReferencedDetail = "The record is referenced by other data or violates a uniqueness rule.";
+
+    [Fact]
+    [Trait("Risk", "R-019")]
+    [Trait("Scenario", "F-02.5")]
+    public async Task DeletePatient_WithAppointment_Returns409_AndDeletesNothing()
+    {
+        var (_, doctorId) = await _data.LinkedDoctorAsync();
+        var patientId = await _data.CreatePatientAsync();
+        var appointmentId = await _data.CreateAppointmentAsync(patientId, doctorId, daysAhead: 12);
+        using var admin = _data.Admin;
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        var patientBefore = await nurse.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
+        var appointmentBefore = Assert.Single((await nurse.GetFromJsonAsync<JsonElement>(
+            $"/api/Appointment?patientId={patientId}", TestData.Json)).EnumerateArray());
+        Assert.Equal(appointmentId, appointmentBefore.GetProperty("id").GetInt32()); // rule 18: the patient has it
+        // Rule 5 positive control (rule 4): the booking left exactly one notification for this patient, about this
+        // appointment, so the comparison after the refusal compares something.
+        var notificationsBefore = await PatientNotificationsAsync(patientId);
+        var booked = Assert.Single(notificationsBefore);
+        using var payload = JsonDocument.Parse(booked.Payload);
+        Assert.Equal(appointmentId, payload.RootElement.GetProperty("AppointmentId").GetInt32());
+
+        var response = await admin.DeleteAsync($"/api/Patient/{patientId}");
+
+        await AssertReferencedConflictAsync(response);
+        await AssertPatientKeptAsync(admin, nurse, patientId, patientBefore);
+        // Rule 5: the refused delete left the patient's notifications as they were, every column that can change.
+        Assert.Equal(notificationsBefore, await PatientNotificationsAsync(patientId));
+        // Rule 5: the appointment is still the patient's only one, unchanged. Also the positive control for the empty list
+        // in DeletePatient_WithMedicalRecord_Returns409_AndDeletesNothing (rule 4).
+        var appointmentAfter = Assert.Single((await nurse.GetFromJsonAsync<JsonElement>(
+            $"/api/Appointment?patientId={patientId}", TestData.Json)).EnumerateArray());
+        Assert.True(JsonElement.DeepEquals(appointmentBefore, appointmentAfter),
+            $"Appointment {appointmentId} changed: before {appointmentBefore.GetRawText()}, after {appointmentAfter.GetRawText()}");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-019")]
+    [Trait("Scenario", "F-02.5")]
+    public async Task DeletePatient_WithMedicalRecord_Returns409_AndDeletesNothing()
+    {
+        var (doctor, _) = await _data.LinkedDoctorAsync();
+        var patientId = await _data.CreatePatientAsync();
+        var diagnosis = "Synthetic diagnosis " + Guid.NewGuid().ToString("N")[..8];
+        var recordId = await _data.CreateRecordAsync(doctor, patientId, diagnosis);
+        using var admin = _data.Admin;
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        var patientBefore = await nurse.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
+        var recordBefore = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json);
+        Assert.Equal(patientId, recordBefore.GetProperty("patientId").GetInt32()); // rule 18: the record is this patient's
+        // Rule 18: only the record refers to the patient, so the refusal is the record's. The same query finds an
+        // appointment in DeletePatient_WithAppointment_Returns409_AndDeletesNothing (rule 4 positive control).
+        Assert.Empty((await nurse.GetFromJsonAsync<JsonElement>(
+            $"/api/Appointment?patientId={patientId}", TestData.Json)).EnumerateArray());
+
+        var response = await admin.DeleteAsync($"/api/Patient/{patientId}");
+
+        await AssertReferencedConflictAsync(response);
+        await AssertPatientKeptAsync(admin, nurse, patientId, patientBefore);
+        // Rule 5: the record is still there, unchanged, with the diagnosis the doctor wrote.
+        var recordResponse = await nurse.GetAsync($"/api/MedicalRecord/{recordId}");
+        Assert.Equal(HttpStatusCode.OK, recordResponse.StatusCode);
+        var recordAfter = await recordResponse.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
+        Assert.Equal(diagnosis, recordAfter.GetProperty("diagnosis").GetString());
+        Assert.True(JsonElement.DeepEquals(recordBefore, recordAfter),
+            $"Medical record {recordId} changed: before {recordBefore.GetRawText()}, after {recordAfter.GetRawText()}");
+    }
+
+    /// <summary>
+    /// The patient's appointment notifications in the outbox, oldest first, with every column that can change. Read in
+    /// PostgreSQL on the type and the jsonb PatientId, as TestData.RemoveOwnNotificationsAsync does, so no other test's row
+    /// is read. The dispatcher does not run in the test host, so nothing else changes them during the test.
+    /// </summary>
+    private async Task<List<OutboxRow>> PatientNotificationsAsync(int patientId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var id = patientId.ToString(CultureInfo.InvariantCulture);
+        return await db.OutboxMessages
+            .FromSql($"""
+                SELECT * FROM "OutboxMessages"
+                WHERE "Type" = {NotificationService.MessageType} AND "Payload" ->> 'PatientId' = {id}
+                """)
+            .AsNoTracking()
+            .OrderBy(m => m.Id)
+            .Select(m => new OutboxRow(m.Id, m.Payload, m.Attempts, m.NextAttemptAt, m.ProcessedAt, m.FailedAt, m.LastError))
+            .ToListAsync();
+    }
+
+    private sealed record OutboxRow(
+        long Id, string Payload, int Attempts, DateTime NextAttemptAt, DateTime? ProcessedAt, DateTime? FailedAt, string? LastError);
+
+    /// <summary>F-02.5: 409 ProblemDetails with the fixed title and detail, no database internals.</summary>
+    private static async Task AssertReferencedConflictAsync(HttpResponseMessage response)
+    {
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(),
+            HttpStatusCode.Conflict, []);
+        Assert.Equal(ConflictTitle, problem.GetProperty("title").GetString());
+        Assert.Equal(ReferencedDetail, problem.GetProperty("detail").GetString());
+    }
+
+    /// <summary>Rule 5: the patient is still readable and unchanged, and the only audit entry is its creation.</summary>
+    private static async Task AssertPatientKeptAsync(HttpClient admin, HttpClient nurse, int patientId, JsonElement before)
+    {
+        var read = await nurse.GetAsync($"/api/Patient/{patientId}");
+        Assert.Equal(HttpStatusCode.OK, read.StatusCode);
+        var after = await read.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
+        Assert.True(JsonElement.DeepEquals(before, after),
+            $"Patient {patientId} changed: before {before.GetRawText()}, after {after.GetRawText()}");
+        // An allowlist (rule 4): "Patient.Created" shows the query finds this patient's entries; no "Patient.Deleted".
+        var audit = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?entityType=Patient&entityId={patientId}", TestData.Json);
+        Assert.Equal(["Patient.Created"], audit.EnumerateArray().Select(e => e.GetProperty("action").GetString()));
     }
 
     [Theory]

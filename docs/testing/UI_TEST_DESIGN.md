@@ -4,7 +4,7 @@ A risk-based design for testing the web frontend: what can go wrong for a user, 
 at which level, and what is still unknown. It follows [TEST_STRATEGY.md](TEST_STRATEGY.md) and the
 evidence rules (every statement is a **Fact**, an **Assumption** or a **Question**). Implemented so far:
 UI-HP-04, UI-HP-05, UI-HP-06 and UI-BND-07 in `CatalogueEditing.feature`; as component tests (§5) UI-DI-02,
-UI-BND-07, part of UI-NEG-01 and the component halves of UI-NEG-02, UI-DI-03, UI-NEG-09 and UI-REL-01
+UI-BND-07, part of UI-NEG-01 and the component halves of UI-NEG-02, UI-NEG-03, UI-DI-03, UI-NEG-09 and UI-REL-01
 (`catalogueErrors.test.tsx`); the rest is design. Every rating is a
 **proposal** for the test owner ([RISK_REGISTER.md](RISK_REGISTER.md) §1).
 
@@ -148,7 +148,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 |---|---|---|---|---|---|---|---|
 | UI-NEG-01 | Medium | Required fields empty | Any form → submit empty | Field messages; **no request sent** | Request sent with empty body | Comp | P2 |
 | UI-NEG-02 | High | Delete a service still in use (R-019) — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a service cannot be deleted and keeps its row (409)"), E2E not written | Service used by a patient → Delete → confirm | Message "still used…"; row stays | 409 swallowed | Comp + E2E | P1 |
-| UI-NEG-03 | High | Delete a patient who has appointments — fixed (D-6), no test yet | Patient with an appointment → Delete | Message; row stays | 409 swallowed | E2E | P2 |
+| UI-NEG-03 | High | Delete a patient who has appointments — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a patient cannot be deleted and keeps the row (409)", 2026-12-02, with the doctor delete beside it); the API's 409 for it is pinned by `CatalogTests` (F-02.5); E2E not written | Patient with an appointment → Delete | Message; row stays | 409 swallowed | Comp + E2E | P2 |
 | UI-NEG-04 | Medium | Doctor, nurse, patient cannot change doctors or services — **fails today (D-7)** | Each role → Doctors and Services pages | Add/Edit/Delete not shown (Q-015); forcing the request shows "not allowed" | Actions shown to wrong roles; 403 swallowed | Comp + E2E | P1 |
 | UI-NEG-05 | Critical | A patient sees no other patient (R-003). **Known limitation:** the E2E signs in as Patient and Nurse only (the nurse is the positive control, Q-050); a Doctor's real Keycloak sign-in on this page is not covered E2E. Doctor is covered by the component tests (`patientListAccess.test.tsx`) and the API matrix (`AuthorizationMatrix.cs`). This is a deliberate choice, not evidence that every staff role passes E2E | `patient.user` → Patients page | No patient data in the page **or in any network response**; a short explanation instead of an empty table (Q-015) | Data leak through UI; confusing empty page | Comp + E2E (Q-050) | P1 |
 | UI-NEG-06 | Medium | Nurse cannot delete a patient | Nurse → Patients | Delete not shown (Q-015); forced request shows "not allowed"; row stays | Wrong role mapping in UI | Comp | P2 |
@@ -205,7 +205,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 |---|---|---|---|---|---|---|---|
 | UI-DI-01 | High | After every create, edit and delete, the table equals the API | Each CRUD step in §6.1 → compare table rows with `GET` | Same ids and values | Local state drift | E2E | P1 (part of §6.1) |
 | UI-DI-02 | Critical | **Edit forms send every field `PUT` replaces** — catches D-2, D-3, D-4 as a class. Written: `DoctorForm.test.tsx`, `PatientForm.test.tsx`, `ServiceForm.test.tsx`, `catalogueTables.test.tsx` | Render each edit form with a full record → submit unchanged | Payload contains every DTO field with the original values | Field erasure on edit | Comp | P1 |
-| UI-DI-03 | Medium | A failed write leaves the row unchanged — 409 on delete written (`catalogueErrors.test.tsx`); update and 500 not yet | Mock 409/500 on delete and update | Row and values unchanged; message shown | Optimistic change not rolled back | Comp | P2 |
+| UI-DI-03 | Medium | A failed write leaves the row unchanged — written in `catalogueErrors.test.tsx`: 409 on delete (service, doctor, patient), a refused service update (400) and a refused service create (empty 403). Not yet: a refused doctor or patient update, and 500 | Mock 409/500 on delete and update | Row and values unchanged; message shown | Optimistic change not rolled back | Comp | P2 |
 | UI-DI-06 | Medium | Multi-value cells are readable — **fails today (D-18)** | Doctor with services 1 and 2 → Doctors table | Two distinguishable services (names, not ids) | Array rendered as "12" | Comp | P2 |
 | UI-DI-07 | Low | Patients table and delete confirmation name what they mean — **fails today (D-19)** | Patient with a service → Patients table → Delete | Service column shows the service name; the confirmation names the patient | Ids shown instead of names; deleting the wrong row unnoticed | Comp | P3 |
 | UI-DI-04 | Low | Renamed service shows its new name on patients after reload | Rename via UI → Patients | New `serviceName` | Stale denormalized name | E2E | P3 |
