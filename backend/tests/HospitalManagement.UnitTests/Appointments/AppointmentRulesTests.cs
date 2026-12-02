@@ -363,6 +363,34 @@ public sealed class AppointmentRulesTests : IDisposable
         Assert.Equal(ResultStatus.Conflict, (await _bed.Service.UpdateAsync(a.Id, AppointmentTestBed.UpdateOf(a, target))).Status);
     }
 
+    // A final appointment keeps its time: the final-status check refuses the move before the transition rules run, so
+    // the exact error shows which check refused it. "Move a cancelled one and reopen it" is refused by that check alone.
+    [Theory]
+    [InlineData(AppointmentStatus.Cancelled, AppointmentStatus.Cancelled)]
+    [InlineData(AppointmentStatus.Cancelled, AppointmentStatus.Scheduled)]
+    [InlineData(AppointmentStatus.Completed, AppointmentStatus.Completed)]
+    [InlineData(AppointmentStatus.NoShow, AppointmentStatus.NoShow)]
+    [Trait("Risk", "R-014")]
+    [Trait("Scenario", "F-05.5")]
+    public async Task Update_MoveFinalAppointment_IsConflict_AndNothingChanges(AppointmentStatus final, AppointmentStatus sent)
+    {
+        var a = await MakeFinalAsync(final);
+        var auditBefore = _bed.Audit.Entries.Count;
+        var sentBefore = _bed.Notifications.Sent.Count;
+        var move = AppointmentTestBed.UpdateOf(a, sent);
+        move.ScheduledAt = At(3, 9);
+
+        var result = await _bed.Service.UpdateAsync(a.Id, move);
+
+        Assert.Equal(ResultStatus.Conflict, result.Status);
+        Assert.Equal($"A {final} appointment cannot be changed; only its notes can be updated", result.Error);
+        var stored = (await _bed.Db.Appointments.FindAsync(a.Id))!;
+        Assert.Equal(At(1, 9), stored.ScheduledAt);
+        Assert.Equal(final, stored.Status);
+        Assert.Equal(auditBefore, _bed.Audit.Entries.Count);
+        Assert.Equal(sentBefore, _bed.Notifications.Sent.Count);
+    }
+
     [Fact]
     [Trait("Risk", "R-014")]
     public async Task FinalStatus_NotesCanStillBeAdded()

@@ -156,6 +156,48 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    // Q-063: the administrator's row is R-020 (Admin is not in the class roles), the nurse's and the patient's R-010
+    // (only a linked doctor may author a record).
+    [Theory]
+    [InlineData("Nurse")]
+    [InlineData("Admin")]
+    [InlineData("Patient")]
+    [Trait("Risk", "R-010")]
+    [Trait("Risk", "R-020")]
+    [Trait("Scenario", "F-08.5")]
+    public async Task CreateRecord_AsNurseAdminOrPatient_Returns403_AndCreatesNothing(string role)
+    {
+        var existing = await _data.CreateRecordAsync(_d1, _patientId); // the list below is not empty (rule 4)
+        var writer = await NonDoctorAsync(role);
+        using var client = _factory.ClientFor(writer);
+
+        var response = await client.PostAsJsonAsync("/api/MedicalRecord",
+            new { patientId = _patientId, diagnosis = "Synthetic diagnosis TEST-000851" }, TestData.Json);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        var records = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord?patientId={_patientId}", TestData.Json);
+        Assert.Equal(new[] { existing }, records.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToArray());
+        using var admin = _data.Admin;
+        var byWriter = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?action=MedicalRecord.Created&userId={Uri.EscapeDataString(writer.Subject)}", TestData.Json);
+        Assert.Empty(byWriter.EnumerateArray());
+        // Positive control (rule 4): the same audit query finds the record the linked doctor wrote above.
+        var byDoctor = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?action=MedicalRecord.Created&userId={Uri.EscapeDataString(_d1.Subject)}", TestData.Json);
+        Assert.Equal(existing.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Assert.Single(byDoctor.EnumerateArray()).GetProperty("entityId").GetString());
+    }
+
+    /// <summary>A caller who is not a doctor; the patient is linked to this test's patient, so it is refused even for its own record.</summary>
+    private async Task<TestUser> NonDoctorAsync(string role)
+    {
+        var user = TestUser.Create("writer", role);
+        if (role == "Patient") await _data.LinkAsync(user, patientId: _patientId); // arrange only, no assertion (rule 15)
+        return user;
+    }
+
     /// <summary>The records of this test's own patient only, so another test's records cannot change the count.</summary>
     private async Task<int> CountRecordsAsync(HttpClient clinicalStaff) =>
         (await clinicalStaff.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord?patientId={_patientId}", TestData.Json))

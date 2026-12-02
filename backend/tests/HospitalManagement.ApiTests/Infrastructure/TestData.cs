@@ -165,6 +165,43 @@ public sealed class TestData
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
     }
 
+    /// <summary>Actions of the audit entries about one entity, newest first (AuditService orders by time, then id).</summary>
+    public async Task<string[]> AuditActionsAsync(string entityType, int entityId)
+    {
+        using var admin = Admin;
+        var entries = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?entityType={entityType}&entityId={entityId}", Json);
+        return entries.EnumerateArray().Select(e => e.GetProperty("action").GetString()!).ToArray();
+    }
+
+    /// <summary>
+    /// Appointment notifications in the outbox for one patient, counted in PostgreSQL on the jsonb PatientId, so no other
+    /// test's row is read (the same filter as <see cref="RemoveOwnNotificationsAsync"/>).
+    /// </summary>
+    public async Task<int> NotificationCountAsync(int patientId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        var id = patientId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM "OutboxMessages"
+            WHERE "Type" = {NotificationService.MessageType} AND "Payload" ->> 'PatientId' = {id}
+            """).SingleAsync();
+    }
+
+    /// <summary>A PUT body with every field as it is now (so nothing is cleared), the given status, optionally a new time.</summary>
+    public static object UpdateBody(JsonElement current, string status, DateTime? moveTo = null) => new
+    {
+        doctorId = current.GetProperty("doctorId").GetInt32(),
+        serviceId = current.GetProperty("serviceId").ValueKind == JsonValueKind.Number
+            ? current.GetProperty("serviceId").GetInt32() : (int?)null,
+        scheduledAt = moveTo ?? current.GetProperty("scheduledAt").GetDateTime(),
+        durationMinutes = current.GetProperty("durationMinutes").GetInt32(),
+        reason = current.GetProperty("reason").GetString(),
+        notes = current.GetProperty("notes").GetString(),
+        status
+    };
+
     public async Task<int> CreateRecordAsync(TestUser doctor, int patientId, string diagnosis = "Synthetic diagnosis")
     {
         using var client = _factory.ClientFor(doctor);
