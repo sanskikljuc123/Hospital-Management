@@ -132,13 +132,18 @@ public class BolaTests : IAsyncLifetime
     [InlineData("/api/Appointment")]
     [InlineData("/api/MedicalRecord")]
     [Trait("Risk", "R-001")]
+    [Trait("Risk", "R-002")]
     [Trait("Scenario", "F-10.3")]
+    [Trait("Scenario", "F-01.3")]
     public async Task UnlinkedPatient_ListsItems_GetsEmptyList(string path)
     {
         using var client = _factory.ClientFor(TestUser.Patient());
 
         var items = await client.GetFromJsonAsync<JsonElement>(path, TestData.Json);
 
+        // Positive control (rule 4): Patient_ListsItems_SeesOnlyOwn_EvenWhenAskingForAnotherPatient lists these endpoints
+        // over the same class data as a linked patient and finds items, so the tables are not empty: the empty list here
+        // is the unlinked account's.
         Assert.Empty(items.EnumerateArray());
     }
 
@@ -152,6 +157,7 @@ public class BolaTests : IAsyncLifetime
     [Trait("Risk", "R-002")]
     [Trait("Risk", "R-003")]
     [Trait("Scenario", "F-10.3")]
+    [Trait("Scenario", "F-01.3")]
     public async Task UnlinkedPatient_ReadsAPatientsItem_Returns403_AndNothingLeaks(string pathFormat)
     {
         using var client = _factory.ClientFor(TestUser.Patient());
@@ -160,6 +166,43 @@ public class BolaTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
+    }
+
+    // A made-up id must get the same answer as a real patient's id above, or an unlinked account could learn which ids
+    // exist (PatientAccessPolicy.CheckAsync: a missing resource is Forbidden for everyone who is not staff).
+    [Theory]
+    [InlineData("/api/Patient/{0}")]
+    [InlineData("/api/Appointment/{0}")]
+    [InlineData("/api/MedicalRecord/{0}")]
+    [Trait("Risk", "R-004")]
+    [Trait("Scenario", "F-01.3")]
+    public async Task UnlinkedPatient_ReadsMissingId_Returns403LikeAnExistingId(string pathFormat)
+    {
+        using var client = _factory.ClientFor(TestUser.Patient());
+
+        var response = await client.GetAsync(string.Format(CultureInfo.InvariantCulture, pathFormat, MissingId));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-002")]
+    [Trait("Scenario", "F-01.3")]
+    public async Task UnlinkedPatient_CancelsAnAppointment_Returns403_AndLeavesItUnchanged()
+    {
+        using var client = _factory.ClientFor(TestUser.Patient());
+        using var staff = _factory.ClientFor(TestUser.Nurse());
+
+        var response = await client.PostAsync($"/api/Appointment/{_appointmentA}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentA}", TestData.Json);
+        Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
+        Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentA));
+        // Rule 5: no "appointment updated" notification was queued; the 1 is patient A's booking (positive control).
+        Assert.Equal(1, await _data.NotificationCountAsync(_patientAId));
     }
 
     [Fact]

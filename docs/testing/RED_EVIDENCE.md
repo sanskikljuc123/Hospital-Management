@@ -171,3 +171,33 @@ it.
 | R-019 | `DbUpdateExceptionHandler.cs`: the fallback `detail` becomes "The record is referenced by other data." | 2 of 2 failed at the detail (`Assert.Equal() Failure: Strings differ`) |
 | R-019 | `PatientServiceImp.DeleteAsync` first marks the patient's outbox notifications failed (`UPDATE "OutboxMessages" SET "FailedAt" = now()`), inside the request transaction | 2 of 2 passed: the foreign-key refusal rolls the transaction back, so the notification is unchanged. A control for the next row, not a red result |
 | R-019 | The same, and `TransactionalWriteFilter` no longer wraps writes in a transaction (`!WriteMethods.Contains` becomes `WriteMethods.Contains`) | 1 of 2 failed: `DeletePatient_WithAppointment_Returns409_AndDeletesNothing` at the outbox check added for assertion rule 5 (`CatalogTests.cs:187`): `Collections differ`, the booking's notification now with `FailedAt` set. The record test passed: its patient has no notification. The 409, the patient and the audit checks before it passed |
+
+## 2026-12-02: flow scenarios without a test (F-01.3, F-03.6, F-04.2, F-05.5, F-05.6, F-08.5, F-11.4, F-11.5, F-14.2), local, not CI
+
+Evidence for the tests added for these scenarios (decisions Q-061 to Q-064); nothing here changes a status. Run locally
+on Windows in the working tree of branch quality/flow-scenario-api-tests (from master at `5c4a3fc`). Each
+break alone, applied with `sed` to one line (two for F-08.5, see its row), then `dotnet build <project> -c Debug` and
+`dotnet test <project> --no-build --filter <filter>`, and the file restored with `git checkout` before the next; after
+the last one `git status` showed no production file changed. Control on the unchanged code, all green: API 32 of 32
+with the filter `Scenario=F-01.3|…|Scenario=F-14.2` (the nine scenarios), unit 4 of 4
+(`Update_MoveFinalAppointment_IsConflict_AndNothingChanges`). The raw output stayed in the session's scratch folder.
+
+| Scenario | Break (production code) | Filter | Result |
+|---|---|---|---|
+| F-04.2, F-05.6 | `AppointmentController.cs:69`: `[Authorize(Policy = Policies.Staff)]` on `PUT` becomes `[Authorize]` | ApiTests, `Scenario=F-04.2\|Scenario=F-05.6` | 2 of 2 failed: `AppointmentWriteAccessTests.PutAppointment_PatientConfirmsOwnAppointment_Returns403_AndChangesNothing`, `…PatientMovesOwnAppointment_Returns403_AndChangesNothing` |
+| F-11.5 | `AppointmentController.cs:95`: `AdminOnly` on `correct-status` becomes `[Authorize]` | ApiTests, `Scenario=F-11.5` | 3 of 3 failed: `AppointmentWriteAccessTests.CorrectStatus_AsNonAdmin_Returns403_AndChangesNothing` (Doctor, Nurse, Patient) |
+| F-08.5 | `MedicalRecordController.cs`: `Admin` added to the class roles (`:19`) and `DoctorOnly` on `POST` (`:57`) becomes `[Authorize]` | ApiTests, `Scenario=F-08.5` | 3 of 3 failed at `Assert.Empty` on the body: `RecordAuthorTests.CreateRecord_AsNurseAdminOrPatient_Returns403_AndCreatesNothing` (Nurse, Admin, Patient) got the 403 ProblemDetails "not linked to a doctor profile". Two lines on purpose: the class roles refuse the administrator and the policy the nurse and the patient, so one line alone cannot turn all three rows red |
+| F-14.2 | `AuditLogController.cs:12`: `AdminOnly` becomes `[Authorize]` | ApiTests, `Scenario=F-14.2` | 3 of 3 failed: `AuditLogAccessTests.GetAuditLog_AsNonAdmin_Returns403_WithEmptyBody` (Doctor, Nurse, Patient) |
+| F-01.3 | `PatientAccessPolicy.cs:77`: a missing resource is `NotFound` for a caller who is not staff | ApiTests, `FullyQualifiedName~UnlinkedPatient_ReadsMissingId` | 3 of 3 failed: `BolaTests.UnlinkedPatient_ReadsMissingId_Returns403LikeAnExistingId` (Patient, Appointment, MedicalRecord) |
+| F-01.3 | `PatientAccessPolicy.cs:80`: `own == null \|\| own == resourcePatientId` (an unlinked account is allowed) | ApiTests, `FullyQualifiedName~UnlinkedPatient_CancelsAnAppointment` | 1 of 1 failed: `BolaTests.UnlinkedPatient_CancelsAnAppointment_Returns403_AndLeavesItUnchanged` |
+| F-03.6 | `AppointmentDtos.cs:14` (create): `Range(5, 480)` becomes `Range(4, 481)` | ApiTests, `Scenario=F-03.6` | 2 of 4 failed: `AppointmentValidationTests.PostAppointment_DurationOutsideFiveTo480Minutes_Returns400_AndBooksNothing` (4, 481); the accepted 5 and 480 rows passed, as they should |
+| F-03.6 | The same line: `Range(6, 479)` | ApiTests, `Scenario=F-03.6` | 2 of 4 failed: `AppointmentValidationTests.PostAppointment_DurationAtTheLimits_Returns201_AndStoresIt` (5, 480); the refused rows passed |
+| F-11.4 | `AppointmentDtos.cs:40`: `MinLength(10)` becomes `MinLength(9)` | ApiTests, `Scenario=F-11.4` | 1 of 6 failed: `CorrectStatus_ReasonMissingOrShorterThan10_Returns400_AndChangesNothing("nineCharacters")` |
+| F-11.4 | The same line: `MinLength(11)` | ApiTests, `Scenario=F-11.4` | 1 of 6 failed: `CorrectStatus_ReasonOfExactly10Characters_Returns200_AndIsAuditedWithTheReason` |
+| F-11.4 | The same line: `[Required]` removed | ApiTests, `Scenario=F-11.4` | 1 of 6 failed: `CorrectStatus_ReasonMissingOrShorterThan10_Returns400_AndChangesNothing("whitespace")`. The `missing` and `null` rows still got 400: MVC treats the non-nullable `string Reason` as required without the attribute, and `MinLength(10)` refuses the empty string |
+| F-05.5 | `AppointmentService.cs:100`: the final-status check becomes `if (false && IsFinal(…))` | ApiTests, `Scenario=F-05.5` | 2 of 2 failed: `FinalAppointmentMoveTests.PutAppointment_MoveCancelledAppointment_Returns409_AndChangesNothing` (`Cancelled` at the exact `detail`, `Scheduled` because the move and reopen were applied) |
+| F-05.5 | The same break | UnitTests, `FullyQualifiedName~Update_MoveFinalAppointment` | 4 of 4 failed: `AppointmentRulesTests.Update_MoveFinalAppointment_IsConflict_AndNothingChanges` (Cancelled/Cancelled, Cancelled/Scheduled, Completed, NoShow) |
+| F-01.3 | `PatientAccessPolicy.cs:71`: an unlinked patient's list scope is `PatientScope.All` instead of `Nobody` | ApiTests, `FullyQualifiedName~UnlinkedPatient_ListsItems` | 2 of 2 failed: `BolaTests.UnlinkedPatient_ListsItems_GetsEmptyList` (Appointment, MedicalRecord); this test only gained traits, and the back-fill above did not name it |
+
+`BolaTests.UnlinkedPatient_ReadsAPatientsItem_Returns403_AndNothingLeaks` only gained a trait and was not broken again: the
+R-001 to R-003 row of the back-fill above shows it failing.

@@ -83,7 +83,7 @@ API ✅ · UI ❌
 | F-03.3 | Doctor already busy, overlapping slot | 409 | R-009 |
 | F-03.4 | Back-to-back slots (09:00–09:30 and 09:30–10:00) | Both accepted (touching is not overlapping) | R-009 |
 | F-03.5 | Overlap with a **cancelled** appointment | Accepted (cancelled slots are free) | R-009 |
-| F-03.6 | Duration below 5 or above 480 minutes | 400 | – |
+| F-03.6 | Duration below 5 or above 480 minutes | 400 | R-061, R-017 (Q-061) |
 | F-03.7 | Unknown doctor or service | 400 | – |
 | F-03.8 | Patient books for another patient | 403, nothing created | R-002 |
 | F-03.9 | Two or more bookings for the same or overlapping slot of one doctor at the same moment | Exactly one is saved (201); every other gets 409 and nothing is saved. Decided by the database, not by timing | R-048 |
@@ -146,7 +146,7 @@ Steps: the doctor writes diagnosis, treatment and notes, optionally for an appoi
 | F-08.2 | Request names another doctor as author | Ignored; author = caller | R-010 |
 | F-08.3 | Attach to another doctor's or another patient's appointment | 400, nothing written | R-010 |
 | F-08.4 | Attach to an own appointment that cannot have taken place (not started yet, `Cancelled`, `NoShow`) | 409, nothing written. Allowed: started and `Scheduled`, `Confirmed` or `Completed` (the doctor may write during the visit) | R-053 |
-| F-08.5 | Nurse, admin or patient tries to write | 403 | R-005 |
+| F-08.5 | Nurse, admin or patient tries to write | 403 | R-010, R-020 (Q-063) |
 | F-08.6 | Diagnosis missing or over the length limit | 400 | – |
 
 ### F-09 Amending a record
@@ -181,7 +181,7 @@ Steps: an administrator corrects a final status set by mistake, with a reason. A
 | F-11.1 | `NoShow` → `Completed` with a reason | 200, audited with old, new and reason | R-022 |
 | F-11.2 | Reopen a cancelled appointment before its start, slot still free | 200, `Scheduled` | R-022 |
 | F-11.3 | Reopen after the start, or the slot is taken now | 409 | R-022 |
-| F-11.4 | Reason missing or shorter than 10 characters | 400 | R-022 |
+| F-11.4 | Reason missing or shorter than 10 characters, counted as typed (Q-062) | 400 | R-022 |
 | F-11.5 | Non-admin tries | 403 | R-005 |
 | F-11.6 | `Completed` → `NoShow` while a medical record is linked to the appointment | 409, stays `Completed`, no audit entry, no notification. Without a linked record the correction is applied | R-022, R-053 |
 
