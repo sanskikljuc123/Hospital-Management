@@ -113,20 +113,21 @@ public class PatientWriteAccessTests
     [Fact]
     [Trait("Risk", "R-069")]
     [Trait("Scenario", "F-02.1")]
-    public async Task UpdatePatient_AsNurse_Returns200_AndStoresTheChange()
+    public async Task UpdatePatient_AsNurse_KeepingTheEmail_Returns200_AndStoresTheChange()
     {
         var patientId = await _data.CreatePatientAsync();
         var tag = Tag();
+        using var admin = _data.Admin;
+        var email = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetProperty("email").GetString()!;
         using var nurse = _factory.ClientFor(TestUser.Nurse());
 
-        var response = await nurse.PutAsJsonAsync($"/api/Patient/{patientId}",
-            await BodyAsync($"Renamed Patient R069 {tag}", $"renamed.{tag}@hospital.test"), TestData.Json);
+        // Q-073: a nurse edits name, phone and service; only Admin changes the email (PatientEmailChangeTests).
+        var response = await nurse.PutAsJsonAsync($"/api/Patient/{patientId}", await BodyAsync($"Renamed Patient R069 {tag}", email), TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var admin = _data.Admin;
         var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
-        Assert.Equal($"Renamed Patient R069 {tag}", stored.GetProperty("userName").GetString());
-        Assert.Equal($"renamed.{tag}@hospital.test", stored.GetProperty("email").GetString());
+        Assert.Equal(($"Renamed Patient R069 {tag}", 40000000, email),
+            (stored.GetProperty("userName").GetString(), stored.GetProperty("phone").GetInt32(), stored.GetProperty("email").GetString()));
     }
 
     // ---------- One allowed role is enough (Q-026, Q-035) ----------
@@ -156,16 +157,27 @@ public class PatientWriteAccessTests
     {
         var patientId = await _data.CreatePatientAsync();
         var tag = Tag();
+        using var admin = _data.Admin;
+        var email = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetProperty("email").GetString()!;
         using var client = _factory.ClientFor(TestUser.Create("doctornurse", "Doctor", "Nurse"));
 
-        var response = await client.PutAsJsonAsync($"/api/Patient/{patientId}",
-            await BodyAsync($"Renamed Patient R069 {tag}", $"renamed.{tag}@hospital.test"), TestData.Json);
+        // Q-073: the email is sent unchanged; only Admin changes it.
+        var response = await client.PutAsJsonAsync($"/api/Patient/{patientId}", await BodyAsync($"Renamed Patient R069 {tag}", email), TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var admin = _data.Admin;
         var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
-        Assert.Equal($"Renamed Patient R069 {tag}", stored.GetProperty("userName").GetString());
+        Assert.Equal(($"Renamed Patient R069 {tag}", 40000000),
+            (stored.GetProperty("userName").GetString(), stored.GetProperty("phone").GetInt32()));
     }
+
+    [Fact]
+    [Trait("Risk", "R-082")]
+    [Trait("Risk", "R-069")]
+    [Trait("Scenario", "F-02.10")]
+    public async Task UpdatePatient_AsDoctorAndNurse_ChangedEmail_Returns403_AndChangesNothing() =>
+        // No Admin among the roles (Q-073, Q-081). The 403 comes from the email rule, not the role policy: the same account
+        // edits a patient when it keeps the email (positive control, UpdatePatient_AsDoctorAndNurse_Returns200_AndStoresTheChange).
+        await AssertUpdateRefusedAsync(TestUser.Create("doctornurse", "Doctor", "Nurse"));
 
     // ---------- Shared checks ----------
 
@@ -270,9 +282,8 @@ public class PatientWriteAccessTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
-        // Precondition (rule 18): the same body from a nurse is refused as a duplicate.
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
-        Assert.Equal(HttpStatusCode.Conflict, (await nurse.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json)).StatusCode);
+        // Precondition (rule 18): the same body from an administrator is refused as a duplicate (only Admin changes an email, Q-073).
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json)).StatusCode);
         Assert.Equal((before, other), (
             (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetRawText(),
             (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{otherId}", TestData.Json)).GetRawText()));

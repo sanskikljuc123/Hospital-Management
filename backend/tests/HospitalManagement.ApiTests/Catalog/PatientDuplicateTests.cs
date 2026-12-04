@@ -176,9 +176,9 @@ public class PatientDuplicateTests : IAsyncLifetime
         var other = (await PatientAsync(admin, otherId)).GetRawText();
         var before = (await PatientAsync(admin, patientId)).GetRawText();
         var otherEmail = (await PatientAsync(admin, otherId)).GetProperty("email").GetString()!;
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
 
-        var response = await nurse.PutAsJsonAsync($"/api/Patient/{patientId}",
+        // Q-073: only Admin changes an email, so the duplicate answer is an administrator's (a nurse gets 403: UpdatePatient_AsNurse_ToAnotherPatientsEmail_Returns403WithEmptyBody_NotTheDuplicate409).
+        var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}",
             await BodyAsync($"Renamed {Tag()}", Variant(shape, otherEmail)), TestData.Json);
 
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, _secrets);
@@ -280,6 +280,53 @@ public class PatientDuplicateTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode); // precondition: the duplicate was refused (rule 18)
         // Both the stored and the sent form: Leaks.InLog compares case-sensitively.
         await AssertNoPersonalDataInLogsAsync([email, sent, existing.GetProperty("userName").GetString()!, newName]);
+    }
+
+    [Theory]
+    [InlineData("exact")]
+    [InlineData("upper")]
+    [InlineData("spaces")]
+    [Trait("Risk", "R-082")]
+    [Trait("Risk", "R-049")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-02.10")]
+    public async Task UpdatePatient_AsNurse_ToAnotherPatientsEmail_Returns403WithEmptyBody_NotTheDuplicate409(string shape)
+    {
+        var otherId = await _data.CreatePatientAsync();
+        var patientId = await _data.CreatePatientAsync();
+        using var admin = _data.Admin;
+        var other = (await PatientAsync(admin, otherId)).GetRawText();
+        var before = (await PatientAsync(admin, patientId)).GetRawText();
+        var body = await BodyAsync($"Renamed {Tag()}", Variant(shape, (await PatientAsync(admin, otherId)).GetProperty("email").GetString()!));
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+
+        var response = await nurse.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync()); // Q-073: nothing about the other patient's email
+        // Precondition (rule 18): the email is another patient's; the same body from an administrator is the duplicate 409.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json)).StatusCode);
+        Assert.Equal((before, other), ((await PatientAsync(admin, patientId)).GetRawText(), (await PatientAsync(admin, otherId)).GetRawText()));
+        Assert.Equal(new[] { "Patient.Created" }, await ActionsForAsync(admin, patientId));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-017")]
+    [Trait("Risk", "R-008")]
+    [Trait("Scenario", "F-02.11")]
+    public async Task UpdatePatient_EmailOfLinkedPatient_LeavesNoPersonalDataInTheLogs()
+    {
+        var (account, patientId) = await _data.LinkedPatientAsync();
+        using var admin = _data.Admin;
+        var current = await PatientAsync(admin, patientId);
+        var newEmail = $"changed.{Tag()}@hospital.test";
+
+        var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}", TestData.PatientBody(current, email: newEmail), TestData.Json);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode); // precondition: refused as linked (rule 18)
+        Assert.Equal(current.GetRawText(), (await PatientAsync(admin, patientId)).GetRawText()); // rule 5: nothing changed
+        Assert.Equal(new[] { "Patient.Created" }, await ActionsForAsync(admin, patientId)); // and nothing audited
+        await AssertNoPersonalDataInLogsAsync([account.Email!, newEmail, current.GetProperty("userName").GetString()!]);
     }
 
     /// <summary>

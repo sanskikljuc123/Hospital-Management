@@ -141,7 +141,8 @@ namespace Services.UserService
 
         public async Task<ServiceResult<UserDto>> LinkAsync(int id, UserLinkDto link, CancellationToken cancellationToken = default)
         {
-            if (!await _context.Users.AnyAsync(u => u.Id == id, cancellationToken))
+            var user = await _context.Users.FindAsync(new object[] { id }, cancellationToken);
+            if (user == null)
                 return ServiceResult<UserDto>.NotFound($"User with ID {id} not found");
 
             Doctor? doctor = null;
@@ -156,10 +157,15 @@ namespace Services.UserService
             Patient? patient = null;
             if (link.PatientId.HasValue)
             {
-                patient = await _context.Patients.FindAsync(new object[] { link.PatientId.Value }, cancellationToken);
+                // Locked, so a change of this patient's email waits for the link and then sees it (Q-085).
+                patient = await _context.FindPatientForUpdateAsync(link.PatientId.Value, cancellationToken);
                 if (patient == null) return ServiceResult<UserDto>.Invalid($"Patient with ID {link.PatientId} not found");
                 if (patient.UserId.HasValue && patient.UserId != id)
                     return ServiceResult<UserDto>.Conflict($"Patient with ID {link.PatientId} is already linked to another user");
+                // R-008: the account must belong to the patient, judged by the email both carry (Q-065 … Q-069). An
+                // account without an email is refused too; the answer names neither email (R-017).
+                if (!SameEmail(user.Email, patient.Email))
+                    return ServiceResult<UserDto>.Conflict(EmailMismatch);
             }
 
             // Each user owns at most one doctor and one patient record: drop the old links first.
@@ -185,6 +191,17 @@ namespace Services.UserService
 
             return ServiceResult<UserDto>.Ok((await GetByIdAsync(id, cancellationToken))!);
         }
+
+        /// <summary>The 409 detail of a refused patient link (Q-066).</summary>
+        public const string EmailMismatch = "The account's email does not match the patient's email.";
+
+        /// <summary>
+        /// Both emails trimmed and in lower case, as patient emails are stored (Q-053). An account without an email never
+        /// matches (Q-067); a patient always has one (required since Q-053), and a missing one would not match either.
+        /// </summary>
+        private static bool SameEmail(string? accountEmail, string? patientEmail) =>
+            !string.IsNullOrWhiteSpace(accountEmail)
+            && string.Equals(accountEmail.Trim().ToLowerInvariant(), patientEmail?.Trim().ToLowerInvariant(), StringComparison.Ordinal);
 
         private IQueryable<UserDto> Query() =>
             _context.Users.AsNoTracking().Select(u => new UserDto

@@ -158,6 +158,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-NEG-10 | Medium | Keycloak unreachable at start | Keycloak URL unreachable → open app | "Sign-in is unavailable" with Try again (`AuthGate.tsx:40-48`) | Endless spinner | E2E fault | P3 |
 | UI-NEG-11 | Medium | Clear a patient's email — the email is required since RISK_REGISTER Q-053 (Q-012 superseded; rewritten by Q-057) | Patient with email created via API → Edit → clear email → Update | "Please enter the patient email" at the field; no request sent; the stored email is kept | The empty email is sent, or the form closes as if saved | Comp + E2E | P2 |
 | UI-NEG-12 | Medium | A field error from the API is shown at its field | Mock 400 with `errors: { Name: [...] }` on create service | Message under "Name", form stays open | Field errors joined into one toast (`apiError.ts:19-20`) | Comp | P3 (after Q-b) |
+| UI-NEG-13 | Medium | A nurse cannot change a patient's email (RISK_REGISTER Q-073, Q-078, Q-082, Q-087); component tests in `PatientForm.test.tsx`, `patientEmailAccess.test.tsx`, `access.test.ts` | Nurse → Patients → Edit | The form loads the patient as stored; the email is shown read-only and the save sends it unchanged; an Admin can edit it; on create both type it; when the load fails the reason is shown and the form stays closed | Email editable for a nurse (the save is refused with 403); a stale email from the list sent; the form opened without the stored patient | Comp | P1 (done) |
 
 ### 6.3 Boundary — limits, empty values, special characters
 
@@ -313,8 +314,9 @@ All use Playwright route interception on API requests; the stack itself stays re
   on that data (TEST_STRATEGY §8, *Test independence*). Clean-up today: `CatalogueEditing.feature` deletes the
   records it created after each scenario (`CatalogueEditingSteps.cs:217`), and `SignIn.feature` deletes the
   role-less Keycloak account it creates (`SignInSteps.cs:96`). `ClinicalJourney.feature` deletes nothing. Its patients, doctor profiles and records stay,
-  and `patient.user` and `doctor.user` stay linked to the profiles of the last scenario. This is safe because every
-  scenario links them again in its `Background` and asserts only on its own records.
+  and `doctor.user` stays linked to the profile of the last scenario; the temporary patient account of each scenario
+  is deleted at its end (`ScenarioAccounts`), its local profile stays. This is safe because every scenario links its
+  own accounts in its `Background` and asserts only on its own records.
 - **Retries:** none (TEST_STRATEGY §8). A flaky test follows QUALITY_GATES §3.
 - **Mocking:** only at the component level (MSW) and in the fault-injection rows (§6.9). Happy paths and
   security rows always use the real stack.

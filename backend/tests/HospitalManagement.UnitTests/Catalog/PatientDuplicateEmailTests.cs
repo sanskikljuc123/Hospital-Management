@@ -25,7 +25,7 @@ public sealed class PatientDuplicateEmailTests : IDisposable
     public PatientDuplicateEmailTests() => _serviceId = _db.AddService().Id;
     public void Dispose() => _db.Dispose();
 
-    private PatientServiceImp Service => new(_db, _audit);
+    private PatientServiceImp Service => new(_db, new FakeCaller(), _audit); // an Admin by default: some tests change an email (Q-073)
 
     // Phone and service as AddPatient stores them, so only the fields a test changes differ.
     private PatientCreationDto Dto(string name, string email) =>

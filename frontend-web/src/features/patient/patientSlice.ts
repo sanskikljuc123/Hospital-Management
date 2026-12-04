@@ -42,6 +42,18 @@ export const fetchPatients = createAsyncThunk<{ patient: Patient[] }, void, { re
   },
 );
 
+/** One patient as stored now: the edit form starts from it, not from the list (RISK_REGISTER Q-082). */
+export const fetchPatient = createAsyncThunk<Patient, number, { rejectValue: string }>(
+  "patients/fetchPatient",
+  async (id, { rejectWithValue }) => {
+    try {
+      return (await api.get("/Patient/" + id)).data as Patient;
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error));
+    }
+  },
+);
+
 export const addPatient = createAsyncThunk<Patient, Partial<Patient>, { state: RootState; rejectValue: string }>(
   "patients/addPatient",
   async (newPatient, { rejectWithValue }) => {

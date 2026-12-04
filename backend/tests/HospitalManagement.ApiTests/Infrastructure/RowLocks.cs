@@ -1,0 +1,65 @@
+using Npgsql;
+
+namespace HospitalManagement.ApiTests.Infrastructure;
+
+/// <summary>
+/// Holds a row lock from a test connection, so requests that need the row queue up behind it in a known order
+/// (Q-085, as F-02.8 holds an uncommitted row).
+/// </summary>
+public sealed class RowLockHolder : IAsyncDisposable
+{
+    private readonly NpgsqlConnection _connection;
+    private readonly NpgsqlTransaction _transaction;
+    private RowLockHolder(NpgsqlConnection c, NpgsqlTransaction t) { _connection = c; _transaction = t; }
+    public int ProcessId => _connection.ProcessID;
+
+    public static async Task<RowLockHolder> LockPatientAsync(string connectionString, int patientId)
+    {
+        var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        var transaction = await connection.BeginTransactionAsync();
+        await using var command = new NpgsqlCommand("""SELECT 1 FROM "Patients" WHERE "Id" = @id FOR UPDATE""", connection, transaction);
+        command.Parameters.AddWithValue("id", patientId);
+        await command.ExecuteNonQueryAsync();
+        return new RowLockHolder(connection, transaction);
+    }
+
+    public Task ReleaseAsync() => _transaction.CommitAsync();
+
+    public async ValueTask DisposeAsync()
+    {
+        await _transaction.DisposeAsync();
+        await _connection.DisposeAsync();
+    }
+}
+
+public static class RowLocks
+{
+    /// <summary>
+    /// Waits until at least <paramref name="count"/> backends wait on the holder, directly or queued behind another waiter
+    /// (a second waiter on a row is blocked by the first, not by the holder). The API tests run one at a time
+    /// (one collection), so every waiter is this test's request. Fails with what it saw (rule 9).
+    /// </summary>
+    public static async Task WaitUntilWaitingAsync(string connectionString, int holderPid, int count, TimeSpan timeout, string what)
+    {
+        await using var probe = new NpgsqlConnection(connectionString);
+        await probe.OpenAsync();
+        var stopAt = DateTime.UtcNow + timeout;
+        var waiting = 0;
+        while (waiting < count && DateTime.UtcNow < stopAt)
+        {
+            await using var query = new NpgsqlCommand("""
+                WITH RECURSIVE chain(pid) AS (
+                    SELECT pid FROM pg_stat_activity WHERE @holder = ANY(pg_blocking_pids(pid))
+                    UNION
+                    SELECT a.pid FROM pg_stat_activity a JOIN chain c ON c.pid = ANY(pg_blocking_pids(a.pid)))
+                SELECT count(*)::int FROM chain
+                """, probe);
+            query.Parameters.AddWithValue("holder", holderPid);
+            waiting = (int)(await query.ExecuteScalarAsync())!;
+            if (waiting < count) await Task.Delay(50); // poll interval of a condition wait with a deadline
+        }
+        // Assertion rule 16 exception: a wait condition, not the result; the outcome is asserted exactly by the test.
+        Assert.True(waiting >= count, $"Waited {timeout.TotalSeconds:0} s for {what}; {waiting} of {count} requests waited on the locked row");
+    }
+}

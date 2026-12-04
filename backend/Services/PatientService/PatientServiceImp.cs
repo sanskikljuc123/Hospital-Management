@@ -16,12 +16,17 @@ namespace Services.PatientService
         /// </summary>
         public const string DuplicateEmail = "A patient with this email is already registered.";
 
+        /// <summary>The 409 detail when the email of a patient linked to an account is changed (Q-074, Q-079).</summary>
+        public const string LinkedEmail = "The email of a patient who is linked to an account cannot be changed. Remove the link first.";
+
         private readonly ApplicationDbContext _context;
+        private readonly ICurrentUserContext _currentUser;
         private readonly IAuditService _audit;
 
-        public PatientServiceImp(ApplicationDbContext context, IAuditService audit)
+        public PatientServiceImp(ApplicationDbContext context, ICurrentUserContext currentUser, IAuditService audit)
         {
             _context = context;
+            _currentUser = currentUser;
             _audit = audit;
         }
 
@@ -52,11 +57,20 @@ namespace Services.PatientService
 
         public async Task<ServiceResult<PatientDto>> UpdateAsync(int id, PatientCreationDto dto, CancellationToken cancellationToken = default)
         {
-            var patient = await _context.Patients.FindAsync(new object[] { id }, cancellationToken);
+            // The first read of the row locks it, so a link of this patient waits for this change (Q-085, R-008).
+            var patient = await _context.FindPatientForUpdateAsync(id, cancellationToken);
             if (patient == null) return ServiceResult<PatientDto>.NotFound($"Patient with ID {id} not found");
             if (!await _context.Services.AnyAsync(s => s.Id == dto.ServiceId, cancellationToken))
                 return ServiceResult<PatientDto>.Invalid($"Service with ID {dto.ServiceId} not found");
             var email = NormaliseEmail(dto.Email);
+            if (email != patient.Email)
+            {
+                // R-082: only an administrator changes a patient's email (Q-073, Q-081); the refusal says nothing, so
+                // a nurse learns neither about a link nor about another patient's email.
+                if (!_currentUser.IsInRole(Roles.Admin)) return ServiceResult<PatientDto>.Denied();
+                // R-008: a linked patient keeps the email the link was checked against until the link is removed (Q-074).
+                if (patient.UserId.HasValue) return ServiceResult<PatientDto>.Conflict(LinkedEmail);
+            }
             if (await _context.Patients.AnyAsync(p => p.Id != id && p.Email == email, cancellationToken))
                 return ServiceResult<PatientDto>.Conflict(DuplicateEmail);
 

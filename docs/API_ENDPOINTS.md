@@ -26,10 +26,10 @@ tests check their requests and mocks against it (docs/testing/TEST_STRATEGY.md �
   |---|---|---|
   | 400 | Validation failed, or a business rule was violated | ProblemDetails (`errors` per field for validation) |
   | 401 | Missing, expired or invalid token | empty |
-  | 403 | The role or ownership check failed | empty, on purpose: it reveals nothing about the record (R-004) |
+  | 403 | The role or ownership check failed, or a non-admin changes a patient's email (Q-073) | empty, on purpose: it reveals nothing about the record (R-004) |
   | 403 | Refused for a stated reason: account deactivated, account not linked to a doctor profile, only a doctor may mark an appointment `Completed` | ProblemDetails |
   | 404 | Record not found | ProblemDetails |
-  | 409 | Conflict: double booking, duplicate name, or the record is still referenced by other data | ProblemDetails |
+  | 409 | Conflict: double booking, duplicate name, the record is still referenced by other data, or the email of a patient linked to an account is changed | ProblemDetails |
 
 - **Formats.** JSON, camelCase. Dates are ISO 8601 and stored in UTC. Enums are strings.
 - **Time zones.** An appointment time (`scheduledAt`) must say which time zone it is in: end it with `Z`
@@ -73,7 +73,7 @@ Create, update and delete are audited (`Doctor.*`).
 | GET | `/api/Patient` | List patients | Staff | – | `PatientDto[]` |
 | GET | `/api/Patient/{id}` | Get one patient | Staff; Patient (own record only) | – | `PatientDto` |
 | POST | `/api/Patient` | Register a patient (400 for an unknown service or a missing email; 409 if another patient has the email) | Admin, Nurse | `PatientCreationDto` | 201 + `PatientDto` |
-| PUT | `/api/Patient/{id}` | Update a patient (400 for a missing email; 409 if another patient has the email) | Admin, Nurse | `PatientCreationDto` | `PatientDto` |
+| PUT | `/api/Patient/{id}` | Update a patient (400 for a missing email or an unknown service; 403 with an empty body when a non-admin changes the email, Q-073; 409 "The email of a patient who is linked to an account cannot be changed. Remove the link first." when the patient is linked to an account and the email changes, Q-074; 409 if another patient has the email). A Nurse edits the other fields and sends the email unchanged | Admin, Nurse | `PatientCreationDto` | `PatientDto` |
 | DELETE | `/api/Patient/{id}` | Delete a patient (409 if they have appointments or records) | Admin | – | 204 |
 
 Create, update and delete are audited (`Patient.*`) with ids and changed field names only, never personal data.
@@ -250,7 +250,7 @@ Passwords and role assignments are managed in the Keycloak admin console, not he
 | GET | `/api/User` | List users | Admin | – | `UserDto[]` |
 | GET | `/api/User/{id}` | Get one user | Admin | – | `UserDto` |
 | PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself | Admin | `{ "isActive": false }` | `UserDto` |
-| PUT | `/api/User/{id}/link` | Link the account to a doctor and/or patient record; `null` clears a link. 409 if the record belongs to another user | Admin | `{ "doctorId": null, "patientId": 1 }` | `UserDto` |
+| PUT | `/api/User/{id}/link` | Link the account to a doctor and/or patient record; `null` clears a link. 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065) | Admin | `{ "doctorId": null, "patientId": 1 }` | `UserDto` |
 
 Status changes and links are audited.
 

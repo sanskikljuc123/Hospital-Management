@@ -4,6 +4,8 @@ import { Patient } from "../../../../types/Patient";
 import { store } from "../../../../store/store";
 import { fetchServices, selectServices } from "../../../../features/service/serviceSlice";
 import { useSelector } from "react-redux";
+import { getHospitalRoles } from "../../../../auth/keycloak";
+import { canChangePatientEmail } from "../../../../auth/access";
 
 interface ServiceFormProps {
   patient?: Patient;
@@ -20,6 +22,9 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
 
   // Set initial form values if service is provided (for updating)
   const initialValues = patient ? { ...patient } : {};
+  // On edit only an administrator changes the email; others see it and send it unchanged (Q-073, Q-078). On create
+  // everyone types it (registering a patient stays open to a nurse).
+  const emailReadOnly = patient !== undefined && !canChangePatientEmail(getHospitalRoles());
   // One save at a time: a double click must not register the person twice (UI-CON-01, RISK_REGISTER Q-054). The ref
   // blocks a second submit before React re-renders; the button shows the save is running and works again after it,
   // also after a refusal, so a corrected email can be sent.
@@ -70,7 +75,7 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
           { max: 254, message: "The email address can have at most 254 characters" },
         ]}
       >
-        <Input type='email' />
+        <Input type='email' readOnly={emailReadOnly} />
       </Form.Item>
 
       <Form.Item

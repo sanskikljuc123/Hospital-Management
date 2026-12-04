@@ -152,7 +152,9 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
 
 4. **Business rules** in services. The appointment lifecycle (only a doctor marks `Completed`, final states
    cannot change) is enforced in `AppointmentService`; see *Appointment lifecycle* in
-   [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md).
+   [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md). Only an administrator changes a patient's email, and a patient
+   linked to an account keeps it until the link is removed (`PatientServiceImp`, RISK_REGISTER Q-073, Q-074). A refusal
+   by role from a service with no reason (`ServiceResult.Denied`) is an empty 403, like a role or ownership check.
 
 Design decisions worth knowing:
 
@@ -185,6 +187,22 @@ imported on first start by both docker-compose and Aspire. Keycloak requires the
 | Brute-force protection | Enabled |
 | Direct access grants | Off on every client |
 | Password reset ("Forgot password") | Off until an SMTP server is configured |
+| User profile | `email` visible to users, editable only by the Keycloak administrator; no self-registration (R-082, `scripts/check_config.py`) |
+
+**A realm change on an existing stack.** `start-dev --import-realm` imports the realm only when it does not exist
+yet, so a changed realm file does not reach a running docker-compose stack (RISK_REGISTER A-009); `docker compose down
+-v` would import it again but also deletes the hospital database. Apply the change by hand in the admin console
+instead. For the user profile (R-082, Q-076): sign in at `http://localhost:8080/admin` as the Keycloak administrator,
+switch to **HospitalRealm**, open **Realm settings → User profile → email**, and under **Permissions → Who can edit**
+leave only **Admin** (Who can view keeps **User** and **Admin**); save. Aspire has no Keycloak volume and imports the
+file on every run.
+
+**Checking A-008 (product owner, Q-077).** After the change above, open `http://localhost:8080/realms/HospitalRealm/account`
+in a private window, sign in as `patient.user`, open **Personal info**: the Email field shows `patient@hospital.local`
+and cannot be edited, while First name and Last name still can; saving the page leaves the email as it was (reload to
+see). As a control, the same field of `patient.user` is editable for the administrator under **Users → patient.user →
+Details** (do not save). Doing the check once before applying the change shows that it can fail: the field is then
+editable. Record the date and result in A-008.
 
 Sample users: `admin.user`, `doctor.user`, `nurse.user`, `patient.user`. The realm file holds no
 password: it contains the placeholder `${DEV_USERS_PASSWORD}`, which Keycloak replaces with the
@@ -482,7 +500,7 @@ blocks the gap named next to it.
 | D-5 | Synthetic data only, but everything built and tested as in production (`docs/testing/BUSINESS_FLOWS.md`) | Taken (Q-007) |
 | D-6 | One API instance or several | Taken: **one instance**, because the system runs locally only (Q-008, 2026-11-20); revisited with D-7 |
 | D-7 | Deployment target and reference topology (compose vs. Aspire publish vs. Kubernetes) | Taken: **local docker compose only**, tests in GitHub Actions (Q-006, 2026-11-20); the deployment risks are accepted for local use (RISK_REGISTER §5) |
-| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
+| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); a patient link and a change of that patient's email by a row lock on the patient (`PatientLocking`, Q-085); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
 | D-9 | Where authorization decisions live: role attributes and policies for *which endpoints*, `IPatientAccessPolicy` for *which patient's data*, services for business invariants (§3); enforced by an architecture test | Taken (architecture review C-3) |
 | D-10 | Error contract: ProblemDetails only | Taken: every error with a reason is ProblemDetails (`HospitalControllerBase`), an ownership or role 403 is empty; pinned by `ErrorContractTests` and described in `contracts/openapi.json` (R-061) |
 | D-11 | API contracts: where DTOs live, versioning, how the front end gets its types | **Open** |

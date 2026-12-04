@@ -15,7 +15,7 @@ namespace HospitalManagement.ApiTests.Contracts;
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Contracts")]
-public class ErrorContractTests
+public class ErrorContractTests : IAsyncLifetime
 {
     private const int Missing = int.MaxValue;
     private readonly ApiFactory _factory;
@@ -110,6 +110,31 @@ public class ErrorContractTests
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.Forbidden);
         Assert.Contains("not linked to a doctor profile", problem.GetProperty("detail").GetString());
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
+
+    [Fact]
+    [Trait("Risk", "R-061")]
+    [Trait("Risk", "R-014")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-07.2")]
+    public async Task UpdateAppointmentToCompleted_AsNurse_Returns403ProblemDetails_WithReason()
+    {
+        var (_, doctorId) = await _data.LinkedDoctorAsync();
+        var appointmentId = await _data.CreateAppointmentAsync(await _data.CreatePatientAsync(), doctorId);
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        var current = await nurse.GetFromJsonAsync<JsonElement>($"/api/Appointment/{appointmentId}", TestData.Json);
+
+        var response = await nurse.PutAsJsonAsync($"/api/Appointment/{appointmentId}", TestData.UpdateBody(current, "Completed"), TestData.Json);
+
+        // A refusal that explains itself keeps its ProblemDetails; only a refusal without a reason is empty (Q-073).
+        var problem = await AssertProblemAsync(response, HttpStatusCode.Forbidden);
+        Assert.Equal("Only a doctor can mark an appointment as Completed", problem.GetProperty("detail").GetString());
+        Assert.Equal("Scheduled", (await nurse.GetFromJsonAsync<JsonElement>($"/api/Appointment/{appointmentId}", TestData.Json)).GetProperty("status").GetString());
     }
 
     private async Task<JsonElement> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode expected) =>

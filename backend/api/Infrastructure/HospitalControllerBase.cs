@@ -8,8 +8,8 @@ namespace api.Infrastructure
     /// <summary>
     /// Error responses (docs/API_ENDPOINTS.md, Common responses): every 400, 404 and 409, and a 403 that has a reason
     /// to give, is a ProblemDetails body (<c>application/problem+json</c>) with the message in <c>detail</c>. A 403 from
-    /// an ownership or role check (<see cref="Denied"/>, <c>[Authorize]</c>) stays empty on purpose, so it reveals
-    /// nothing about the record (R-004).
+    /// an ownership or role check (<see cref="Denied"/>, <c>[Authorize]</c>, or a service's <c>ServiceResult.Denied</c>)
+    /// stays empty on purpose, so it reveals nothing about the record (R-004, RISK_REGISTER Q-073).
     /// </summary>
     public abstract class HospitalControllerBase : ControllerBase
     {
@@ -18,6 +18,7 @@ namespace api.Infrastructure
             ResultStatus.Ok => Ok(result.Value),
             ResultStatus.NotFound => Problem(detail: result.Error, statusCode: StatusCodes.Status404NotFound),
             ResultStatus.Conflict => Problem(detail: result.Error, statusCode: StatusCodes.Status409Conflict),
+            ResultStatus.Forbidden when result.Error is null => Forbid(), // ServiceResult.Denied: nothing in the body
             ResultStatus.Forbidden => Problem(detail: result.Error, statusCode: StatusCodes.Status403Forbidden),
             _ => Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest)
         };
