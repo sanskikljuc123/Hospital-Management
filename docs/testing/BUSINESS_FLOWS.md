@@ -48,9 +48,10 @@ API ✅ · UI ❌ (accounts in the Keycloak console, linking only through Swagge
 | F-01.2 | Doctor signs in before being linked, tries to write a record | 403 "not linked to a doctor profile", nothing written | R-021 |
 | F-01.3 | Patient signs in before being linked | Empty lists; 403 on any ID | R-001 – R-004 |
 | F-01.4 | Link to a doctor or patient record already linked to another account | 409, existing link unchanged | R-008 |
-| F-01.5 | Link the wrong patient by mistake, then correct it | Link replaced; both changes audited (`User.Linked`) | R-008 |
+| F-01.5 | Link the wrong patient by mistake, then correct it | Remove the link, correct the wrong patient's email, register or correct the right patient, link again (Q-080): link replaced, the person sees only the right patient, every change audited (`User.Linked`) | R-008 |
 | F-01.6 | Account without a hospital role signs in | UI shows "No access"; every `/api/*` call 403 | R-015, R-024 |
 | F-01.7 | Role removed or changed in Keycloak while the person is signed in | **Gap:** old role works until the access token expires (15 min) | R-052 |
+| F-01.8 | Link an account to a patient whose email differs from the account's email, or an account with no email | 409 "The account's email does not match the patient's email.", no email in the answer, nothing changed, no audit entry (Q-065 … Q-069) | R-008 |
 
 ### F-02 Patient registration
 
@@ -67,9 +68,11 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.4 | Patient tries to register or edit patients | 403 with an empty body, nothing saved or changed | R-069 |
 | F-02.5 | Delete a patient who has appointments or records | 409, nothing deleted | R-019 |
 | F-02.6 | Doctor tries to register or edit a patient (an existing or a missing id) | 403 with an empty body, nothing saved or changed | R-069 |
-| F-02.7 | Staff edit a patient: keeping the patient's own email, or giving them another patient's email | Own email: 200. Another patient's email: 409 as in F-02.3, the patient unchanged (Q-053) | R-049 |
+| F-02.7 | Staff edit a patient: keeping the patient's own email (any letter case or spaces around it), or an Admin giving an unlinked patient another patient's email | Own email: 200, Admin or Nurse. Another patient's email: 409 as in F-02.3, the patient unchanged (Q-053) | R-049 |
 | F-02.8 | The same person is registered twice at the same moment (two requests, or a double click on "Create Patient") | Exactly one patient saved; every other request 409; the form sends one request per click (UI-CON-01) (Q-054) | R-049 |
 | F-02.9 | A doctor, a patient or a user without a hospital role sends an email that is already registered | 403 with an empty body, the same as for a new email, so the answer does not tell whether the person is registered | R-049, R-069 |
+| F-02.10 | A Nurse changes a patient's email (an email that differs from the stored one after trimming and lower-casing) | 403 with an empty body, nothing changed, no audit entry; checked after 404 and 400 and before both 409s, so the answer tells nothing about a link or another patient's email (Q-073). An account that also holds Admin may change it (Q-081) | R-082, R-069 |
+| F-02.11 | The email of a patient linked to an account is changed | 409 "The email of a patient who is linked to an account cannot be changed. Remove the link first.", checked before the duplicate-email 409; nothing changed, no audit entry (Q-074, Q-079). Renaming a linked patient with their own email is still 200 | R-008, R-082, R-017 |
 
 ### F-03 Booking an appointment
 
@@ -224,7 +227,7 @@ Steps: the administrator reads the audit trail. API ✅ · UI ❌
 | **Identifiers that cannot be real**: record numbers `TEST-000123`, e-mail on the reserved `.test` domain, phone numbers from a reserved fictional range, no national ID numbers | No synthetic record can match a real person |
 | Names and addresses come from a generator, never from a real list of people | Same |
 | No value has the form of a documentation ID (R, A or Q, a hyphen and three digits; Q, a hyphen and one letter; D, F or G with a number; UI-HP and the like): use `TEST-` numbers instead | Gate G4 (e) reads every line of the tests and would take it for a reference (Q-039) |
-| Every Keycloak sample user is linked to its profile on import | Flows start in a usable state |
+| The Keycloak sample users are not linked on import: an administrator links them, and a patient link needs a patient registered with the account's email (Q-070) | R-008 |
 | Production-like configuration loads **no** sample data; the generator runs only in development and test environments | R-029 |
 
 ## 5. Leakage checklist

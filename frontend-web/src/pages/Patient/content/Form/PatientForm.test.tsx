@@ -3,6 +3,8 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import PatientForm from "./PatientForm";
 import { Patient } from "../../../../types/Patient";
 import { renderWithStore } from "../../../../test/render";
+import { getHospitalRoles, type HospitalRole } from "../../../../auth/keycloak";
+import { services } from "../../../../test/server";
 
 // The API's PUT replaces every field, so an edit that leaves out the email erases it (R-059, UI_TEST_DESIGN D-2).
 const stored: Patient = {
@@ -126,5 +128,80 @@ describe("PatientForm @R-059", () => {
 
     expect(await screen.findByText("Please enter a valid email address")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+// RISK_REGISTER Q-073, Q-078, Q-081: on edit only a user holding Admin changes the email; on create everyone types it.
+describe("the email on the patient form follows the user's roles @R-067", () => {
+  it.each<{ roles: HospitalRole[] }>([{ roles: ["Nurse"] }, { roles: ["Doctor", "Nurse"] }])(
+    "$roles sees the stored email read-only when editing and sends it unchanged",
+    async ({ roles }) => {
+      vi.mocked(getHospitalRoles).mockReturnValue(roles);
+      const onSubmit = vi.fn();
+      const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+      const email = screen.getByLabelText("Patient email");
+      expect(email).toHaveValue("test.patient@hospital.test");
+      expect(email).toHaveAttribute("readonly");
+
+      await user.type(email, "x"); // typing into it changes nothing
+      await user.clear(screen.getByLabelText("Patient Name"));
+      await user.type(screen.getByLabelText("Patient Name"), "Test Patient Renamed");
+      await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(onSubmit.mock.calls[0][0]).toEqual({
+        id: 4,
+        userName: "Test Patient Renamed",
+        phone: "12345678",
+        email: "test.patient@hospital.test",
+        serviceId: 1,
+      });
+    },
+  );
+
+  it.each<{ roles: HospitalRole[] }>([{ roles: ["Admin"] }, { roles: ["Admin", "Nurse"] }])(
+    "$roles may change the email when editing",
+    async ({ roles }) => {
+      vi.mocked(getHospitalRoles).mockReturnValue(roles);
+      const onSubmit = vi.fn();
+      const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+      const email = screen.getByLabelText("Patient email");
+      expect(email).not.toHaveAttribute("readonly"); // positive control for the read-only check above (rule 4)
+
+      await user.clear(email);
+      await user.type(email, "test.changed@hospital.test");
+      await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+      expect(onSubmit.mock.calls[0][0]).toEqual({
+        id: 4,
+        userName: "Test Patient",
+        phone: "12345678",
+        email: "test.changed@hospital.test",
+        serviceId: 1,
+      });
+    },
+  );
+
+  it("lets a nurse type the email when registering a new patient", async () => {
+    vi.mocked(getHospitalRoles).mockReturnValue(["Nurse"]);
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm onSubmit={onSubmit} />);
+    expect(screen.getByLabelText("Patient email")).not.toHaveAttribute("readonly");
+
+    await user.type(screen.getByLabelText("Patient Name"), "Test Patient New");
+    await user.type(screen.getByLabelText("Patient phone number"), "12345678");
+    await user.type(screen.getByLabelText("Patient email"), "test.new@hospital.test");
+    await user.click(screen.getByLabelText("Select Service"));
+    await user.click(await screen.findByTitle(services[0].name));
+    await user.click(screen.getByRole("button", { name: "Create Patient" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({
+      userName: "Test Patient New",
+      phone: "12345678",
+      email: "test.new@hospital.test",
+      serviceId: 1,
+    });
   });
 });

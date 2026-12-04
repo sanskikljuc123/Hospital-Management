@@ -6,25 +6,27 @@ Feature: A visit from booking to medical record
   The web application has no appointment or medical record pages yet, so after the sign-in every step is an API
   call. To repeat a scenario by hand: sign in to the web application as the user, copy the bearer token from any
   /api request in the browser's network log, and send the request the step names with that token. Setup as
-  admin.user: create a patient record (POST /api/Patient) or doctor profile (POST /api/Doctor) and link the user to
-  it (PUT /api/User/:id/link with its patientId or doctorId). The user's profile exists only after their first API call, so call GET /api/User/me with their token
-  before linking.
+  admin.user: create a doctor profile (POST /api/Doctor) and link doctor.user to it (PUT /api/User/:id/link with its
+  doctorId). For the patient, register a patient record with a new email (POST /api/Patient), create a Keycloak
+  account with that same email, the Patient role and a password, and link that account to the record with its
+  patientId: a patient link needs matching emails (R-008). A user's profile exists only after their first API call,
+  so call GET /api/User/me with their token before linking.
 
   Background:
-    Given the administrator has linked "patient.user" to a new patient record
+    Given the administrator has linked a new patient's own Keycloak account to their new patient record
     And the administrator has linked "doctor.user" to a new doctor profile
     And another patient has a medical record written by that doctor
 
   @F-03.1 @F-10.1
   Scenario: A patient books an appointment and sees only their own appointments
-    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    Given "the patient" calls the API with the token from their own Keycloak sign-in
     When the patient books an appointment with the linked doctor through POST /api/Appointment
     Then GET /api/Appointment lists the appointment with status "Scheduled"
     And GET /api/Appointment?patientId= with the other patient's id still returns only the patient's own appointments
 
   @F-03.8
   Scenario: A patient cannot book for another patient
-    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    Given "the patient" calls the API with the token from their own Keycloak sign-in
     When the patient tries to book an appointment for the other patient through POST /api/Appointment
     Then the API refuses it with 403
 
@@ -33,7 +35,7 @@ Feature: A visit from booking to medical record
     Given "doctor.user" calls the API with the token from their own Keycloak sign-in
     When the doctor records the diagnosis "Seasonal influenza" for the linked patient through POST /api/MedicalRecord
     Then GET /api/MedicalRecord/:id shows the linked doctor profile as the record's author
-    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    Given "the patient" calls the API with the token from their own Keycloak sign-in
     Then GET /api/MedicalRecord lists the diagnosis "Seasonal influenza" and only the patient's own records
     And GET /api/MedicalRecord/:id for the other patient's record is refused with 403
     And GET /api/MedicalRecord/2147483647, a record that does not exist, is refused with 403
@@ -45,5 +47,5 @@ Feature: A visit from booking to medical record
     When the doctor amends the diagnosis to "Seasonal influenza" through PUT /api/MedicalRecord/:id
     Given "nurse.user" calls the API with the token from their own Keycloak sign-in
     Then GET /api/MedicalRecord/:id/history shows "Common cold" then "Seasonal influenza"
-    Given "patient.user" calls the API with the token from their own Keycloak sign-in
+    Given "the patient" calls the API with the token from their own Keycloak sign-in
     Then GET /api/MedicalRecord/:id/history is refused with 403

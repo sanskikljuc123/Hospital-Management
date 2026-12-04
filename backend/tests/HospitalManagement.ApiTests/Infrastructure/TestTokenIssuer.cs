@@ -37,10 +37,10 @@ public static class TestTokenIssuer
             new("preferred_username", user.UserName),
             new("given_name", "Test"),
             new("family_name", user.UserName),
-            new("email", $"{user.UserName}@hospital.test"),
             new("sid", sessionId ?? "session-1"),
             new("realm_access", JsonSerializer.Serialize(new { roles = user.Roles }), JsonClaimValueTypes.Json),
         };
+        if (user.Email != null) claims.Add(new("email", user.Email));
 
         var descriptor = new SecurityTokenDescriptor
         {

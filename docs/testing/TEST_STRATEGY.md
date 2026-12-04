@@ -195,6 +195,7 @@ after it. A deviation without that comment is a finding.
 | Deactivated user | API | Valid token for a user whose account status is inactive |
 | Tampered tokens | API | Wrong issuer, wrong audience, expired, bad signature, `alg: none` |
 | `admin.user`, `doctor.user`, `nurse.user`, `patient.user` | E2E | Real Keycloak sample users; password from `DEV_USERS_PASSWORD` in `.env` |
+| A temporary patient account per scenario | E2E | Created through the Keycloak admin API with the Patient role and the email of the scenario's new patient record, because a patient link needs matching emails (R-008, Q-070); deleted at the end of the scenario (`ScenarioAccounts`) |
 
 The API validates issuer, audience, lifetime (30 s clock skew) and signature, and reads roles from
 `realm_access` (`backend/api/Auth/AuthenticationExtensions.cs:31-38`, `:56-74`). The test token issuer
@@ -259,8 +260,8 @@ Every test:
    - `src/test/isolation.test.tsx` runs its test pairs in file order (`shuffle: false`). The first test of each pair
      leaves state behind on purpose, and the second checks that the setup removed it.
    - The E2E scenarios share one stack and the Keycloak sample users, so they run one at a time
-     (`xunit.runner.json`). Each scenario links `patient.user` and `doctor.user` to new profiles in its own
-     `Background`, so no scenario depends on what an earlier one linked.
+     (`xunit.runner.json`). Each scenario links `doctor.user` and its own temporary patient account to new profiles
+     in its own `Background`, so no scenario depends on what an earlier one linked.
 
 **How the tests run today:**
 
@@ -390,8 +391,9 @@ How they run:
   server — faster, and what users get.
 - **Sequentially** (`xunit.runner.json`): all scenarios share one stack.
 - **Fresh synthetic data per scenario:** the administrator creates a new patient and a new doctor profile
-  and links `patient.user` and `doctor.user` to them; a temporary role-less Keycloak account is created and
-  deleted by the scenario that needs it.
+  and links `doctor.user` and a temporary Keycloak patient account, created with the new patient's email (R-008,
+  Q-070), to them; that account and a temporary role-less one are created and deleted by the scenario that needs
+  them.
 - **No fixed waits, no retries:** Playwright waits on URLs, elements and requests; a failed scenario saves a
   Playwright trace (`TestResults/traces`).
 - **Configuration from the environment:** `E2E_USERS_PASSWORD` (or `DEV_USERS_PASSWORD`),

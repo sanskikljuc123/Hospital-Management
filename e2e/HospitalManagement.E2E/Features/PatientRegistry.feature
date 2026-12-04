@@ -4,18 +4,19 @@ Feature: A patient sees no other patient on the Patients page
   explanation instead of the registry (R-067; RISK_REGISTER Q-015, Q-018, Q-019, Q-030). The browser signs in on
   the real Keycloak page; data is synthetic and created for each scenario (BUSINESS_FLOWS §4).
 
-  To repeat a scenario by hand: as admin.user, create a patient record (POST /api/Patient) and link patient.user to
-  it (PUT /api/User/{id}/link with its patientId), then create a second patient with a name and email address you
-  will search for. Open the browser's developer tools on the Network tab before you open the Patients page. The
+  To repeat a scenario by hand: as admin.user, register a patient record with a new email (POST /api/Patient); create
+  a Keycloak account with that same email, the Patient role and a password, sign in as it once, and link it to the
+  record (PUT /api/User/{id}/link with its patientId; a patient link needs matching emails, R-008). Then create a
+  second patient with a name and email address you will search for. Open the browser's developer tools on the Network tab before you open the Patients page. The
   Patients menu item is hidden from patients (Q-018), so every scenario reaches the page by typing its address.
 
   Background:
-    Given the administrator has linked "patient.user" to a new patient record
+    Given the administrator has linked a new patient's own Keycloak account to their new patient record
     And another patient is registered
 
   @R-003 @F-10.4
   Scenario: Nothing of another patient reaches a patient's browser on the Patients page
-    Given "patient.user" has signed in to the web application through the Keycloak login page
+    Given "the patient" has signed in to the web application through the Keycloak login page
     When they open the Patients page by typing its address, because their menu has no link to it
     Then no response in the browser's network log contains the other patient's name or email address
     And the page shows nothing of the other patient
@@ -31,7 +32,7 @@ Feature: A patient sees no other patient on the Patients page
 
   @R-067
   Scenario: A patient sees the explanation instead of the patient registry
-    Given "patient.user" has signed in to the web application through the Keycloak login page
+    Given "the patient" has signed in to the web application through the Keycloak login page
     When they open the Patients page by typing its address, because their menu has no link to it
     Then the page shows only "The patient list is only available to hospital staff."
     And the page title is "Patients List Page"
