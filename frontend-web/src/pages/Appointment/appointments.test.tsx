@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { act, screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { message } from "antd";
 import { http, HttpResponse } from "msw";
 import { API, server, services } from "../../test/server";
@@ -25,7 +25,7 @@ import {
   writes,
   type Dto,
   type User,
-} from "./appointmentTestKit";
+} from "../../test/appointmentTestKit";
 
 // The Appointments page (RISK_REGISTER Q-102, Q-103; design: qe-test-designer, 2026-12-07). Expected values are
 // literals (assertion rule 2): the texts from Q-103, the API's messages from AppointmentService.cs, the 403 text from
@@ -234,7 +234,7 @@ describe("staff book an appointment with every field @R-060 @R-061", () => {
           reason: "Synthetic check-up",
         },
       ]);
-      expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(cells(rowOf(70))[5]).toBe("Scheduled");
     });
   });
@@ -352,9 +352,10 @@ describe("a refused booking never looks booked @R-062", () => {
 async function openEdit(user: User, id: number) {
   await user.click(within(await findRow(id)).getByRole("button", { name: "Edit" }));
   await screen.findByLabelText("Notes"); // the form opens once the appointment is loaded (Q-102 9)
+  expect(within(screen.getByRole("dialog")).getByText("Edit appointment")).toBeInTheDocument();
 }
 function answerEdit(stored: Dto, saved: (body: Record<string, unknown>) => Dto | Response) {
-  const bodies: unknown[] = [];
+  const bodies: Record<string, unknown>[] = [];
   server.use(
     http.get(`${API}/Appointment/${stored.id}`, () => HttpResponse.json(stored)),
     http.put(`${API}/Appointment/${stored.id}`, async ({ request }) => {
@@ -420,6 +421,7 @@ describe("an edit of status or notes sends the stored time back unchanged @R-087
 
         expect(await screen.findByText(SAVED)).toBeInTheDocument();
         expect(bodies).toEqual([expected]);
+        expect(screen.queryByRole("dialog")).toBeNull();
       });
     },
   );
@@ -723,6 +725,7 @@ describe("a status correction needs a reason of 10 characters @R-062", () => {
 
     expect(await screen.findByText(CORRECTED)).toBeInTheDocument();
     expect(cells(rowOf(66))[5]).toBe("NoShow");
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(writes(requests)).toEqual(["POST /api/Appointment/66/correct-status"]);
     expect(bodies).toEqual([{ status: "NoShow", reason: "0123456789" }]);
   });
@@ -740,6 +743,8 @@ describe("a list that fails to load says so @R-064", () => {
       answer({ list: reply });
       renderWithStore(<Appointment />);
       expect(await screen.findByRole("alert")).toBeInTheDocument();
+      // The toast says it too; the alert below the filters is what stays.
+      await waitFor(() => expect(screen.getAllByText(shown)).toHaveLength(2));
 
       await act(async () => message.destroy());
 
@@ -788,10 +793,12 @@ describe("a patient gets Book only once their own record is known @R-067", () =>
         return HttpResponse.json(meDto(31));
       }),
     );
-    renderWithStore(<Appointment />);
+    const { container } = renderWithStore(<Appointment />);
     await screen.findByText("Appointments");
 
     expect(screen.queryByRole("button", { name: "Book an appointment" })).toBeNull();
+    // The table says it is loading while the record is looked up, instead of reading as "no appointments" (R-064).
+    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
     release();
     // Positive control: the same page offers Book once the record is known (rule 4).
     expect(await screen.findByRole("button", { name: "Book an appointment" })).toBeInTheDocument();
@@ -969,5 +976,300 @@ describe("the forms refuse what the API would refuse, before a request @R-062", 
 
     expect(await screen.findByText(CORRECTED, undefined, { timeout: 5_000 })).toBeInTheDocument();
     expect(writes(requests)).toEqual(["POST /api/Appointment/66/correct-status"]);
+  });
+});
+
+describe("a late list answer never replaces the list asked for last @R-064", () => {
+  /** The first list answer is held until released; every later one is answered at once. */
+  function holdFirstList(first: () => Response, later: Dto[]) {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    answer({
+      list: [],
+    });
+    server.use(
+      http.get(`${API}/Appointment`, async () => {
+        calls += 1;
+        if (calls > 1) return HttpResponse.json(later);
+        await answered;
+        return first();
+      }),
+    );
+    return () => release();
+  }
+  const rows = [
+    {
+      name: "an older list",
+      first: () => HttpResponse.json([appointment(51, "2027-03-01T09:00:00Z", "Scheduled")]),
+    },
+    { name: "an older failure", first: () => HttpResponse.error() },
+  ];
+  it.each(rows)("AppointmentsPage_LateAnswer_KeepsTheNewerList ($name)", async ({ first }) => {
+    signedInAs(["Nurse"]);
+    const release = holdFirstList(first, [appointment(52, "2027-04-01T09:00:00Z", "Scheduled")]);
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.clear(screen.getByLabelText("From"));
+    await findRow(52);
+
+    release();
+    await settled();
+
+    expect(
+      screen.getAllByRole("row", { name: /Test Patient/ }).map((row) => row.textContent?.includes("Test Patient 52")),
+    ).toEqual([true]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("the list shows every appointment, without pages @R-064", () => {
+  it("AppointmentsPage_ElevenAppointments_AreAllShown", async () => {
+    signedInAs(["Nurse"]);
+    const eleven = Array.from({ length: 11 }, (_, index) =>
+      appointment(80 + index, `2027-03-${String(10 + index).padStart(2, "0")}T09:00:00Z`, "Scheduled"),
+    );
+    answer({ list: eleven });
+    renderWithStore(<Appointment />);
+    await findRow(80);
+
+    expect(screen.getAllByRole("row", { name: /Test Patient/ })).toHaveLength(11);
+  });
+});
+
+describe("the drawer and the correction dialog open and close as asked @R-062", () => {
+  it("BookAppointment_Closed_ShowsNoFormAndSendsNothing", async () => {
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    answer({ list: [] });
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+    const drawer = screen.getByRole("dialog");
+    expect(within(drawer).getByText("Book an appointment")).toBeInTheDocument();
+    // The booking form has no status and no notes: those belong to an edit.
+    expect([within(drawer).queryByLabelText("Status"), within(drawer).queryByLabelText("Notes")]).toEqual([null, null]);
+
+    await user.click(within(drawer).getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(writes(requests)).toEqual([]);
+  });
+
+  it("CorrectStatus_Closed_ShowsNoDialogAndSendsNothing", async () => {
+    fixClock();
+    signedInAs(["Admin"]);
+    const requests = recordRequests();
+    answer({ list: STATES });
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(66)).getByRole("button", { name: "Correct status" }));
+    const dialog = await screen.findByRole("dialog");
+
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(writes(requests)).toEqual([]);
+  });
+
+  it("CorrectStatus_Refused409_ShowsTheReasonKeepsTheDialogAndCanBeSentAgain", async () => {
+    fixClock();
+    signedInAs(["Admin"]);
+    const requests = recordRequests();
+    const completed = STATES.find((row) => row.id === 66)!;
+    let calls = 0;
+    answer({ list: STATES });
+    server.use(
+      http.post(`${API}/Appointment/66/correct-status`, () => {
+        calls += 1;
+        return calls === 1
+          ? problem(409, "Conflict", SLOT_TAKEN)
+          : HttpResponse.json({ ...completed, status: "NoShow" });
+      }),
+    );
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(66)).getByRole("button", { name: "Correct status" }));
+    await user.type(await screen.findByLabelText("Reason for the correction"), "Marked by mistake");
+
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+
+    expect(await screen.findByText(SLOT_TAKEN)).toBeInTheDocument();
+    expect(cells(rowOf(66))[5]).toBe("Completed");
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+    expect(await screen.findByText(CORRECTED)).toBeInTheDocument();
+    expect(writes(requests)).toEqual([
+      "POST /api/Appointment/66/correct-status",
+      "POST /api/Appointment/66/correct-status",
+    ]);
+  });
+
+  it("CorrectStatus_NoReason_ShowsTheRequiredMessageAndSendsNothing", async () => {
+    fixClock();
+    signedInAs(["Admin"]);
+    const requests = recordRequests();
+    answer({ list: STATES });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(66)).getByRole("button", { name: "Correct status" }));
+    await screen.findByLabelText("Reason for the correction");
+
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+
+    expect(await screen.findByText("Please give the reason")).toBeInTheDocument();
+    await settled();
+    expect(writes(requests)).toEqual([]);
+  });
+
+  it("BookAppointment_RefusedThenRetried_SendsTheSecondRequest", async () => {
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    let calls = 0;
+    answer({ list: [] });
+    server.use(
+      http.post(`${API}/Appointment`, () => {
+        calls += 1;
+        return calls === 1
+          ? problem(409, "Conflict", SLOT_TAKEN)
+          : HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
+      }),
+    );
+    const { user } = renderWithStore(<Appointment />);
+    await fillBooking(user, { date: "2027-04-01", time: "09:00" });
+    await user.click(screen.getByRole("button", { name: "Book" }));
+    expect(await screen.findByText(SLOT_TAKEN)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Book" }));
+
+    expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+    expect(writes(requests)).toEqual(["POST /api/Appointment", "POST /api/Appointment"]);
+  });
+});
+
+describe("the booking and edit bodies carry what the user left or cleared @R-059", () => {
+  it("BookAppointment_UntouchedDurationAndPaddedReason_Sends30AndTheTrimmedReason", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      signedInAs(["Nurse"]);
+      const bodies: unknown[] = [];
+      answer({ list: [] });
+      server.use(
+        http.post(`${API}/Appointment`, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
+        }),
+      );
+      const { user } = renderWithStore(<Appointment />);
+      await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+      await choose(user, "Patient", "Test Patient 31");
+      await choose(user, "Doctor", "Test Doctor");
+      await user.type(screen.getByLabelText("Date"), "2027-04-01");
+      await user.type(screen.getByLabelText("Time"), "09:00");
+      await user.type(screen.getByLabelText("Reason"), "  Synthetic check-up  ");
+
+      await user.click(screen.getByRole("button", { name: "Book" }));
+
+      expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+      expect(bodies).toEqual([
+        {
+          patientId: 31,
+          doctorId: 7,
+          serviceId: null,
+          scheduledAt: "2027-04-01T09:00:00+02:00",
+          durationMinutes: 30,
+          reason: "Synthetic check-up",
+        },
+      ]);
+    });
+  });
+
+  it("BookAppointment_NoReason_SendsNull", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      signedInAs(["Patient"]);
+      const bodies: unknown[] = [];
+      answer({ list: [], me: 31 });
+      server.use(
+        http.post(`${API}/Appointment`, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
+        }),
+      );
+      const { user } = renderWithStore(<Appointment />);
+      await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+      await choose(user, "Doctor", "Test Doctor");
+      await user.type(screen.getByLabelText("Date"), "2027-04-01");
+      await user.type(screen.getByLabelText("Time"), "09:00");
+
+      await user.click(screen.getByRole("button", { name: "Book" }));
+
+      expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+      expect(bodies).toEqual([
+        {
+          patientId: 31,
+          doctorId: 7,
+          serviceId: null,
+          scheduledAt: "2027-04-01T09:00:00+02:00",
+          durationMinutes: 30,
+          reason: null,
+        },
+      ]);
+    });
+  });
+
+  it("EditAppointment_NotesCleared_SendsNull", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const stored = appointment(51, "2027-03-08T08:00:00Z", "Scheduled");
+    answer({ list: [stored] });
+    const bodies = answerEdit(stored, () => stored);
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 51);
+
+    await user.clear(screen.getByLabelText("Notes"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(bodies.map((body) => body.notes)).toEqual([null]);
+  });
+
+  it("EditAppointment_DateMoved_SendsTheNewDay", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Nurse"]);
+      const stored = appointment(51, "2027-03-08T08:00:00Z", "Confirmed");
+      answer({ list: [stored] });
+      const bodies = answerEdit(stored, () => ({
+        ...stored,
+        scheduledAt: "2027-03-09T08:00:00Z",
+        status: "Scheduled",
+      }));
+      const { user } = renderWithStore(<Appointment />);
+      await openEdit(user, 51);
+
+      await user.clear(screen.getByLabelText("Date"));
+      await user.type(screen.getByLabelText("Date"), "2027-03-09");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies.map((body) => body.scheduledAt)).toEqual(["2027-03-09T09:00:00+01:00"]);
+    });
+  });
+
+  const lockRows = [
+    { name: "Completed", stored: appointment(66, "2027-02-22T08:00:00Z", "Completed"), locked: true },
+    { name: "Scheduled", stored: appointment(61, "2027-03-01T08:01:00Z", "Scheduled"), locked: false },
+  ];
+  it.each(lockRows)("EditAppointment_$name_LocksEverythingButNotesOnlyWhenFinal", async ({ stored, locked }) => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    answer({ list: [stored] });
+    answerEdit(stored, () => stored);
+    const { user } = renderWithStore(<Appointment />);
+
+    await openEdit(user, stored.id);
+
+    const fields = ["Date", "Time", "Reason"].map(
+      (label) => (screen.getByLabelText(label) as HTMLInputElement).disabled,
+    );
+    expect(fields).toEqual([locked, locked, locked]);
+    expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).disabled).toBe(false);
   });
 });

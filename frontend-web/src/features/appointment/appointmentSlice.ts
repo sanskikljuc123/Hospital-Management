@@ -116,9 +116,9 @@ const appointmentSlice = createSlice({
       .addCase(fetchAppointments.rejected, (state, action) => {
         if (action.meta.requestId !== state.requestId) return;
         // A list that failed says so and does not look empty (R-064).
+        // The page shows the error instead of the table, so the rows of an earlier list are never shown with it.
         state.status = "failed";
         state.error = action.payload;
-        state.appointments = [];
       })
       .addCase(addAppointment.fulfilled, (state, action) => {
         state.appointments = [...state.appointments, action.payload];

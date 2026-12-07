@@ -44,12 +44,9 @@ export const OWN_ONLY: Partial<Record<Operation, readonly HospitalRole[]>> = {
   "POST /api/Appointment/{id}/cancel": ["Patient"],
 };
 
-/** True when every role that allows the operation allows it only for the user's own record (no staff role). */
-export const onlyOwn = (roles: readonly HospitalRole[], operation: Operation): boolean =>
-  mayCall(roles, operation) &&
-  roles
-    .filter((role) => (ENDPOINT_ROLES[operation] as readonly HospitalRole[]).includes(role))
-    .every((role) => (OWN_ONLY[operation] ?? []).includes(role));
+/** True when the user's roles allow the operation, each only for the user's own record (no staff role). */
+export const onlyOwn = (roles: readonly HospitalRole[], operation: keyof typeof OWN_ONLY): boolean =>
+  mayCall(roles, operation) && roles.every((role) => OWN_ONLY[operation]!.includes(role));
 export type Catalogue = "Doctor" | "Patient" | "Service";
 
 /** Several roles give the union of what each allows; no recognised role allows nothing (RISK_REGISTER Q-020). */

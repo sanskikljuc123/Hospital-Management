@@ -29,6 +29,7 @@ import AppointmentForm from "./AppointmentForm";
 import CorrectStatusForm from "./CorrectStatusForm";
 import { correctionTargets, rowActions, statusChoices } from "./appointmentRules";
 import { endOfDay, formatLocal, startOfDay, today } from "./localTime";
+import "./Appointment.scss";
 
 /** What a patient whose account has no patient record sees (RISK_REGISTER Q-103 3, as Q-019). */
 export const UNLINKED_PATIENT = "Your account is not linked to a patient record yet. Ask the clinic to link it.";
@@ -68,6 +69,7 @@ const AppointmentPage: React.FC = () => {
     store.dispatch(fetchDoctors());
     store.dispatch(fetchServices());
     if (staffLists) store.dispatch(fetchPatients());
+    // Stryker disable once ArrayDeclaration: a constant dependency runs the effect once, as no dependency does
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page visit: the roles come from the token the page opened with
   }, []);
 
@@ -180,7 +182,7 @@ const AppointmentPage: React.FC = () => {
             toDay: all.toDay || undefined,
           })
         }
-        style={{ marginBottom: 16 }}
+        className='appointments--filters'
       >
         {!actions.listOwnOnly && (
           <>
@@ -189,7 +191,7 @@ const AppointmentPage: React.FC = () => {
                 allowClear
                 showSearch
                 optionFilterProp='label'
-                style={{ width: 200 }}
+                className='appointments--filter-select'
                 options={patients.map((patient) => ({ value: patient.id, label: fullName(patient) }))}
               />
             </Form.Item>
@@ -198,7 +200,7 @@ const AppointmentPage: React.FC = () => {
                 allowClear
                 showSearch
                 optionFilterProp='label'
-                style={{ width: 200 }}
+                className='appointments--filter-select'
                 options={doctors.map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
               />
             </Form.Item>
@@ -230,6 +232,7 @@ const AppointmentPage: React.FC = () => {
           drawer?.mode === "create" ? (
             <AppointmentForm
               mode='create'
+              // Stryker disable next-line ConditionalExpression: only a linked state has a patientId; the check narrows the type
               ownPatientId={own.state === "linked" ? own.patientId : undefined}
               patients={patients}
               doctors={doctors}

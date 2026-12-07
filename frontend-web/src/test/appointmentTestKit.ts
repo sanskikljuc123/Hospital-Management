@@ -1,10 +1,10 @@
 import { onTestFinished, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { API, server, services } from "../../test/server";
-import { getHospitalRoles, type HospitalRole } from "../../auth/keycloak";
-import { store } from "../../store/store";
-import type { renderWithStore } from "../../test/render";
+import { API, server, services } from "./server";
+import { getHospitalRoles, type HospitalRole } from "../auth/keycloak";
+import { store } from "../store/store";
+import type { renderWithStore } from "./render";
 
 export type User = ReturnType<typeof renderWithStore>["user"];
 

@@ -44,8 +44,9 @@ const orNull = (text: string | null | undefined) => (text === undefined || text 
 /** Books an appointment, or edits one. The body always carries every field the API's PUT replaces (R-059). */
 const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
   const [form] = Form.useForm<Values>();
-  const editing = props.mode === "edit" ? props.appointment : undefined;
-  const ownOnly = props.mode === "create" && props.ownPatientId !== undefined;
+  // Only the edit form has an appointment, and only the create form an own patient id (the props' types).
+  const editing = (props as Partial<EditProps>).appointment;
+  const ownOnly = (props as Partial<CreateProps>).ownPatientId !== undefined;
   // A final appointment takes only notes (AppointmentService.cs); its other fields are shown but locked.
   const locked = editing !== undefined && isFinal(editing.status);
   const loadedTime = editing ? localParts(editing.scheduledAt) : undefined;
