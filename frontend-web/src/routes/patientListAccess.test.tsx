@@ -23,12 +23,14 @@ const listed = {
   serviceName: "Test Service A",
 };
 
-/** Opens /patient as a user with `roles`; returns every request the page sends ("METHOD /path"). */
+/** Opens /patient as a user with `roles`; returns every request the page sends ("METHOD /path?query"). */
 function openPatientsPageAs(roles: HospitalRole[]) {
   vi.mocked(getHospitalRoles).mockReturnValue(roles);
   const requests: string[] = [];
   const record = ({ request }: { request: Request }) => {
-    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+    // With the query: an Admin's first load must not ask for archived patients (Q-097).
+    const url = new URL(request.url);
+    requests.push(`${request.method} ${url.pathname}${url.search}`);
   };
   server.events.on("request:start", record);
   onTestFinished(() => {

@@ -3,6 +3,7 @@ import { Patient } from "./../../types/Patient";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { RootState } from "../../store/store";
 import api from "../../api/AxiosConfig";
+import axios from "axios";
 import { apiErrorMessage } from "../../api/apiError";
 
 /**
@@ -23,13 +24,25 @@ interface PatientState {
   status: "idle" | "loading" | "failed";
   error?: string;
   count: number;
+  /** Archived patients, Admin only (GET /api/Patient?archived=true): kept apart from the active list (R-085). */
+  archived: Patient[];
+  archivedStatus: "idle" | "loading" | "failed";
+  /** The latest list request of each kind: an answer to an older one is dropped, so a late answer never wins. */
+  activeRequestId?: string;
+  archivedRequestId?: string;
 }
 
 const initialState: PatientState = {
   patients: [],
   status: "idle",
   count: 0,
+  // Stryker disable next-line ArrayDeclaration: every archived load empties the list before the Archived view shows it
+  archived: [],
+  archivedStatus: "idle",
 };
+
+/** A refused restore: the message to show, and the status that decides whether the list is reloaded (RISK_REGISTER Q-097). */
+export type RestoreRefusal = { message: string; status?: number };
 
 export const fetchPatients = createAsyncThunk<{ patient: Patient[] }, void, { rejectValue: string }>(
   "patients/fetchPatients",
@@ -39,6 +52,33 @@ export const fetchPatients = createAsyncThunk<{ patient: Patient[] }, void, { re
       return { patient: response.data };
     } catch (error) {
       return rejectWithValue(apiErrorMessage(error));
+    }
+  },
+);
+
+/** The archived patients; only an Admin may ask (SECURITY_TESTING §2, RISK_REGISTER Q-095 C). */
+export const fetchArchivedPatients = createAsyncThunk<Patient[], void, { rejectValue: string }>(
+  "patients/fetchArchivedPatients",
+  async (_, { rejectWithValue }) => {
+    try {
+      return (await api.get("/Patient", { params: { archived: true } })).data as Patient[];
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error));
+    }
+  },
+);
+
+/** Brings an archived patient back (POST /api/Patient/{id}/restore, Admin only; Q-095 A). */
+export const restorePatient = createAsyncThunk<Patient, number, { rejectValue: RestoreRefusal }>(
+  "patients/restorePatient",
+  async (id, { rejectWithValue }) => {
+    try {
+      return (await api.post(`/Patient/${id}/restore`)).data as Patient;
+    } catch (error) {
+      return rejectWithValue({
+        message: apiErrorMessage(error),
+        status: axios.isAxiosError(error) ? error.response?.status : undefined,
+      });
     }
   },
 );
@@ -97,16 +137,36 @@ const patientSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchPatients.pending, (state) => {
+      .addCase(fetchPatients.pending, (state, action) => {
         state.status = "loading";
+        state.activeRequestId = action.meta.requestId;
       })
       .addCase(fetchPatients.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.activeRequestId) return;
         state.patients = action.payload.patient;
         state.status = "idle";
       })
       .addCase(fetchPatients.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload ?? action.error.message;
+      })
+      .addCase(fetchArchivedPatients.pending, (state, action) => {
+        // The rows of an earlier load go, so a refused load never shows a stale list as current (R-085, R-064).
+        state.archived = [];
+        state.archivedStatus = "loading";
+        state.archivedRequestId = action.meta.requestId;
+      })
+      .addCase(fetchArchivedPatients.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.archivedRequestId) return;
+        state.archived = action.payload;
+        state.archivedStatus = "idle";
+      })
+      .addCase(fetchArchivedPatients.rejected, (state) => {
+        // The page shows the reason (Patient.tsx); the table stops loading.
+        state.archivedStatus = "failed";
+      })
+      .addCase(restorePatient.fulfilled, (state, action) => {
+        state.archived = state.archived.filter((patient) => patient.id !== action.payload.id);
       })
       .addCase(addPatient.pending, (state) => {
         state.status = "loading";
@@ -164,6 +224,10 @@ export const getPatientState = (state: RootState) => state.patient;
 export const selectStatus = (state: RootState) => state.patient.status;
 
 export const selectPatients = (state: RootState) => state.patient.patients;
+
+export const selectArchivedPatients = (state: RootState) => state.patient.archived;
+
+export const selectArchivedStatus = (state: RootState) => state.patient.archivedStatus;
 
 export const selectError = (state: RootState) => state.patient.error;
 

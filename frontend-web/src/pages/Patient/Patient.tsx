@@ -9,17 +9,40 @@ import { useSelector } from "react-redux";
 import {
   addPatient,
   deletePatient,
+  fetchArchivedPatients,
   fetchPatient,
   fetchPatients,
+  restorePatient,
+  selectArchivedPatients,
+  selectArchivedStatus,
   selectPatients,
   selectStatus,
   updatePatient,
+  type RestoreRefusal,
 } from "../../features/patient/patientSlice";
 import { Patient } from "../../types/Patient";
+import { PatientView } from "./template/PatientsProps";
+import { getHospitalRoles } from "../../auth/keycloak";
+import { patientArchiveActions } from "../../auth/access";
+
+/** Loads the list of a view and reports a refusal instead of looking empty (UI_TEST_DESIGN D-6). */
+const loadList = (view: PatientView) =>
+  (view === "archived"
+    ? store.dispatch(fetchArchivedPatients()).unwrap()
+    : store.dispatch(fetchPatients()).unwrap()
+  ).catch((error: string) => message.error(error));
 
 const PatientC: React.FC = () => {
-  const patients = useSelector(selectPatients);
-  const status = useSelector(selectStatus);
+  const activePatients = useSelector(selectPatients);
+  const activeStatus = useSelector(selectStatus);
+  const archivedPatients = useSelector(selectArchivedPatients);
+  const archivedStatus = useSelector(selectArchivedStatus);
+  // Only an Admin may list and restore archived patients; others get no switch (R-067, Q-097).
+  const archive = patientArchiveActions(getHospitalRoles());
+  const [view, setView] = useState<PatientView>("active");
+  // Each view shows only its own list, so a late answer for the other view never lands here (R-085).
+  const patients = view === "archived" ? archivedPatients : activePatients;
+  const status = view === "archived" ? archivedStatus : activeStatus;
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [patientDetails, setPatientDetails] = useState<Patient>();
   const [patientToUpdate, setPatientToUpdate] = useState<Patient>();
@@ -27,10 +50,7 @@ const PatientC: React.FC = () => {
   const [drawerTitle, setDrawerTitle] = useState<string>("");
   useEffect(() => {
     // A list that cannot be loaded says so, instead of looking empty (UI_TEST_DESIGN D-6).
-    store
-      .dispatch(fetchPatients())
-      .unwrap()
-      .catch((error: string) => message.error(error));
+    loadList("active");
   }, []);
 
   return (
@@ -38,6 +58,28 @@ const PatientC: React.FC = () => {
       <Patients
         patients={patients}
         status={status}
+        view={view}
+        handleViewChange={
+          archive.list
+            ? (next) => {
+                // Each switch loads the chosen list again, so it shows what the API holds now (Q-097).
+                setView(next);
+                loadList(next);
+              }
+            : undefined
+        }
+        handleRestorePatient={(id) => {
+          store
+            .dispatch(restorePatient(id))
+            .unwrap()
+            .then(() => message.success("Patient restored"))
+            .catch((refusal: RestoreRefusal) => {
+              message.error(refusal.message);
+              // Restored or removed meanwhile (409, 404): reload, so the list matches the API. A 403 keeps the
+              // list as it is (Q-097).
+              if (refusal.status === 409 || refusal.status === 404) loadList("archived");
+            });
+        }}
         handleFilterChange={(_filter) => {
           console.log("Filter Patient");
         }}
@@ -60,7 +102,7 @@ const PatientC: React.FC = () => {
           store
             .dispatch(deletePatient(String(id)))
             .unwrap()
-            .then(() => message.success("Patient deleted"))
+            .then(() => message.success("Patient archived"))
             .catch((error: string) => message.error(error));
         }}
         handleViewPatient={(patient) => {

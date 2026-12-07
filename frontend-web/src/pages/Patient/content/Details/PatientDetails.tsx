@@ -3,6 +3,7 @@ import { Patient } from "../../../../types/Patient";
 import { useSelector } from "react-redux";
 import { getServiceById, selectService } from "../../../../features/service/serviceSlice";
 import { store } from "../../../../store/store";
+import { formatArchivedAt } from "../../archivedAt";
 interface PatientDetailsProps {
   patient: Patient;
 }
@@ -28,6 +29,11 @@ const PatientDetails: React.FC<PatientDetailsProps> = ({ patient }) => {
       <p>
         <strong>Date of birth:</strong> {patient.dateOfBirth}
       </p>
+      {patient.archivedAt && (
+        <p>
+          <strong>Archived at:</strong> {formatArchivedAt(patient.archivedAt)}
+        </p>
+      )}
 
       {service && (
         <div>
