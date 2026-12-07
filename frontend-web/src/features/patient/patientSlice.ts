@@ -6,13 +6,14 @@ import api from "../../api/AxiosConfig";
 import { apiErrorMessage } from "../../api/apiError";
 
 /**
- * The body the API takes (PatientCreationDto in contracts/openapi.json; RISK_REGISTER Q-058): only its fields, so the
- * id stays in the URL, and the phone as an integer although the form keeps it as typed text. The phone changes again
- * with R-044, when it becomes text (Q-016).
+ * The body the API takes (PatientCreationDto in contracts/openapi.json; RISK_REGISTER Q-058, Q-094): only its fields,
+ * so the id stays in the URL. The phone is sent as typed E.164 text (Q-016) and the date of birth as "YYYY-MM-DD".
  */
-const toBody = ({ userName, phone, email, serviceId }: Partial<Patient>) => ({
-  userName,
-  phone: Number(phone),
+const toBody = ({ firstName, lastName, dateOfBirth, phone, email, serviceId }: Partial<Patient>) => ({
+  firstName,
+  lastName,
+  dateOfBirth,
+  phone,
   email,
   serviceId,
 });
@@ -65,6 +66,7 @@ export const addPatient = createAsyncThunk<Patient, Partial<Patient>, { state: R
   },
 );
 
+/** Archives the patient: the API keeps them, with their appointments and records (RISK_REGISTER Q-094). */
 export const deletePatient = createAsyncThunk<string, string, { state: RootState; rejectValue: string }>(
   "patients/deletePatient",
   async (PatientId, { rejectWithValue }) => {

@@ -48,8 +48,10 @@ describe("catalogue tables @R-059", () => {
   it("passes the whole patient record to Edit, including the email", async () => {
     const patient = {
       id: 2,
-      userName: "Test Patient",
-      phone: "12345678",
+      firstName: "Test",
+      lastName: "Patient",
+      dateOfBirth: "1985-05-20",
+      phone: "+447700900100",
       email: "test.patient@hospital.test",
       serviceId: 1,
       serviceName: "Test Service A",
@@ -67,7 +69,7 @@ describe("catalogue tables @R-059", () => {
       />,
     );
 
-    await clickEdit("Test Patient");
+    await clickEdit("Patient");
 
     expect(handleEditPatient).toHaveBeenCalledWith(patient);
   });
@@ -137,16 +139,20 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
   it("passes the clicked patient to View", async () => {
     const first = {
       id: 1,
-      userName: "First Patient",
-      phone: "12345678",
+      firstName: "Test",
+      lastName: "First Patient",
+      dateOfBirth: "1985-05-20",
+      phone: "+447700900100",
       email: "first.patient@hospital.test",
       serviceId: 1,
       serviceName: "Test Service A",
     };
     const second = {
       id: 2,
-      userName: "Second Patient",
-      phone: "87654321",
+      firstName: "Test",
+      lastName: "Second Patient",
+      dateOfBirth: "1985-05-20",
+      phone: "+447700900200",
       email: "second.patient@hospital.test",
       serviceId: 2,
       serviceName: "Test Service B",

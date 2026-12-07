@@ -9,8 +9,10 @@ import Patient from "./Patient";
 const DUPLICATE = "A patient with this email is already registered.";
 const saved = {
   id: 31,
-  userName: "Test Patient New",
-  phone: 12345678,
+  firstName: "Test",
+  lastName: "Patient New",
+  dateOfBirth: "1990-06-15",
+  phone: "+38761123456",
   email: "test.new@hospital.test",
   serviceId: 1,
   serviceName: services[0].name,
@@ -37,8 +39,10 @@ const writes = (requests: string[]) => requests.filter((r) => !r.startsWith("GET
 
 async function fillNewPatient(user: ReturnType<typeof renderWithStore>["user"], email = "test.new@hospital.test") {
   await user.click(await screen.findByRole("button", { name: "Add a new Patient" }));
-  await user.type(screen.getByLabelText("Patient Name"), "Test Patient New");
-  await user.type(screen.getByLabelText("Patient phone number"), "12345678");
+  await user.type(screen.getByLabelText("First name"), "Test");
+  await user.type(screen.getByLabelText("Last name"), "Patient New");
+  await user.type(screen.getByLabelText("Date of birth"), "1990-06-15");
+  await user.type(screen.getByLabelText("Patient phone number"), "+38761123456");
   await user.type(screen.getByLabelText("Patient email"), email);
   await user.click(screen.getByLabelText("Select Service"));
   await user.click(await screen.findByTitle(services[0].name));
@@ -109,32 +113,34 @@ describe("registering a patient on the Patients page @R-049", () => {
 });
 
 describe("editing a patient on the Patients page @R-049 @R-061", () => {
-  // The API's PUT takes the fields of PatientCreationDto only, with the phone as an integer (contracts/openapi.json;
-  // RISK_REGISTER Q-058), and keeps the email.
-  it("sends the patient's fields with the phone as a number and the email kept", async () => {
-    const stored = { ...saved, id: 32, userName: "Test Patient Old", email: "test.old@hospital.test" };
+  // The API's PUT takes the fields of PatientCreationDto only (contracts/openapi.json; RISK_REGISTER Q-058), with the
+  // phone as E.164 text and the date of birth as "YYYY-MM-DD" (Q-016, Q-094), and keeps the email.
+  it("sends the patient's fields with the phone as text, the date of birth as a date and the email kept @R-044", async () => {
+    const stored = { ...saved, id: 32, lastName: "Patient Old", email: "test.old@hospital.test" };
     const bodies: unknown[] = [];
     server.use(
       http.get(`${API}/Patient`, () => HttpResponse.json([stored])),
       http.get(`${API}/Patient/32`, () => HttpResponse.json(stored)), // the form loads the patient first (Q-082)
       http.put(`${API}/Patient/32`, async ({ request }) => {
         bodies.push(await request.json());
-        return HttpResponse.json({ ...stored, userName: "Test Patient Renamed" });
+        return HttpResponse.json({ ...stored, lastName: "Patient Renamed" });
       }),
     );
     const { user } = renderWithStore(<Patient />);
-    const row = await screen.findByRole("row", { name: /Test Patient Old/ });
+    const row = await screen.findByRole("row", { name: /Patient Old/ });
     await user.click(within(row).getByRole("button", { name: "Edit" }));
-    await user.clear(await screen.findByLabelText("Patient Name")); // the form opens once the patient is loaded
-    await user.type(screen.getByLabelText("Patient Name"), "Test Patient Renamed");
+    await user.clear(await screen.findByLabelText("Last name")); // the form opens once the patient is loaded
+    await user.type(screen.getByLabelText("Last name"), "Patient Renamed");
 
     await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
     expect(await screen.findByText("Patient saved")).toBeInTheDocument(); // the save has finished (rule 9)
     expect(bodies).toEqual([
       {
-        userName: "Test Patient Renamed",
-        phone: 12345678,
+        firstName: "Test",
+        lastName: "Patient Renamed",
+        dateOfBirth: "1990-06-15",
+        phone: "+38761123456",
         email: "test.old@hospital.test",
         serviceId: 1,
       },

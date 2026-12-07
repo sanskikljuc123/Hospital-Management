@@ -20,10 +20,12 @@ const problem = (status: number, title: string, detail: string) =>
   );
 
 // The API's fixed 409 when the database refuses a delete (DbUpdateExceptionHandler.cs), pinned at the API level for the
-// doctor by DataExposureTests.DeleteDoctor_RefusedByTheDatabase_Returns409WithoutTheDatabaseError and for the patient by
-// CatalogTests.DeletePatient_WithAppointment_Returns409_AndDeletesNothing. Literals, not read from the code under test.
+// doctor by DataExposureTests.DeleteDoctor_RefusedByTheDatabase_Returns409WithoutTheDatabaseError. Literals, not read
+// from the code under test.
 const REFERENCED = "The record is referenced by other data or violates a uniqueness rule.";
 const CONFLICT_TITLE = "The change conflicts with existing data";
+// RISK_REGISTER Q-094: the archive of a patient with a future appointment.
+const FUTURE_APPOINTMENTS = "The patient has future appointments. Cancel them before archiving the patient.";
 // DoctorDto and PatientDto shapes from contracts/openapi.json; synthetic values (BUSINESS_FLOWS §4).
 const keptDoctor = {
   id: 11,
@@ -36,8 +38,10 @@ const keptDoctor = {
 };
 const keptPatient = {
   id: 41,
-  userName: "Test Patient Kept",
-  phone: 12345678,
+  firstName: "Test",
+  lastName: "Patient Kept",
+  dateOfBirth: "1985-05-20",
+  phone: "+447700900100",
   email: "test.kept@hospital.test",
   serviceId: 1,
   serviceName: services[0].name,
@@ -110,19 +114,21 @@ describe("catalogue pages show the API's errors @R-061 @R-062", () => {
     expect(screen.getByRole("row", { name: /11 Test Street/ })).toBeInTheDocument();
   });
 
-  it("shows why a patient cannot be deleted and keeps the row (409)", async () => {
+  // Deleting a patient archives them; a future appointment refuses it with this text (RISK_REGISTER Q-094), pinned at
+  // the API level by CatalogTests.DeletePatient_WithFutureAppointment_Returns409_AndChangesNothing.
+  it("shows why a patient cannot be archived and keeps the row (409) @R-044", async () => {
     server.use(
       http.get(`${API}/Patient`, () => HttpResponse.json([keptPatient])),
-      http.delete(`${API}/Patient/41`, () => problem(409, CONFLICT_TITLE, REFERENCED)),
+      http.delete(`${API}/Patient/41`, () => problem(409, "Conflict", FUTURE_APPOINTMENTS)),
     );
     const { user } = renderWithStore(<Patient />);
 
-    const row = await screen.findByRole("row", { name: /Test Patient Kept/ });
+    const row = await screen.findByRole("row", { name: /Patient Kept/ });
     await user.click(within(row).getByRole("button", { name: "Delete" }));
     await user.click(await screen.findByRole("button", { name: "OK" }));
 
-    expect(await screen.findByText(REFERENCED)).toBeInTheDocument();
-    expect(screen.getByRole("row", { name: /Test Patient Kept/ })).toBeInTheDocument();
+    expect(await screen.findByText(FUTURE_APPOINTMENTS)).toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /Patient Kept/ })).toBeInTheDocument();
   });
 
   it("keeps the form open with the API's reason when a new doctor is refused (400)", async () => {

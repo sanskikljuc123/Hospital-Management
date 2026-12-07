@@ -11,8 +11,10 @@ import Patient from "./Patient";
 // reason is shown and the form stays closed. Literals (assertion rule 2).
 const listed = {
   id: 32,
-  userName: "Test Patient Old",
-  phone: 12345678,
+  firstName: "Test",
+  lastName: "Patient Old",
+  dateOfBirth: "1985-05-20",
+  phone: "+447700900100",
   email: "test.listed@hospital.test",
   serviceId: 1,
   serviceName: services[0].name,
@@ -43,22 +45,29 @@ describe("editing a patient loads the stored patient first @R-067", () => {
         http.get(`${API}/Patient/32`, () => HttpResponse.json(current)),
         http.put(`${API}/Patient/32`, async ({ request }) => {
           bodies.push(await request.json());
-          return HttpResponse.json({ ...current, userName: "Test Patient Renamed" });
+          return HttpResponse.json({ ...current, lastName: "Patient Renamed" });
         }),
       );
       const { user } = renderWithStore(<Patient />);
-      const row = await screen.findByRole("row", { name: /Test Patient Old/ });
+      const row = await screen.findByRole("row", { name: /Patient Old/ });
 
       await user.click(within(row).getByRole("button", { name: "Edit" }));
       expect(await screen.findByLabelText("Patient email")).toHaveValue("test.current@hospital.test");
       expect(screen.getByText("Edit patient")).toBeInTheDocument(); // the drawer opened as an edit, not a create
-      await user.clear(screen.getByLabelText("Patient Name"));
-      await user.type(screen.getByLabelText("Patient Name"), "Test Patient Renamed");
+      await user.clear(screen.getByLabelText("Last name"));
+      await user.type(screen.getByLabelText("Last name"), "Patient Renamed");
       await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
       expect(await screen.findByText("Patient saved")).toBeInTheDocument(); // the save has finished (rule 9)
       expect(bodies).toEqual([
-        { userName: "Test Patient Renamed", phone: 12345678, email: "test.current@hospital.test", serviceId: 1 },
+        {
+          firstName: "Test",
+          lastName: "Patient Renamed",
+          dateOfBirth: "1985-05-20",
+          phone: "+447700900100",
+          email: "test.current@hospital.test",
+          serviceId: 1,
+        },
       ]);
       expect(requests.filter((r) => r !== "GET /api/Service")).toEqual([
         "GET /api/Patient",
@@ -86,7 +95,7 @@ describe("editing a patient loads the stored patient first @R-067", () => {
       ),
     );
     const { user } = renderWithStore(<Patient />);
-    const row = await screen.findByRole("row", { name: /Test Patient Old/ });
+    const row = await screen.findByRole("row", { name: /Patient Old/ });
 
     await user.click(within(row).getByRole("button", { name: "Edit" }));
 

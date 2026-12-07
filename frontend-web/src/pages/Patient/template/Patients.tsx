@@ -40,9 +40,19 @@ const Patients: React.FC<PatientsProps> = ({
       width: 50,
     },
     {
-      title: "Patient Name",
-      dataIndex: "userName",
-      key: "userName",
+      title: "Last name",
+      dataIndex: "lastName",
+      key: "lastName",
+    },
+    {
+      title: "First name",
+      dataIndex: "firstName",
+      key: "firstName",
+    },
+    {
+      title: "Date of birth",
+      dataIndex: "dateOfBirth",
+      key: "dateOfBirth",
     },
 
     {
@@ -82,8 +92,12 @@ const Patients: React.FC<PatientsProps> = ({
             </Tooltip>
           )}
           {actions.remove && (
+            // Deleting archives the patient; their appointments and records stay (RISK_REGISTER Q-094).
             <Tooltip title='Delete'>
-              <Popconfirm title='Sure to delete?' onConfirm={() => handleDeletePatient(record.id)}>
+              <Popconfirm
+                title='Archive this patient? Their appointments and records stay.'
+                onConfirm={() => handleDeletePatient(record.id)}
+              >
                 <Button aria-label='Delete' className='table--action-btn' icon={<HiOutlineTrash />} />
               </Popconfirm>
             </Tooltip>
