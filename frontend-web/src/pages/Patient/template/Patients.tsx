@@ -5,6 +5,7 @@ import { PatientsProps } from "./PatientsProps";
 import Title from "antd/es/typography/Title";
 import { HiOutlineEye, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
 import "./Patients.scss";
+import { useCatalogueActions } from "../../../auth/access";
 import { Patient } from "../../../types/Patient";
 
 const Patients: React.FC<PatientsProps> = ({
@@ -15,6 +16,8 @@ const Patients: React.FC<PatientsProps> = ({
   handleDeletePatient,
   handleCreatePatient,
 }: PatientsProps) => {
+  // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
+  const actions = useCatalogueActions("Patient");
   const { Search } = Input;
   const onSearch: SearchProps["onSearch"] = (value, _e, info) => console.log(info?.source, value);
 
@@ -58,27 +61,33 @@ const Patients: React.FC<PatientsProps> = ({
       width: 160,
       render: (_text, record) => (
         <Space size='middle'>
-          <Tooltip title='View'>
-            <Button
-              aria-label='View'
-              onClick={() => handleViewPatient(record)}
-              className='table--action-btn'
-              icon={<HiOutlineEye />}
-            />
-          </Tooltip>
-          <Tooltip title='Edit'>
-            <Button
-              aria-label='Edit'
-              onClick={() => handleEditPatient(record)}
-              className='table--action-btn'
-              icon={<HiOutlinePencilAlt />}
-            />
-          </Tooltip>
-          <Tooltip title='Delete'>
-            <Popconfirm title='Sure to delete?' onConfirm={() => handleDeletePatient(record.id)}>
-              <Button aria-label='Delete' className='table--action-btn' icon={<HiOutlineTrash />} />
-            </Popconfirm>
-          </Tooltip>
+          {actions.view && (
+            <Tooltip title='View'>
+              <Button
+                aria-label='View'
+                onClick={() => handleViewPatient(record)}
+                className='table--action-btn'
+                icon={<HiOutlineEye />}
+              />
+            </Tooltip>
+          )}
+          {actions.edit && (
+            <Tooltip title='Edit'>
+              <Button
+                aria-label='Edit'
+                onClick={() => handleEditPatient(record)}
+                className='table--action-btn'
+                icon={<HiOutlinePencilAlt />}
+              />
+            </Tooltip>
+          )}
+          {actions.remove && (
+            <Tooltip title='Delete'>
+              <Popconfirm title='Sure to delete?' onConfirm={() => handleDeletePatient(record.id)}>
+                <Button aria-label='Delete' className='table--action-btn' icon={<HiOutlineTrash />} />
+              </Popconfirm>
+            </Tooltip>
+          )}
         </Space>
       ),
     },
@@ -96,15 +105,17 @@ const Patients: React.FC<PatientsProps> = ({
             onSearch={onSearch}
             style={{ width: 200 }}
           />
-          <Button
-            onClick={() => {
-              handleCreatePatient();
-            }}
-            type='primary'
-            icon={<HiOutlinePlus />}
-          >
-            Add a new Patient
-          </Button>
+          {actions.add && (
+            <Button
+              onClick={() => {
+                handleCreatePatient();
+              }}
+              type='primary'
+              icon={<HiOutlinePlus />}
+            >
+              Add a new Patient
+            </Button>
+          )}
         </div>
       </div>
       <div className='service-container--table'>

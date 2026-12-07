@@ -92,11 +92,12 @@ describe("the Patients page follows the user's roles @R-067", () => {
   it.each(staff)("shows $roles the patient list and its menu item, loaded with one request", async ({ roles }) => {
     const requests = openPatientsPageAs(roles);
 
-    expect(await screen.findByRole("row", { name: /Test Patient B/ })).toBeInTheDocument();
+    const row = await screen.findByRole("row", { name: /Test Patient B/ });
     expect(menuItems()).toEqual(STAFF_MENU);
     expect(requests).toEqual(["GET /api/Patient"]);
-    // Positive control for the patient's "no button in the main area" check: the same query finds Add here (rule 4).
-    expect(within(screen.getByRole("main")).getByRole("button", { name: "Add a new Patient" })).toBeInTheDocument();
+    // Positive control for the patient's "no button in the main area" check: every staff role gets View in the row
+    // (Add is not one of them: a doctor may not register patients, Q-017; roleVisibility.test.tsx) (rule 4).
+    expect(within(row).getByRole("button", { name: "View" })).toBeInTheDocument();
   });
 
   it("fails closed without a recognised role: explanation, no menu item, no request", () => {

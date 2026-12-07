@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Title from "antd/es/typography/Title";
 import { HiOutlineEye, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
 import "./Doctors.scss";
+import { useCatalogueActions } from "../../../auth/access";
 import { DoctorsProps } from "./DoctorsProps";
 import { Doctor } from "../../../types/Dctor";
 
@@ -15,6 +16,8 @@ const Doctors: React.FC<DoctorsProps> = ({
   handleDeleteDoctor,
   handleCreateDoctor,
 }: DoctorsProps) => {
+  // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
+  const actions = useCatalogueActions("Doctor");
   const { Search } = Input;
   const onSearch: SearchProps["onSearch"] = (value, _e, info) => console.log(info?.source, value);
 
@@ -68,27 +71,33 @@ const Doctors: React.FC<DoctorsProps> = ({
       width: 160,
       render: (_text, record) => (
         <Space size='middle'>
-          <Tooltip title='View'>
-            <Button
-              aria-label='View'
-              onClick={() => handleViewDoctor(record)}
-              className='table--action-btn'
-              icon={<HiOutlineEye />}
-            />
-          </Tooltip>
-          <Tooltip title='Edit'>
-            <Button
-              aria-label='Edit'
-              onClick={() => handleEditDoctor(record)}
-              className='table--action-btn'
-              icon={<HiOutlinePencilAlt />}
-            />
-          </Tooltip>
-          <Tooltip title='Delete'>
-            <Popconfirm title='Sure to delete?' onConfirm={() => handleDeleteDoctor(record.id)}>
-              <Button aria-label='Delete' className='table--action-btn' icon={<HiOutlineTrash />} />
-            </Popconfirm>
-          </Tooltip>
+          {actions.view && (
+            <Tooltip title='View'>
+              <Button
+                aria-label='View'
+                onClick={() => handleViewDoctor(record)}
+                className='table--action-btn'
+                icon={<HiOutlineEye />}
+              />
+            </Tooltip>
+          )}
+          {actions.edit && (
+            <Tooltip title='Edit'>
+              <Button
+                aria-label='Edit'
+                onClick={() => handleEditDoctor(record)}
+                className='table--action-btn'
+                icon={<HiOutlinePencilAlt />}
+              />
+            </Tooltip>
+          )}
+          {actions.remove && (
+            <Tooltip title='Delete'>
+              <Popconfirm title='Sure to delete?' onConfirm={() => handleDeleteDoctor(record.id)}>
+                <Button aria-label='Delete' className='table--action-btn' icon={<HiOutlineTrash />} />
+              </Popconfirm>
+            </Tooltip>
+          )}
         </Space>
       ),
     },
@@ -106,15 +115,17 @@ const Doctors: React.FC<DoctorsProps> = ({
             onSearch={onSearch}
             style={{ width: 200 }}
           />
-          <Button
-            onClick={() => {
-              handleCreateDoctor();
-            }}
-            type='primary'
-            icon={<HiOutlinePlus />}
-          >
-            Add a new Doctor
-          </Button>
+          {actions.add && (
+            <Button
+              onClick={() => {
+                handleCreateDoctor();
+              }}
+              type='primary'
+              icon={<HiOutlinePlus />}
+            >
+              Add a new Doctor
+            </Button>
+          )}
         </div>
       </div>
       <div className='service-container--table'>
