@@ -82,7 +82,7 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // ---------- Assert: R-003 ----------
 
-    [Then("no response in the browser's network log contains the other patient's name or email address")]
+    [Then("no fetch or XHR response in the browser's network log contains the other patient's name or email address")]
     public void NoDataCarriesTheOtherPatient()
     {
         AssertPageLoadRecorded();
@@ -93,9 +93,17 @@ public sealed class PatientRegistrySteps : IDisposable
     }
 
     [Then("the page shows nothing of the other patient")]
-    public Task PageShowsNothingOfTheOtherPatient() =>
+    public async Task PageShowsNothingOfTheOtherPatient()
+    {
+        var body = _browser.Page.Locator("body");
         // Positive control: "the page lists the other patient" in the nurse scenario.
-        Assertions.Expect(_browser.Page.Locator("body")).Not.ToContainTextAsync(OtherName);
+        await Assertions.Expect(body).Not.ToContainTextAsync(OtherName);
+        // Assertion rule 4 exception: no page shows a patient's email address as text (neither the Patients table nor
+        // the details drawer has it: Patients.tsx and PatientDetails.tsx in frontend-web/src/pages/Patient), so no
+        // scenario can show this check finding it; it catches a column or view added later. The data itself is
+        // checked with a positive control in the network-log steps.
+        await Assertions.Expect(body).Not.ToContainTextAsync(OtherEmail);
+    }
 
     [Then("the browser's network log has one GET \\/api\\/Patient whose response contains the other patient's name and email address")]
     public void PatientListCarriesTheOtherPatient()
