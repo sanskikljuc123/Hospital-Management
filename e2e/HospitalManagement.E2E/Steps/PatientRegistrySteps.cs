@@ -65,6 +65,12 @@ public sealed class PatientRegistrySteps : IDisposable
     public async Task OpenPatientsPage()
     {
         var page = _browser.Page;
+        // The sign-in returns as soon as the browser is back on the home page, whose own API calls may still be
+        // answering. A response that arrived as the browser left that page reached the recorder with its body
+        // already gone ("Network.getResponseBody: No resource with given identifier found", nightly E2E
+        // 2026-12-04, #91). Leaving it for a blank page first ends those calls before the recorder starts, so the
+        // log holds the load of the Patients page and nothing of the page before it.
+        await page.GotoAsync("about:blank");
         page.Request += OnRequest;
         page.Response += OnResponse;
         await _browser.OpenAppAsync("/patient");
