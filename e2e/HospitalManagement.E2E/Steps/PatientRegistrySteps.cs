@@ -63,6 +63,11 @@ public sealed class PatientRegistrySteps : IDisposable
     public async Task OpenPatientsPage()
     {
         var page = _browser.Page;
+        // The sign-in returns as soon as the browser is back on the app, before the sign-in library of that page has
+        // exchanged its code for a token with Keycloak; the name appears only once that answer was read (AuthGate).
+        // Without this wait the exchange ran into the navigation below, was recorded, and its body was gone when
+        // read (flaky G7 on pull request #92; the trace shows the token POST of / sent 38 ms after the goto).
+        await Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(_accounts.DisplayNameFor(_user));
         page.Request += OnRequest;
         page.Response += OnResponse;
         await _browser.OpenAppAsync("/patient");
@@ -196,8 +201,22 @@ public sealed class PatientRegistrySteps : IDisposable
     private async Task RecordResponseAsync(IResponse response)
     {
         var request = response.Request;
-        var body = request.ResourceType is "fetch" or "xhr" && request.Method != "OPTIONS" ? await response.TextAsync() : "";
+        var body = request.ResourceType is "fetch" or "xhr" && request.Method != "OPTIONS" ? await BodyOfAsync(response) : "";
         lock (_recorded) _recorded.Add(new(true, response.Request.Method, new Uri(response.Url), response.Status, body));
+    }
+
+    /// <summary>The body, or a failure that names the response whose body could not be read (it still fails the scenario).</summary>
+    private static async Task<string> BodyOfAsync(IResponse response)
+    {
+        try
+        {
+            return await response.TextAsync();
+        }
+        catch (PlaywrightException e)
+        {
+            throw new InvalidOperationException(
+                $"Could not read the body of {response.Request.Method} {response.Url} ({response.Request.ResourceType}, {response.Status})", e);
+        }
     }
 
     /// <summary>A request or a response; ToString leaves out the body so a failure message stays readable (rule 19).</summary>
