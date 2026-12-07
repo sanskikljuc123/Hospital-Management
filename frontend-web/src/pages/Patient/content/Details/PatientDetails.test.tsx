@@ -10,8 +10,10 @@ import PatientDetails from "./PatientDetails";
 // was written into the patient prop. The second test fails on that code.
 const withService = (id: number, serviceId: number) => ({
   id,
-  userName: `Test Patient ${id}`,
-  phone: "12345678",
+  firstName: "Test",
+  lastName: `Patient ${id}`,
+  dateOfBirth: "1985-05-20",
+  phone: "+447700900100",
   serviceId,
 });
 
@@ -49,7 +51,15 @@ describe("patient details @R-063", () => {
   it("opens patients with and without a service one after the other, and asks the API only for services", async () => {
     // Guards the hook order: the hooks run for every patient, with a service or without one.
     const { rerender } = renderWithStore(
-      <PatientDetails patient={{ id: 13, userName: "Test Patient 13", phone: "12345678" }} />,
+      <PatientDetails
+        patient={{
+          id: 13,
+          firstName: "Test",
+          lastName: "Patient 13",
+          dateOfBirth: "1985-05-20",
+          phone: "+447700900100",
+        }}
+      />,
     );
     expect(screen.getByText("Test Patient 13")).toBeInTheDocument();
 
@@ -58,14 +68,33 @@ describe("patient details @R-063", () => {
     expect(await screen.findByText(services[0].name)).toBeInTheDocument();
 
     // No handler for another service request: one would fail the test (onUnhandledRequest: "error").
-    rerender(<PatientDetails patient={{ id: 15, userName: "Test Patient 15", phone: "12345678" }} />);
+    rerender(
+      <PatientDetails
+        patient={{
+          id: 15,
+          firstName: "Test",
+          lastName: "Patient 15",
+          dateOfBirth: "1985-05-20",
+          phone: "+447700900100",
+        }}
+      />,
+    );
     expect(screen.getByText("Test Patient 15")).toBeInTheDocument();
     expect(screen.queryByText("Service details:")).not.toBeInTheDocument();
   });
 
   it("shows a service that comes with the patient when the patient has no service id", () => {
     renderWithStore(
-      <PatientDetails patient={{ id: 16, userName: "Test Patient 16", phone: "12345678", service: services[1] }} />,
+      <PatientDetails
+        patient={{
+          id: 16,
+          firstName: "Test",
+          lastName: "Patient 16",
+          dateOfBirth: "1985-05-20",
+          phone: "+447700900100",
+          service: services[1],
+        }}
+      />,
     );
 
     expect(screen.getByText(services[1].name)).toBeInTheDocument();

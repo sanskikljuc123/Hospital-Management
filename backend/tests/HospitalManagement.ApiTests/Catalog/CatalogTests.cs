@@ -22,7 +22,7 @@ public class CatalogTests : IAsyncLifetime
     private static readonly Dictionary<string, string[]> DocumentedFields = new()
     {
         ["/api/Doctor"] = ["id", "firstName", "lastName", "birthday", "address", "departmentId", "serviceIds"],
-        ["/api/Patient"] = ["id", "userName", "phone", "email", "serviceId", "serviceName"],
+        ["/api/Patient"] = ["id", "firstName", "lastName", "dateOfBirth", "phone", "email", "serviceId", "serviceName", "archivedAt"],
         ["/api/Service"] = ["id", "name", "description", "departmentId"],
     };
 
@@ -92,7 +92,7 @@ public class CatalogTests : IAsyncLifetime
         {
             id = 424242,
             name,
-            patients = new[] { new { userName = injected, serviceId = existingServiceId } },
+            patients = new[] { new { firstName = "Injected", lastName = injected, serviceId = existingServiceId } },
             doctorServices = new[] { new { doctorId, serviceId = existingServiceId } }
         }, TestData.Json);
 
@@ -104,7 +104,7 @@ public class CatalogTests : IAsyncLifetime
             .GetProperty("name").GetString());
         var patients = (await staff.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray().ToList();
         Assert.NotEmpty(patients);
-        Assert.DoesNotContain(patients, p => p.GetProperty("userName").GetString() == injected);
+        Assert.DoesNotContain(patients, p => p.GetProperty("lastName").GetString() == injected);
         var doctor = await admin.GetFromJsonAsync<JsonElement>($"/api/Doctor/{doctorId}", TestData.Json);
         Assert.Empty(doctor.GetProperty("serviceIds").EnumerateArray());
     }
@@ -152,16 +152,16 @@ public class CatalogTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Doctor/{doctorId}")).StatusCode);
     }
 
-    // F-02.5, R-019: the fixed 409 text for a refused reference, as DbUpdateExceptionHandler.cs writes it. Pinned on
-    // purpose (rule 11), as in DataExposureTests: the web client shows this text (catalogueErrors.test.tsx), so a change
-    // to it, or the database's own message in its place, must fail here.
-    private const string ConflictTitle = "The change conflicts with existing data";
-    private const string ReferencedDetail = "The record is referenced by other data or violates a uniqueness rule.";
+    // F-02.5 (R-044, RISK_REGISTER Q-094): deleting a patient archives them. A future appointment refuses it with this
+    // decided text (rule 2); appointments and records stay.
+    private const string FutureAppointmentsDetail =
+        "The patient has future appointments. Cancel them before archiving the patient.";
 
     [Fact]
     [Trait("Risk", "R-019")]
+    [Trait("Risk", "R-044")]
     [Trait("Scenario", "F-02.5")]
-    public async Task DeletePatient_WithAppointment_Returns409_AndDeletesNothing()
+    public async Task DeletePatient_WithFutureAppointment_Returns409_AndChangesNothing()
     {
         var (_, doctorId) = await _data.LinkedDoctorAsync();
         var patientId = await _data.CreatePatientAsync();
@@ -181,22 +181,27 @@ public class CatalogTests : IAsyncLifetime
 
         var response = await admin.DeleteAsync($"/api/Patient/{patientId}");
 
-        await AssertReferencedConflictAsync(response);
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, []);
+        Assert.Equal(FutureAppointmentsDetail, problem.GetProperty("detail").GetString());
         await AssertPatientKeptAsync(admin, nurse, patientId, patientBefore);
-        // Rule 5: the refused delete left the patient's notifications as they were, every column that can change.
+        Assert.Equal(JsonValueKind.Null, patientBefore.GetProperty("archivedAt").ValueKind); // rule 8: still active
+        // Rule 5: the refused archive left the patient's notifications as they were, every column that can change.
         Assert.Equal(notificationsBefore, await PatientNotificationsAsync(patientId));
-        // Rule 5: the appointment is still the patient's only one, unchanged. Also the positive control for the empty list
-        // in DeletePatient_WithMedicalRecord_Returns409_AndDeletesNothing (rule 4).
+        // Rule 5: the appointment is still the patient's only one, unchanged.
         var appointmentAfter = Assert.Single((await nurse.GetFromJsonAsync<JsonElement>(
             $"/api/Appointment?patientId={patientId}", TestData.Json)).EnumerateArray());
         Assert.True(JsonElement.DeepEquals(appointmentBefore, appointmentAfter),
             $"Appointment {appointmentId} changed: before {appointmentBefore.GetRawText()}, after {appointmentAfter.GetRawText()}");
     }
 
+    // Q-094 4 reversed the old expectation (409 for any record): a record no longer blocks, it stays with the archived
+    // patient. Rule 5 still holds for the record: it is unchanged.
     [Fact]
     [Trait("Risk", "R-019")]
+    [Trait("Risk", "R-044")]
+    [Trait("Risk", "R-085")]
     [Trait("Scenario", "F-02.5")]
-    public async Task DeletePatient_WithMedicalRecord_Returns409_AndDeletesNothing()
+    public async Task DeletePatient_WithMedicalRecord_ArchivesThePatient_AndKeepsTheRecord()
     {
         var (doctor, _) = await _data.LinkedDoctorAsync();
         var patientId = await _data.CreatePatientAsync();
@@ -207,23 +212,39 @@ public class CatalogTests : IAsyncLifetime
         var patientBefore = await nurse.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
         var recordBefore = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json);
         Assert.Equal(patientId, recordBefore.GetProperty("patientId").GetInt32()); // rule 18: the record is this patient's
-        // Rule 18: only the record refers to the patient, so the refusal is the record's. The same query finds an
-        // appointment in DeletePatient_WithAppointment_Returns409_AndDeletesNothing (rule 4 positive control).
-        Assert.Empty((await nurse.GetFromJsonAsync<JsonElement>(
-            $"/api/Appointment?patientId={patientId}", TestData.Json)).EnumerateArray());
+        Assert.Contains(await IdsAsync(nurse, "/api/Patient"), id => id == patientId); // rule 4: the list finds the patient
+        var before = DateTime.UtcNow;
 
         var response = await admin.DeleteAsync($"/api/Patient/{patientId}");
 
-        await AssertReferencedConflictAsync(response);
-        await AssertPatientKeptAsync(admin, nurse, patientId, patientBefore);
-        // Rule 5: the record is still there, unchanged, with the diagnosis the doctor wrote.
-        var recordResponse = await nurse.GetAsync($"/api/MedicalRecord/{recordId}");
-        Assert.Equal(HttpStatusCode.OK, recordResponse.StatusCode);
-        var recordAfter = await recordResponse.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal("", await response.Content.ReadAsStringAsync());
+        // The patient is still read by staff, with every field as before and the time of the archive.
+        var after = await nurse.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
+        var archivedAt = after.GetProperty("archivedAt").GetDateTime();
+        Assert.Equal(DateTimeKind.Utc, archivedAt.Kind);
+        Assert.InRange(archivedAt, before.AddSeconds(-5), DateTime.UtcNow.AddSeconds(5)); // clocks of test and API host
+        Assert.Equal(Without(patientBefore, "archivedAt"), Without(after, "archivedAt"));
+        // Left out of the staff list, listed for an Admin with ?archived=true (Q-095 C).
+        Assert.DoesNotContain(await IdsAsync(nurse, "/api/Patient"), id => id == patientId);
+        Assert.Contains(await IdsAsync(admin, "/api/Patient?archived=true"), id => id == patientId);
+        // The record is still there, unchanged, with the diagnosis the doctor wrote.
+        var recordAfter = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json);
         Assert.Equal(diagnosis, recordAfter.GetProperty("diagnosis").GetString());
         Assert.True(JsonElement.DeepEquals(recordBefore, recordAfter),
             $"Medical record {recordId} changed: before {recordBefore.GetRawText()}, after {recordAfter.GetRawText()}");
+        var audit = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?entityType=Patient&entityId={patientId}", TestData.Json);
+        Assert.Equal(["Patient.Archived", "Patient.Created"],
+            audit.EnumerateArray().Select(e => e.GetProperty("action").GetString()).Order(StringComparer.Ordinal));
     }
+
+    private static async Task<List<int>> IdsAsync(HttpClient client, string url) =>
+        (await client.GetFromJsonAsync<JsonElement>(url, TestData.Json)).EnumerateArray().Select(p => p.GetProperty("id").GetInt32()).ToList();
+
+    /// <summary>The object's properties without one of them, as raw JSON per name, for an exact comparison of the rest.</summary>
+    private static Dictionary<string, string> Without(JsonElement element, string name) =>
+        element.EnumerateObject().Where(p => p.Name != name).ToDictionary(p => p.Name, p => p.Value.GetRawText());
 
     /// <summary>
     /// The patient's appointment notifications in the outbox, oldest first, with every column that can change. Read in
@@ -249,15 +270,6 @@ public class CatalogTests : IAsyncLifetime
     private sealed record OutboxRow(
         long Id, string Payload, int Attempts, DateTime NextAttemptAt, DateTime? ProcessedAt, DateTime? FailedAt, string? LastError);
 
-    /// <summary>F-02.5: 409 ProblemDetails with the fixed title and detail, no database internals.</summary>
-    private static async Task AssertReferencedConflictAsync(HttpResponseMessage response)
-    {
-        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(),
-            HttpStatusCode.Conflict, []);
-        Assert.Equal(ConflictTitle, problem.GetProperty("title").GetString());
-        Assert.Equal(ReferencedDetail, problem.GetProperty("detail").GetString());
-    }
-
     /// <summary>Rule 5: the patient is still readable and unchanged, and the only audit entry is its creation.</summary>
     private static async Task AssertPatientKeptAsync(HttpClient admin, HttpClient nurse, int patientId, JsonElement before)
     {
@@ -266,7 +278,7 @@ public class CatalogTests : IAsyncLifetime
         var after = await read.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
         Assert.True(JsonElement.DeepEquals(before, after),
             $"Patient {patientId} changed: before {before.GetRawText()}, after {after.GetRawText()}");
-        // An allowlist (rule 4): "Patient.Created" shows the query finds this patient's entries; no "Patient.Deleted".
+        // An allowlist (rule 4): "Patient.Created" shows the query finds this patient's entries; no "Patient.Archived".
         var audit = await admin.GetFromJsonAsync<JsonElement>(
             $"/api/AuditLog?entityType=Patient&entityId={patientId}", TestData.Json);
         Assert.Equal(["Patient.Created"], audit.EnumerateArray().Select(e => e.GetProperty("action").GetString()));
@@ -303,12 +315,12 @@ public class CatalogTests : IAsyncLifetime
         var userName = "Refused Patient " + Guid.NewGuid().ToString("N")[..8];
 
         var response = await admin.PostAsJsonAsync("/api/Patient",
-            new { userName, email = $"unknown.service.{Guid.NewGuid():N}@hospital.test", serviceId = TestData.MissingId }, TestData.Json);
+            TestData.NewPatient(userName, $"unknown.service.{Guid.NewGuid():N}@hospital.test", TestData.MissingId), TestData.Json);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var patients = (await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray().ToList();
         Assert.NotEmpty(patients);
-        Assert.DoesNotContain(patients, p => p.GetProperty("userName").GetString() == userName);
+        Assert.DoesNotContain(patients, p => TestData.FullName(p) == userName);
     }
 
     [Fact]
@@ -320,16 +332,13 @@ public class CatalogTests : IAsyncLifetime
         using var admin = _data.Admin;
         var email = $"renamed.{Guid.NewGuid():N}@hospital.test"; // one patient per email (Q-053), so unique per run
 
-        var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}", new
-        {
-            userName = "Renamed Patient", phone = 20000000, email,
-            serviceId = await _data.ServiceIdAsync()
-        }, TestData.Json);
+        var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}",
+            TestData.NewPatient("Renamed Patient", email, await _data.ServiceIdAsync(), phone: "+38761200000"), TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var patient = await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
         Assert.Equal(patientId, patient.GetProperty("id").GetInt32());
-        Assert.Equal("Renamed Patient", patient.GetProperty("userName").GetString());
+        Assert.Equal("Renamed Patient", TestData.FullName(patient));
     }
 
     [Fact]
@@ -341,11 +350,8 @@ public class CatalogTests : IAsyncLifetime
         var patientId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
         var email = $"auditcheck.{Guid.NewGuid():N}@hospital.test"; // one patient per email (Q-053), so unique per run
-        var update = await admin.PutAsJsonAsync($"/api/Patient/{patientId}", new
-        {
-            userName = "Audit Check Patient", phone = 30000000, email,
-            serviceId = await _data.ServiceIdAsync()
-        }, TestData.Json);
+        var update = await admin.PutAsJsonAsync($"/api/Patient/{patientId}",
+            TestData.NewPatient("Audit Check Patient", email, await _data.ServiceIdAsync(), phone: "+38761300000"), TestData.Json);
         Assert.Equal(HttpStatusCode.OK, update.StatusCode); // otherwise the absence checks below prove nothing
 
         var entries = await admin.GetFromJsonAsync<JsonElement>(
@@ -355,8 +361,10 @@ public class CatalogTests : IAsyncLifetime
         Assert.Contains("Patient.Created", actions);
         Assert.Contains("Patient.Updated", actions);
         var raw = entries.GetRawText();
-        Assert.DoesNotContain("Audit Check Patient", raw);
+        Assert.DoesNotContain("Audit", raw);
+        Assert.DoesNotContain("Check Patient", raw);
+        Assert.DoesNotContain(TestData.DateOfBirth, raw);
         Assert.DoesNotContain(email, raw);
-        Assert.DoesNotContain("30000000", raw);
+        Assert.DoesNotContain("38761300000", raw);
     }
 }

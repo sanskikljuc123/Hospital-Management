@@ -317,4 +317,36 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
         Assert.Equal("Test B", edited.LastEditedByDoctorName);
     }
+
+    // ---------- Archived patients (RISK_REGISTER Q-095 J) ----------
+
+    [Fact]
+    [Trait("Risk", "R-085")]
+    public async Task Create_ForAnArchivedPatient_IsConflict_AndStoresNothing()
+    {
+        _db.Patients.Single(p => p.Id == _patientId).ArchivedAt = Now.UtcDateTime.AddDays(-1);
+        await _db.SaveChangesAsync();
+
+        var refused = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA);
+        // Positive control: the same record for an active patient is stored (rule 4).
+        var stored = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _otherPatientId, Diagnosis = "Flu" }, _doctorA);
+
+        Assert.Equal((ResultStatus.Conflict, "The patient is archived."), (refused.Status, refused.Error));
+        Assert.Equal(new[] { _otherPatientId }, _db.MedicalRecords.Select(m => m.PatientId).ToArray());
+        Assert.Equal(new[] { stored.Value!.Id }, _db.MedicalRecordRevisions.Select(r => r.MedicalRecordId).ToArray());
+        Assert.Equal(new[] { "MedicalRecord.Created" }, _audit.Actions.ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-085")]
+    public async Task Update_ARecordOfAnArchivedPatient_IsStillApplied()
+    {
+        var id = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA)).Value!.Id;
+        _db.Patients.Single(p => p.Id == _patientId).ArchivedAt = Now.UtcDateTime;
+        await _db.SaveChangesAsync();
+
+        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "Pneumonia" }, _doctorB);
+
+        Assert.Equal((ResultStatus.Ok, "Pneumonia"), (result.Status, _db.MedicalRecords.AsNoTracking().Single().Diagnosis));
+    }
 }

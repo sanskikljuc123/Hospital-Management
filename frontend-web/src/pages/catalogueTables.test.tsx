@@ -48,8 +48,10 @@ describe("catalogue tables @R-059", () => {
   it("passes the whole patient record to Edit, including the email", async () => {
     const patient = {
       id: 2,
-      userName: "Test Patient",
-      phone: "12345678",
+      firstName: "Test",
+      lastName: "Patient",
+      dateOfBirth: "1985-05-20",
+      phone: "+447700900100",
       email: "test.patient@hospital.test",
       serviceId: 1,
       serviceName: "Test Service A",
@@ -67,7 +69,7 @@ describe("catalogue tables @R-059", () => {
       />,
     );
 
-    await clickEdit("Test Patient");
+    await clickEdit("Patient");
 
     expect(handleEditPatient).toHaveBeenCalledWith(patient);
   });
@@ -137,16 +139,20 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
   it("passes the clicked patient to View", async () => {
     const first = {
       id: 1,
-      userName: "First Patient",
-      phone: "12345678",
+      firstName: "Test",
+      lastName: "First Patient",
+      dateOfBirth: "1985-05-20",
+      phone: "+447700900100",
       email: "first.patient@hospital.test",
       serviceId: 1,
       serviceName: "Test Service A",
     };
     const second = {
       id: 2,
-      userName: "Second Patient",
-      phone: "87654321",
+      firstName: "Test",
+      lastName: "Second Patient",
+      dateOfBirth: "1985-05-20",
+      phone: "+447700900200",
       email: "second.patient@hospital.test",
       serviceId: 2,
       serviceName: "Test Service B",
@@ -190,5 +196,75 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
 
     expect(handleViewService).toHaveBeenCalledTimes(1);
     expect(handleViewService).toHaveBeenCalledWith(second);
+  });
+});
+
+// RISK_REGISTER Q-094, Q-095 G: the patient list shows last name, first name and date of birth, and deleting a patient
+// asks to archive them (their appointments and records stay).
+describe("the patients table @R-044", () => {
+  const patient = {
+    id: 7,
+    firstName: "Ana",
+    lastName: "Example",
+    dateOfBirth: "1985-05-20",
+    phone: "+38761123456",
+    email: "ana.example@hospital.test",
+    serviceId: 1,
+    serviceName: "Test Service A",
+  };
+
+  it("shows the name parts, the date of birth and the phone in their columns", () => {
+    render(
+      <Patients
+        patients={[patient]}
+        status='idle'
+        handleEditPatient={noop}
+        handleFilterChange={noop}
+        handleDeletePatient={noop}
+        handleViewPatient={noop}
+        handleCreatePatient={noop}
+      />,
+    );
+
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "ID",
+      "Last name",
+      "First name",
+      "Date of birth",
+      "Phone number",
+      "Service ID",
+      "Action",
+    ]);
+    const row = screen.getByRole("row", { name: /Example/ });
+    expect(
+      within(row)
+        .getAllByRole("cell")
+        .slice(0, 6)
+        .map((cell) => cell.textContent),
+    ).toEqual(["7", "Example", "Ana", "1985-05-20", "+38761123456", "1"]);
+  });
+
+  it("asks to archive the patient before Delete sends the request", async () => {
+    const handleDeletePatient = vi.fn();
+    render(
+      <Patients
+        patients={[patient]}
+        status='idle'
+        handleEditPatient={noop}
+        handleFilterChange={noop}
+        handleDeletePatient={handleDeletePatient}
+        handleViewPatient={noop}
+        handleCreatePatient={noop}
+      />,
+    );
+    const user = userEvent.setup();
+
+    await user.click(within(screen.getByRole("row", { name: /Example/ })).getByRole("button", { name: "Delete" }));
+
+    expect(await screen.findByText("Archive this patient? Their appointments and records stay.")).toBeInTheDocument();
+    expect(handleDeletePatient).not.toHaveBeenCalled(); // nothing is sent before the confirmation
+    await user.click(screen.getByRole("button", { name: "OK" }));
+    expect(handleDeletePatient).toHaveBeenCalledTimes(1);
+    expect(handleDeletePatient).toHaveBeenCalledWith(7);
   });
 });

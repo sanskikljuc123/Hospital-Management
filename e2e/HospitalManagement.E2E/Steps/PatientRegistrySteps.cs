@@ -41,7 +41,7 @@ public sealed class PatientRegistrySteps : IDisposable
         Assert.Equal(HttpStatusCode.Created, serviceStatus);
         _serviceId = service.GetProperty("id").GetInt32();
         var (status, patient) = await _admin.PostAsync("/api/Patient",
-            new { userName = OtherName, phone = 10000000, email = OtherEmail, serviceId = _serviceId });
+            new { firstName = "E2E", dateOfBirth = "1985-05-20", phone = "+447700900100", lastName = OtherName, email = OtherEmail, serviceId = _serviceId });
         Assert.Equal(HttpStatusCode.Created, status);
         _otherPatientId = patient.GetProperty("id").GetInt32();
     }

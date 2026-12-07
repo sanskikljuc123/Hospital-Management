@@ -67,13 +67,8 @@ public sealed class TestData
     {
         using var admin = Admin;
         var tag = Guid.NewGuid().ToString("N")[..8];
-        var response = await admin.PostAsJsonAsync("/api/Patient", new
-        {
-            userName = $"Test Patient {tag}",
-            phone = 10000000,
-            email = email ?? $"patient.{tag}@hospital.test",
-            serviceId = await ServiceIdAsync()
-        }, Json);
+        var response = await admin.PostAsJsonAsync("/api/Patient",
+            NewPatient($"Test Patient {tag}", email ?? $"patient.{tag}@hospital.test", await ServiceIdAsync()), Json);
         response.EnsureSuccessStatusCode();
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
         RegisterPatient(id);
@@ -204,14 +199,46 @@ public sealed class TestData
         status
     };
 
-    /// <summary>A PUT /api/Patient body with every field as it is now, changing only what is given (the PUT replaces every field).</summary>
-    public static object PatientBody(JsonElement current, string? userName = null, int? phone = null, string? email = null, int? serviceId = null) => new
+    /// <summary>The phone of every test patient unless the test sends another (E.164, RISK_REGISTER Q-016).</summary>
+    public const string Phone = "+447700900100";
+
+    /// <summary>The date of birth of every test patient unless the test sends another; far from both limits (Q-094).</summary>
+    public const string DateOfBirth = "1985-05-20";
+
+    /// <summary>"Test Patient 1a2b" is first name "Test" and last name "Patient 1a2b"; a name without a space is a last name.</summary>
+    public static (string First, string Last) SplitName(string name)
     {
-        userName = userName ?? current.GetProperty("userName").GetString(),
-        phone = phone ?? current.GetProperty("phone").GetInt32(),
-        email = email ?? current.GetProperty("email").GetString(),
-        serviceId = serviceId ?? current.GetProperty("serviceId").GetInt32()
-    };
+        var space = name.IndexOf(' ', StringComparison.Ordinal);
+        return space < 0 ? ("Test", name) : (name[..space], name[(space + 1)..]);
+    }
+
+    /// <summary>First and last name of a patient as the API returns it, joined as <see cref="SplitName"/> takes them apart.</summary>
+    public static string FullName(JsonElement patient) =>
+        patient.GetProperty("firstName").GetString() + " " + patient.GetProperty("lastName").GetString();
+
+    /// <summary>A POST or PUT /api/Patient body with every required field (Q-094, Q-095).</summary>
+    public static object NewPatient(string name, string email, int serviceId, string phone = Phone)
+    {
+        var (firstName, lastName) = SplitName(name);
+        return new { firstName, lastName, dateOfBirth = DateOfBirth, phone, email, serviceId };
+    }
+
+    /// <summary>A PUT /api/Patient body with every field as it is now, changing only what is given (the PUT replaces every field).</summary>
+    public static object PatientBody(JsonElement current, string? name = null, string? phone = null, string? email = null, int? serviceId = null)
+    {
+        var (firstName, lastName) = name == null
+            ? (current.GetProperty("firstName").GetString(), current.GetProperty("lastName").GetString())
+            : SplitName(name);
+        return new
+        {
+            firstName,
+            lastName,
+            dateOfBirth = current.GetProperty("dateOfBirth").GetString(),
+            phone = phone ?? current.GetProperty("phone").GetString(),
+            email = email ?? current.GetProperty("email").GetString(),
+            serviceId = serviceId ?? current.GetProperty("serviceId").GetInt32()
+        };
+    }
 
     /// <summary>A new service (not the cached one of <see cref="ServiceIdAsync"/>).</summary>
     public async Task<int> CreateServiceAsync()

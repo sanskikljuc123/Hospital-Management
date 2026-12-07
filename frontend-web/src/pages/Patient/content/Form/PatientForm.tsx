@@ -7,6 +7,9 @@ import { useSelector } from "react-redux";
 import { getHospitalRoles } from "../../../../auth/keycloak";
 import { canChangePatientEmail } from "../../../../auth/access";
 
+/** E.164: "+", a country code that does not start with 0, 8 to 15 digits in all (RISK_REGISTER Q-016). */
+const E164 = /^\+[1-9][0-9]{7,14}$/;
+
 interface ServiceFormProps {
   patient?: Patient;
   onSubmit: (values: Patient) => void | Promise<void>;
@@ -50,19 +53,47 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
           <Input type='hidden' />
         </Form.Item>
       )}
+      {/* The rules of the API (RISK_REGISTER Q-094, Q-095 G, Q-016), so most mistakes are shown before a request. */}
       <Form.Item
-        label='Patient Name'
-        name='userName'
-        rules={[{ required: true, message: "Please enter the patient name" }]}
+        label='First name'
+        name='firstName'
+        rules={[
+          { required: true, whitespace: true, message: "Please enter the first name" },
+          { max: 100, message: "The first name can have at most 100 characters" },
+        ]}
       >
         <Input />
       </Form.Item>
       <Form.Item
+        label='Last name'
+        name='lastName'
+        rules={[
+          { required: true, whitespace: true, message: "Please enter the last name" },
+          { max: 100, message: "The last name can have at most 100 characters" },
+        ]}
+      >
+        <Input />
+      </Form.Item>
+      {/* A date input gives "YYYY-MM-DD" text: no time and no time zone that could move the day (R-060). */}
+      <Form.Item
+        label='Date of birth'
+        name='dateOfBirth'
+        rules={[{ required: true, message: "Please enter the date of birth" }]}
+      >
+        <Input type='date' />
+      </Form.Item>
+      <Form.Item
         label='Patient phone number'
         name='phone'
-        rules={[{ required: true, message: "Please enter the patient phone" }]}
+        rules={[
+          { required: true, message: "Please enter the patient phone" },
+          {
+            pattern: E164,
+            message: "Enter the phone in international form: + and 8 to 15 digits, no spaces, e.g. +447700900123",
+          },
+        ]}
       >
-        <Input type='number' />
+        <Input type='tel' placeholder='+38761123456' />
       </Form.Item>
       {/* The API's PUT replaces every field, so a field missing from the form is cleared on every edit. The email is
           required and cannot be removed (RISK_REGISTER Q-053, Q-056). */}

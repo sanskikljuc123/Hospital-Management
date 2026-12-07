@@ -1439,6 +1439,15 @@
         "tags": [
           "Patient"
         ],
+        "parameters": [
+          {
+            "name": "archived",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1692,6 +1701,66 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Patient/{id}/restore": {
+      "post": {
+        "tags": [
+          "Patient"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatientDto"
+                }
+              }
+            }
           },
           "404": {
             "description": "Not Found",
@@ -2781,19 +2850,31 @@
       },
       "PatientCreationDto": {
         "required": [
+          "dateOfBirth",
           "email",
-          "userName"
+          "firstName",
+          "lastName",
+          "phone"
         ],
         "type": "object",
         "properties": {
-          "userName": {
-            "maxLength": 200,
+          "firstName": {
             "minLength": 1,
             "type": "string"
           },
+          "lastName": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date"
+          },
           "phone": {
-            "type": "integer",
-            "format": "int32"
+            "maxLength": 16,
+            "minLength": 1,
+            "pattern": "^\\\u002B[1-9][0-9]{7,14}$",
+            "type": "string"
           },
           "email": {
             "maxLength": 254,
@@ -2817,13 +2898,21 @@
             "type": "integer",
             "format": "int32"
           },
-          "userName": {
+          "firstName": {
             "type": "string",
             "nullable": true
           },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "dateOfBirth": {
+            "type": "string",
+            "format": "date"
+          },
           "phone": {
-            "type": "integer",
-            "format": "int32"
+            "type": "string",
+            "nullable": true
           },
           "email": {
             "type": "string",
@@ -2835,6 +2924,11 @@
           },
           "serviceName": {
             "type": "string",
+            "nullable": true
+          },
+          "archivedAt": {
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           }
         },

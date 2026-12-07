@@ -92,17 +92,15 @@ public class PatientEmailMigrationTests : IAsyncLifetime
         var data = new TestData(factory);
         using var nurse = factory.ClientFor(TestUser.Nurse());
 
-        var response = await nurse.PostAsJsonAsync("/api/Patient", new
-        {
-            userName = $"Second {tag}", phone = 40000000, email = $"mixed.{tag}@hospital.test", serviceId = await data.ServiceIdAsync()
-        }, TestData.Json);
+        var response = await nurse.PostAsJsonAsync("/api/Patient",
+            TestData.NewPatient($"Second {tag}", $"mixed.{tag}@hospital.test", await data.ServiceIdAsync()), TestData.Json);
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(DuplicateDetail, (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>(TestData.Json))
             .GetProperty("detail").GetString());
         // QD-7 (Q-056): the stored email itself is rewritten, not only compared.
         Assert.Equal(new[] { (ids[0], $"Mixed {tag}", (string?)$"mixed.{tag}@hospital.test"), (ids[1], $"Other {tag}", (string?)$"other.{tag}@hospital.test") },
-            await PatientsAsync(cs));
+            await PatientsAsync(cs, r044: true));
     }
 
     private static ApplicationDbContext Context(string cs) =>
@@ -140,11 +138,14 @@ public class PatientEmailMigrationTests : IAsyncLifetime
         return ids.ToArray();
     }
 
-    private static async Task<(int, string, string?)[]> PatientsAsync(string cs)
+    /// <param name="r044">The schema after the R-044 migration, where the name is two columns.</param>
+    private static async Task<(int, string, string?)[]> PatientsAsync(string cs, bool r044 = false)
     {
         await using var connection = new NpgsqlConnection(cs);
         await connection.OpenAsync();
-        await using var query = new NpgsqlCommand("""SELECT "Id", "UserName", "Email" FROM "Patients" ORDER BY "Id" """, connection);
+        // After the R-044 migration the name is two columns; the first space joins them back (Q-094).
+        var name = r044 ? """ "FirstName" || ' ' || "LastName" """ : "\"UserName\"";
+        await using var query = new NpgsqlCommand($"""SELECT "Id", {name}, "Email" FROM "Patients" ORDER BY "Id" """, connection);
         await using var reader = await query.ExecuteReaderAsync();
         var rows = new List<(int, string, string?)>();
         while (await reader.ReadAsync())

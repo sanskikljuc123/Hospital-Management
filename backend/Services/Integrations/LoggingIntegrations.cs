@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Data;
 using Domain.Entities;
@@ -97,8 +96,8 @@ namespace Services.Integrations
 
             if (!string.IsNullOrWhiteSpace(patient.Email))
                 await _email.SendAsync(patient.Email, subject, message, cancellationToken);
-            if (patient.Phone > 0)
-                await _sms.SendAsync(patient.Phone.ToString(CultureInfo.InvariantCulture), message, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(patient.Phone))
+                await _sms.SendAsync(patient.Phone, message, cancellationToken);
         }
     }
 }

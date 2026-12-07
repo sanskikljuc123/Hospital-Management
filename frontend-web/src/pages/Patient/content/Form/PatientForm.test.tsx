@@ -9,8 +9,10 @@ import { services } from "../../../../test/server";
 // The API's PUT replaces every field, so an edit that leaves out the email erases it (R-059, UI_TEST_DESIGN D-2).
 const stored: Patient = {
   id: 4,
-  userName: "Test Patient",
-  phone: "12345678",
+  firstName: "Test",
+  lastName: "Patient",
+  dateOfBirth: "1985-05-20",
+  phone: "+447700900100",
   email: "test.patient@hospital.test",
   serviceId: 1,
 };
@@ -21,8 +23,8 @@ describe("PatientForm @R-059", () => {
     const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
 
     expect(screen.getByLabelText("Patient email")).toHaveValue("test.patient@hospital.test");
-    await user.clear(screen.getByLabelText("Patient Name"));
-    await user.type(screen.getByLabelText("Patient Name"), "Test Patient Renamed");
+    await user.clear(screen.getByLabelText("Last name"));
+    await user.type(screen.getByLabelText("Last name"), "Patient Renamed");
     await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -30,8 +32,10 @@ describe("PatientForm @R-059", () => {
     // (assertion rule 16).
     expect(onSubmit.mock.calls[0][0]).toEqual({
       id: 4,
-      userName: "Test Patient Renamed",
-      phone: "12345678",
+      firstName: "Test",
+      lastName: "Patient Renamed",
+      dateOfBirth: "1985-05-20",
+      phone: "+447700900100",
       email: "test.patient@hospital.test",
       serviceId: 1,
     });
@@ -118,6 +122,97 @@ describe("PatientForm @R-059", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  // RISK_REGISTER Q-016: the phone in E.164 form, checked in the form as the API checks it (UI-BND-04).
+  it.each<{ phone: string; accepted: boolean }>([
+    { phone: "+12345678", accepted: true },
+    { phone: "+123456789012345", accepted: true },
+    { phone: "+1234567", accepted: false },
+    { phone: "+1234567890123456", accepted: false },
+    { phone: "+0123456789", accepted: false },
+    { phone: "38761123456", accepted: false },
+    { phone: "0+447700900123", accepted: false },
+    { phone: "+387 61123456", accepted: false },
+  ])("the phone $phone is accepted: $accepted @R-044", async ({ phone, accepted }) => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(screen.getByLabelText("Patient phone number"));
+    await user.click(screen.getByLabelText("Patient phone number"));
+    await user.paste(phone);
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    // Assertion rule 15 exception: one data row per expected result; both outcomes are checked in every row.
+    await waitFor(() => expect(onSubmit.mock.calls.map((call) => call[0].phone)).toEqual(accepted ? [phone] : []));
+    expect(
+      screen.queryAllByText(
+        "Enter the phone in international form: + and 8 to 15 digits, no spaces, e.g. +447700900123",
+      ),
+    ).toHaveLength(accepted ? 0 : 1);
+  });
+
+  // RISK_REGISTER Q-095 G: a name of spaces only is no name.
+  it.each(["First name", "Last name"])("refuses a %s of spaces only @R-044", async (label) => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(screen.getByLabelText(label));
+    await user.type(screen.getByLabelText(label), "   ");
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    expect(await screen.findByText(`Please enter the ${label.toLowerCase()}`)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test in this file
+  });
+
+  it.each(["First name", "Last name"])("refuses to save without a %s @R-044", async (label) => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(screen.getByLabelText(label));
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    expect(await screen.findByText(`Please enter the ${label.toLowerCase()}`)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test in this file
+  });
+
+  // The API's limit (PatientRules.MaxNameLength 100): 100 characters are sent, 101 are refused in the form.
+  it.each<{ label: string; field: "firstName" | "lastName"; length: number }>([
+    { label: "First name", field: "firstName", length: 100 },
+    { label: "First name", field: "firstName", length: 101 },
+    { label: "Last name", field: "lastName", length: 100 },
+    { label: "Last name", field: "lastName", length: 101 },
+  ])("a $label of $length characters is sent only up to 100 @R-044", async ({ label, field, length }) => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    const name = "a".repeat(length);
+    await user.clear(screen.getByLabelText(label));
+    await user.click(screen.getByLabelText(label));
+    await user.paste(name);
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    // Assertion rule 15 exception: one data row per expected result; both outcomes are checked in every row.
+    await waitFor(() => expect(onSubmit.mock.calls.map((call) => call[0][field])).toEqual(length <= 100 ? [name] : []));
+    expect(screen.queryAllByText(`The ${label.toLowerCase()} can have at most 100 characters`)).toHaveLength(
+      length <= 100 ? 0 : 1,
+    );
+  });
+
+  it("refuses to save without a phone @R-044", async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(screen.getByLabelText("Patient phone number"));
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    expect(await screen.findByText("Please enter the patient phone")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test in this file
+  });
+
+  it("refuses to save without a date of birth @R-044", async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(screen.getByLabelText("Date of birth"));
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    expect(await screen.findByText("Please enter the date of birth")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it("refuses an email address that is not valid", async () => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
@@ -144,15 +239,17 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
       expect(email).toHaveAttribute("readonly");
 
       await user.type(email, "x"); // typing into it changes nothing
-      await user.clear(screen.getByLabelText("Patient Name"));
-      await user.type(screen.getByLabelText("Patient Name"), "Test Patient Renamed");
+      await user.clear(screen.getByLabelText("Last name"));
+      await user.type(screen.getByLabelText("Last name"), "Patient Renamed");
       await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
       await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
       expect(onSubmit.mock.calls[0][0]).toEqual({
         id: 4,
-        userName: "Test Patient Renamed",
-        phone: "12345678",
+        firstName: "Test",
+        lastName: "Patient Renamed",
+        dateOfBirth: "1985-05-20",
+        phone: "+447700900100",
         email: "test.patient@hospital.test",
         serviceId: 1,
       });
@@ -175,8 +272,10 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
       await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
       expect(onSubmit.mock.calls[0][0]).toEqual({
         id: 4,
-        userName: "Test Patient",
-        phone: "12345678",
+        firstName: "Test",
+        lastName: "Patient",
+        dateOfBirth: "1985-05-20",
+        phone: "+447700900100",
         email: "test.changed@hospital.test",
         serviceId: 1,
       });
@@ -189,8 +288,10 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
     const { user } = renderWithStore(<PatientForm onSubmit={onSubmit} />);
     expect(screen.getByLabelText("Patient email")).not.toHaveAttribute("readonly");
 
-    await user.type(screen.getByLabelText("Patient Name"), "Test Patient New");
-    await user.type(screen.getByLabelText("Patient phone number"), "12345678");
+    await user.type(screen.getByLabelText("First name"), "Test");
+    await user.type(screen.getByLabelText("Last name"), "Patient New");
+    await user.type(screen.getByLabelText("Date of birth"), "1990-06-15");
+    await user.type(screen.getByLabelText("Patient phone number"), "+38761123456");
     await user.type(screen.getByLabelText("Patient email"), "test.new@hospital.test");
     await user.click(screen.getByLabelText("Select Service"));
     await user.click(await screen.findByTitle(services[0].name));
@@ -198,8 +299,10 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toEqual({
-      userName: "Test Patient New",
-      phone: "12345678",
+      firstName: "Test",
+      lastName: "Patient New",
+      dateOfBirth: "1990-06-15",
+      phone: "+38761123456",
       email: "test.new@hospital.test",
       serviceId: 1,
     });

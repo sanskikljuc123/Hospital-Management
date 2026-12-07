@@ -66,7 +66,9 @@ public sealed class CatalogueEditingSteps : IDisposable
         await ServiceWithDepartment();
         _patientId = await CreateAsync("/api/Patient", new
         {
-            userName = $"E2E Patient {_tag}", phone = 10000000, email = $"e2e.{_tag}@hospital.test", serviceId = _serviceId,
+            // The whole name in the last name, so the row and the JSON still carry it as one text (R-044, Q-094).
+            firstName = "E2E", dateOfBirth = "1985-05-20", phone = "+447700900100", lastName = $"E2E Patient {_tag}", email = $"e2e.{_tag}@hospital.test",
+            serviceId = _serviceId,
         });
         _before = await GetAsync($"/api/Patient/{_patientId}");
     }
@@ -84,14 +86,14 @@ public sealed class CatalogueEditingSteps : IDisposable
         _lastWrite = await page.SubmitAsync(button);
     }
 
-    [When("the administrator changes the patient's name on the Patients page and clicks {string}")]
+    [When("the administrator changes the patient's last name on the Patients page and clicks {string}")]
     public async Task RenamePatient(string button)
     {
         var page = CataloguePage.Patients(_browser.Page);
         await page.OpenAsync();
         await page.EditAsync($"E2E Patient {_tag}");
         _newValue = $"E2E Patient {_tag} renamed";
-        await page.Field("Patient Name").FillAsync(_newValue);
+        await page.Field("Last name").FillAsync(_newValue);
         _lastWrite = await page.SubmitAsync(button);
     }
 
@@ -169,11 +171,11 @@ public sealed class CatalogueEditingSteps : IDisposable
     public async Task PatientUnchanged()
     {
         var after = await GetAsync($"/api/Patient/{_patientId}");
-        Assert.Equal(_newValue, after.GetProperty("userName").GetString());
+        Assert.Equal(_newValue, after.GetProperty("lastName").GetString());
         Assert.Equal(_before.GetProperty("email").GetString(), after.GetProperty("email").GetString());
-        Assert.Equal(_before.GetProperty("phone").GetInt32(), after.GetProperty("phone").GetInt32());
+        Assert.Equal(_before.GetProperty("phone").GetString(), after.GetProperty("phone").GetString());
         Assert.Equal(_serviceId, after.GetProperty("serviceId").GetInt32());
-        AssertOnlyChanged(_before, after, "userName");
+        AssertOnlyChanged(_before, after, "lastName");
     }
 
     [Then("GET \\/api\\/Service\\/:id shows the new description and every other field unchanged, including the department")]
@@ -240,7 +242,8 @@ public sealed class CatalogueEditingSteps : IDisposable
     {
         if (_admin == null) return;
         // Doctors and patients first, then services, then departments: the API refuses (409) to delete a
-        // service or department that is still used.
+        // service or department that is still used. Deleting a patient archives it (Q-094), so its service stays in use
+        // and is kept too: the E2E stack is synthetic and starts empty on every run.
         var order = new[] { "/api/Doctor/", "/api/Patient/", "/api/Service/", "/api/Department/" };
         foreach (var path in _createdPaths.OrderBy(p => Array.FindIndex(order, o => p.StartsWith(o, StringComparison.Ordinal))))
             await _admin.DeleteAsync(path);

@@ -65,8 +65,12 @@ namespace Services.MedicalRecordService
 
         public async Task<ServiceResult<MedicalRecordDto>> CreateAsync(MedicalRecordCreateDto dto, int doctorId, CancellationToken cancellationToken = default)
         {
-            if (!await _context.Patients.AnyAsync(p => p.Id == dto.PatientId, cancellationToken))
+            var patient = await _context.Patients.AsNoTracking().Where(p => p.Id == dto.PatientId)
+                .Select(p => new { p.ArchivedAt }).FirstOrDefaultAsync(cancellationToken);
+            if (patient == null)
                 return ServiceResult<MedicalRecordDto>.Invalid($"Patient with ID {dto.PatientId} not found");
+            // No new record for an archived patient; existing records can still be amended (Q-095 J).
+            if (patient.ArchivedAt != null) return ServiceResult<MedicalRecordDto>.Conflict(PatientRules.Archived);
             var now = _time.GetUtcNow().UtcDateTime;
             if (dto.AppointmentId.HasValue)
             {
@@ -162,7 +166,7 @@ namespace Services.MedicalRecordService
             {
                 Id = m.Id,
                 PatientId = m.PatientId,
-                PatientName = m.Patient!.UserName,
+                PatientName = m.Patient!.FirstName + " " + m.Patient.LastName,
                 DoctorId = m.DoctorId,
                 DoctorName = m.Doctor!.FirstName + " " + m.Doctor.LastName,
                 AppointmentId = m.AppointmentId,

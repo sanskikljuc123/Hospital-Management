@@ -37,13 +37,15 @@ public sealed class PatientRegistrationSteps : IDisposable
         _serviceId = service.GetProperty("id").GetInt32();
     }
 
-    [When("they click \"Add a new Patient\" and fill in a name, a phone number, an email address no patient has and that service")]
+    [When("they click \"Add a new Patient\" and fill in a name, a date of birth, a phone number, an email address no patient has and that service")]
     public async Task FillNewPatient()
     {
         var page = CataloguePage.Patients(_browser.Page);
         await page.ClickAsync("Add a new Patient");
-        await page.Field("Patient Name").FillAsync(Name);
-        await page.Field("Patient phone number").FillAsync("12345678");
+        await page.Field("First name").FillAsync("E2E");
+        await page.Field("Last name").FillAsync(Name);
+        await page.Field("Date of birth").FillAsync("1990-06-15");
+        await page.Field("Patient phone number").FillAsync("+38761123456");
         await page.Field("Patient email").FillAsync(Email);
         await page.SelectOneAsync("Select Service", ServiceName); // single choice: no Escape, which would close the drawer
     }

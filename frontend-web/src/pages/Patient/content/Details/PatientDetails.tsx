@@ -23,7 +23,10 @@ const PatientDetails: React.FC<PatientDetailsProps> = ({ patient }) => {
         <strong>Patient ID:</strong> {patient.id}
       </p>
       <p>
-        <strong>Patient Name:</strong> {patient.userName}
+        <strong>Patient Name:</strong> {patient.firstName} {patient.lastName}
+      </p>
+      <p>
+        <strong>Date of birth:</strong> {patient.dateOfBirth}
       </p>
 
       {service && (

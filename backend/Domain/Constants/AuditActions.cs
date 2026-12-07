@@ -15,7 +15,9 @@ namespace Domain.Constants
         public const string MedicalRecordUpdated = "MedicalRecord.Updated";
         public const string PatientCreated = "Patient.Created";
         public const string PatientUpdated = "Patient.Updated";
-        public const string PatientDeleted = "Patient.Deleted";
+        /// <summary>A patient was archived instead of deleted (RISK_REGISTER Q-094, Q-095 I).</summary>
+        public const string PatientArchived = "Patient.Archived";
+        public const string PatientRestored = "Patient.Restored";
         public const string DoctorCreated = "Doctor.Created";
         public const string DoctorUpdated = "Doctor.Updated";
         public const string DoctorDeleted = "Doctor.Deleted";

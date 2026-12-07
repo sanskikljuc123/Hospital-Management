@@ -162,6 +162,9 @@ namespace Services.UserService
                 if (patient == null) return ServiceResult<UserDto>.Invalid($"Patient with ID {link.PatientId} not found");
                 if (patient.UserId.HasValue && patient.UserId != id)
                     return ServiceResult<UserDto>.Conflict($"Patient with ID {link.PatientId} is already linked to another user");
+                // An archived patient keeps an existing link but gets no new one (Q-095 E).
+                if (patient.ArchivedAt != null && patient.UserId != id)
+                    return ServiceResult<UserDto>.Conflict(PatientRules.Archived);
                 // R-008: the account must belong to the patient, judged by the email both carry (Q-065 … Q-069). An
                 // account without an email is refused too; the answer names neither email (R-017).
                 if (!SameEmail(user.Email, patient.Email))

@@ -1,4 +1,4 @@
-﻿using Domain.Entities;
+using Domain.Entities;
 
 namespace Data
 {
@@ -45,8 +45,16 @@ namespace Data
             if (!_context.Patients.Any())
             {
                 _context.Patients.AddRange(
-                    new Patient { UserName = "patient1", Phone = 12345678, Email = "patient1@hospital.local", ServiceId = services[0].Id },
-                    new Patient { UserName = "patient2", Phone = 98765432, Email = "patient2@hospital.local", ServiceId = services[1].Id });
+                    new Patient
+                    {
+                        FirstName = "Patient", LastName = "One", DateOfBirth = new DateOnly(1980, 1, 1),
+                        Phone = "+447700900001", Email = "patient1@hospital.local", ServiceId = services[0].Id
+                    },
+                    new Patient
+                    {
+                        FirstName = "Patient", LastName = "Two", DateOfBirth = new DateOnly(1990, 6, 15),
+                        Phone = "+447700900002", Email = "patient2@hospital.local", ServiceId = services[1].Id
+                    });
                 _context.SaveChanges();
             }
 

@@ -63,16 +63,19 @@ API ✅ · UI ✅ (patients list and form)
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-02.1 | Register a new patient | 201, patient visible to staff only | R-003, R-069 |
-| F-02.2 | Required data missing or invalid (the email is required, RISK_REGISTER Q-053) | 400 with field errors, nothing saved | – |
+| F-02.2 | Required data missing or invalid (the email is required, RISK_REGISTER Q-053; first and last name, date of birth and an E.164 phone are required, Q-094, Q-095, Q-016) | 400 with field errors, nothing saved | R-044 |
 | F-02.3 | Same person registered twice: an email another patient has, in any letter case or with spaces around it | 409 ProblemDetails with a generic message, no id, name or email in it; nothing saved, no audit entry (Q-053, Q-054) | R-049 |
 | F-02.4 | Patient tries to register or edit patients | 403 with an empty body, nothing saved or changed | R-069 |
-| F-02.5 | Delete a patient who has appointments or records | 409, nothing deleted | R-019 |
+| F-02.5 | Delete (archive) a patient: with a future `Scheduled` or `Confirmed` appointment, or with only past, cancelled or closed appointments and records | Future appointment: 409 "The patient has future appointments. Cancel them before archiving the patient.", nothing changed. Otherwise 204: the patient is archived, appointments and records stay, `Patient.Archived` audited (Q-094, changed from "409 for any appointment or record") | R-019, R-044 |
 | F-02.6 | Doctor tries to register or edit a patient (an existing or a missing id) | 403 with an empty body, nothing saved or changed | R-069 |
 | F-02.7 | Staff edit a patient: keeping the patient's own email (any letter case or spaces around it), or an Admin giving an unlinked patient another patient's email | Own email: 200, Admin or Nurse. Another patient's email: 409 as in F-02.3, the patient unchanged (Q-053) | R-049 |
 | F-02.8 | The same person is registered twice at the same moment (two requests, or a double click on "Create Patient") | Exactly one patient saved; every other request 409; the form sends one request per click (UI-CON-01) (Q-054) | R-049 |
 | F-02.9 | A doctor, a patient or a user without a hospital role sends an email that is already registered | 403 with an empty body, the same as for a new email, so the answer does not tell whether the person is registered | R-049, R-069 |
 | F-02.10 | A Nurse changes a patient's email (an email that differs from the stored one after trimming and lower-casing) | 403 with an empty body, nothing changed, no audit entry; checked after 404 and 400 and before both 409s, so the answer tells nothing about a link or another patient's email (Q-073). An account that also holds Admin may change it (Q-081) | R-082, R-069 |
 | F-02.11 | The email of a patient linked to an account is changed | 409 "The email of a patient who is linked to an account cannot be changed. Remove the link first.", checked before the duplicate-email 409; nothing changed, no audit entry (Q-074, Q-079). Renaming a linked patient with their own email is still 200 | R-008, R-082, R-017 |
+| F-02.12 | An archived patient: staff list patients, read the patient, edit them, book them, add a new medical record, link a new account | Left out of the list (an Admin lists them with `?archived=true`, others get 403); read with `archivedAt`; edit, booking, new record, new link and reopening a cancelled appointment get 409 "The patient is archived."; an existing link stays (Q-095 C–E, J, Q-096) | R-085, R-084 |
+| F-02.13 | An Admin restores an archived patient | 200 with the patient, listed and bookable again, `Patient.Restored` audited; 409 "The patient is not archived." for an active one; 404 for a missing one (Q-095 A) | R-044 |
+| F-02.14 | An archive and a booking of the same patient at the same moment | Never both: either archived with no future appointment, or booked and still active (Q-096) | R-084 |
 
 ### F-03 Booking an appointment
 

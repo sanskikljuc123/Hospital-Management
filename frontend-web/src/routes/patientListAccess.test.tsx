@@ -14,8 +14,10 @@ const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List"];
 const PATIENT_MENU = ["Home", "Doctors List", "Services List"];
 const listed = {
   id: 7,
-  userName: "Test Patient B",
-  phone: 10000000,
+  firstName: "Test",
+  lastName: "Patient B",
+  dateOfBirth: "1985-05-20",
+  phone: "+447700900300",
   email: "test.b@hospital.test",
   serviceId: 1,
   serviceName: "Test Service A",
@@ -93,7 +95,7 @@ describe("the Patients page follows the user's roles @R-067", () => {
   it.each(staff)("shows $roles the patient list and its menu item, loaded with one request", async ({ roles }) => {
     const requests = openPatientsPageAs(roles);
 
-    const row = await screen.findByRole("row", { name: /Test Patient B/ });
+    const row = await screen.findByRole("row", { name: /Patient B/ });
     expect(menuItems()).toEqual(STAFF_MENU);
     expect(requests).toEqual(["GET /api/Patient"]);
     // Positive control for the patient's "no button in the main area" check: every staff role gets View in the row

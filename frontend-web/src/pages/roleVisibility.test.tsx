@@ -47,14 +47,16 @@ function answerServices(roles: HospitalRole[]) {
 function answerPatients(roles: HospitalRole[]) {
   const patient = {
     id: 2,
-    userName: `${label(roles)} Patient`,
-    phone: 12345678,
+    firstName: "Patient",
+    lastName: `${label(roles)} Patient`,
+    dateOfBirth: "1985-05-20",
+    phone: "+447700900100",
     email: "test.patient@hospital.test",
     serviceId: 1,
     serviceName: "Test Service A",
   };
   server.use(http.get(`${API}/Patient`, () => HttpResponse.json([patient])));
-  return () => screen.findByRole("row", { name: new RegExp(patient.userName) });
+  return () => screen.findByRole("row", { name: new RegExp(patient.lastName) });
 }
 
 const readOnly: Expected[] = [

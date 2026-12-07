@@ -1,4 +1,5 @@
-﻿using Domain.Entities;
+using Domain.Constants;
+using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -6,6 +7,12 @@ namespace Data
 {
     public class ApplicationDbContext : DbContext
     {
+        /// <summary>
+        /// The database's copy of the E.164 rule (Q-016). PostgreSQL regular expressions read the same pattern the
+        /// same way: "$" is the end of the value (no trailing newline) and [0-9] is ASCII.
+        /// </summary>
+        public const string PhoneCheckSql = "\"Phone\" ~ '" + PhoneNumber.E164Pattern + "'";
+
         public DbSet<Doctor> Doctors { get; set; }
         public DbSet<Service> Services { get; set; }
         public DbSet<Patient> Patients { get; set; }
@@ -71,6 +78,12 @@ namespace Data
                 // index decides between two requests at the same moment (Q-055).
                 e.Property(p => p.Email).HasMaxLength(320).IsRequired();
                 e.HasIndex(p => p.Email).IsUnique();
+                // The patient model of R-044 (Q-094, Q-095): names trimmed by the service, the phone as E.164 text. The
+                // CHECK repeats the API's phone rule for every write that skips the API (seed, imports).
+                e.Property(p => p.FirstName).HasMaxLength(PatientRules.MaxNameLength).IsRequired();
+                e.Property(p => p.LastName).HasMaxLength(PatientRules.MaxNameLength).IsRequired();
+                e.Property(p => p.Phone).HasMaxLength(PhoneNumber.MaxLength).IsRequired();
+                e.ToTable(t => t.HasCheckConstraint("CK_Patients_Phone", PhoneCheckSql));
                 // Deleting a service must never delete its patients (it used to cascade).
                 e.HasOne(p => p.Service).WithMany(s => s.Patients)
                     .HasForeignKey(p => p.ServiceId).OnDelete(DeleteBehavior.Restrict);

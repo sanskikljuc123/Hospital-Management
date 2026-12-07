@@ -30,7 +30,7 @@ public sealed class PatientEmailChangeTests : IDisposable
     public PatientEmailChangeTests() => _serviceId = _db.AddService().Id;
     public void Dispose() => _db.Dispose();
 
-    private PatientServiceImp Service => new(_db, _caller, _audit);
+    private PatientServiceImp Service => new(_db, _caller, _audit, TestClock.Create());
 
     /// <summary>The caller holds exactly these roles, comma-separated.</summary>
     private void ActAs(string roles)
@@ -40,12 +40,12 @@ public sealed class PatientEmailChangeTests : IDisposable
     }
 
     private PatientCreationDto Dto(string name, string email, int? serviceId = null) =>
-        new() { UserName = name, Phone = 10000000, Email = email, ServiceId = serviceId ?? _serviceId };
+        TestDb.PatientDto(name, email, serviceId ?? _serviceId);
 
     private (string? Name, string? Email, int ServiceId, int? UserId) Stored(int id)
     {
         var p = _db.Patients.AsNoTracking().Single(x => x.Id == id);
-        return (p.UserName, p.Email, p.ServiceId, p.UserId);
+        return (p.FullName(), p.Email, p.ServiceId, p.UserId);
     }
 
     private Patient Linked(string email)
@@ -94,7 +94,7 @@ public sealed class PatientEmailChangeTests : IDisposable
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.Equal(("Ana Renamed", "ana@hospital.test", _serviceId, NoUser), Stored(ana.Id));
         var entry = Assert.Single(_audit.Entries);
-        Assert.Equal(("Patient.Updated", """{"ChangedFields":["UserName"]}"""), (entry.Action, entry.Details));
+        Assert.Equal(("Patient.Updated", """{"ChangedFields":["LastName"]}"""), (entry.Action, entry.Details));
     }
 
     [Theory]
@@ -237,7 +237,7 @@ public sealed class PatientEmailChangeTests : IDisposable
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.Equal(("Ana Renamed", "ana@hospital.test", _serviceId, userId), Stored(ana.Id));
         var entry = Assert.Single(_audit.Entries);
-        Assert.Equal(("Patient.Updated", """{"ChangedFields":["UserName"]}"""), (entry.Action, entry.Details));
+        Assert.Equal(("Patient.Updated", """{"ChangedFields":["LastName"]}"""), (entry.Action, entry.Details));
     }
 
     [Fact]

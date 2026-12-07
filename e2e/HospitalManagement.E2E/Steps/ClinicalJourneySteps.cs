@@ -202,7 +202,8 @@ public sealed class ClinicalJourneySteps : IDisposable
         var tag = Tag();
         var (status, patient) = await admin.PostAsync("/api/Patient", new
         {
-            userName = $"E2E Patient {tag}", phone = 10000000, email = email ?? $"e2e.{tag}@hospital.test", serviceId
+            firstName = "E2E", dateOfBirth = "1985-05-20", phone = "+447700900100", lastName = $"E2E Patient {tag}", email = email ?? $"e2e.{tag}@hospital.test",
+            serviceId
         });
         Assert.Equal(HttpStatusCode.Created, status);
         return patient.GetProperty("id").GetInt32();
