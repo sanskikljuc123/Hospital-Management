@@ -61,6 +61,7 @@ public sealed class TestData
         return _serviceId.Value;
     }
 
+    /// <summary>Registers a patient as an administrator and returns its id.</summary>
     /// <param name="email">The patient's email; unique by default. A patient link needs the account's email (Q-065).</param>
     public async Task<int> CreatePatientAsync(string? email = null)
     {

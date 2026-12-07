@@ -16,6 +16,10 @@ namespace HospitalManagement.UnitTests.Catalog;
 public sealed class PatientEmailChangeTests : IDisposable
 {
     // Literals, not the service's constants (assertion rule 2).
+    // A refusal without a text (an empty 403) and a patient linked to nobody; named, so the tuples below need no cast.
+    private static string? NoText => null;
+    private static int? NoUser => null;
+
     private const string LinkedDetail = "The email of a patient who is linked to an account cannot be changed. Remove the link first."; // Q-079
 
     private readonly ApplicationDbContext _db = TestDb.Create();
@@ -68,8 +72,8 @@ public sealed class PatientEmailChangeTests : IDisposable
 
         var result = await Service.UpdateAsync(ana.Id, Dto("Ana Renamed", email));
 
-        Assert.Equal((ResultStatus.Forbidden, (string?)null), (result.Status, result.Error)); // an empty 403 (Q-073)
-        Assert.Equal(("Ana Example", "ana@hospital.test", _serviceId, (int?)null), Stored(ana.Id)); // the name is not saved either
+        Assert.Equal((ResultStatus.Forbidden, NoText), (result.Status, result.Error)); // an empty 403 (Q-073)
+        Assert.Equal(("Ana Example", "ana@hospital.test", _serviceId, NoUser), Stored(ana.Id)); // the name is not saved either
         Assert.Empty(_audit.Entries); // positive control: Update_AdminChangesTheEmail_… finds Patient.Updated (rule 4)
     }
 
@@ -88,7 +92,7 @@ public sealed class PatientEmailChangeTests : IDisposable
         var result = await Service.UpdateAsync(ana.Id, Dto("Ana Renamed", email));
 
         Assert.Equal(ResultStatus.Ok, result.Status);
-        Assert.Equal(("Ana Renamed", "ana@hospital.test", _serviceId, (int?)null), Stored(ana.Id));
+        Assert.Equal(("Ana Renamed", "ana@hospital.test", _serviceId, NoUser), Stored(ana.Id));
         var entry = Assert.Single(_audit.Entries);
         Assert.Equal(("Patient.Updated", """{"ChangedFields":["UserName"]}"""), (entry.Action, entry.Details));
     }
@@ -107,7 +111,7 @@ public sealed class PatientEmailChangeTests : IDisposable
         var result = await Service.UpdateAsync(ana.Id, Dto("Ana Example", " Ana.New@Hospital.Test"));
 
         Assert.Equal(ResultStatus.Ok, result.Status);
-        Assert.Equal(("Ana Example", "ana.new@hospital.test", _serviceId, (int?)null), Stored(ana.Id));
+        Assert.Equal(("Ana Example", "ana.new@hospital.test", _serviceId, NoUser), Stored(ana.Id));
         var entry = Assert.Single(_audit.Entries);
         Assert.Equal(("Patient.Updated", """{"ChangedFields":["Email"]}"""), (entry.Action, entry.Details)); // Q-075: no address
     }
@@ -138,7 +142,7 @@ public sealed class PatientEmailChangeTests : IDisposable
         var result = await Service.UpdateAsync(ana.Id, Dto("Ana Example", "ana.other@hospital.test", _serviceId + 1000));
 
         Assert.Equal((ResultStatus.Invalid, $"Service with ID {_serviceId + 1000} not found"), (result.Status, result.Error)); // 400 before 403
-        Assert.Equal(("Ana Example", "ana@hospital.test", _serviceId, (int?)null), Stored(ana.Id));
+        Assert.Equal(("Ana Example", "ana@hospital.test", _serviceId, NoUser), Stored(ana.Id));
         Assert.Empty(_audit.Entries);
     }
 
@@ -154,7 +158,7 @@ public sealed class PatientEmailChangeTests : IDisposable
 
         var result = await Service.UpdateAsync(ana.Id, Dto("Ana Example", "ana.other@hospital.test"));
 
-        Assert.Equal((ResultStatus.Forbidden, (string?)null), (result.Status, result.Error)); // 403 before 409 (Q-073)
+        Assert.Equal((ResultStatus.Forbidden, NoText), (result.Status, result.Error)); // 403 before 409 (Q-073)
         Assert.Equal(("Ana Example", "ana@hospital.test", _serviceId, userId), Stored(ana.Id));
         Assert.Empty(_audit.Entries);
     }
@@ -171,7 +175,7 @@ public sealed class PatientEmailChangeTests : IDisposable
 
         var result = await Service.UpdateAsync(ana.Id, Dto("Ana Example", "ben@hospital.test"));
 
-        Assert.Equal((ResultStatus.Forbidden, (string?)null), (result.Status, result.Error));
+        Assert.Equal((ResultStatus.Forbidden, NoText), (result.Status, result.Error));
         Assert.Equal(("Ana Example", "ana@hospital.test"), (Stored(ana.Id).Name, Stored(ana.Id).Email));
         Assert.Equal(("Ben Example", "ben@hospital.test"), (Stored(ben.Id).Name, Stored(ben.Id).Email));
         Assert.Empty(_audit.Entries);
@@ -250,6 +254,6 @@ public sealed class PatientEmailChangeTests : IDisposable
         var result = await Service.UpdateAsync(ana.Id, Dto("Ana Example", "ana.new@hospital.test"));
 
         Assert.Equal(ResultStatus.Ok, result.Status);
-        Assert.Equal(("Ana Example", "ana.new@hospital.test", _serviceId, (int?)null), Stored(ana.Id));
+        Assert.Equal(("Ana Example", "ana.new@hospital.test", _serviceId, NoUser), Stored(ana.Id));
     }
 }

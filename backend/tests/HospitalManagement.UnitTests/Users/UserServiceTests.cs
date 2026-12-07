@@ -232,7 +232,8 @@ public sealed class UserServiceTests : IDisposable
 
         var result = await Service.LinkAsync(user.Id, new UserLinkDto { DoctorId = doctor.Id });
 
-        Assert.Equal((ResultStatus.Ok, (int?)doctor.Id, (int?)null), (result.Status, result.Value!.DoctorId, result.Value.PatientId));
+        int? noPatient = null;
+        Assert.Equal((ResultStatus.Ok, (int?)doctor.Id, noPatient), (result.Status, result.Value!.DoctorId, result.Value.PatientId));
         Assert.Null((await _db.Patients.AsNoTracking().SingleAsync()).UserId);
         Assert.Equal(new[] { "User.Linked" }, _audit.Actions.ToArray());
     }

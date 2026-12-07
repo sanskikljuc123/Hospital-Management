@@ -23,20 +23,20 @@ public sealed class ScenarioAccounts : IDisposable
 
     /// <summary>The Keycloak user name and password the browser signs in with.</summary>
     public (string UserName, string Password) CredentialsFor(string user) =>
-        user == Patient ? (_patient!.Value.UserName, _patient.Value.Password) : (user, E2EConfig.UsersPassword);
+        user == Patient ? (PatientAccount.UserName, PatientAccount.Password) : (user, E2EConfig.UsersPassword);
 
     /// <summary>The name the web application shows for the signed-in user; it proves which user the browser is.</summary>
-    public string DisplayNameFor(string user) => user == Patient ? _patient!.Value.DisplayName : Accounts.DisplayNames[user];
+    public string DisplayNameFor(string user) => user == Patient ? PatientAccount.DisplayName : Accounts.DisplayNames[user];
+
+    private (string Id, string UserName, string Password, string DisplayName) PatientAccount =>
+        _patient ?? throw new InvalidOperationException(
+            "No patient account in this scenario: the Background step that links the patient's own account did not run");
 
     public void Dispose()
     {
-        try
+        using (_keycloak)
         {
-            if (_patient != null) _keycloak.DeleteUserAsync(_patient.Value.Id).GetAwaiter().GetResult();
-        }
-        finally
-        {
-            _keycloak.Dispose();
+            if (_patient is { } account) _keycloak.DeleteUserAsync(account.Id).GetAwaiter().GetResult();
         }
     }
 }
