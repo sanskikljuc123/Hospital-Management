@@ -58,7 +58,7 @@ missing from the edit form (UTC−5). With the fix, three full runs in a row pas
 | D-4 | Fact, fixed | With `PUT`, **editing a doctor would have erased birthday and department**: the birthday field was hidden when editing and there was no department field. Now the birthday is shown and the department sent | `DoctorForm.tsx:43`, `:72`; `Doctors.tsx:27`; `DoctorServiceImp.cs:89, 91` |
 | D-5 | Fact, fixed | **A doctor's birthday could be saved one day early.** The API keeps only the date of the UTC instant it receives (`1980-01-01T23:00:00.000Z` was stored as `1980-01-01`), and the picker sent local midnight as a UTC timestamp. Now the form sends `YYYY-MM-DD` and reads only the date part back | `DoctorForm.tsx:24`, `:29`; browser check: 1980-01-02 picked and stored in both zones |
 | D-6 | Fact, fixed | **No failed request was ever shown to the user** (fixed 2026-11-23: the API's message is shown, the drawer stays open on failure, a refused delete keeps its row; `catalogueErrors.test.tsx`, R-062). Errors are stored in the slices (`selectError`) but nothing reads them, and the drawer closes before the request finishes. 400, 403, 405, 409, 500 and network errors all look like "nothing happened" | `doctorSlice.ts:141`, `patientSlice.ts:142`, `serviceSlice.ts:170`; `Doctor.tsx:71-82` |
-| D-7 | Fact | **Every role sees every action.** No page reads the user's roles; a doctor sees "Add a new Doctor". Since the D-6 fix a patient on the Patients page gets a short "You are not allowed to do this." toast, then an empty table titled "Total Patients number : 0" | `PrivateRoutes.tsx:36-42`; `Patient.tsx:29`, `apiError.ts:26`; role check (patient: `GET /api/Patient` → 403) |
+| D-7 | Fact, fixed | **Every role saw every action** (fixed 2026-12-07): each catalogue page shows only the actions the token's roles may use, from the role table in `access.ts`, which `accessMatrix.test.ts` compares with SECURITY_TESTING §2 (Q-022); a patient on `/patient` gets the explanation instead of the page (Q-051) | `access.ts`, `Doctors.tsx`, `Patients.tsx`, `Services.tsx`, `PrivateRoutes.tsx` |
 | D-8 | Fact | Doctor details show the **first name as the last name** (still open 2026-11-24) | `DoctorDetails.tsx:15`; probe: First "First", Last "Last" → `Doctor Last Name: First` |
 | D-9 | Fact | The last-name column of the doctors table is titled "Phone Last name" | `Doctors.tsx:46` |
 | D-10 | Fact | The **search boxes do nothing** (they only log to the console) | `Doctors.tsx:19` |
@@ -149,9 +149,9 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-NEG-01 | Medium | Required fields empty | Any form → submit empty | Field messages; **no request sent** | Request sent with empty body | Comp | P2 |
 | UI-NEG-02 | High | Delete a service still in use (R-019) — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a service cannot be deleted and keeps its row (409)"), E2E not written | Service used by a patient → Delete → confirm | Message "still used…"; row stays | 409 swallowed | Comp + E2E | P1 |
 | UI-NEG-03 | High | Delete a patient who has appointments — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a patient cannot be deleted and keeps the row (409)", 2026-12-02, with the doctor delete beside it); the API's 409 for it is pinned by `CatalogTests` (F-02.5); E2E not written | Patient with an appointment → Delete | Message; row stays | 409 swallowed | Comp + E2E | P2 |
-| UI-NEG-04 | Medium | Doctor, nurse, patient cannot change doctors or services — **fails today (D-7)** | Each role → Doctors and Services pages | Add/Edit/Delete not shown (Q-015); forcing the request shows "not allowed" | Actions shown to wrong roles; 403 swallowed | Comp + E2E | P1 |
+| UI-NEG-04 | Medium | Doctor, nurse, patient cannot change doctors or services — fixed (D-7); component half in `roleVisibility.test.tsx`, E2E not written; the forced request is tested for a refused service save (`catalogueErrors.test.tsx`), not for doctors | Each role → Doctors and Services pages | Add/Edit/Delete not shown (Q-015); forcing the request shows "not allowed" | Actions shown to wrong roles; 403 swallowed | Comp + E2E | P1 |
 | UI-NEG-05 | Critical | A patient sees no other patient (R-003). **Known limitation:** the E2E signs in as Patient and Nurse only (the nurse is the positive control, Q-050); a Doctor's real Keycloak sign-in on this page is not covered E2E. Doctor is covered by the component tests (`patientListAccess.test.tsx`) and the API matrix (`AuthorizationMatrix.cs`). This is a deliberate choice, not evidence that every staff role passes E2E | A linked patient account → Patients page | No patient data in the page **or in any fetch or XHR response** (the HTML, JavaScript and CSS come from the static build and carry no patient data; RISK_REGISTER Q-093); a short explanation instead of an empty table (Q-015) | Data leak through UI; confusing empty page | Comp + E2E (Q-050) | P1 |
-| UI-NEG-06 | Medium | Nurse cannot delete a patient | Nurse → Patients | Delete not shown (Q-015); forced request shows "not allowed"; row stays | Wrong role mapping in UI | Comp | P2 |
+| UI-NEG-06 | Medium | Nurse cannot delete a patient — fixed (D-7); Delete not shown in `roleVisibility.test.tsx`; the forced request is not tested in the UI (the API refuses it, `AuthorizationMatrixTests`) | Nurse → Patients | Delete not shown (Q-015); forced request shows "not allowed"; row stays | Wrong role mapping in UI | Comp | P2 |
 | UI-NEG-07 | Low | Unknown URL — **fails today (D-14)** | Signed in → `/does-not-exist` | "Page not found" with a link home | Blank page | Comp | P3 |
 | UI-NEG-08 | Medium | Account without a hospital role (R-015) | Covered by `SignIn.feature` | "No access", token gets 403 | — | E2E | exists |
 | UI-NEG-09 | High | API down when a page opens — **fails in part today (D-23)**: the toast is shown ("says the server cannot be reached…" in `catalogueErrors.test.tsx`), the lasting error state is not | API stopped / route aborted → open Doctors | Error state with "Try again" that stays; **not** "Total Doctors number : 0" | Error shown as empty data | Comp + E2E fault | P2 |
@@ -259,7 +259,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 |---|---|---|---|---|---|---|---|
 | UI-SEC-01 | Medium | Stored XSS (R-023) | Create service, doctor, patient with `<img src=x onerror=alert(1)>` and `<script>` in every text field → view list and details | Shown as text; no dialog, no extra request | Script execution, token theft | E2E | P1 |
 | UI-SEC-02 | Medium | Token not reachable from storage (R-023) | Signed in → read `localStorage`, `sessionStorage`, `document.cookie` | No access or refresh token | Token persisted where XSS can read it | E2E | P2 |
-| UI-SEC-03 | High | Visible actions match the role matrix (D-7) | Each of the four roles → each page | Only actions in `docs/API_ENDPOINTS.md` → *Role matrix* are shown; the others are not in the page at all (Q-015) | Wrong role mapping | Comp | P1 |
+| UI-SEC-03 | High | Visible actions match the role matrix (D-7) | Each of the four roles → each page | Only actions in SECURITY_TESTING §2 are shown; the others are not in the page at all (Q-015). Fixed (D-7): `roleVisibility.test.tsx` for the actions, `accessMatrix.test.ts` for the role table against §2 | Wrong role mapping | Comp | P1 |
 | UI-SEC-04 | Critical | A patient's browser never receives another patient's data (R-001–R-003) | Linked patient → every page | No foreign patient id or name in any response body | Leak through a list endpoint | E2E | P1 |
 | UI-SEC-05 | Medium | Sign-in redirect cannot be bent to another site | Auth URL with `redirect_uri=https://example.org/` | Keycloak refuses ("Invalid redirect uri") | Open redirect via realm config | E2E | P3 |
 | UI-SEC-06 | Low | No request leaves the known origins | Record all requests during a full journey | Only frontend, API, Keycloak | Third-party calls (the unused users slice that called a public placeholder API was removed on 2026-11-24) | E2E | P3 |
@@ -337,7 +337,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | new — broken UI feature unnoticed (High) | everything in §6; specifically UI-HP-04 | Comp, E2E | component level runs on every PR (Q-a); D-8, D-18, D-20 … D-22 were still found only by a probe |
 | R-065 — data reads as a different value (Medium) | UI-HP-08, UI-DI-06, UI-DI-07 | Comp (register level: Component, E2E; no E2E test designed yet) | **fails** (D-8, D-18, D-19) |
 | R-066 — stored value cannot be removed (Medium) | UI-NEG-11 | Comp, E2E | **fails** (D-20) |
-| R-067 — actions offered to the wrong role (Medium) | UI-NEG-04, UI-NEG-05, UI-NEG-06, UI-SEC-03 | Comp, E2E | Patients page fixed (UI-NEG-05, Q-051): component tests pass (`patientListAccess.test.tsx`); `PatientRegistry.feature` passes locally against the compose stack (2026-12-01; G7 on the pull request still to run); the rest **fails** (D-7) |
+| R-067 — actions offered to the wrong role (Medium) | UI-NEG-04, UI-NEG-05, UI-NEG-06, UI-SEC-03 | Comp, E2E | Component tests pass for every catalogue page (`roleVisibility.test.tsx`, `accessMatrix.test.ts`, `patientListAccess.test.tsx`); E2E covers the Patients page only (`PatientRegistry.feature`); E2E for the Doctors and Services pages (UI-NEG-04) not written |
 | new — input lost when the session ends (Low) | UI-ST-06 | E2E | unknown (Q-e) |
 | R-001, R-002, R-003 | UI-NEG-05, UI-SEC-04 | E2E | UI-NEG-05 passes locally (`PatientRegistry.feature`, with a nurse as positive control, 2026-12-01; no Doctor scenario, see the UI-NEG-05 row); UI-SEC-04 not written |
 | R-015 | UI-NEG-08 (`SignIn.feature`) | E2E | passes |
@@ -366,7 +366,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 ### C. Missing test areas
 
 - Component tests exist since 2026-11-23 for the edit forms, the tables, the doctor slice, error toasts (D-6) and
-  patient details (D-13). Role-based actions (D-7) have none, because they are not built. Nothing tests the
+  patient details (D-13). Role-based actions (D-7) are tested in `roleVisibility.test.tsx` and `accessMatrix.test.ts` (2026-12-07). Nothing tests the
   details drawers of doctors and services, the submit buttons' in-progress state, or what a cleared field sends:
   all three hid defects until the 2026-11-24 probe (D-8, D-20, D-21).
 - No UI for appointments and medical records, so the clinical flows have no UI tests (only API through E2E).
@@ -382,7 +382,7 @@ All use Playwright route interception on API requests; the stack itself stays re
    must force the zone.
 4. **Environment wiring** (redirects, CORS, base URLs): not visible to unit or API tests; the 2026-11-23
    redirect shows it happens.
-5. **Role display** (D-7): low harm, but every new page will copy the pattern.
+5. **Role display** (D-7): fixed 2026-12-07; a new page must take its actions from `access.ts`, or it shows every action again.
 6. **Duplicates from a double click** (D-21): both saves succeed, so nobody sees an error; the second record
    shows up only as a split patient history later (R-049).
 7. **Values that read as other values** (D-18): "12" looks valid, so a reader has no reason to doubt it.

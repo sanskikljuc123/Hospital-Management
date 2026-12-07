@@ -293,3 +293,18 @@ replaced by an empty block). Filter UnitTests `FullyQualifiedName~UserServiceTes
 `Link_DoctorOnly_ClearsTheAccountsPatientLink_AsToday`, `Link_AnotherPatientAfterTheAccountEmailChanged_ReplacesThePatientLink_AndAuditsBoth`,
 `Link_WrongPatientCorrected_UnlinkThenCorrectThenLink_…` and `Link_ClearingThePatientLink_AccountWithoutEmail_…`.
 The file was restored from a copy and compared byte for byte.
+
+## 2026-12-07: each catalogue page shows only the actions the role may use (R-067), local, not CI
+
+Evidence for the R-067 tests of the Doctors, Patients and Services pages; nothing here changes a status (R-067 stays
+Proposed). Run locally on Windows in the worktree of branch feature/r-067-role-visibility, rebased on master at
+`11887a7`, after the change review. Each break alone with `sed`, then `npx vitest run src/auth
+src/pages/roleVisibility.test.tsx src/routes` in `frontend-web`; the file restored from a copy and compared byte for
+byte. Control on the unchanged code: 61 of 61.
+
+| Break (production code) | Result |
+|---|---|
+| `access.ts`: `POST /api/Patient` also allowed to Doctor | 2 of 61 failed: `RoleTable_POST /api/Patient_AllowsTheRolesOfTheSecurityMatrix` (the table no longer matches SECURITY_TESTING §2) and `PatientsPage_ShowsOnlyTheActionsTheMatrixAllows(Doctor)` |
+| `access.ts`: `useCatalogueActions` ignores the roles (every user treated as Admin) | 14 of 61 failed: every non-admin row of `DoctorsPage_…` (5), `ServicesPage_…` (5) and `PatientsPage_ShowsOnlyTheActionsTheMatrixAllows` (4) |
+| `Services.tsx`: Delete shown regardless of `actions.remove` | 5 of 61 failed: every non-admin row of `ServicesPage_ShowsOnlyTheActionsTheMatrixAllows` |
+| `access.ts`: View hidden from every role (an allowed action hidden, the other direction of Q-022) | 23 of 61 failed: every row of `DoctorsPage_…`, `ServicesPage_…` and `PatientsPage_ShowsOnlyTheActionsTheMatrixAllows` (6 each) and every staff row of `patientListAccess.test.tsx` "shows $roles the patient list…" (5) |

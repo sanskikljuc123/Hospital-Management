@@ -6,6 +6,7 @@ import { service } from "../../../types/Service";
 import Title from "antd/es/typography/Title";
 import { HiOutlineEye, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
 import "./Services.scss";
+import { useCatalogueActions } from "../../../auth/access";
 
 const Services: React.FC<ServicesProps> = ({
   services,
@@ -15,6 +16,8 @@ const Services: React.FC<ServicesProps> = ({
   handleDeleteService,
   handleCreateService,
 }: ServicesProps) => {
+  // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
+  const actions = useCatalogueActions("Service");
   const { Search } = Input;
   const onSearch: SearchProps["onSearch"] = (value, _e, info) => console.log(info?.source, value);
 
@@ -52,27 +55,33 @@ const Services: React.FC<ServicesProps> = ({
       width: 160,
       render: (_text, record) => (
         <Space size='middle'>
-          <Tooltip title='View'>
-            <Button
-              aria-label='View'
-              onClick={() => handleViewService(record)}
-              className='table--action-btn'
-              icon={<HiOutlineEye />}
-            />
-          </Tooltip>
-          <Tooltip title='Edit'>
-            <Button
-              aria-label='Edit'
-              onClick={() => handleEditService(record)}
-              className='table--action-btn'
-              icon={<HiOutlinePencilAlt />}
-            />
-          </Tooltip>
-          <Tooltip title='Delete'>
-            <Popconfirm title='Sure to delete?' onConfirm={() => handleDeleteService(record.id)}>
-              <Button aria-label='Delete' className='table--action-btn' icon={<HiOutlineTrash />} />
-            </Popconfirm>
-          </Tooltip>
+          {actions.view && (
+            <Tooltip title='View'>
+              <Button
+                aria-label='View'
+                onClick={() => handleViewService(record)}
+                className='table--action-btn'
+                icon={<HiOutlineEye />}
+              />
+            </Tooltip>
+          )}
+          {actions.edit && (
+            <Tooltip title='Edit'>
+              <Button
+                aria-label='Edit'
+                onClick={() => handleEditService(record)}
+                className='table--action-btn'
+                icon={<HiOutlinePencilAlt />}
+              />
+            </Tooltip>
+          )}
+          {actions.remove && (
+            <Tooltip title='Delete'>
+              <Popconfirm title='Sure to delete?' onConfirm={() => handleDeleteService(record.id)}>
+                <Button aria-label='Delete' className='table--action-btn' icon={<HiOutlineTrash />} />
+              </Popconfirm>
+            </Tooltip>
+          )}
         </Space>
       ),
     },
@@ -90,15 +99,17 @@ const Services: React.FC<ServicesProps> = ({
             onSearch={onSearch}
             style={{ width: 200 }}
           />
-          <Button
-            onClick={() => {
-              handleCreateService();
-            }}
-            type='primary'
-            icon={<HiOutlinePlus />}
-          >
-            Add a new service
-          </Button>
+          {actions.add && (
+            <Button
+              onClick={() => {
+                handleCreateService();
+              }}
+              type='primary'
+              icon={<HiOutlinePlus />}
+            >
+              Add a new service
+            </Button>
+          )}
         </div>
       </div>
       <div className='service-container--table'>
