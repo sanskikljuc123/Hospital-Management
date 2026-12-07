@@ -62,8 +62,8 @@ public class PatientModelMigrationTests : IAsyncLifetime
         // From the ids the test inserted (rule 3): "+447700900" and the id's last three digits, zero-padded.
         Assert.Equal(ids.Select(id => "+447700900" + (id % 1000).ToString("000", CultureInfo.InvariantCulture)).ToArray(),
             rows.Select(r => r.Phone).ToArray());
+        Assert.NotEmpty(rows); // the checks below run on the six rows compared above (rule 7)
         Assert.All(rows, r => Assert.InRange(r.DateOfBirth, new DateOnly(1950, 1, 1), new DateOnly(1999, 12, 31)));
-        Assert.Equal(ids.Length, rows.Length); // Assert.All above ran on every row (rule 7)
         Assert.All(rows, r => Assert.Null(r.ArchivedAt));
     }
 

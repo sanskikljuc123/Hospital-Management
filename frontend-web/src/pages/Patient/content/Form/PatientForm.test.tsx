@@ -123,15 +123,15 @@ describe("PatientForm @R-059", () => {
   });
 
   // RISK_REGISTER Q-016: the phone in E.164 form, checked in the form as the API checks it (UI-BND-04).
-  it.each([
-    ["+12345678", true],
-    ["+123456789012345", true],
-    ["+1234567", false],
-    ["+1234567890123456", false],
-    ["+0123456789", false],
-    ["38761123456", false],
-    ["+387 61123456", false],
-  ])("the phone %s is %s @R-044", async (phone, accepted) => {
+  it.each<{ phone: string; accepted: boolean }>([
+    { phone: "+12345678", accepted: true },
+    { phone: "+123456789012345", accepted: true },
+    { phone: "+1234567", accepted: false },
+    { phone: "+1234567890123456", accepted: false },
+    { phone: "+0123456789", accepted: false },
+    { phone: "38761123456", accepted: false },
+    { phone: "+387 61123456", accepted: false },
+  ])("the phone $phone is accepted: $accepted @R-044", async ({ phone, accepted }) => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
     await user.clear(screen.getByLabelText("Patient phone number"));

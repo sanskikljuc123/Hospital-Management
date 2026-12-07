@@ -167,7 +167,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-BND-01 | Medium | Service name 200 vs 201 characters — **201 fails silently today (D-12)** | Service form | 200 saved; 201 blocked in the form with a message | UI and API limits disagree | Comp | P2 |
 | UI-BND-02 | Medium | Doctor names 100/101, address 300/301 | Doctor form | Limit enforced in the form with the API's numbers | Same | Comp | P3 |
 | UI-BND-03 | Medium | Patient name 200/201; email format | Patient form | Limit and email format checked in the form | Same; email cannot even be entered today | Comp | P3 |
-| UI-BND-04 | High | Phone numbers in E.164 (Q-016) — **fails today (D-11)** | Patient form and API | Accepted and returned unchanged as text: `+38761123456`, `+12025550123`; 8 and 15 digits after `+` (boundaries). Refused with a message: 7 and 16 digits, no `+`, `+0…`, letters, spaces or dashes inside, `1e5`, negative, empty | Overflow, lost leading zero, number notation, too-loose or too-strict pattern | Comp + E2E | P2 (after the remodel in R-044) |
+| UI-BND-04 | High | Phone numbers in E.164 (Q-016) — built with R-044 (Q-094); the form checks the rule (`PatientForm.test.tsx`), the API and the database too | Patient form and API | Accepted and returned unchanged as text: `+38761123456`, `+12025550123`; 8 and 15 digits after `+` (boundaries). Refused with a message: 7 and 16 digits, no `+`, `+0…`, letters, spaces or dashes inside, `1e5`, negative, empty | Overflow, lost leading zero, number notation, too-loose or too-strict pattern | Comp + E2E | P2 (after the remodel in R-044) |
 | UI-BND-05 | Medium | Unicode round trip: `Đorđe Šćepanović`, `Zoë`, Arabic, emoji | Create doctor and patient with these names | Shown and stored exactly as typed | Encoding loss | E2E | P2 |
 | UI-BND-06 | Medium | Whitespace-only names `"   "` — **fails today (D-22)** | Any form | Refused in the form (`whitespace: true` or trimming), and trimmed values sent | antd `required` passes spaces; a 400 for the name, a blank description saved (*Assumption*, D-22) | Comp | P2 |
 | UI-BND-07 | High | Birthday in UTC+1, UTC−5 and on a DST change — fixed (D-5), tested in `CatalogueEditing.feature` (UTC+1 and UTC−5; DST change not yet) | Playwright context with `TimezoneId` → pick 2 Jan 1980 | API and table show 1980-01-02 in every zone | Off-by-one day | E2E | P1 |
@@ -344,7 +344,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | R-019 | UI-NEG-02, UI-NEG-03 | E2E | API passes, UI message missing |
 | R-023 | UI-SEC-01, UI-SEC-02 | E2E | not tested |
 | R-037 | UI-BND-09 | E2E | not tested |
-| R-044 | UI-BND-04 | Comp, E2E | **fails** (D-11) |
+| R-044 | UI-BND-04 | Comp, E2E | passes (`PatientForm.test.tsx`; the API and database rule in `PatientModelTests`, `PatientModelMigrationTests`) |
 | R-049 | UI-CON-01 | Comp, E2E | component test passes for the patient form since 2026-12-01 (`patientRegistration.test.tsx`, requests counted); `PatientRegistration.feature` written, not run yet (G7) |
 | R-052 | UI-ST-09 | E2E | not tested |
 

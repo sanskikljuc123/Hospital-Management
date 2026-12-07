@@ -23,7 +23,7 @@ Feature: Editing the catalogue in the web application keeps what the form does n
   @R-059
   Scenario: Renaming a patient keeps their email address
     Given a patient with an email address
-    When the administrator changes the patient's name on the Patients page and clicks "Update Patient"
+    When the administrator changes the patient's last name on the Patients page and clicks "Update Patient"
     Then the browser's network log shows the save as a PUT answered with 200
     And the list shows the patient's new name
     And GET /api/Patient/:id shows the new name and every other field unchanged, including email address, phone and service

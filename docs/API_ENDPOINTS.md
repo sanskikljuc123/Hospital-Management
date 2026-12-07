@@ -70,13 +70,22 @@ Create, update and delete are audited (`Doctor.*`).
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/Patient` | List patients | Staff | – | `PatientDto[]` |
-| GET | `/api/Patient/{id}` | Get one patient | Staff; Patient (own record only) | – | `PatientDto` |
-| POST | `/api/Patient` | Register a patient (400 for an unknown service or a missing email; 409 if another patient has the email) | Admin, Nurse | `PatientCreationDto` | 201 + `PatientDto` |
-| PUT | `/api/Patient/{id}` | Update a patient (400 for a missing email or an unknown service; 403 with an empty body when a non-admin changes the email, Q-073; 409 "The email of a patient who is linked to an account cannot be changed. Remove the link first." when the patient is linked to an account and the email changes, Q-074; 409 if another patient has the email). A Nurse edits the other fields and sends the email unchanged | Admin, Nurse | `PatientCreationDto` | `PatientDto` |
-| DELETE | `/api/Patient/{id}` | Delete a patient (409 if they have appointments or records) | Admin | – | 204 |
+| GET | `/api/Patient` | List active patients, by last name, then first name. `?archived=true` lists the archived ones instead, for an Admin only (403 with an empty body for other staff, Q-095 C) | Staff | Query: `archived` (optional) | `PatientDto[]` |
+| GET | `/api/Patient/{id}` | Get one patient, also an archived one (`archivedAt` set) | Staff; Patient (own record only) | – | `PatientDto` |
+| POST | `/api/Patient` | Register a patient (400 for an unknown service, a missing email, a blank or too long name, a date of birth in the future or more than 130 years ago, or a phone that is not E.164; 409 if another patient, also an archived one, has the email) | Admin, Nurse | `PatientCreationDto` | 201 + `PatientDto` |
+| PUT | `/api/Patient/{id}` | Update a patient (409 "The patient is archived." for an archived patient, Q-095 C; 400 as for POST; 403 with an empty body when a non-admin changes the email, Q-073; 409 "The email of a patient who is linked to an account cannot be changed. Remove the link first." when the patient is linked to an account and the email changes, Q-074; 409 if another patient has the email). A Nurse edits the other fields and sends the email unchanged | Admin, Nurse | `PatientCreationDto` | `PatientDto` |
+| DELETE | `/api/Patient/{id}` | **Archive** the patient: they stay, with their appointments and records, and are left out of lists, bookings, new records and new account links (Q-094, ARCHITECTURE D-14). 404 for a missing or an already archived patient; 409 "The patient has future appointments. Cancel them before archiving the patient." while a Scheduled or Confirmed appointment starts later | Admin | – | 204 |
+| POST | `/api/Patient/{id}/restore` | Restore an archived patient (404 for a missing patient; 409 "The patient is not archived." for an active one) | Admin | – | `PatientDto` |
 
-Create, update and delete are audited (`Patient.*`) with ids and changed field names only, never personal data.
+Create, update, archive and restore are audited (`Patient.Created`, `Patient.Updated`, `Patient.Archived`,
+`Patient.Restored`) with ids and changed field names only, never personal data.
+
+The patient model (RISK_REGISTER Q-094, Q-095, Q-016): `firstName` and `lastName` are required, stored trimmed, at most
+100 characters each after trimming; `dateOfBirth` is a date without time (`"YYYY-MM-DD"`), not after today's UTC date
+and at most 130 years before it (both limits valid); `phone` is required international text in E.164 form: `+`, a
+country code that does not start with 0, 8 to 15 digits in all. An archived patient cannot be booked (409 "The patient is
+archived." on `POST /api/Appointment`), reopened by a status correction, given a new medical record or linked to a new
+account; an existing link stays.
 
 One patient per email (RISK_REGISTER Q-053, Q-054, Q-056): the email is required, stored without surrounding spaces and
 in lower case, and compared the same way. A create, or an update to another patient's email, gets 409 with the detail
@@ -85,12 +94,13 @@ patient's own email (in any case) is allowed. A unique index on the email decide
 moment, with the same detail.
 
 ```jsonc
-// PatientCreationDto (userName, email and serviceId are required)
-{ "userName": "patient1", "phone": 12345678, "email": "patient1@hospital.local", "serviceId": 1 }
+// PatientCreationDto (every field is required)
+{ "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
+  "email": "patient1@hospital.local", "serviceId": 1 }
 
-// PatientDto
-{ "id": 1, "userName": "patient1", "phone": 12345678, "email": "patient1@hospital.local",
-  "serviceId": 1, "serviceName": "Cardiac consultation" }
+// PatientDto — archivedAt is null for an active patient
+{ "id": 1, "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
+  "email": "patient1@hospital.local", "serviceId": 1, "serviceName": "Cardiac consultation", "archivedAt": null }
 ```
 
 ## Services — `/api/Service`
@@ -189,7 +199,7 @@ patient is notified.
   "status": "Confirmed", "reason": "Checkup", "notes": "Bring previous results" }
 
 // AppointmentDto — status: Scheduled | Confirmed | Completed | Cancelled | NoShow
-{ "id": 1, "patientId": 1, "patientName": "patient1", "doctorId": 1, "doctorName": "John Doe",
+{ "id": 1, "patientId": 1, "patientName": "Patient One", "doctorId": 1, "doctorName": "John Doe",
   "serviceId": 1, "serviceName": "Service1", "scheduledAt": "2027-03-01T09:00:00Z",
   "durationMinutes": 30, "status": "Scheduled", "reason": "Checkup", "notes": null,
   "createdAt": "2026-11-12T12:45:43Z", "updatedAt": null }
@@ -228,7 +238,7 @@ Admins have no access to clinical content.
 { "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg", "notes": "Dose increased" }
 
 // MedicalRecordDto — revision is the current version number (1 = never edited)
-{ "id": 1, "patientId": 1, "patientName": "patient1", "doctorId": 1, "doctorName": "John Doe",
+{ "id": 1, "patientId": 1, "patientName": "Patient One", "doctorId": 1, "doctorName": "John Doe",
   "appointmentId": 1, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg",
   "notes": "Dose increased", "createdAt": "2026-11-12T12:45:44Z", "updatedAt": "2026-11-14T09:10:00Z",
   "lastEditedByDoctorId": 2, "lastEditedByDoctorName": "Jane Smith", "revision": 2 }

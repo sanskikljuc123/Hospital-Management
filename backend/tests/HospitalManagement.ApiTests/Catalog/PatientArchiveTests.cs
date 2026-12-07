@@ -57,6 +57,7 @@ public class PatientArchiveTests : IAsyncLifetime
 
     [Fact]
     [Trait("Risk", "R-085")]
+    [Trait("Scenario", "F-02.12")]
     [Trait("Risk", "R-044")]
     public async Task ListPatients_LeavesOutArchived_SortedByLastNameThenFirstName()
     {
@@ -83,6 +84,7 @@ public class PatientArchiveTests : IAsyncLifetime
     [Trait("Risk", "R-085")]
     [Trait("Risk", "R-005")]
     [InlineData("Doctor")]
+    [Trait("Scenario", "F-02.12")]
     [InlineData("Nurse")]
     public async Task ListArchivedPatients_AsOtherStaffThanAdmin_Returns403WithAnEmptyBody(string role)
     {
@@ -100,6 +102,7 @@ public class PatientArchiveTests : IAsyncLifetime
 
     [Fact]
     [Trait("Risk", "R-044")]
+    [Trait("Scenario", "F-02.13")]
     [Trait("Risk", "R-013")]
     public async Task Restore_ReturnsThePatient_ListsThemAgain_AndAuditsArchiveAndRestore()
     {
@@ -118,6 +121,7 @@ public class PatientArchiveTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Scenario", "F-02.13")]
     [Trait("Risk", "R-044")]
     public async Task Restore_AnActivePatient_Returns409_AndChangesNothing()
     {
@@ -149,6 +153,7 @@ public class PatientArchiveTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Scenario", "F-02.5")]
     [Trait("Risk", "R-044")]
     public async Task Delete_AnArchivedPatient_Returns404_AndKeepsTheFirstArchive()
     {
@@ -165,6 +170,7 @@ public class PatientArchiveTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Scenario", "F-02.12")]
     [Trait("Risk", "R-085")]
     public async Task Update_AnArchivedPatient_Returns409_AndChangesNothing()
     {
@@ -183,6 +189,7 @@ public class PatientArchiveTests : IAsyncLifetime
 
     [Fact]
     [Trait("Risk", "R-085")]
+    [Trait("Scenario", "F-02.12")]
     [Trait("Risk", "R-084")]
     public async Task Book_AnArchivedPatient_Returns409_AndCreatesNothing()
     {
@@ -209,6 +216,7 @@ public class PatientArchiveTests : IAsyncLifetime
     [InlineData("dateOfBirth", "01.01.1990")]
     [InlineData("phone", "38761123456")]                 // no +
     [InlineData("phone", "+387 61 123 456")]
+    [Trait("Scenario", "F-02.2")]
     [InlineData("firstName", "   ")]
     public async Task CreatePatient_InvalidNewField_Returns400_AndStoresNothing(string field, string value)
     {
@@ -251,6 +259,7 @@ public class PatientArchiveTests : IAsyncLifetime
     // first. Both are queued behind a lock this test holds, then released together. Rule 20: the stored state after both
     // never holds an archived patient with a future appointment.
     [Fact]
+    [Trait("Scenario", "F-02.14")]
     [Trait("Risk", "R-084")]
     public async Task ArchiveAndBooking_AtTheSameMoment_NeverLeaveAnArchivedPatientWithAFutureAppointment()
     {
