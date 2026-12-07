@@ -51,7 +51,7 @@ public class AppointmentRoundTripTests : IAsyncLifetime
         var response = await admin.PutAsJsonAsync($"/api/Appointment/{id}", new
         {
             doctorId,
-            serviceId = (int?)null,
+            serviceId = default(int?),
             scheduledAt = $"{day}T09:00:30{sentFraction}",
             durationMinutes = 30,
             status = "Confirmed",
