@@ -76,7 +76,10 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
         var response = await admin.PostAsJsonAsync($"/api/Appointment/{appointmentId}/correct-status",
             new { status = "NoShow", reason = "Marked on the wrong appointment" }, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        // The reason, not only the code: other corrections are refused with 409 too (rule 18).
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, []);
+        Assert.Equal("The appointment has a medical record; a documented visit cannot be corrected to NoShow",
+            problem.GetProperty("detail").GetString());
         var after = await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment/{appointmentId}", TestData.Json);
         Assert.Equal("Completed", after.GetProperty("status").GetString());
     }
@@ -92,7 +95,10 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
 
         var response = await PutStatusAsync(nurse, appointmentId, "NoShow");
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        // The reason, not only the code: NoShow before the start is refused with 409 too (rule 18).
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, []);
+        Assert.Equal("The appointment has a medical record; a documented visit cannot be marked as NoShow",
+            problem.GetProperty("detail").GetString());
         var after = await nurse.GetFromJsonAsync<JsonElement>($"/api/Appointment/{appointmentId}", TestData.Json);
         Assert.Equal("Scheduled", after.GetProperty("status").GetString());
     }
