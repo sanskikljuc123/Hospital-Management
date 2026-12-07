@@ -8,10 +8,12 @@ import { API, server } from "../test/server";
 import { renderWithStore } from "../test/render";
 import PrivateRoutes from "./PrivateRoutes";
 
-// Decided in RISK_REGISTER Q-018, Q-019, Q-020, Q-030; literals, not read from the code under test (rule 2).
+// Decided in RISK_REGISTER Q-018, Q-019, Q-020, Q-030, Q-099; literals, not read from the code under test (rule 2).
 const EXPLANATION = "The patient list is only available to hospital staff.";
-const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List"];
-const PATIENT_MENU = ["Home", "Doctors List", "Services List"];
+const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments"];
+const PATIENT_MENU = ["Home", "Doctors List", "Services List", "Appointments"];
+// Without a recognised role no list may be opened, appointments included (Q-031, Q-099).
+const NO_ROLE_MENU = ["Home", "Doctors List", "Services List"];
 const listed = {
   id: 7,
   firstName: "Test",
@@ -109,7 +111,7 @@ describe("the Patients page follows the user's roles @R-067", () => {
     const requests = openPatientsPageAs([]);
 
     expect(screen.getByRole("main").textContent).toBe(EXPLANATION);
-    expect(menuItems()).toEqual(PATIENT_MENU);
+    expect(menuItems()).toEqual(NO_ROLE_MENU);
     // "idle" proves no list load ever started (patientSlice.ts:140-143); `requests` alone cannot, see above (rule 9).
     expect(store.getState().patient.status).toBe("idle");
     expect(requests).toEqual([]);

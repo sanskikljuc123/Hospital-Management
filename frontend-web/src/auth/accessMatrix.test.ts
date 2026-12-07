@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import securityTesting from "../../../docs/testing/SECURITY_TESTING.md?raw";
-import { ENDPOINT_ROLES } from "./access";
+import { ENDPOINT_ROLES, OWN_ONLY, type Operation } from "./access";
 
 // The frontend hides actions from its own role table (access.ts); SECURITY_TESTING §2 is the single source (R-067,
 // Q-022).
 // Add = POST, Edit = PUT, Delete = DELETE, View = the list GET (View opens the loaded row, no by-id call).
+// The Appointments page uses every appointment operation except DELETE, which it never offers (RISK_REGISTER Q-099).
 const OPERATIONS = [
   "GET /api/Doctor",
   "POST /api/Doctor",
@@ -20,8 +21,21 @@ const OPERATIONS = [
   "POST /api/Service",
   "PUT /api/Service/{id}",
   "DELETE /api/Service/{id}",
+  "GET /api/Appointment",
+  "GET /api/Appointment/{id}",
+  "POST /api/Appointment",
+  "PUT /api/Appointment/{id}",
+  "PUT /api/Appointment/{id} status: Completed",
+  "POST /api/Appointment/{id}/cancel",
+  "POST /api/Appointment/{id}/correct-status",
 ];
 const ROLE_COLUMNS = ["Admin", "Doctor", "Nurse", "Patient"];
+// Exactly these cell texts are read (RISK_REGISTER Q-098, Q-099 4); any other text fails the test.
+const ALLOWED = ["Yes", "Yes (once started)"];
+const OWN = ["Own", "Own (filtered list)", "Own (`patientId` must be theirs)"];
+const REFUSED = ["403", "403 (empty)"];
+// A refinement read as a rule of its own: "`PUT /api/Appointment/{id}` with `status: Completed`" (Q-099 4).
+const STATUS_REFINEMENT = /^`([A-Z]+) (\/api\/[^`\s]+)` with `status: (\w+)`$/;
 
 /**
  * Every operation of §2 with its Admin, Doctor, Nurse and Patient cells. A row such as
@@ -31,11 +45,22 @@ const ROLE_COLUMNS = ["Admin", "Doctor", "Nurse", "Patient"];
 function matrixOperations(markdown: string): [string, string[]][] {
   const section = markdown.split(/^## /m).find((part) => part.startsWith("2. Role-by-endpoint matrix")) ?? "";
   // A row whose endpoint cell says more than its endpoints (e.g. "`PUT /api/Patient/{id}` with a changed `email`")
-  // refines another row's endpoint; it is not a role rule of its own.
-  const endpointsOnly = (line: string) => /^`[^`]+`(, `[^`]+`)*$/.test(line.split("|")[1].trim());
-  return section
-    .split("\n")
-    .filter((line) => line.startsWith("| `") && endpointsOnly(line))
+  // refines another row's endpoint; it is not a role rule of its own. Only a `status: X` refinement is (Q-099 4).
+  const endpointCell = (line: string) => line.split("|")[1].trim();
+  const endpointsOnly = (line: string) => /^`[^`]+`(, `[^`]+`)*$/.test(endpointCell(line));
+  const rows = section.split("\n").filter((line) => line.startsWith("| `"));
+  const cellsOf = (line: string) =>
+    line
+      .split("|")
+      .slice(2, -1)
+      .map((cell) => cell.trim())
+      .slice(0, 4);
+  const refined = rows.flatMap((line): [string, string[]][] => {
+    const match = STATUS_REFINEMENT.exec(endpointCell(line));
+    return match ? [[`${match[1]} ${match[2]} status: ${match[3]}`, cellsOf(line)]] : [];
+  });
+  return rows
+    .filter(endpointsOnly)
     .flatMap((line) => {
       const [endpoints, ...cells] = line
         .split("|")
@@ -49,15 +74,16 @@ function matrixOperations(markdown: string): [string, string[]][] {
             cells.slice(0, 4),
           ]),
       );
-    });
+    })
+    .concat(refined);
 }
 
 describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => {
   const operations = matrixOperations(securityTesting);
 
-  it("SecurityMatrix_CatalogueOperations_AreEachFoundExactlyOnce", () => {
+  it("SecurityMatrix_CatalogueAndAppointmentOperations_AreEachFoundExactlyOnce", () => {
     expect(OPERATIONS.map((op) => operations.filter(([key]) => key === op).length)).toEqual([
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ]);
   });
 
@@ -68,10 +94,15 @@ describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => 
   it.each(OPERATIONS)("RoleTable_%s_AllowsTheRolesOfTheSecurityMatrix", (operation) => {
     const cells = operations.find(([key]) => key === operation)?.[1] ?? [];
 
-    // "403 (empty)" is a refusal with an empty body; exactly these two texts count as refused (RISK_REGISTER Q-098).
-    expect(cells.filter((cell) => cell !== "Yes" && cell !== "403" && cell !== "403 (empty)")).toEqual([]);
-    expect([...ENDPOINT_ROLES[operation as keyof typeof ENDPOINT_ROLES]].sort()).toEqual(
-      ROLE_COLUMNS.filter((_, column) => cells[column] === "Yes").sort(),
+    // "403 (empty)" is a refusal with an empty body (RISK_REGISTER Q-098); "Own" allows the caller's own record only
+    // (Q-099). Positive control: four cells were read, so an empty filter result below could have failed.
+    expect(cells).toHaveLength(4);
+    expect(cells.filter((cell) => ![...ALLOWED, ...OWN, ...REFUSED].includes(cell))).toEqual([]);
+    expect([...ENDPOINT_ROLES[operation as Operation]].sort()).toEqual(
+      ROLE_COLUMNS.filter((_, column) => ALLOWED.includes(cells[column]) || OWN.includes(cells[column])).sort(),
+    );
+    expect([...(OWN_ONLY[operation as Operation] ?? [])].sort()).toEqual(
+      ROLE_COLUMNS.filter((_, column) => OWN.includes(cells[column])).sort(),
     );
   });
 });

@@ -1,0 +1,973 @@
+import { describe, expect, it } from "vitest";
+import { act, screen, within } from "@testing-library/react";
+import { message } from "antd";
+import { http, HttpResponse } from "msw";
+import { API, server, services } from "../../test/server";
+import { inBrowserTimeZone, renderWithStore } from "../../test/render";
+import type { HospitalRole } from "../../auth/keycloak";
+import Appointment from "./Appointment";
+import {
+  answer,
+  appointment,
+  meDto,
+  chooseRadio,
+  choose,
+  fillBooking,
+  findRow,
+  fixClock,
+  listQueries,
+  problem,
+  recordRequests,
+  rowOf,
+  signedInAs,
+  statusChoices,
+  trackDispatches,
+  writes,
+  type Dto,
+  type User,
+} from "./appointmentTestKit";
+
+// The Appointments page (RISK_REGISTER Q-099, Q-100; design: qe-test-designer, 2026-12-07). Expected values are
+// literals (assertion rule 2): the texts from Q-100, the API's messages from AppointmentService.cs, the 403 text from
+// apiError.ts. The clock is fixed at 2027-03-01T08:00:00Z (appointmentTestKit.ts).
+const BOOKED = "Appointment booked";
+const SAVED = "Appointment saved";
+const CANCELLED = "Appointment cancelled";
+const CORRECTED = "Status corrected";
+const UNLINKED = "Your account is not linked to a patient record yet. Ask the clinic to link it.";
+const NOT_ALLOWED = "You are not allowed to do this.";
+const UNREACHABLE = "The server could not be reached. Check your connection and try again.";
+const SLOT_TAKEN = "The doctor already has an appointment in that time slot";
+const ARCHIVED = "The patient is archived.";
+const STARTED = "An appointment that has started cannot be cancelled; set it to Completed or NoShow";
+
+/** The cells of a row, without the action column. */
+const cells = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole("cell")
+    .map((cell) => cell.textContent)
+    .slice(0, 6);
+
+describe("the appointment list shows names, the local time and the status @R-065", () => {
+  const rows1 = [
+    { timeZone: "Europe/Sarajevo", shown: "2027-03-01 09:00" },
+    { timeZone: "America/New_York", shown: "2027-03-01 03:00" },
+  ];
+  it.each(rows1)(
+    "AppointmentsPage_StaffList_ShowsNamesLocalTimeDurationAndStatus ($timeZone)",
+    async ({ timeZone, shown }) => {
+      await inBrowserTimeZone(timeZone, async () => {
+        fixClock();
+        signedInAs(["Nurse"]);
+        answer({ list: [appointment(51, "2027-03-01T08:00:00Z", "Confirmed")] });
+        renderWithStore(<Appointment />);
+
+        expect(cells(await findRow(51))).toEqual([
+          shown,
+          "Test Patient 51",
+          "Test Doctor",
+          services[0].name,
+          "45 min",
+          "Confirmed",
+        ]);
+      });
+    },
+  );
+});
+
+describe("the list asks the API for the right appointments @R-060", () => {
+  it("AppointmentsPage_FirstView_AsksFromTheStartOfTodayInTheUsersZone", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Nurse"]);
+      const requests = recordRequests();
+      answer({ list: [] });
+      const settled = trackDispatches();
+      renderWithStore(<Appointment />);
+      await settled();
+
+      // The first view is what is still to come, from the start of today so today's started visits stay (Q-099 6).
+      expect(listQueries(requests)).toEqual([{ from: "2027-03-01T00:00:00+01:00" }]);
+    });
+  });
+
+  it("AppointmentsPage_StaffFilters_SendPatientDoctorAndTheChosenDaysWithTheirOffset", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Admin"]);
+      const requests = recordRequests();
+      answer({ list: [] });
+      const settled = trackDispatches();
+      const { user } = renderWithStore(<Appointment />);
+      await settled();
+
+      await choose(user, "Filter by patient", "Test Patient 31");
+      await choose(user, "Filter by doctor", "Test Doctor");
+      await user.clear(screen.getByLabelText("From"));
+      await user.type(screen.getByLabelText("From"), "2027-03-29");
+      await user.type(screen.getByLabelText("To"), "2027-03-29");
+      await settled(); // the spy taken before the render also tracks every list load the filters started
+
+      // 03-29 is in summer time (+02:00) while today is in winter (+01:00); "To" includes the whole day (Q-100 2).
+      expect(listQueries(requests).slice(-1)[0]).toEqual({
+        patientId: "31",
+        doctorId: "7",
+        from: "2027-03-29T00:00:00+02:00",
+        to: "2027-03-29T23:59:59.999+02:00",
+      });
+    });
+  });
+});
+
+describe("a patient sees and books only their own appointments @R-067", () => {
+  it("AppointmentsPage_Patient_SendsNoPatientIdAndShowsNoPatientFilter", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Patient"]);
+      const requests = recordRequests();
+      answer({ list: [appointment(61, "2027-03-01T08:01:00Z", "Scheduled")], me: 31 });
+      renderWithStore(<Appointment />);
+      await findRow(61);
+
+      expect(listQueries(requests)).toEqual([{ from: "2027-03-01T00:00:00+01:00" }]);
+      // No patient list: GET /api/Patient is staff only (SECURITY_TESTING §2).
+      expect(requests.filter((request) => !request.startsWith("GET /api/Appointment")).sort()).toEqual([
+        "GET /api/Service",
+        "GET /api/User/me",
+        "GET /api/doctor",
+      ]);
+      // Positive control: the staff test above uses both filters by these labels (rule 4).
+      expect(screen.queryByLabelText("Filter by patient")).toBeNull();
+      expect(screen.queryByLabelText("Filter by doctor")).toBeNull();
+      expect(screen.getByLabelText("From")).toBeInTheDocument();
+    });
+  });
+
+  it("AppointmentsPage_UnlinkedPatient_ShowsTheExplanationAndLoadsNoAppointments", async () => {
+    signedInAs(["Patient"]);
+    const requests = recordRequests();
+    answer({ list: [], me: null });
+    const settled = trackDispatches();
+    renderWithStore(<Appointment />);
+
+    expect(await screen.findByText(UNLINKED)).toBeInTheDocument();
+    await settled();
+    expect(requests.filter((request) => request.includes("/Appointment"))).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Book an appointment" })).toBeNull();
+  });
+
+  it("BookAppointment_Patient_ShowsNoPatientOrDurationField", async () => {
+    signedInAs(["Patient"]);
+    answer({ list: [], me: 31 });
+    const { user } = renderWithStore(<Appointment />);
+
+    await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+
+    // Positive control: the doctor field is there, so the absences below could have failed (rule 4).
+    expect(screen.getByLabelText("Doctor")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Patient")).toBeNull();
+    expect(screen.queryByLabelText("Duration (minutes)")).toBeNull();
+  });
+});
+
+describe("a patient's booking is for their own record and 30 minutes @R-089", () => {
+  it("BookAppointment_Patient_SendsOwnPatientIdAndFixed30Minutes", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Patient"]);
+      const bodies: unknown[] = [];
+      answer({ list: [], me: 31 });
+      server.use(
+        http.post(`${API}/Appointment`, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(appointment(70, "2027-03-02T08:00:00Z", "Scheduled", { durationMinutes: 30 }), {
+            status: 201,
+          });
+        }),
+      );
+      const { user } = renderWithStore(<Appointment />);
+      await fillBooking(user, { date: "2027-03-02", time: "09:00", staff: false });
+
+      await user.click(screen.getByRole("button", { name: "Book" }));
+
+      expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+      expect(bodies).toEqual([
+        {
+          patientId: 31,
+          doctorId: 7,
+          serviceId: 1,
+          scheduledAt: "2027-03-02T09:00:00+01:00",
+          durationMinutes: 30,
+          reason: "Synthetic check-up",
+        },
+      ]);
+    });
+  });
+});
+
+describe("staff book an appointment with every field @R-060 @R-061", () => {
+  it("BookAppointment_Staff_SendsEveryFieldAndShowsTheScheduledRowAfterSuccess", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Nurse"]);
+      const bodies: unknown[] = [];
+      answer({ list: [] });
+      server.use(
+        http.post(`${API}/Appointment`, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(appointment(70, "2027-03-01T08:00:00Z", "Scheduled"), { status: 201 });
+        }),
+      );
+      const { user } = renderWithStore(<Appointment />);
+      await fillBooking(user, { date: "2027-03-01", time: "09:00" });
+
+      await user.click(screen.getByRole("button", { name: "Book" }));
+
+      expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+      expect(bodies).toEqual([
+        {
+          patientId: 31,
+          doctorId: 7,
+          serviceId: 1,
+          scheduledAt: "2027-03-01T09:00:00+01:00",
+          durationMinutes: 45,
+          reason: "Synthetic check-up",
+        },
+      ]);
+      expect(screen.queryByRole("button", { name: "Book" })).toBeNull();
+      expect(cells(rowOf(70))[5]).toBe("Scheduled");
+    });
+  });
+});
+
+describe("09:00 chosen is 09:00 saved and shown @R-060 @R-065", () => {
+  // EU summer time starts 2027-03-28, US summer time 2027-03-14; the clock is in winter, so 03-29 catches an offset
+  // taken from today instead of from the chosen day.
+  const rows2 = [
+    {
+      timeZone: "Europe/Sarajevo",
+      day: "2027-03-01",
+      sent: "2027-03-01T09:00:00+01:00",
+      stored: "2027-03-01T08:00:00Z",
+    },
+    {
+      timeZone: "Europe/Sarajevo",
+      day: "2027-03-29",
+      sent: "2027-03-29T09:00:00+02:00",
+      stored: "2027-03-29T07:00:00Z",
+    },
+    {
+      timeZone: "America/New_York",
+      day: "2027-03-01",
+      sent: "2027-03-01T09:00:00-05:00",
+      stored: "2027-03-01T14:00:00Z",
+    },
+    {
+      timeZone: "America/New_York",
+      day: "2027-03-29",
+      sent: "2027-03-29T09:00:00-04:00",
+      stored: "2027-03-29T13:00:00Z",
+    },
+  ];
+  it.each(rows2)(
+    "BookAppointment_0900Local_SendsThatDaysOffsetAndShows0900 ($timeZone $day)",
+    async ({ timeZone, day, sent, stored }) => {
+      await inBrowserTimeZone(timeZone, async () => {
+        fixClock();
+        signedInAs(["Nurse"]);
+        const sentTimes: string[] = [];
+        answer({ list: [] });
+        server.use(
+          http.post(`${API}/Appointment`, async ({ request }) => {
+            sentTimes.push(((await request.json()) as { scheduledAt: string }).scheduledAt);
+            return HttpResponse.json(appointment(70, stored, "Scheduled"), { status: 201 });
+          }),
+        );
+        const { user } = renderWithStore(<Appointment />);
+        await fillBooking(user, { date: day, time: "09:00" });
+
+        await user.click(screen.getByRole("button", { name: "Book" }));
+
+        expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+        expect(sentTimes).toEqual([sent]);
+        expect(cells(rowOf(70))[0]).toBe(`${day} 09:00`);
+      });
+    },
+  );
+});
+
+describe("a refused booking never looks booked @R-062", () => {
+  const rows3 = [
+    { name: "slot taken (409)", reply: () => problem(409, "Conflict", SLOT_TAKEN), shown: SLOT_TAKEN },
+    { name: "archived patient (409)", reply: () => problem(409, "Conflict", ARCHIVED), shown: ARCHIVED },
+    { name: "empty 403", reply: () => new HttpResponse(null, { status: 403 }), shown: NOT_ALLOWED },
+    { name: "network failure", reply: () => HttpResponse.error(), shown: UNREACHABLE },
+  ];
+  it.each(rows3)("BookAppointment_Refused_ShowsReasonKeepsInputAndAddsNoRow ($name)", async ({ reply, shown }) => {
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    answer({ list: [appointment(61, "2027-03-01T08:01:00Z", "Scheduled")] });
+    server.use(http.post(`${API}/Appointment`, reply));
+    const { user } = renderWithStore(<Appointment />);
+    await findRow(61);
+    await fillBooking(user, { date: "2027-04-01", time: "09:00" });
+
+    await user.click(screen.getByRole("button", { name: "Book" }));
+
+    expect(await screen.findByText(shown)).toBeInTheDocument();
+    expect(screen.getByLabelText("Reason")).toHaveValue("Synthetic check-up");
+    expect(
+      screen.getAllByRole("row", { name: /Test Patient/ }).map((row) => row.textContent?.includes("Test Patient 61")),
+    ).toEqual([true]);
+    expect(writes(requests)).toEqual(["POST /api/Appointment"]);
+  });
+
+  it("BookAppointment_DoubleClick_SendsOnePost", async () => {
+    signedInAs(["Nurse"]);
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requests = recordRequests();
+    answer({ list: [] });
+    server.use(
+      http.post(`${API}/Appointment`, async () => {
+        await answered;
+        return HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
+      }),
+    );
+    const { user } = renderWithStore(<Appointment />);
+    await fillBooking(user, { date: "2027-04-01", time: "09:00" });
+
+    await user.dblClick(screen.getByRole("button", { name: "Book" }));
+    release(); // the API answers only after both clicks have arrived
+
+    // As patientRegistration.test.tsx: 5 s, because the held answer is released only now.
+    expect(await screen.findByText(BOOKED, undefined, { timeout: 5_000 })).toBeInTheDocument();
+    expect(writes(requests)).toEqual(["POST /api/Appointment"]);
+  });
+});
+
+/** Opens the edit form of an appointment whose GET by id answers `stored`, and records the PUT bodies. */
+async function openEdit(user: User, id: number) {
+  await user.click(within(await findRow(id)).getByRole("button", { name: "Edit" }));
+  await screen.findByLabelText("Notes"); // the form opens once the appointment is loaded (Q-099 9)
+}
+function answerEdit(stored: Dto, saved: (body: Record<string, unknown>) => Dto | Response) {
+  const bodies: unknown[] = [];
+  server.use(
+    http.get(`${API}/Appointment/${stored.id}`, () => HttpResponse.json(stored)),
+    http.put(`${API}/Appointment/${stored.id}`, async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      bodies.push(body);
+      const reply = saved(body);
+      return reply instanceof Response ? reply : HttpResponse.json(reply);
+    }),
+  );
+  return bodies;
+}
+
+describe("an edit of status or notes sends the stored time back unchanged @R-087 @R-059", () => {
+  // Any difference in scheduledAt is a move (AppointmentService.cs:96-99, 142), and a JS Date keeps milliseconds
+  // only: the microseconds survive only as the string the API sent. The body is compared as parsed JSON, where
+  // scheduledAt is that string (rule 17).
+  const rows = [
+    {
+      name: "confirm a future appointment",
+      stored: appointment(51, "2027-03-08T08:00:30.123456Z", "Scheduled"),
+      change: (user: User) => chooseRadio(user, "Confirmed"),
+      expected: {
+        doctorId: 7,
+        serviceId: 1,
+        scheduledAt: "2027-03-08T08:00:30.123456Z",
+        durationMinutes: 45,
+        status: "Confirmed",
+        reason: "Synthetic check-up",
+        notes: "Synthetic note",
+      },
+    },
+    {
+      name: "add notes to a Completed visit",
+      stored: appointment(51, "2027-02-22T08:00:30.123456Z", "Completed"),
+      change: async (user: User) => {
+        await user.type(screen.getByLabelText("Notes"), ", follow-up");
+      },
+      expected: {
+        doctorId: 7,
+        serviceId: 1,
+        scheduledAt: "2027-02-22T08:00:30.123456Z",
+        durationMinutes: 45,
+        status: "Completed",
+        reason: "Synthetic check-up",
+        notes: "Synthetic note, follow-up",
+      },
+    },
+  ].flatMap((row) => ["Europe/Sarajevo", "America/New_York"].map((timeZone) => ({ ...row, timeZone })));
+
+  it.each(rows)(
+    "EditAppointment_StatusOrNotesOnly_SendsTheLoadedScheduledAtUnchanged ($name, $timeZone)",
+    async ({ stored, change, expected, timeZone }) => {
+      await inBrowserTimeZone(timeZone, async () => {
+        fixClock();
+        signedInAs(["Nurse"]);
+        answer({ list: [stored] });
+        const bodies = answerEdit(stored, (body) => ({ ...stored, ...body }) as Dto);
+        const { user } = renderWithStore(<Appointment />);
+        await openEdit(user, 51);
+
+        await change(user);
+        await user.click(screen.getByRole("button", { name: "Save" }));
+
+        expect(await screen.findByText(SAVED)).toBeInTheDocument();
+        expect(bodies).toEqual([expected]);
+      });
+    },
+  );
+});
+
+describe("the edit form starts from the appointment as stored now @R-088", () => {
+  it("EditAppointment_Opened_UsesTheReloadedAppointmentNotTheListRow", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    const listed = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", { notes: "Old note" });
+    const current = appointment(51, "2027-03-08T08:00:00Z", "Confirmed", { notes: "Colleague's note" });
+    answer({ list: [listed] });
+    const bodies = answerEdit(current, () => current);
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 51);
+
+    await user.type(screen.getByLabelText("Notes"), ", seen");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(bodies).toEqual([
+      {
+        doctorId: 7,
+        serviceId: 1,
+        scheduledAt: "2027-03-08T08:00:00Z",
+        durationMinutes: 45,
+        status: "Confirmed",
+        reason: "Synthetic check-up",
+        notes: "Colleague's note, seen",
+      },
+    ]);
+    expect(requests.filter((request) => request.includes("/Appointment/51"))).toEqual([
+      "GET /api/Appointment/51",
+      "PUT /api/Appointment/51",
+    ]);
+  });
+});
+
+describe("a refused edit or cancellation shows its real outcome @R-062", () => {
+  it("EditAppointment_LoadFails_ShowsReasonAndOpensNoForm", async () => {
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    answer({ list: [appointment(51, "2027-03-08T08:00:00Z", "Scheduled")] });
+    server.use(http.get(`${API}/Appointment/51`, () => problem(404, "Not Found", "Appointment with ID 51 not found")));
+    const { user } = renderWithStore(<Appointment />);
+
+    await user.click(within(await findRow(51)).getByRole("button", { name: "Edit" }));
+
+    expect(await screen.findByText("Appointment with ID 51 not found")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Notes")).toBeNull();
+    expect(writes(requests)).toEqual([]);
+  });
+
+  it("EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Nurse"]);
+      const stored = appointment(51, "2027-03-08T08:00:00Z", "Confirmed");
+      answer({ list: [stored] });
+      answerEdit(stored, () => problem(409, "Conflict", SLOT_TAKEN));
+      const { user } = renderWithStore(<Appointment />);
+      await openEdit(user, 51);
+
+      await user.clear(screen.getByLabelText("Time"));
+      await user.type(screen.getByLabelText("Time"), "10:00");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText(SLOT_TAKEN)).toBeInTheDocument();
+      expect(cells(rowOf(51))).toEqual([
+        "2027-03-08 09:00",
+        "Test Patient 51",
+        "Test Doctor",
+        services[0].name,
+        "45 min",
+        "Confirmed",
+      ]);
+    });
+  });
+
+  it("CancelAppointment_Refused409_ShowsReasonAndKeepsTheStatus", async () => {
+    signedInAs(["Nurse"]);
+    answer({ list: [appointment(61, "2027-03-01T08:01:00Z", "Scheduled")] });
+    server.use(http.post(`${API}/Appointment/61/cancel`, () => problem(409, "Conflict", STARTED)));
+    fixClock();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(61)).getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByRole("button", { name: "Cancel appointment" }));
+
+    expect(await screen.findByText(STARTED)).toBeInTheDocument();
+    expect(cells(rowOf(61))[5]).toBe("Scheduled");
+  });
+
+  it("CancelAppointment_Scheduled_ShowsCancelledAndNoCancelAction", async () => {
+    fixClock();
+    signedInAs(["Patient"]);
+    const requests = recordRequests();
+    const scheduled = appointment(61, "2027-03-01T08:01:00Z", "Scheduled");
+    answer({ list: [scheduled], me: 31 });
+    server.use(
+      http.post(`${API}/Appointment/61/cancel`, () => HttpResponse.json({ ...scheduled, status: "Cancelled" })),
+    );
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(61)).getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByRole("button", { name: "Cancel appointment" }));
+
+    expect(await screen.findByText(CANCELLED)).toBeInTheDocument();
+    expect(cells(rowOf(61))[5]).toBe("Cancelled");
+    expect(within(rowOf(61)).queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(writes(requests)).toEqual(["POST /api/Appointment/61/cancel"]);
+  });
+
+  it("CancelAppointment_Dismissed_SendsNothing", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    answer({ list: [appointment(61, "2027-03-01T08:01:00Z", "Scheduled")] });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(61)).getByRole("button", { name: "Cancel" }));
+
+    await user.click(await screen.findByRole("button", { name: "Keep" }));
+    await settled();
+
+    expect(writes(requests)).toEqual([]);
+    expect(cells(rowOf(61))[5]).toBe("Scheduled");
+  });
+});
+
+describe("a moved appointment shows the status the API gave it @R-065", () => {
+  it("EditAppointment_Moved_SendsTheNewTimeAndShowsScheduled", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      fixClock();
+      signedInAs(["Nurse"]);
+      const stored = appointment(51, "2027-03-08T08:00:00Z", "Confirmed");
+      answer({ list: [stored] });
+      // The API stores a moved appointment as Scheduled, whatever status was asked for (AppointmentService.cs:142).
+      const bodies = answerEdit(stored, () => ({
+        ...stored,
+        scheduledAt: "2027-03-08T09:00:00Z",
+        status: "Scheduled",
+      }));
+      const { user } = renderWithStore(<Appointment />);
+      await openEdit(user, 51);
+
+      await user.clear(screen.getByLabelText("Time"));
+      await user.type(screen.getByLabelText("Time"), "10:00");
+      await user.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(await screen.findByText(SAVED)).toBeInTheDocument();
+      expect(bodies.map((body) => (body as { scheduledAt: string }).scheduledAt)).toEqual([
+        "2027-03-08T10:00:00+01:00",
+      ]);
+      expect(cells(rowOf(51))[0]).toBe("2027-03-08 10:00");
+      expect(cells(rowOf(51))[5]).toBe("Scheduled");
+    });
+  });
+});
+
+// Clock at 08:00Z: 61 starts in a minute, 62 and 65 start exactly now, 63 started a minute ago, 66 and 67 are past.
+const STATES = [
+  appointment(61, "2027-03-01T08:01:00Z", "Scheduled"),
+  appointment(62, "2027-03-01T08:00:00Z", "Confirmed"),
+  appointment(63, "2027-03-01T07:59:00Z", "Scheduled"),
+  appointment(64, "2027-03-01T08:01:00Z", "Cancelled"),
+  appointment(65, "2027-03-01T08:00:00Z", "Cancelled"),
+  appointment(66, "2027-02-22T08:00:00Z", "Completed"),
+  appointment(67, "2027-02-22T09:00:00Z", "NoShow"),
+];
+
+describe("each role sees only the actions its role and the appointment's state allow @R-067", () => {
+  const admin = {
+    61: ["Edit", "Cancel"],
+    62: ["Edit"],
+    63: ["Edit"],
+    64: ["Edit", "Correct status"],
+    65: ["Edit"],
+    66: ["Edit", "Correct status"],
+    67: ["Edit", "Correct status"],
+  };
+  const staff = {
+    61: ["Edit", "Cancel"],
+    62: ["Edit"],
+    63: ["Edit"],
+    64: ["Edit"],
+    65: ["Edit"],
+    66: ["Edit"],
+    67: ["Edit"],
+  };
+  const patientOnly = { 61: ["Cancel"], 62: [], 63: [], 64: [], 65: [], 66: [], 67: [] };
+  const rows: { roles: HospitalRole[]; me?: number; actions: Record<number, string[]> }[] = [
+    { roles: ["Admin"], actions: admin },
+    { roles: ["Admin", "Patient"], actions: admin },
+    { roles: ["Doctor"], actions: staff },
+    { roles: ["Nurse"], actions: staff },
+    { roles: ["Doctor", "Nurse"], actions: staff },
+    { roles: ["Patient"], me: 31, actions: patientOnly },
+  ];
+
+  it.each(rows)("AppointmentsPage_RowActions_FollowRoleAndState ($roles)", async ({ roles, me, actions }) => {
+    fixClock();
+    signedInAs(roles);
+    answer({ list: STATES, me });
+    renderWithStore(<Appointment />);
+    await findRow(67);
+
+    const shown = Object.fromEntries(
+      STATES.map(({ id }) => [
+        id,
+        within(rowOf(id))
+          .queryAllByRole("button")
+          .map((button) => button.getAttribute("aria-label")),
+      ]),
+    );
+    // The Admin row holds every action, so each absence elsewhere could have failed (rule 4). Never Delete (Q-099 1).
+    expect(shown).toEqual(actions);
+    expect(screen.getAllByRole("button", { name: /^Book/ }).map((button) => button.textContent?.trim())).toEqual([
+      "Book an appointment",
+    ]);
+  });
+
+  const rows4 = [
+    { roles: ["Nurse"] as HospitalRole[], id: 61, choices: ["Cancelled", "Confirmed", "Scheduled"] },
+    { roles: ["Nurse"] as HospitalRole[], id: 62, choices: ["Confirmed", "NoShow", "Scheduled"] },
+    { roles: ["Admin"] as HospitalRole[], id: 62, choices: ["Confirmed", "NoShow", "Scheduled"] },
+    { roles: ["Doctor"] as HospitalRole[], id: 62, choices: ["Completed", "Confirmed", "NoShow", "Scheduled"] },
+    { roles: ["Doctor"] as HospitalRole[], id: 61, choices: ["Cancelled", "Confirmed", "Scheduled"] },
+    {
+      roles: ["Admin", "Doctor"] as HospitalRole[],
+      id: 63,
+      choices: ["Completed", "Confirmed", "NoShow", "Scheduled"],
+    },
+    { roles: ["Doctor"] as HospitalRole[], id: 66, choices: ["Completed"] },
+  ];
+  it.each(rows4)("EditAppointment_StatusChoices_FollowRoleAndStart ($roles, $id)", async ({ roles, id, choices }) => {
+    fixClock();
+    signedInAs(roles);
+    answer({ list: STATES });
+    server.use(http.get(`${API}/Appointment/${id}`, () => HttpResponse.json(STATES.find((row) => row.id === id))));
+    const { user } = renderWithStore(<Appointment />);
+
+    await openEdit(user, id);
+
+    expect(statusChoices()).toEqual(choices);
+  });
+
+  const rows5 = [
+    { id: 66, targets: ["NoShow"] },
+    { id: 67, targets: ["Completed"] },
+    { id: 64, targets: ["Scheduled"] },
+  ];
+  it.each(rows5)("CorrectStatus_ChoicesFollowTheFinalStatus ($id)", async ({ id, targets }) => {
+    fixClock();
+    signedInAs(["Admin"]);
+    answer({ list: STATES });
+    const { user } = renderWithStore(<Appointment />);
+
+    await user.click(within(await findRow(id)).getByRole("button", { name: "Correct status" }));
+
+    expect(await screen.findByLabelText("Reason for the correction")).toBeInTheDocument();
+    expect(statusChoices()).toEqual(targets);
+  });
+});
+
+describe("a status correction needs a reason of 10 characters @R-062", () => {
+  /** Opens the correction of the Completed appointment 66 as an Admin and records what the API receives. */
+  async function correctWith(typed: string) {
+    fixClock();
+    signedInAs(["Admin"]);
+    const requests = recordRequests();
+    const bodies: unknown[] = [];
+    const completed = STATES.find((row) => row.id === 66)!;
+    answer({ list: STATES });
+    server.use(
+      http.post(`${API}/Appointment/66/correct-status`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ ...completed, status: "NoShow" });
+      }),
+    );
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(66)).getByRole("button", { name: "Correct status" }));
+    await user.type(await screen.findByLabelText("Reason for the correction"), typed);
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+    return { requests, bodies, settled };
+  }
+
+  it("CorrectStatus_Reason9Characters_SendsNothing", async () => {
+    const { requests, bodies, settled } = await correctWith("012345678");
+
+    expect(await screen.findByText("The reason needs at least 10 characters")).toBeInTheDocument();
+    await settled();
+    expect(writes(requests)).toEqual([]);
+    expect(bodies).toEqual([]);
+  });
+
+  it("CorrectStatus_Reason10Characters_SendsTheStatusAndTheReason", async () => {
+    const { requests, bodies } = await correctWith("0123456789");
+
+    expect(await screen.findByText(CORRECTED)).toBeInTheDocument();
+    expect(cells(rowOf(66))[5]).toBe("NoShow");
+    expect(writes(requests)).toEqual(["POST /api/Appointment/66/correct-status"]);
+    expect(bodies).toEqual([{ status: "NoShow", reason: "0123456789" }]);
+  });
+});
+
+describe("a list that fails to load says so @R-064", () => {
+  const rows7 = [
+    { name: "network failure", reply: () => HttpResponse.error(), shown: UNREACHABLE },
+    { name: "empty 403", reply: () => new HttpResponse(null, { status: 403 }), shown: NOT_ALLOWED },
+  ];
+  it.each(rows7)(
+    "AppointmentsPage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTable ($name)",
+    async ({ reply, shown }) => {
+      signedInAs(["Nurse"]);
+      answer({ list: reply });
+      renderWithStore(<Appointment />);
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+      await act(async () => message.destroy());
+
+      expect(screen.getByRole("alert").textContent).toBe(`The appointments could not be loaded.${shown}`);
+      expect(screen.queryByRole("table")).toBeNull();
+    },
+  );
+});
+
+describe("reason, notes and names stay inside the page @R-090", () => {
+  it("AppointmentsPage_KeepsReasonNotesAndNamesOutOfUrlTitleAndStorage", async () => {
+    signedInAs(["Nurse"]);
+    const listed = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", {
+      patientName: "Test Patient 51 Unique",
+      reason: "Synthetic reason Unique",
+      notes: "Synthetic note Unique",
+    });
+    answer({ list: [listed] });
+    server.use(http.get(`${API}/Appointment/51`, () => HttpResponse.json(listed)));
+    const { user } = renderWithStore(<Appointment />);
+    await choose(user, "Filter by patient", "Test Patient 31");
+    await openEdit(user, 51);
+
+    // Positive control: the texts are on the page, so their absence below could have failed (rule 4).
+    expect(screen.getByLabelText("Reason")).toHaveValue("Synthetic reason Unique");
+    expect(screen.getByLabelText("Notes")).toHaveValue("Synthetic note Unique");
+    const stored = [localStorage, sessionStorage]
+      .flatMap((storage) => Object.keys(storage).map((key) => storage.getItem(key)))
+      .join(" ");
+    for (const place of [window.location.href, document.title, stored])
+      expect([place.includes("Unique"), place.includes("Test Patient")]).toEqual([false, false]);
+  });
+});
+
+describe("a patient gets Book only once their own record is known @R-067", () => {
+  it("AppointmentsPage_PatientRecordPending_OffersBookOnlyAfterItIsKnown", async () => {
+    signedInAs(["Patient"]);
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    answer({ list: [] });
+    server.use(
+      http.get(`${API}/User/me`, async () => {
+        await answered;
+        return HttpResponse.json(meDto(31));
+      }),
+    );
+    renderWithStore(<Appointment />);
+    await screen.findByText("Appointments");
+
+    expect(screen.queryByRole("button", { name: "Book an appointment" })).toBeNull();
+    release();
+    // Positive control: the same page offers Book once the record is known (rule 4).
+    expect(await screen.findByRole("button", { name: "Book an appointment" })).toBeInTheDocument();
+  });
+
+  it("AppointmentsPage_PatientRecordFails_ShowsTheReasonAndOffersNoBooking", async () => {
+    signedInAs(["Patient"]);
+    const requests = recordRequests();
+    answer({ list: [] });
+    server.use(http.get(`${API}/User/me`, () => HttpResponse.error()));
+    const settled = trackDispatches();
+    renderWithStore(<Appointment />);
+
+    expect(await screen.findByText(UNREACHABLE)).toBeInTheDocument();
+    await settled();
+    expect(screen.queryByRole("button", { name: "Book an appointment" })).toBeNull();
+    expect(requests.filter((request) => request.startsWith("GET /api/Appointment"))).toEqual([]);
+  });
+});
+
+describe("the list is in time order and says while it loads @R-065 @R-064", () => {
+  it("AppointmentsPage_List_IsSortedByTime", async () => {
+    signedInAs(["Nurse"]);
+    answer({
+      list: [
+        appointment(53, "2027-03-03T08:00:00Z", "Scheduled"),
+        appointment(51, "2027-03-01T09:00:00Z", "Scheduled"),
+        appointment(52, "2027-03-02T08:00:00Z", "Scheduled"),
+      ],
+    });
+    renderWithStore(<Appointment />);
+    await findRow(53);
+
+    expect(
+      screen
+        .getAllByRole("row", { name: /Test Patient/ })
+        .map((row) => within(row).getAllByRole("cell")[1].textContent),
+    ).toEqual(["Test Patient 51", "Test Patient 52", "Test Patient 53"]);
+  });
+
+  it("AppointmentsPage_ListPending_ShowsItIsLoading", async () => {
+    signedInAs(["Nurse"]);
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    answer({ list: [] });
+    server.use(
+      http.get(`${API}/Appointment`, async () => {
+        await answered;
+        return HttpResponse.json([appointment(51, "2027-03-01T09:00:00Z", "Scheduled")]);
+      }),
+    );
+    const { container } = renderWithStore(<Appointment />);
+    await screen.findByText("Appointments");
+
+    // antd marks a loading table busy; an empty table that is still loading never reads as "no appointments".
+    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+    release();
+    await findRow(51);
+    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+  });
+});
+
+describe("the forms refuse what the API would refuse, before a request @R-062", () => {
+  it("BookAppointment_EmptyForm_ShowsEveryRequiredMessageAndSendsNothing", async () => {
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    answer({ list: [] });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+    await user.clear(screen.getByLabelText("Duration (minutes)"));
+
+    await user.click(screen.getByRole("button", { name: "Book" }));
+
+    for (const text of [
+      "Please choose the patient",
+      "Please choose the doctor",
+      "Please enter the date",
+      "Please enter the time",
+      "Please enter the duration",
+    ])
+      expect(await screen.findByText(text)).toBeInTheDocument();
+    await settled();
+    expect(writes(requests)).toEqual([]);
+  });
+
+  const bookingLimits = [
+    { field: "Duration (minutes)", typed: "4", shown: "The duration is 5 to 480 minutes" },
+    { field: "Duration (minutes)", typed: "481", shown: "The duration is 5 to 480 minutes" },
+    { field: "Reason", typed: "r".repeat(501), shown: "The reason can have at most 500 characters" },
+  ];
+  it.each(bookingLimits)(
+    "BookAppointment_OverTheLimit_ShowsTheRuleAndSendsNothing ($field, $typed.length)",
+    async ({ field, typed, shown }) => {
+      signedInAs(["Nurse"]);
+      const requests = recordRequests();
+      answer({ list: [] });
+      const settled = trackDispatches();
+      const { user } = renderWithStore(<Appointment />);
+      await fillBooking(user, { date: "2027-04-01", time: "09:00" });
+      await user.clear(screen.getByLabelText(field));
+      await user.click(screen.getByLabelText(field));
+      await user.paste(typed);
+
+      await user.click(screen.getByRole("button", { name: "Book" }));
+
+      expect(await screen.findByText(shown)).toBeInTheDocument();
+      await settled();
+      expect(writes(requests)).toEqual([]);
+    },
+  );
+
+  it("EditAppointment_Notes2001Characters_ShowsTheRuleAndSendsNothing", async () => {
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    const stored = appointment(51, "2027-03-08T08:00:00Z", "Scheduled");
+    answer({ list: [stored] });
+    answerEdit(stored, () => stored);
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 51);
+    await user.clear(screen.getByLabelText("Notes"));
+    await user.click(screen.getByLabelText("Notes"));
+    await user.paste("n".repeat(2001));
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("The notes can have at most 2000 characters")).toBeInTheDocument();
+    await settled();
+    expect(writes(requests)).toEqual([]);
+  });
+
+  it("CorrectStatus_Reason501Characters_ShowsTheRuleAndSendsNothing", async () => {
+    fixClock();
+    signedInAs(["Admin"]);
+    const requests = recordRequests();
+    answer({ list: STATES });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(66)).getByRole("button", { name: "Correct status" }));
+    await user.click(await screen.findByLabelText("Reason for the correction"));
+    await user.paste("c".repeat(501));
+
+    await user.click(screen.getByRole("button", { name: "Correct" }));
+
+    expect(await screen.findByText("The reason can have at most 500 characters")).toBeInTheDocument();
+    await settled();
+    expect(writes(requests)).toEqual([]);
+  });
+
+  it("CorrectStatus_DoubleClick_SendsOnePost", async () => {
+    fixClock();
+    signedInAs(["Admin"]);
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const requests = recordRequests();
+    const completed = STATES.find((row) => row.id === 66)!;
+    answer({ list: STATES });
+    server.use(
+      http.post(`${API}/Appointment/66/correct-status`, async () => {
+        await answered;
+        return HttpResponse.json({ ...completed, status: "NoShow" });
+      }),
+    );
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(within(await findRow(66)).getByRole("button", { name: "Correct status" }));
+    await user.type(await screen.findByLabelText("Reason for the correction"), "Marked by mistake");
+
+    await user.dblClick(screen.getByRole("button", { name: "Correct" }));
+    release(); // the API answers only after both clicks have arrived
+
+    expect(await screen.findByText(CORRECTED, undefined, { timeout: 5_000 })).toBeInTheDocument();
+    expect(writes(requests)).toEqual(["POST /api/Appointment/66/correct-status"]);
+  });
+});

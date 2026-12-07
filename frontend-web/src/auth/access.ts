@@ -21,9 +21,35 @@ export const ENDPOINT_ROLES = {
   "POST /api/Service": ["Admin"],
   "PUT /api/Service/{id}": ["Admin"],
   "DELETE /api/Service/{id}": ["Admin"],
+  "GET /api/Appointment": ["Admin", "Doctor", "Nurse", "Patient"],
+  "GET /api/Appointment/{id}": ["Admin", "Doctor", "Nurse", "Patient"],
+  "POST /api/Appointment": ["Admin", "Doctor", "Nurse", "Patient"],
+  "PUT /api/Appointment/{id}": ["Admin", "Doctor", "Nurse"],
+  "PUT /api/Appointment/{id} status: Completed": ["Doctor"],
+  "POST /api/Appointment/{id}/cancel": ["Admin", "Doctor", "Nurse", "Patient"],
+  "POST /api/Appointment/{id}/correct-status": ["Admin"],
 } as const satisfies Record<string, readonly HospitalRole[]>;
 
 export type Operation = keyof typeof ENDPOINT_ROLES;
+
+/**
+ * Roles of ENDPOINT_ROLES that may call an operation only for their own patient record ("Own" in SECURITY_TESTING §2,
+ * RISK_REGISTER Q-099). The API decides whose record it is; the page uses this only to know when a user sees nothing
+ * but their own appointments.
+ */
+export const OWN_ONLY: Partial<Record<Operation, readonly HospitalRole[]>> = {
+  "GET /api/Appointment": ["Patient"],
+  "GET /api/Appointment/{id}": ["Patient"],
+  "POST /api/Appointment": ["Patient"],
+  "POST /api/Appointment/{id}/cancel": ["Patient"],
+};
+
+/** True when every role that allows the operation allows it only for the user's own record (no staff role). */
+export const onlyOwn = (roles: readonly HospitalRole[], operation: Operation): boolean =>
+  mayCall(roles, operation) &&
+  roles
+    .filter((role) => (ENDPOINT_ROLES[operation] as readonly HospitalRole[]).includes(role))
+    .every((role) => (OWN_ONLY[operation] ?? []).includes(role));
 export type Catalogue = "Doctor" | "Patient" | "Service";
 
 /** Several roles give the union of what each allows; no recognised role allows nothing (RISK_REGISTER Q-020). */
@@ -57,3 +83,26 @@ export const patientArchiveActions = (roles: readonly HospitalRole[]): PatientAr
 
 /** Only an administrator changes a patient's email (RISK_REGISTER Q-073, Q-078); Admin with another role still may (Q-081). */
 export const canChangePatientEmail = (roles: readonly HospitalRole[]): boolean => roles.includes("Admin");
+
+/** What the Appointments page may offer by role (RISK_REGISTER Q-099); the appointment's state narrows it further. */
+export type AppointmentActions = {
+  book: boolean;
+  /**
+   * Sees and books only their own appointments: no patient filter or picker, no patientId in the list, a fixed 30
+   * minutes (Q-099 2). The list and the booking are Own for the same roles (SECURITY_TESTING §2, OWN_ONLY).
+   */
+  listOwnOnly: boolean;
+  edit: boolean;
+  complete: boolean;
+  cancel: boolean;
+  correct: boolean;
+};
+
+export const appointmentActions = (roles: readonly HospitalRole[]): AppointmentActions => ({
+  book: mayCall(roles, "POST /api/Appointment"),
+  listOwnOnly: onlyOwn(roles, "GET /api/Appointment"),
+  edit: mayCall(roles, "PUT /api/Appointment/{id}"),
+  complete: mayCall(roles, "PUT /api/Appointment/{id} status: Completed"),
+  cancel: mayCall(roles, "POST /api/Appointment/{id}/cancel"),
+  correct: mayCall(roles, "POST /api/Appointment/{id}/correct-status"),
+});

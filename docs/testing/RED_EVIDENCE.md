@@ -326,3 +326,36 @@ no undetected mutant on a changed line.
 | `PatientForm.tsx`: the `^` of the E.164 pattern removed (G9 survivor) | 1 of 30 failed: the row `0+447700900123` |
 | `PatientForm.tsx`: first or last name not required, or its 100-character limit removed (4 G9 survivors) | 1 of 30 failed for each break |
 | `PatientForm.tsx`: phone not required, or its required rule removed (2 G9 survivors) | 1 of 30 failed for each break: `refuses to save without a phone` |
+
+## 2026-12-07: the Appointments page (R-059, R-060, R-062, R-064, R-065, R-067, R-087 … R-090), local, not CI
+
+Evidence for the tests of the Appointments page (RISK_REGISTER Q-099, Q-100); nothing here changes a status. Run
+locally on Linux on the branch of this pull request, based on master at `fe00851`. Each break alone in the
+production code, then `npx vitest run src/auth src/pages/Appointment src/routes` in `frontend-web`; the file restored
+from a copy before the next break. Control on the unchanged code: 108 of 108 (119 of 119 after the review fixes, last seven rows).
+
+| Break (production code) | Result |
+|---|---|
+| `AppointmentForm.tsx`: an unchanged time is rebuilt from the form instead of sent back as loaded (R-087) | 3 of 108 failed: rows of `EditAppointment_StatusOrNotesOnly_SendsTheLoadedScheduledAtUnchanged` |
+| `localTime.ts`: today's offset used for every day (R-060) | 3 of 108 failed: the daylight-saving rows of `BookAppointment_0900Local_…` and `AppointmentsPage_StaffFilters_…` |
+| `appointmentRules.ts`: an appointment starting exactly now counts as not started (`<=` → `<`, R-067) | 9 of 108 failed: rows of `AppointmentsPage_RowActions_FollowRoleAndState` and `EditAppointment_StatusChoices_FollowRoleAndStart` |
+| `appointmentRules.ts`: a patient's booking lasts 45 minutes (R-089) | 1 of 108 failed: `BookAppointment_Patient_SendsOwnPatientIdAndFixed30Minutes` |
+| `access.ts`: Completed also allowed to Admin (R-067) | 2 of 108 failed: `RoleTable_PUT /api/Appointment/{id} status: Completed_AllowsTheRolesOfTheSecurityMatrix`, `EditAppointment_StatusChoices_FollowRoleAndStart (Admin, 62)` |
+| `access.ts`: the patient's appointment list not marked Own (R-067) | 5 of 108 failed: `RoleTable_GET /api/Appointment_…` and the four patient tests of the page |
+| `AppointmentForm.tsx`: the edit body drops the reason (R-059) | 3 of 108 failed: edit tests comparing the whole `PUT` body |
+| `Appointment.tsx`: the edit form opens with the list row, not the reloaded appointment (R-088) | 1 of 108 failed: `EditAppointment_Opened_UsesTheReloadedAppointmentNotTheListRow` |
+| `appointmentRules.ts`: a correction reason of 9 characters accepted (R-062) | 1 of 108 failed: `CorrectStatus_Reason9Characters_SendsNothing` |
+| `Appointment.tsx`: a failed list shows the empty table (R-064) | 2 of 108 failed: both rows of `AppointmentsPage_ListFails_…` |
+| `appointmentRules.ts`: Cancel offered on a final appointment (R-067) | 7 of 108 failed: rows of `AppointmentsPage_RowActions_FollowRoleAndState` |
+| `Appointment.tsx`: the time column shows the API's UTC string (R-065) | 8 of 108 failed: list, round-trip and move tests |
+| `Appointment.tsx`: Book shown before the patient's own record is known (review fix, R-067) | 2 of 119 failed: `AppointmentsPage_PatientRecordPending_…`, `AppointmentsPage_PatientRecordFails_…` |
+| `Appointment.tsx`: the patient list loaded for every role (review fix) | 1 of 119 failed: `AppointmentsPage_Patient_SendsNoPatientIdAndShowsNoPatientFilter` |
+| `Appointment.tsx`: rows left in the API's order (review fix, R-065) | 1 of 119 failed: `AppointmentsPage_List_IsSortedByTime` |
+| `Appointment.tsx`: the table never shows it is loading (review fix, R-064) | 1 of 119 failed: `AppointmentsPage_ListPending_ShowsItIsLoading` |
+| `AppointmentForm.tsx`: the Book button not set loading while saving, the only double-submit guard after the review (R-062) | 1 of 119 failed: `BookAppointment_DoubleClick_SendsOnePost` |
+| `CorrectStatusForm.tsx`: the Correct button not set loading while saving (R-062) | 1 of 119 failed: `CorrectStatus_DoubleClick_SendsOnePost` |
+| `AppointmentForm.tsx`: the 500-character limit of the reason removed (R-062) | 1 of 119 failed: `BookAppointment_OverTheLimit_ShowsTheRuleAndSendsNothing (Reason, 501)` |
+
+Not run here (no .NET SDK or Docker on this machine): the API test `AppointmentRoundTripTests` (R-087), whose second
+row is its own positive control, and the E2E step of `ClinicalJourney.feature` for the other patient's record, which
+now first proves the record exists and belongs to the other patient (R-001). Both run in CI on the pull request.
