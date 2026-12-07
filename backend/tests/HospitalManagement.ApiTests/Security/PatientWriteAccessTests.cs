@@ -56,6 +56,10 @@ public class PatientWriteAccessTests
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
+        // Rule 5: an update that created the missing patient (an upsert) would show here.
+        using var admin = _data.Admin;
+        await ErrorBody.AssertRefusedAsync(await admin.GetAsync($"/api/Patient/{MissingId}"), HttpStatusCode.NotFound,
+            $"Patient with ID {MissingId} not found");
     }
 
     // ---------- Patient and no role: refused, nothing written (F-02.4) ----------
@@ -248,8 +252,8 @@ public class PatientWriteAccessTests
         Assert.Empty(await response.Content.ReadAsStringAsync()); // as for a new email (CreatePatient_AsDoctor_ValidBody_…)
         // Precondition (rule 18): the email is registered — the same body from a nurse is refused as a duplicate.
         using var nurse = _factory.ClientFor(TestUser.Nurse());
-        Assert.Equal(HttpStatusCode.Conflict,
-            (await nurse.PostAsJsonAsync("/api/Patient", await BodyAsync(userName, email), TestData.Json)).StatusCode);
+        await ErrorBody.AssertRefusedAsync(await nurse.PostAsJsonAsync("/api/Patient", await BodyAsync(userName, email), TestData.Json),
+            HttpStatusCode.Conflict, "A patient with this email is already registered.");
         var patients = await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json);
         Assert.Contains(patients.EnumerateArray(), p => p.GetProperty("id").GetInt32() == existingId); // the list is read (rule 4)
         Assert.DoesNotContain(patients.EnumerateArray(), p => TestData.FullName(p) == userName);
@@ -283,7 +287,8 @@ public class PatientWriteAccessTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
         // Precondition (rule 18): the same body from an administrator is refused as a duplicate (only Admin changes an email, Q-073).
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json)).StatusCode);
+        await ErrorBody.AssertRefusedAsync(await admin.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json),
+            HttpStatusCode.Conflict, "A patient with this email is already registered.");
         Assert.Equal((before, other), (
             (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetRawText(),
             (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{otherId}", TestData.Json)).GetRawText()));

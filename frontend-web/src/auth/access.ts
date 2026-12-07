@@ -34,7 +34,7 @@ export type Operation = keyof typeof ENDPOINT_ROLES;
 
 /**
  * Roles of ENDPOINT_ROLES that may call an operation only for their own patient record ("Own" in SECURITY_TESTING §2,
- * RISK_REGISTER Q-099). The API decides whose record it is; the page uses this only to know when a user sees nothing
+ * RISK_REGISTER Q-102). The API decides whose record it is; the page uses this only to know when a user sees nothing
  * but their own appointments.
  */
 export const OWN_ONLY: Partial<Record<Operation, readonly HospitalRole[]>> = {
@@ -84,12 +84,12 @@ export const patientArchiveActions = (roles: readonly HospitalRole[]): PatientAr
 /** Only an administrator changes a patient's email (RISK_REGISTER Q-073, Q-078); Admin with another role still may (Q-081). */
 export const canChangePatientEmail = (roles: readonly HospitalRole[]): boolean => roles.includes("Admin");
 
-/** What the Appointments page may offer by role (RISK_REGISTER Q-099); the appointment's state narrows it further. */
+/** What the Appointments page may offer by role (RISK_REGISTER Q-102); the appointment's state narrows it further. */
 export type AppointmentActions = {
   book: boolean;
   /**
    * Sees and books only their own appointments: no patient filter or picker, no patientId in the list, a fixed 30
-   * minutes (Q-099 2). The list and the booking are Own for the same roles (SECURITY_TESTING §2, OWN_ONLY).
+   * minutes (Q-102 2). The list and the booking are Own for the same roles (SECURITY_TESTING §2, OWN_ONLY).
    */
   listOwnOnly: boolean;
   edit: boolean;

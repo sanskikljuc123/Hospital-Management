@@ -18,8 +18,9 @@ public sealed class ClinicalJourneySteps : IDisposable
     private readonly Dictionary<string, HospitalApi> _apis = new();
     private HospitalApi? _current;
 
-    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _recordId, _appointmentId;
+    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherAppointmentId, _recordId, _appointmentId;
     private HttpStatusCode _lastStatus;
+    private string _lastBody = "";
 
     public ClinicalJourneySteps(BrowserSession browser, ScenarioAccounts accounts)
     {
@@ -67,6 +68,22 @@ public sealed class ClinicalJourneySteps : IDisposable
         _otherRecordId = record.GetProperty("id").GetInt32();
     }
 
+    // The other patient owns an appointment, so "only the patient's own appointments" has something to leave out: with
+    // none, an API that answered with every appointment would still pass (assertion rule 4). It is a week after the
+    // patient's own slot (FutureSlot), so the two bookings never meet at the same doctor.
+    [Given("the administrator has booked an appointment for the other patient with that doctor")]
+    public async Task OtherPatientAppointment()
+    {
+        var admin = await ApiFor("admin.user");
+        var (status, appointment) = await admin.PostAsync("/api/Appointment", new
+        {
+            patientId = _otherPatientId, doctorId = _doctorId, scheduledAt = FutureSlot(daysAhead: 21), durationMinutes = 30,
+            reason = "Synthetic check-up"
+        });
+        Assert.Equal(HttpStatusCode.Created, status);
+        _otherAppointmentId = appointment.GetProperty("id").GetInt32();
+    }
+
     // ---------- Who is acting ----------
 
     [Given("{string} calls the API with the token from their own Keycloak sign-in")]
@@ -89,7 +106,8 @@ public sealed class ClinicalJourneySteps : IDisposable
     [Then("GET \\/api\\/Appointment lists the appointment with status {string}")]
     public async Task AppointmentListed(string expectedStatus)
     {
-        var (_, list) = await _current!.GetAsync("/api/Appointment");
+        var (status, list) = await _current!.GetAsync("/api/Appointment");
+        Assert.Equal(HttpStatusCode.OK, status);
         var appointment = list.EnumerateArray().Single(a => a.GetProperty("id").GetInt32() == _appointmentId);
         Assert.Equal(expectedStatus, appointment.GetProperty("status").GetString());
     }
@@ -99,21 +117,36 @@ public sealed class ClinicalJourneySteps : IDisposable
     {
         var (status, list) = await _current!.GetAsync($"/api/Appointment?patientId={_otherPatientId}");
         Assert.Equal(HttpStatusCode.OK, status);
-        // The other patient has no appointments, so an API that obeyed ?patientId= would return an empty list and
-        // Assert.All alone would pass. The patient's own appointment must be there: the filter was overridden.
+        // The patient's own appointment must be there: the filter was overridden, not obeyed. The other patient's
+        // appointment (Background) must not: an API that answered with every appointment fails here.
         Assert.Contains(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _appointmentId);
+        Assert.DoesNotContain(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _otherAppointmentId);
         Assert.All(list.EnumerateArray(), a => Assert.Equal(_patientId, a.GetProperty("patientId").GetInt32()));
+        // Positive control (rule 4): the same query as the administrator finds the other patient's appointment.
+        Assert.Equal(new[] { _otherAppointmentId }, await AppointmentIdsAsAdminAsync(_otherPatientId));
     }
 
     [When("the patient tries to book an appointment for the other patient through POST \\/api\\/Appointment")]
     public async Task BookForOther() =>
-        (_lastStatus, _) = await _current!.PostAsync("/api/Appointment", new
+        (_lastStatus, _lastBody) = await _current!.PostTextAsync("/api/Appointment", new
         {
             patientId = _otherPatientId, doctorId = _doctorId, scheduledAt = FutureSlot(), durationMinutes = 30
         });
 
+    // Refused by the ownership check, which answers with an empty body (R-017); a 403 with a JSON problem would come
+    // from another check (assertion rule 21).
     [Then("the API refuses it with 403")]
-    public void Refused() => Assert.Equal(HttpStatusCode.Forbidden, _lastStatus);
+    public void Refused()
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, _lastStatus);
+        Assert.Empty(_lastBody);
+    }
+
+    // Rule 5: the refused booking stored nothing. The one appointment is the Background's, which shows that the query
+    // finds the other patient's appointments (positive control).
+    [Then("GET \\/api\\/Appointment?patientId= as the administrator still lists only the other patient's own appointment")]
+    public async Task NothingBookedForOther() =>
+        Assert.Equal(new[] { _otherAppointmentId }, await AppointmentIdsAsAdminAsync(_otherPatientId));
 
     // ---------- Medical records (F-08, F-09) ----------
 
@@ -129,7 +162,8 @@ public sealed class ClinicalJourneySteps : IDisposable
     [Then("GET \\/api\\/MedicalRecord\\/:id shows the linked doctor profile as the record's author")]
     public async Task AuthorIsLinkedDoctor()
     {
-        var (_, record) = await _current!.GetAsync($"/api/MedicalRecord/{_recordId}");
+        var (status, record) = await _current!.GetAsync($"/api/MedicalRecord/{_recordId}");
+        Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(_doctorId, record.GetProperty("doctorId").GetInt32());
     }
 
@@ -145,7 +179,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     [Then("GET \\/api\\/MedicalRecord\\/:id for the other patient's record is refused with 403")]
     public async Task OtherRecordRefused()
     {
-        // Precondition (rule 18): a record that does not exist is refused with the same 403 (MissingRecordRefused), so
+        // Precondition (rule 18): a record that does not exist is refused the same way (MissingRecordRefused), so
         // without this a wrong id would pass too. The doctor who wrote it reads it: it exists and is the other patient's.
         var doctor = await ApiFor("doctor.user");
         var (status, record) = await doctor.GetAsync($"/api/MedicalRecord/{_otherRecordId}");
@@ -153,14 +187,13 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Equal((_otherRecordId, _otherPatientId),
             (record.GetProperty("id").GetInt32(), record.GetProperty("patientId").GetInt32()));
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_otherRecordId}")).Status);
+        await RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{_otherRecordId}");
     }
 
     [Then("GET \\/api\\/MedicalRecord\\/2147483647, a record that does not exist, is refused with 403")]
     // int.MaxValue: the stack persists between runs, so a guessed id could exist one day; this one never does
     // (TEST_STRATEGY §6, identity integers counted up from 1).
-    public async Task MissingRecordRefused() =>
-        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{int.MaxValue}")).Status);
+    public Task MissingRecordRefused() => RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{int.MaxValue}");
 
     [When("the doctor amends the diagnosis to {string} through PUT \\/api\\/MedicalRecord\\/:id")]
     public async Task Amend(string diagnosis)
@@ -179,10 +212,20 @@ public sealed class ClinicalJourneySteps : IDisposable
     }
 
     [Then("GET \\/api\\/MedicalRecord\\/:id\\/history is refused with 403")]
-    public async Task HistoryRefused() =>
-        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_recordId}/history")).Status);
+    public Task HistoryRefused() => RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{_recordId}/history");
 
     // ---------- Helpers ----------
+
+    /// <summary>
+    /// A 403 from the ownership or role check, which says nothing (R-017, Q-073): a 403 with a reason, or a 404, comes
+    /// from another check (assertion rule 21).
+    /// </summary>
+    private async Task RefusedWithEmptyBodyAsync(string path)
+    {
+        var (status, body) = await _current!.GetTextAsync(path);
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Empty(body);
+    }
 
     /// <summary>Signs the user in through the real login page once per scenario and keeps an API client.</summary>
     private async Task<HospitalApi> ApiFor(string user)
@@ -192,22 +235,19 @@ public sealed class ClinicalJourneySteps : IDisposable
         var (userName, password) = _accounts.CredentialsFor(user);
         await _browser.SignInFromStartAsync(userName, password);
         api = new HospitalApi(await _browser.CaptureAccessTokenAsync());
-        await api.GetAsync("/api/User/me"); // the first API call provisions the local profile
+        var (status, _) = await api.GetAsync("/api/User/me"); // the first API call provisions the local profile
+        Assert.True(status == HttpStatusCode.OK, $"GET /api/User/me as {user} answered {(int)status}; the profile was not provisioned");
         _apis[user] = api;
         return api;
     }
 
     private static async Task<int> CreatePatientAsync(HospitalApi admin, string? email = null)
     {
-        var (_, services) = await admin.GetAsync("/api/Service");
-        int serviceId;
-        if (services.ValueKind == JsonValueKind.Array && services.GetArrayLength() > 0)
-            serviceId = services[0].GetProperty("id").GetInt32();
-        else
-        {
-            var (_, created) = await admin.PostAsync("/api/Service", new { name = "E2E service " + Tag() });
-            serviceId = created.GetProperty("id").GetInt32();
-        }
+        var (servicesStatus, services) = await admin.GetAsync("/api/Service");
+        Assert.Equal(HttpStatusCode.OK, servicesStatus);
+        var serviceId = services.GetArrayLength() > 0
+            ? services[0].GetProperty("id").GetInt32()
+            : await CreateServiceAsync(admin);
 
         var tag = Tag();
         var (status, patient) = await admin.PostAsync("/api/Patient", new
@@ -219,17 +259,34 @@ public sealed class ClinicalJourneySteps : IDisposable
         return patient.GetProperty("id").GetInt32();
     }
 
+    /// <summary>A service for the patient to be registered to, on a stack that has none yet.</summary>
+    private static async Task<int> CreateServiceAsync(HospitalApi admin)
+    {
+        var (status, created) = await admin.PostAsync("/api/Service", new { name = "E2E service " + Tag() });
+        Assert.Equal(HttpStatusCode.Created, status);
+        return created.GetProperty("id").GetInt32();
+    }
+
     private static async Task LinkAsync(HospitalApi admin, string userName, object link)
     {
-        var (_, users) = await admin.GetAsync("/api/User");
+        var (usersStatus, users) = await admin.GetAsync("/api/User");
+        Assert.Equal(HttpStatusCode.OK, usersStatus);
         var userId = users.EnumerateArray().Single(u => u.GetProperty("userName").GetString() == userName).GetProperty("id").GetInt32();
         var (status, _) = await admin.PutAsync($"/api/User/{userId}/link", link);
         Assert.Equal(HttpStatusCode.OK, status);
     }
 
-    /// <summary>A free slot: the doctor is new for every scenario, so any future time works.</summary>
-    private static string FutureSlot() =>
-        DateTime.UtcNow.Date.AddDays(14).AddHours(9).AddMinutes(Random.Shared.Next(0, 40) * 15.0).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+    /// <summary>The ids of one patient's appointments, read by the administrator (an independent channel, rule 2).</summary>
+    private async Task<int[]> AppointmentIdsAsAdminAsync(int patientId)
+    {
+        var (status, list) = await (await ApiFor("admin.user")).GetAsync($"/api/Appointment?patientId={patientId}");
+        Assert.Equal(HttpStatusCode.OK, status);
+        return list.EnumerateArray().Select(a => a.GetProperty("id").GetInt32()).ToArray();
+    }
+
+    /// <summary>A free slot: the doctor is new for every scenario, so any future time on the given day works.</summary>
+    private static string FutureSlot(int daysAhead = 14) =>
+        DateTime.UtcNow.Date.AddDays(daysAhead).AddHours(9).AddMinutes(Random.Shared.Next(0, 40) * 15.0).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
     private static string Tag() => Guid.NewGuid().ToString("N")[..8];
 

@@ -30,7 +30,7 @@ import CorrectStatusForm from "./CorrectStatusForm";
 import { correctionTargets, rowActions, statusChoices } from "./appointmentRules";
 import { endOfDay, formatLocal, startOfDay, today } from "./localTime";
 
-/** What a patient whose account has no patient record sees (RISK_REGISTER Q-100 3, as Q-019). */
+/** What a patient whose account has no patient record sees (RISK_REGISTER Q-103 3, as Q-019). */
 export const UNLINKED_PATIENT = "Your account is not linked to a patient record yet. Ask the clinic to link it.";
 
 type Filters = { patientId?: number; doctorId?: number; fromDay?: string; toDay?: string };
@@ -39,7 +39,7 @@ type Own =
 type Drawer = { mode: "create" } | { mode: "edit"; appointment: Appointment } | undefined;
 
 const AppointmentPage: React.FC = () => {
-  // Read from the current token on every render (Q-015): each role sees only what it may use (R-067, Q-099).
+  // Read from the current token on every render (Q-015): each role sees only what it may use (R-067, Q-102).
   const roles = getHospitalRoles();
   const actions = appointmentActions(roles);
   const staffLists = canOpenPatientList(roles);
@@ -52,7 +52,7 @@ const AppointmentPage: React.FC = () => {
 
   // A patient without a staff role sees and books only their own appointments; the page needs their patient id.
   const [own, setOwn] = useState<Own>(actions.listOwnOnly ? { state: "loading" } : { state: "not needed" });
-  // The first view shows what is still to come: from the start of today, so today's started visits stay (Q-099 6, Q-101).
+  // The first view shows what is still to come: from the start of today, so today's started visits stay (Q-102 6, Q-104).
   const [filters, setFilters] = useState<Filters>({ fromDay: today() });
   const [drawer, setDrawer] = useState<Drawer>();
   const [correcting, setCorrecting] = useState<Appointment>();
@@ -98,8 +98,8 @@ const AppointmentPage: React.FC = () => {
   const sorted = [...appointments].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt));
 
   const openEdit = (appointment: Appointment) =>
-    // The form starts from the appointment as stored now (Q-099 9, R-088); if that load fails, the reason is shown
-    // and the form stays closed (Q-100 4).
+    // The form starts from the appointment as stored now (Q-102 9, R-088); if that load fails, the reason is shown
+    // and the form stays closed (Q-103 4).
     store
       .dispatch(fetchAppointment(appointment.id))
       .unwrap()
@@ -161,7 +161,7 @@ const AppointmentPage: React.FC = () => {
     <div className='service-container'>
       <div className='service-container--header'>
         <Title level={4}>Appointments</Title>
-        {/* A user who books only for themselves needs their patient id first (Q-099 2). */}
+        {/* A user who books only for themselves needs their patient id first (Q-102 2). */}
         {actions.book && listReady && (
           <Button type='primary' icon={<HiOutlinePlus />} onClick={() => setDrawer({ mode: "create" })}>
             Book an appointment

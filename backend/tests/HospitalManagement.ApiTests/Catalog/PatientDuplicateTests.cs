@@ -282,7 +282,12 @@ public class PatientDuplicateTests : IAsyncLifetime
 
         var response = await nurse.PostAsJsonAsync("/api/Patient", await BodyAsync(newName, sent), TestData.Json);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode); // precondition: the duplicate was refused (rule 18)
+        // Precondition (rule 18): refused as the duplicate, not for another reason.
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, "A patient with this email is already registered.");
+        // Rule 5: the refused registration stored nobody; the existing patient shows that the list is read (rule 4).
+        var patients = (await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray().ToList();
+        Assert.Contains(patients, p => p.GetProperty("id").GetInt32() == existingId);
+        Assert.DoesNotContain(patients, p => TestData.FullName(p) == newName);
         // Both the stored and the sent form: Leaks.InLog compares case-sensitively.
         await AssertNoPersonalDataInLogsAsync([email, sent, TestData.FullName(existing), newName]);
     }
@@ -310,7 +315,8 @@ public class PatientDuplicateTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync()); // Q-073: nothing about the other patient's email
         // Precondition (rule 18): the email is another patient's; the same body from an administrator is the duplicate 409.
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json)).StatusCode);
+        await ErrorBody.AssertRefusedAsync(await admin.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json),
+            HttpStatusCode.Conflict, "A patient with this email is already registered.");
         Assert.Equal((before, other), ((await PatientAsync(admin, patientId)).GetRawText(), (await PatientAsync(admin, otherId)).GetRawText()));
         Assert.Equal(new[] { "Patient.Created" }, await ActionsForAsync(admin, patientId));
     }
@@ -328,7 +334,9 @@ public class PatientDuplicateTests : IAsyncLifetime
 
         var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}", TestData.PatientBody(current, email: newEmail), TestData.Json);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode); // precondition: refused as linked (rule 18)
+        // Precondition (rule 18): refused as linked, not as a duplicate.
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict,
+            "The email of a patient who is linked to an account cannot be changed. Remove the link first.");
         Assert.Equal(current.GetRawText(), (await PatientAsync(admin, patientId)).GetRawText()); // rule 5: nothing changed
         Assert.Equal(new[] { "Patient.Created" }, await ActionsForAsync(admin, patientId)); // and nothing audited
         await AssertNoPersonalDataInLogsAsync([account.Email!, newEmail, TestData.FullName(current)]);

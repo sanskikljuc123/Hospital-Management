@@ -27,8 +27,8 @@ import {
   type User,
 } from "./appointmentTestKit";
 
-// The Appointments page (RISK_REGISTER Q-099, Q-100; design: qe-test-designer, 2026-12-07). Expected values are
-// literals (assertion rule 2): the texts from Q-100, the API's messages from AppointmentService.cs, the 403 text from
+// The Appointments page (RISK_REGISTER Q-102, Q-103; design: qe-test-designer, 2026-12-07). Expected values are
+// literals (assertion rule 2): the texts from Q-103, the API's messages from AppointmentService.cs, the 403 text from
 // apiError.ts. The clock is fixed at 2027-03-01T08:00:00Z (appointmentTestKit.ts).
 const BOOKED = "Appointment booked";
 const SAVED = "Appointment saved";
@@ -86,7 +86,7 @@ describe("the list asks the API for the right appointments @R-060", () => {
       renderWithStore(<Appointment />);
       await settled();
 
-      // The first view is what is still to come, from the start of today so today's started visits stay (Q-099 6).
+      // The first view is what is still to come, from the start of today so today's started visits stay (Q-102 6).
       expect(listQueries(requests)).toEqual([{ from: "2027-03-01T00:00:00+01:00" }]);
     });
   });
@@ -108,7 +108,7 @@ describe("the list asks the API for the right appointments @R-060", () => {
       await user.type(screen.getByLabelText("To"), "2027-03-29");
       await settled(); // the spy taken before the render also tracks every list load the filters started
 
-      // 03-29 is in summer time (+02:00) while today is in winter (+01:00); "To" includes the whole day (Q-100 2).
+      // 03-29 is in summer time (+02:00) while today is in winter (+01:00); "To" includes the whole day (Q-103 2).
       expect(listQueries(requests).slice(-1)[0]).toEqual({
         patientId: "31",
         doctorId: "7",
@@ -351,7 +351,7 @@ describe("a refused booking never looks booked @R-062", () => {
 /** Opens the edit form of an appointment whose GET by id answers `stored`, and records the PUT bodies. */
 async function openEdit(user: User, id: number) {
   await user.click(within(await findRow(id)).getByRole("button", { name: "Edit" }));
-  await screen.findByLabelText("Notes"); // the form opens once the appointment is loaded (Q-099 9)
+  await screen.findByLabelText("Notes"); // the form opens once the appointment is loaded (Q-102 9)
 }
 function answerEdit(stored: Dto, saved: (body: Record<string, unknown>) => Dto | Response) {
   const bodies: unknown[] = [];
@@ -636,7 +636,7 @@ describe("each role sees only the actions its role and the appointment's state a
           .map((button) => button.getAttribute("aria-label")),
       ]),
     );
-    // The Admin row holds every action, so each absence elsewhere could have failed (rule 4). Never Delete (Q-099 1).
+    // The Admin row holds every action, so each absence elsewhere could have failed (rule 4). Never Delete (Q-102 1).
     expect(shown).toEqual(actions);
     expect(screen.getAllByRole("button", { name: /^Book/ }).map((button) => button.textContent?.trim())).toEqual([
       "Book an appointment",

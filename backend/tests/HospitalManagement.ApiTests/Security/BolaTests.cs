@@ -100,16 +100,17 @@ public class BolaTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/api/Appointment/{0}")]
-    [InlineData("/api/MedicalRecord/{0}")]
+    [InlineData("/api/Appointment/{0}", "Appointment with ID {0} not found")]
+    [InlineData("/api/MedicalRecord/{0}", "Medical record with ID {0} not found")]
     [Trait("Risk", "R-004")]
-    public async Task Staff_ReadsMissingId_Returns404(string pathFormat)
+    public async Task Staff_ReadsMissingId_Returns404(string pathFormat, string detailFormat)
     {
         using var client = _factory.ClientFor(TestUser.Nurse());
 
         var response = await client.GetAsync(string.Format(CultureInfo.InvariantCulture, pathFormat, MissingId));
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // The handler's "not found", not a 404 of an unmatched route.
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.NotFound, string.Format(CultureInfo.InvariantCulture, detailFormat, MissingId));
     }
 
     [Theory]
@@ -242,6 +243,10 @@ public class BolaTests : IAsyncLifetime
         Assert.Empty(await response.Content.ReadAsStringAsync()); // an ownership 403 reveals nothing (R-017)
         var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentB}", TestData.Json);
         Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
+        // Rule 5: nothing audited and no "appointment cancelled" notification queued for patient B; the entry and the 1 are
+        // patient B's booking (positive control for both queries).
+        Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentB));
+        Assert.Equal(1, await _data.NotificationCountAsync(_patientBId));
     }
 
     private int OwnId(string pathFormat) => pathFormat.Contains("Patient/") ? _patientAId

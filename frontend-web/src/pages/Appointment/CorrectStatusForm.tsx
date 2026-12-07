@@ -5,7 +5,7 @@ import { CORRECTION_REASON_MIN } from "./appointmentRules";
 
 type Values = { status: AppointmentStatus; reason: string };
 
-/** An Admin's correction of a final status, with the reason the audit keeps (RISK_REGISTER Q-099, Q-100). */
+/** An Admin's correction of a final status, with the reason the audit keeps (RISK_REGISTER Q-102, Q-103). */
 const CorrectStatusForm: React.FC<{
   targets: AppointmentStatus[];
   onSubmit: (values: Values) => Promise<void>;

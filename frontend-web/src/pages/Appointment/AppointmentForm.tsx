@@ -24,7 +24,7 @@ type CreateProps = Common & {
   mode: "create";
   /**
    * Set for a user who may book only for themselves: their own patient id. They get no patient and no duration field
-   * (RISK_REGISTER Q-099 2). The page opens the form for them only once the id is known.
+   * (RISK_REGISTER Q-102 2). The page opens the form for them only once the id is known.
    */
   ownPatientId?: number;
   patients: Patient[];
@@ -32,7 +32,7 @@ type CreateProps = Common & {
 };
 type EditProps = Common & {
   mode: "edit";
-  /** The appointment as loaded just before the form opened (Q-099 9). */
+  /** The appointment as loaded just before the form opened (Q-102 9). */
   appointment: Appointment;
   statusChoices: AppointmentStatus[];
   onSubmit: (body: AppointmentUpdate) => Promise<void>;
@@ -63,7 +63,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
       }
     : { durationMinutes: PATIENT_BOOKING_MINUTES };
 
-  // One save at a time: a double click must not book twice (RISK_REGISTER Q-100 1). React renders the loading button
+  // One save at a time: a double click must not book twice (RISK_REGISTER Q-103 1). React renders the loading button
   // before it handles the next click, and a loading button takes no click; it works again after a refusal, so the user
   // can correct and retry.
   const [isSaving, setIsSaving] = useState(false);

@@ -24,7 +24,7 @@ const PrivateRouts = () => {
   // The title above still comes from the full list, so a patient on /patient sees "Patients List Page" (Q-030).
   const mayOpenPatientList = canOpenPatientList(getHospitalRoles());
   // The Appointments page needs a role that may list appointments; without one it is neither listed nor routed
-  // (RISK_REGISTER Q-099, R-067).
+  // (RISK_REGISTER Q-102, R-067).
   const mayOpenAppointments = mayCall(getHospitalRoles(), "GET /api/Appointment");
   const visibleMenuItems = menuItems.filter(
     (item) => (item.key !== "/patient" || mayOpenPatientList) && (item.key !== "/appointment" || mayOpenAppointments),
@@ -71,6 +71,6 @@ const menuItems = [
   { key: "/doctor", label: "Doctors List", icon: <FaUserDoctor /> },
   { key: "/patient", label: "Patients List", icon: <MdOutlineSick /> },
   { key: "/service", label: "Services List", icon: <RiServiceLine /> },
-  // Every hospital role may open it; what each role sees on it follows the role table (RISK_REGISTER Q-099).
+  // Every hospital role may open it; what each role sees on it follows the role table (RISK_REGISTER Q-102).
   { key: "/appointment", label: "Appointments", icon: <MdOutlineEventNote /> },
 ];

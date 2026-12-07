@@ -62,7 +62,9 @@ public class RecordAuthorTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId = _patientId, appointmentId = appointmentOfD2, diagnosis = "Synthetic" }, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        // The reason, not only the code: a 400 from model validation would also pass a status check (rule 18).
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Equal($"Appointment with ID {appointmentOfD2} not found for this patient and doctor", problem.GetProperty("detail").GetString());
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 
@@ -79,7 +81,9 @@ public class RecordAuthorTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId = _patientId, appointmentId = futureAppointment, diagnosis = "Synthetic" }, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, []);
+        Assert.Equal("A medical record can only be attached to an appointment that has started and was not cancelled or missed",
+            problem.GetProperty("detail").GetString());
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 
@@ -95,7 +99,7 @@ public class RecordAuthorTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId = _patientId, diagnosis = "Synthetic" }, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden, "This account is not linked to a doctor profile");
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 
@@ -143,19 +147,62 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(1, history.GetArrayLength());
     }
 
-    [Theory]
-    [InlineData("Patient")]
-    [InlineData("Admin")]
+    [Fact]
     [Trait("Risk", "R-020")]
     [Trait("Scenario", "F-09.5")]
-    public async Task PatientOrAdmin_ReadsHistory_Returns403(string role)
+    public async Task Patient_ReadsHistoryOfOwnRecord_Returns403()
     {
         var recordId = await _data.CreateRecordAsync(_d1, _patientId);
-        using var client = _factory.ClientFor(role == "Patient" ? TestUser.Patient() : TestUser.Admin());
+        // The record's own patient, so the refusal is the history rule (clinical staff only), not the ownership check
+        // that refuses anyone else's record. Precondition (rule 18): the same account reads the record itself.
+        using var client = _factory.ClientFor(await NonDoctorAsync("Patient"));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/MedicalRecord/{recordId}")).StatusCode);
 
         var response = await client.GetAsync($"/api/MedicalRecord/{recordId}/history");
 
+        await AssertHistoryRefusedAsync(response, recordId);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-020")]
+    [Trait("Scenario", "F-09.5")]
+    public async Task Admin_ReadsHistory_Returns403()
+    {
+        var recordId = await _data.CreateRecordAsync(_d1, _patientId);
+        using var client = _factory.ClientFor(TestUser.Admin());
+
+        var response = await client.GetAsync($"/api/MedicalRecord/{recordId}/history");
+
+        await AssertHistoryRefusedAsync(response, recordId);
+    }
+
+    // Only a linked doctor may amend a record (R-010, R-020). The authorization matrix shows the role refusal; this test
+    // shows that nothing was stored: no new version, no editor, no audit entry.
+    [Theory]
+    [InlineData("Nurse")]
+    [InlineData("Admin")]
+    [InlineData("Patient")]
+    [Trait("Risk", "R-010")]
+    [Trait("Risk", "R-020")]
+    [Trait("Scenario", "F-09.1")]
+    public async Task AmendRecord_AsNurseAdminOrPatient_Returns403_AndChangesNothing(string role)
+    {
+        var recordId = await _data.CreateRecordAsync(_d1, _patientId, "Original diagnosis");
+        using var client = _factory.ClientFor(await NonDoctorAsync(role));
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        var before = (await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json)).GetRawText();
+
+        var response = await client.PutAsJsonAsync($"/api/MedicalRecord/{recordId}",
+            new { diagnosis = "Amended by " + role }, TestData.Json);
+
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        Assert.Equal(before, (await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json)).GetRawText());
+        var history = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}/history", TestData.Json);
+        Assert.Equal(new[] { "Original diagnosis" },
+            history.EnumerateArray().Select(r => r.GetProperty("diagnosis").GetString()).ToArray());
+        // The exact list: the query finds the creation (positive control), so an amendment would be a second entry.
+        Assert.Equal(new[] { "MedicalRecord.Created" }, await _data.AuditActionsAsync("MedicalRecord", recordId));
     }
 
     // Q-063: the administrator's row is R-020 (Admin is not in the class roles), the nurse's and the patient's R-010
@@ -190,6 +237,16 @@ public class RecordAuthorTests : IAsyncLifetime
             $"/api/AuditLog?action=MedicalRecord.Created&userId={Uri.EscapeDataString(_d1.Subject)}", TestData.Json);
         Assert.Equal(existing.ToString(System.Globalization.CultureInfo.InvariantCulture),
             Assert.Single(byDoctor.EnumerateArray()).GetProperty("entityId").GetString());
+    }
+
+    /// <summary>A role refusal with an empty body (Q-073), of a history that exists and clinical staff read (rule 4).</summary>
+    private async Task AssertHistoryRefusedAsync(HttpResponseMessage response, int recordId)
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        var history = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}/history", TestData.Json);
+        Assert.Equal(1, history.GetArrayLength());
     }
 
     /// <summary>A caller who is not a doctor; the patient is linked to this test's patient, so it is refused even for its own record.</summary>

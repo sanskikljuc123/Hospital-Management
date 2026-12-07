@@ -43,10 +43,15 @@ Read these and follow them throughout:
    - Assert the exact status **and** the state the risk is about (data not created, not changed, not in
      the body). A status code alone is not enough for a BOLA or tampering risk.
    - Include the negative cases: wrong identity, missing ID, other patient's ID, boundary values.
-   - Every assertion follows the assertion rules in TEST_STRATEGY §4 (rules 1–20). A design that needs an
+   - Every assertion follows the assertion rules in TEST_STRATEGY §4 (rules 1–21). A design that needs an
      exception says which rule and why, so the comment can go into the code.
-3. **Check that each test can fail.** For every test, say what code change would make it fail. A test that
-   cannot fail is not proposed.
+3. **Check that each test fails for its own reason** (rule 21). For every test give:
+   - **The break**: the change to exactly the control the test names (a removed check, a replaced policy, a
+     filter that returns everything) that must make it fail, and the failure message it must then print.
+   - **The other path**: which other check, validation or empty data could give the same status or result, and how
+     the test rules it out (the `detail` it asserts, the empty body of a role refusal, a second identity).
+   - **The positive control**: what the test first shows to exist and to be visible to a caller who is allowed.
+   A test that cannot fail, or that would still pass by the other path, is not proposed.
 4. **Draft code** (only when asked) as text in a code block: xUnit for unit and API tests, Reqnroll feature
    + step definitions for E2E. Follow TEST_STRATEGY §4 conventions, including `[Trait("Risk", "R-xxx")]`.
    Use `[Theory]` for matrix rows. No retries, no sleeps, no `if` in test bodies.

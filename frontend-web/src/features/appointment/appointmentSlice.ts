@@ -34,7 +34,7 @@ export const fetchAppointments = createAsyncThunk<Appointment[], AppointmentFilt
   },
 );
 
-/** One appointment as stored now, loaded before an edit (RISK_REGISTER Q-099 9, R-088). */
+/** One appointment as stored now, loaded before an edit (RISK_REGISTER Q-102 9, R-088). */
 export const fetchAppointment = createAsyncThunk<Appointment, number, { rejectValue: string }>(
   "appointments/fetchAppointment",
   async (id, { rejectWithValue }) => {

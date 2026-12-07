@@ -3,7 +3,7 @@ import type { Appointment, AppointmentStatus } from "../../types/Appointment";
 
 /**
  * Which actions an appointment's state still allows, as the API decides them (AppointmentService.cs). The page hides
- * the others (RISK_REGISTER Q-099 3); the API still refuses them if called.
+ * the others (RISK_REGISTER Q-102 3); the API still refuses them if called.
  */
 export const FINAL: readonly AppointmentStatus[] = ["Completed", "Cancelled", "NoShow"];
 
@@ -13,7 +13,7 @@ export const isFinal = (status: AppointmentStatus): boolean => FINAL.includes(st
 export const hasStarted = (appointment: Appointment, now: number): boolean =>
   Date.parse(appointment.scheduledAt) <= now;
 
-/** The actions of one row: the role's actions narrowed by the appointment's state. Never Delete (Q-099 1). */
+/** The actions of one row: the role's actions narrowed by the appointment's state. Never Delete (Q-102 1). */
 export const rowActions = (
   actions: AppointmentActions,
   appointment: Appointment,
@@ -62,7 +62,7 @@ export const correctionTargets = (appointment: Appointment, now: number): Appoin
   }
 };
 
-/** The fixed length of a patient's own booking (RISK_REGISTER Q-099 2, R-089). */
+/** The fixed length of a patient's own booking (RISK_REGISTER Q-102 2, R-089). */
 export const PATIENT_BOOKING_MINUTES = 30;
 
 /** The minimum length of a status correction's reason, counted as typed (AppointmentStatusCorrectionDto, Q-062). */

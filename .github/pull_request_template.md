@@ -16,6 +16,10 @@
 - **Tests removed, skipped or loosened?** No / Yes — why:
 - **Assertion rules** (TEST_STRATEGY §4): the new and changed tests follow them — exceptions, each with its
   `// Assertion rule N exception` comment, and why:
+- **Red evidence per test** (rule 21, TEST_STRATEGY §4):
+  <!-- For each new or changed test: the break of the control it names that made it fail, and the failure message
+  (pasted output in a fenced block, or a GitHub Actions run link); for a refusal, the reason it asserts (detail, field
+  or empty body) and what shows that nothing changed. "Not applicable – <why>" when no test changes. -->
 - **New or changed lines without a test that fails when they break?** No / Yes — which (G9 checks services, the
   `backend/api/Auth/` and `frontend-web/src`; a `Stryker disable` or `eslint-disable` needs its reason here):
 - **Known gaps closed?** (removed `Skip = "Known gap R-xxx"`): No / Yes — which:

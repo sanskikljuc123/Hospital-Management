@@ -119,7 +119,8 @@ public class CatalogTests : IAsyncLifetime
 
         var response = await admin.DeleteAsync($"/api/Service/{serviceId}");
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        // The service's own check, not the foreign key behind it, which answers 409 with another detail (R-057).
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, "The service is still used by patients or doctors");
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Patient/{patientId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Service/{serviceId}")).StatusCode);
     }
@@ -133,7 +134,7 @@ public class CatalogTests : IAsyncLifetime
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/Service/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/Service/{id}")).StatusCode);
+        await ErrorBody.AssertRefusedAsync(await admin.GetAsync($"/api/Service/{id}"), HttpStatusCode.NotFound, $"Service with ID {id} not found");
     }
 
     [Fact]
@@ -148,7 +149,8 @@ public class CatalogTests : IAsyncLifetime
 
         var response = await admin.DeleteAsync($"/api/Doctor/{doctorId}");
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        // Refused by the database's foreign key and answered by DbUpdateExceptionHandler (R-019).
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, "The record is referenced by other data or violates a uniqueness rule.");
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Doctor/{doctorId}")).StatusCode);
     }
 
@@ -299,7 +301,10 @@ public class CatalogTests : IAsyncLifetime
 
         var response = await admin.PostAsJsonAsync("/api/Doctor", body, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        // The reason, not only the code: a 400 from model validation would also pass a status check (rule 18).
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Equal(field == "serviceIds" ? "One or more service IDs do not exist" : $"Department with ID {TestData.MissingId} not found",
+            problem.GetProperty("detail").GetString());
         var doctors = (await admin.GetFromJsonAsync<JsonElement>("/api/Doctor", TestData.Json)).EnumerateArray().ToList();
         Assert.NotEmpty(doctors);
         Assert.DoesNotContain(doctors, d => d.GetProperty("lastName").GetString() == lastName);
@@ -317,7 +322,8 @@ public class CatalogTests : IAsyncLifetime
         var response = await admin.PostAsJsonAsync("/api/Patient",
             TestData.NewPatient(userName, $"unknown.service.{Guid.NewGuid():N}@hospital.test", TestData.MissingId), TestData.Json);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Equal($"Service with ID {TestData.MissingId} not found", problem.GetProperty("detail").GetString());
         var patients = (await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray().ToList();
         Assert.NotEmpty(patients);
         Assert.DoesNotContain(patients, p => TestData.FullName(p) == userName);

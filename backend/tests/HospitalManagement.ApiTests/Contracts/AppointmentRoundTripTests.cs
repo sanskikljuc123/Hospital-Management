@@ -8,7 +8,7 @@ namespace HospitalManagement.ApiTests.Contracts;
 
 /// <summary>
 /// R-087: the web Appointments page edits a status or notes by sending back the <c>scheduledAt</c> string the API
-/// returned (RISK_REGISTER Q-099). The API treats any difference in the time as a move, which stores Scheduled whatever
+/// returned (RISK_REGISTER Q-102). The API treats any difference in the time as a move, which stores Scheduled whatever
 /// status was asked for (AppointmentService.UpdateAsync). This class proves the API's own string, microseconds
 /// included, is not a move after JSON and PostgreSQL; one microsecond more is, so the first row could fail.
 /// </summary>

@@ -8,11 +8,11 @@ import { API, server } from "../test/server";
 import { renderWithStore } from "../test/render";
 import PrivateRoutes from "./PrivateRoutes";
 
-// Decided in RISK_REGISTER Q-018, Q-019, Q-020, Q-030, Q-099; literals, not read from the code under test (rule 2).
+// Decided in RISK_REGISTER Q-018, Q-019, Q-020, Q-030, Q-102; literals, not read from the code under test (rule 2).
 const EXPLANATION = "The patient list is only available to hospital staff.";
 const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments"];
 const PATIENT_MENU = ["Home", "Doctors List", "Services List", "Appointments"];
-// Without a recognised role no list may be opened, appointments included (Q-031, Q-099).
+// Without a recognised role no list may be opened, appointments included (Q-031, Q-102).
 const NO_ROLE_MENU = ["Home", "Doctors List", "Services List"];
 const listed = {
   id: 7,

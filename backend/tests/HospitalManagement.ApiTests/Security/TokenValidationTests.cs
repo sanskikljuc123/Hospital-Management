@@ -47,6 +47,9 @@ public class TokenValidationTests
         var response = await client.GetAsync(ProtectedPath);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        // Refused by the bearer-token check, which names its scheme, not by anything after it.
+        Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
     }
 
     [Fact]

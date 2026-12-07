@@ -90,12 +90,15 @@ public sealed class PatientRegistrationSteps : IDisposable
     public async Task DeleteCreatedDataAsync()
     {
         if (_admin == null) return;
+        // Assertion rule 18 exception: clean-up of synthetic data; an error body fails JsonDocument.Parse below anyway.
         var (_, body) = await _admin.GetTextAsync("/api/Patient");
         using var list = JsonDocument.Parse(body);
         // Every copy, also when the scenario failed with two; the patients before the service, which is in use until then.
         foreach (var id in list.RootElement.EnumerateArray().Where(p => p.GetProperty("email").GetString() == Email)
                      .Select(p => p.GetProperty("id").GetInt32()).ToList())
+            // Assertion rule 18 exception: clean-up of synthetic data; a failure here would hide the scenario's result.
             await _admin.DeleteAsync($"/api/Patient/{id}");
+        // Assertion rule 18 exception: clean-up; the service is kept (409) while an archived patient still uses it.
         if (_serviceId != 0) await _admin.DeleteAsync($"/api/Service/{_serviceId}");
     }
 

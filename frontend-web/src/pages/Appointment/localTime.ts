@@ -1,5 +1,5 @@
 /**
- * Appointment times in the user's own time zone (RISK_REGISTER R-060, Q-099, Q-100). The zone is the one the browser
+ * Appointment times in the user's own time zone (RISK_REGISTER R-060, Q-102, Q-103). The zone is the one the browser
  * reports, passed explicitly to Intl, so the result never depends on the process zone or on dayjs.
  */
 export const browserTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -74,7 +74,7 @@ export const withOffset = (date: string, time: string): string => {
 /** The first moment of a local day, for the "From" filter. */
 export const startOfDay = (date: string): string => withOffset(date, "00:00");
 
-/** The last moment of a local day, for the "To" filter: the API's `to` is inclusive (Q-100 2). */
+/** The last moment of a local day, for the "To" filter: the API's `to` is inclusive (Q-103 2). */
 export const endOfDay = (date: string): string => withOffset(date, "23:59:59.999");
 
 /** Today's local date, "YYYY-MM-DD". */

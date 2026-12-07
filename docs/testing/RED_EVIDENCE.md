@@ -329,7 +329,7 @@ no undetected mutant on a changed line.
 
 ## 2026-12-07: the Appointments page (R-059, R-060, R-062, R-064, R-065, R-067, R-087 … R-090), local, not CI
 
-Evidence for the tests of the Appointments page (RISK_REGISTER Q-099, Q-100); nothing here changes a status. Run
+Evidence for the tests of the Appointments page (RISK_REGISTER Q-102, Q-103); nothing here changes a status. Run
 locally on Linux on the branch of this pull request, based on master at `fe00851`. Each break alone in the
 production code, then `npx vitest run src/auth src/pages/Appointment src/routes` in `frontend-web`; the file restored
 from a copy before the next break. Control on the unchanged code: 108 of 108 (119 of 119 after the review fixes, last seven rows).

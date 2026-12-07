@@ -245,6 +245,8 @@ public sealed class CatalogueEditingSteps : IDisposable
         // service or department that is still used. Deleting a patient archives it (Q-094), so its service stays in use
         // and is kept too: the E2E stack is synthetic and starts empty on every run.
         var order = new[] { "/api/Doctor/", "/api/Patient/", "/api/Service/", "/api/Department/" };
+        // Assertion rule 18 exception: clean-up of synthetic data; a service still in use is refused (409) and kept on
+        // purpose, and a failure here would hide the scenario's own result.
         foreach (var path in _createdPaths.OrderBy(p => Array.FindIndex(order, o => p.StartsWith(o, StringComparison.Ordinal))))
             await _admin.DeleteAsync(path);
     }

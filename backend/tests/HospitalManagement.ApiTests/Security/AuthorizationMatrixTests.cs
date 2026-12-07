@@ -28,6 +28,10 @@ public class AuthorizationMatrixTests
         using var response = await SendAsync(method, template, identity);
 
         Assert.Equal((HttpStatusCode)expectedStatus, response.StatusCode);
+        // The refusal must come from the role check, which answers with an empty body (Q-073, HospitalControllerBase).
+        // A 403 with a reason comes from the handler, after the role check let the caller in: without the DoctorOnly
+        // policy, PUT /api/MedicalRecord/{id} as Nurse still answers 403 "not linked to a doctor profile".
+        Assert.Empty(await response.Content.ReadAsStringAsync());
     }
 
     [Theory]

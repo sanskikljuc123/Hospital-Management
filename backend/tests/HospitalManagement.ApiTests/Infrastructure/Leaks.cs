@@ -101,6 +101,17 @@ public static class ErrorBody
         return problem;
     }
 
+    /// <summary>
+    /// A refusal with its reason (assertion rule 21): the status alone can come from another check, so the test names
+    /// the `detail` it expects, as a literal from the requirement (rule 2).
+    /// </summary>
+    public static async Task<JsonElement> AssertRefusedAsync(HttpResponseMessage response, HttpStatusCode expected, string detail)
+    {
+        var problem = AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), expected, []);
+        Assert.Equal(detail, problem.GetProperty("detail").GetString());
+        return problem;
+    }
+
     /// <summary>The text a person reads in the body (title, detail), parsed, so JSON escaping cannot hide a match.</summary>
     public static string ReadableText(JsonElement problem) => string.Join("\n",
         new[] { "title", "detail" }.Select(name => problem.TryGetProperty(name, out var value) ? value.GetString() : null));

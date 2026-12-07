@@ -69,15 +69,21 @@ Check and report each item:
 10. **Lint and static analysis:** an `eslint-disable` added in `frontend-web/`, or a CodeQL alert dismissed in the
    pull request, without a stated reason.
 
-11. **Assertion rules** (TEST_STRATEGY §4, *Assertion rules*, rules 1–20): for every new or changed test, each
+11. **Assertion rules** (TEST_STRATEGY §4, *Assertion rules*, rules 1–21): for every new or changed test, each
    rule it breaks without an `// Assertion rule N exception: <reason>` comment. Name the rule, quote the
    assertion, and give the concrete bug that would pass it (a false positive). The ones that hide a defect most
    often: a status-only check of a business outcome (1), an absence with no positive control or an `Assert.All`
    that may run on an empty list (4, 7), a rejection without its side-effect checks (5), a fake whose recipient or
    content is not asserted (10), `IsCompleted` for "no error" (12), and a race test that trusts status codes (20).
-   Rules 7, 12, 15, 16 and 19, and a test with no assertion at all (13), are also checked by gate G4 (g) (`scripts/check_assertion_rules.py`, which you may run);
-   spend the review on the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20), and report a rule the script
+   Rules 7, 12, 15, 16 and 19, and a test with no assertion at all (13), are also checked by gate G4 (g) (`scripts/check_assertion_rules.py`, which you may run),
+   and in the API and E2E tests the simplest cases of 5, 18 and 21;
+   spend the review on the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20, 21), and report a rule the script
    checks only when you found a case it missed, as a finding against the script too.
+   For rule 21, for every new or changed test: (a) find its red evidence in the pull request and check that the break
+   hits exactly the control the test names, not a neighbour; (b) name at least one other path to the same status or
+   result (another check, validation, empty data) and check that the test rules it out; (c) check that what the test
+   expects to be refused, hidden or unchanged was first shown to exist. A test without red evidence of its own is a
+   finding.
 
 Output, in the evidence-rules format; its **Summary** says in a few plain lines whether the change does what it
 claims, what is wrong, and what a person must decide. Then these sections:

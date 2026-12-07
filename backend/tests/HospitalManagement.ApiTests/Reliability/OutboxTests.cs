@@ -142,7 +142,7 @@ public class OutboxTests : IAsyncLifetime
             patientId, doctorId, scheduledAt = slot, durationMinutes = 30
         }, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, "The doctor already has an appointment in that time slot");
         Assert.Equal(1, await CountMessagesForPatientAsync(patientId));
         // Rule 5: the refused booking stored no appointment and wrote no audit entry either.
         var appointments = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/Appointment?patientId={patientId}", TestData.Json);
