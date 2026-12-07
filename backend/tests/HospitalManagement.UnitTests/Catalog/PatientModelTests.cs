@@ -376,6 +376,7 @@ public sealed class PatientModelTests : IDisposable
     public async Task List_LeavesOutArchivedPatients_SortedByLastNameThenFirstName()
     {
         var zedB = _db.AddPatient(_serviceId, "Zed Bauer");
+        var zedB2 = _db.AddPatient(_serviceId, "Zed Bauer"); // the same name: the lower Id comes first
         var abeA = _db.AddPatient(_serviceId, "Abe Adler");
         var zedA = _db.AddPatient(_serviceId, "Zed Adler");
         var archived = _db.AddPatient(_serviceId, "Ada Aaron");
@@ -384,7 +385,7 @@ public sealed class PatientModelTests : IDisposable
         var active = await Service.GetAllAsync();
         var onlyArchived = await Service.GetAllAsync(archived: true);
 
-        Assert.Equal(new[] { abeA.Id, zedA.Id, zedB.Id }, active.Value!.Select(p => p.Id).ToArray());
+        Assert.Equal(new[] { abeA.Id, zedA.Id, zedB.Id, zedB2.Id }, active.Value!.Select(p => p.Id).ToArray());
         Assert.Equal(new[] { archived.Id }, onlyArchived.Value!.Select(p => p.Id).ToArray()); // positive control (rule 4)
         Assert.Equal(Now, onlyArchived.Value!.Single().ArchivedAt);
     }

@@ -130,6 +130,7 @@ describe("PatientForm @R-059", () => {
     { phone: "+1234567890123456", accepted: false },
     { phone: "+0123456789", accepted: false },
     { phone: "38761123456", accepted: false },
+    { phone: "0+447700900123", accepted: false },
     { phone: "+387 61123456", accepted: false },
   ])("the phone $phone is accepted: $accepted @R-044", async ({ phone, accepted }) => {
     const onSubmit = vi.fn();
@@ -157,6 +158,48 @@ describe("PatientForm @R-059", () => {
     await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
     expect(await screen.findByText(`Please enter the ${label.toLowerCase()}`)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test in this file
+  });
+
+  it.each(["First name", "Last name"])("refuses to save without a %s @R-044", async (label) => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(screen.getByLabelText(label));
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    expect(await screen.findByText(`Please enter the ${label.toLowerCase()}`)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test in this file
+  });
+
+  // The API's limit (PatientRules.MaxNameLength 100): 100 characters are sent, 101 are refused in the form.
+  it.each<{ label: string; field: "firstName" | "lastName"; length: number }>([
+    { label: "First name", field: "firstName", length: 100 },
+    { label: "First name", field: "firstName", length: 101 },
+    { label: "Last name", field: "lastName", length: 100 },
+    { label: "Last name", field: "lastName", length: 101 },
+  ])("a $label of $length characters is sent only up to 100 @R-044", async ({ label, field, length }) => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    const name = "a".repeat(length);
+    await user.clear(screen.getByLabelText(label));
+    await user.click(screen.getByLabelText(label));
+    await user.paste(name);
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    // Assertion rule 15 exception: one data row per expected result; both outcomes are checked in every row.
+    await waitFor(() => expect(onSubmit.mock.calls.map((call) => call[0][field])).toEqual(length <= 100 ? [name] : []));
+    expect(screen.queryAllByText(`The ${label.toLowerCase()} can have at most 100 characters`)).toHaveLength(
+      length <= 100 ? 0 : 1,
+    );
+  });
+
+  it("refuses to save without a phone @R-044", async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(screen.getByLabelText("Patient phone number"));
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    expect(await screen.findByText("Please enter the patient phone")).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test in this file
   });
 
