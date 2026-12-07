@@ -506,6 +506,6 @@ blocks the gap named next to it.
 | D-11 | API contracts: where DTOs live, versioning, how the front end gets its types | **Open** |
 | D-12 | Concurrency control mechanism | **Open** |
 | D-13 | Time-zone contract of the API (offsets required?) | Taken: **an offset is required**; a time without one is refused with 400, `Z` and offsets are stored as the same instant in UTC (R-051, PR #14; `TimeZoneTests`) |
-| D-14 | Data lifecycle: soft or hard delete of patients, retention of audit log and revisions | **Open** |
+| D-14 | Data lifecycle: soft or hard delete of patients, retention of audit log and revisions | Patients: taken, **archive** (soft delete: `ArchivedAt`, restore by an Admin; RISK_REGISTER Q-094, Q-095). Retention of the audit log and revisions: **Open** |
 | D-15 | Reference runtime: .NET 10 for the API, container, AppHost and tests | Taken |
 | D-16 | One service contract for every module: DTOs in and out, `ServiceResult<T>`, cancellation, audit of every change (§1) | Taken (architecture review C-2) |
