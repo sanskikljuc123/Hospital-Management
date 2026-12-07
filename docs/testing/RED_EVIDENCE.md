@@ -285,6 +285,7 @@ Filters: UnitTests `Catalog.PatientEmailChangeTests` and `UserServiceTests` (51 
 | The email read-only on create too (`&&` → `\|\|`) | 8 failed, among them `lets a nurse type the email when registering a new patient` and both `$roles may change the email when editing` rows |
 | Only the first role counts (`roles[0] === "Admin"`) | 1 failed: `who may change a patient's email > 'Nurse and Admin' → true` |
 | The edit form opens with the list's row, without loading the patient | 3 failed: both rows of `the form shows and sends the current email, not the one in the list` and `shows why the patient cannot be loaded and does not open the form` |
+| (2026-12-04, found by G9 on pull request #92) `Patient.tsx` no longer sets the drawer title on edit (`setDrawerTitle("Edit patient")` removed, the mutant StrykerJS reported as surviving) | After the title check was added to `patientEmailAccess.test.tsx`: 2 of 3 failed, both rows of `the form shows and sends the current email, not the one in the list`. A local StrykerJS run on `Patient.tsx:45-56` then detected 7 of 7 mutants and `mutation_summary.py --fail-on-changed` passed |
 
 **After the change review (2026-12-04).** Two tests were added (Q-091 and the review's suggestion O1) and checked
 the same way. Break: `UserService.LinkAsync` no longer clears the account's old patient link (the clearing statement

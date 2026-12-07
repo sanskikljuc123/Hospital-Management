@@ -51,6 +51,7 @@ describe("editing a patient loads the stored patient first @R-067", () => {
 
       await user.click(within(row).getByRole("button", { name: "Edit" }));
       expect(await screen.findByLabelText("Patient email")).toHaveValue("test.current@hospital.test");
+      expect(screen.getByText("Edit patient")).toBeInTheDocument(); // the drawer opened as an edit, not a create
       await user.clear(screen.getByLabelText("Patient Name"));
       await user.type(screen.getByLabelText("Patient Name"), "Test Patient Renamed");
       await user.click(screen.getByRole("button", { name: "Update Patient" }));
