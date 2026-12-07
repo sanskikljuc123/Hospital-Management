@@ -9,6 +9,7 @@ import { useSelector } from "react-redux";
 import {
   addPatient,
   deletePatient,
+  fetchPatient,
   fetchPatients,
   selectPatients,
   selectStatus,
@@ -41,10 +42,18 @@ const PatientC: React.FC = () => {
           console.log("Filter Patient");
         }}
         handleEditPatient={(patient) => {
-          setPatientToUpdate(patient);
-          setDrawerContent("update");
-          setDrawerTitle("Edit patient");
-          setIsDrawerOpen(true);
+          // The form starts from the patient as stored now, so it never sends an email changed since the list was
+          // loaded (Q-082); if that load fails, the reason is shown and the form stays closed (Q-087, D-6).
+          store
+            .dispatch(fetchPatient(patient.id))
+            .unwrap()
+            .then((current) => {
+              setPatientToUpdate(current);
+              setDrawerContent("update");
+              setDrawerTitle("Edit patient");
+              setIsDrawerOpen(true);
+            })
+            .catch((error: string) => message.error(error));
         }}
         handleDeletePatient={(id) => {
           // The row goes only when the API confirms; a refusal (e.g. 409, still in use) is shown (D-6).

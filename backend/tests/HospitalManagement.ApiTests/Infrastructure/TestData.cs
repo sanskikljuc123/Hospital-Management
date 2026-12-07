@@ -61,7 +61,9 @@ public sealed class TestData
         return _serviceId.Value;
     }
 
-    public async Task<int> CreatePatientAsync()
+    /// <summary>Registers a patient as an administrator and returns its id.</summary>
+    /// <param name="email">The patient's email; unique by default. A patient link needs the account's email (Q-065).</param>
+    public async Task<int> CreatePatientAsync(string? email = null)
     {
         using var admin = Admin;
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -69,7 +71,7 @@ public sealed class TestData
         {
             userName = $"Test Patient {tag}",
             phone = 10000000,
-            email = $"patient.{tag}@hospital.test",
+            email = email ?? $"patient.{tag}@hospital.test",
             serviceId = await ServiceIdAsync()
         }, Json);
         response.EnsureSuccessStatusCode();
@@ -134,11 +136,11 @@ public sealed class TestData
         response.EnsureSuccessStatusCode();
     }
 
-    /// <summary>A patient account linked to a new patient record.</summary>
+    /// <summary>A patient account linked to a new patient record registered with the account's email (R-008, Q-065).</summary>
     public async Task<(TestUser User, int PatientId)> LinkedPatientAsync()
     {
         var user = TestUser.Patient();
-        var patientId = await CreatePatientAsync();
+        var patientId = await CreatePatientAsync(user.Email);
         await LinkAsync(user, patientId: patientId);
         return (user, patientId);
     }
@@ -201,6 +203,42 @@ public sealed class TestData
         notes = current.GetProperty("notes").GetString(),
         status
     };
+
+    /// <summary>A PUT /api/Patient body with every field as it is now, changing only what is given (the PUT replaces every field).</summary>
+    public static object PatientBody(JsonElement current, string? userName = null, int? phone = null, string? email = null, int? serviceId = null) => new
+    {
+        userName = userName ?? current.GetProperty("userName").GetString(),
+        phone = phone ?? current.GetProperty("phone").GetInt32(),
+        email = email ?? current.GetProperty("email").GetString(),
+        serviceId = serviceId ?? current.GetProperty("serviceId").GetInt32()
+    };
+
+    /// <summary>A new service (not the cached one of <see cref="ServiceIdAsync"/>).</summary>
+    public async Task<int> CreateServiceAsync()
+    {
+        using var admin = Admin;
+        var response = await admin.PostAsJsonAsync("/api/Service",
+            new { name = "Test service " + Guid.NewGuid().ToString("N")[..6], description = "synthetic" }, Json);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+    }
+
+    /// <summary>Ids of the users linked to the patient: filtered on this test's own record (§8 rule 3).</summary>
+    public async Task<int[]> UsersLinkedToPatientAsync(int patientId)
+    {
+        using var admin = Admin;
+        return (await admin.GetFromJsonAsync<JsonElement>("/api/User", Json)).EnumerateArray()
+            .Where(u => u.GetProperty("patientId").ValueKind == JsonValueKind.Number && u.GetProperty("patientId").GetInt32() == patientId)
+            .Select(u => u.GetProperty("id").GetInt32()).ToArray();
+    }
+
+    /// <summary>Audit entries about one entity, newest first, with their details.</summary>
+    public async Task<JsonElement[]> AuditEntriesAsync(string entityType, int entityId)
+    {
+        using var admin = Admin;
+        return (await admin.GetFromJsonAsync<JsonElement>($"/api/AuditLog?entityType={entityType}&entityId={entityId}", Json))
+            .EnumerateArray().ToArray();
+    }
 
     public async Task<int> CreateRecordAsync(TestUser doctor, int patientId, string diagnosis = "Synthetic diagnosis")
     {

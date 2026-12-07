@@ -23,5 +23,10 @@ namespace Services.Common
         public static ServiceResult<T> Conflict(string error) => new() { Status = ResultStatus.Conflict, Error = error };
         /// <summary>The caller's role may not perform this business action (the endpoint itself was allowed).</summary>
         public static ServiceResult<T> Forbidden(string error) => new() { Status = ResultStatus.Forbidden, Error = error };
+        /// <summary>
+        /// The caller's role may not perform this business action, and the answer says nothing (a 403 with an empty
+        /// body, like a refusal by role or ownership, ARCHITECTURE D-10).
+        /// </summary>
+        public static ServiceResult<T> Denied() => new() { Status = ResultStatus.Forbidden };
     }
 }

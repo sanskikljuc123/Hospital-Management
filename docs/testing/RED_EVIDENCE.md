@@ -217,3 +217,79 @@ working tree of branch quality/q062-padded-reason-test (from master at `3cbb41f`
 | `CorrectStatusAsync` refuses a reason whose trimmed length is under 10 (`Invalid`) | 1 of 8 failed: `CorrectStatus_ReasonPaddedWithSpacesTo10Characters_Returns200_AndKeepsItAsTyped`, Expected OK, Actual BadRequest |
 | `CorrectStatusAsync` writes `Reason = dto.Reason.Trim()` to the audit entry | 1 of 8 failed: the same test, at the stored reason (Expected `"a         "`, Actual `"a"`) |
 | `MinLength(10)` becomes `MinLength(9)` | 2 of 8 failed: `CorrectStatus_ReasonMissingOrShorterThan10_Returns400_AndChangesNothing("paddedNineCharacters")` and `("nineCharacters")`, Expected BadRequest, Actual OK |
+
+## 2026-12-03: the email check of a patient link and who changes a patient's email (R-008, R-082), local, not CI
+
+Evidence for the tests of RISK_REGISTER Q-065 … Q-089; nothing here changes a status (R-008 and R-082 stay Proposed,
+Q-083). Run locally on Windows in the working tree of branch feature/r-008-link-email-check (from master at `b047bc6`),
+with the production change not yet committed. Each break alone, applied to one file by a script with exact text
+replacements, then `dotnet build backend/backend.sln -c Debug` and `dotnet test <project> --no-build --filter <filter>`,
+`python3 -I -m unittest discover -s scripts/tests -p test_check_config.py`, or `npx vitest run src/pages/Patient src/auth`
+in `frontend-web`; the file was restored from a copy taken before the break (not with `git checkout`, the change being
+uncommitted) and compared byte for byte. Controls on the unchanged code, all green: unit 233 of 233, API 444 of 444,
+Vitest 89 of 89, `test_check_config.py` 15 of 15; for the first part, unit `UserServiceTests` 34 of 34 and API
+`UserLinkTests` 11 of 11. The raw output stayed in the session's scratch folder.
+
+**The email check of a patient link** (`UserService.LinkAsync`, Q-065 … Q-069). Filters: UnitTests
+`FullyQualifiedName~UserServiceTests`, ApiTests `FullyQualifiedName~Security.UserLinkTests`.
+
+| Break (production code) | Result |
+|---|---|
+| The email check removed | Unit 8 of 34 failed: `Link_PatientEmailDiffers_…` (3 rows), `Link_SamePatientSentAgain_AfterTheAccountEmailChanged_…`, `Link_AccountWithoutEmail_…` (4 rows). API 6 of 11 failed: `PutUserLink_PatientEmailDiffers_…`, `…DoctorAndMismatchingPatientInOneBody_…`, `…SameLinkAfterTheAccountEmailChanged_…`, `…AccountWithoutEmail_…` (3 rows) |
+| `SameEmail` without the blank guard (`accountEmail!.Trim()`) | Unit 1 of 34 failed: `Link_AccountWithoutEmail_IsConflict_AndLinksNothing(null)`. API 1 of 11: `PutUserLink_AccountWithoutEmail_…(null)`. The blank rows still pass: a blank account email never equals a patient's |
+| The account side not lower-cased | Unit 2 of 34: `Link_EmailsDifferOnlyInLetterCaseOrOuterSpaces_…` (the two account-side case rows). API 1 of 11: `PutUserLink_AccountEmailInOtherCaseWithSpaces_…` |
+| The patient side not trimmed | Unit 1 of 34: the patient-side row of `Link_EmailsDifferOnlyInLetterCaseOrOuterSpaces_…`. API: 11 of 11 passed (stored patient emails are trimmed already, Q-053) |
+| The email check before the already-linked check | Unit 1: `Link_PatientLinkedToAnotherAccount_EmailAlsoDiffers_ReportsTheExistingLink`. API 1: `PutUserLink_PatientLinkedToAnotherAccount_EmailAlsoDiffers_…` |
+| The already-linked check removed | Unit 2: `Link_RecordOwnedByAnotherUser_…("patient")`, `Link_PatientLinkedToAnotherAccount_…`. API 2: both `PutUserLink_PatientLinkedToAnotherAccount_…` |
+| A link the account already has not checked again | Unit 1: `Link_SamePatientSentAgain_…`. API 1: `PutUserLink_SameLinkAfterTheAccountEmailChanged_…` |
+| Clearing a link also needs an email | Unit 2: `Link_ReplacesThePreviousDoctorLink_…`, `Link_ClearingThePatientLink_AccountWithoutEmail_…`. API: 11 of 11 passed (no API test clears a link of an account without email; the unit test is the level) |
+| The email check before the unknown-patient check | Unit 2: `Link_UnknownUserOrRecord_IsRefused`, `Link_PatientLinkedToAnotherAccount_…`. API 2: `PutUserLink_UnknownPatient_…`, `PutUserLink_PatientLinkedToAnotherAccount_EmailAlsoDiffers_…` |
+| The old links cleared and saved before the email check | Unit 4: `Link_PatientEmailDiffers_…` (3 rows), `Link_SamePatientSentAgain_…`. API: 11 of 11 passed (the request transaction rolls the clearing back on the 409) |
+
+**Who changes a patient's email, the linked patient's email, the row lock** (`PatientServiceImp.UpdateAsync`,
+`ServiceResult.Denied`, `HospitalControllerBase.FromResult`, `PatientLocking`; Q-073, Q-074, Q-079, Q-081, Q-085).
+Filters: UnitTests `Catalog.PatientEmailChangeTests` and `UserServiceTests` (51 tests); ApiTests
+`Security.PatientEmailChangeTests`, `Catalog.PatientDuplicateTests`, `Security.PatientWriteAccessTests`,
+`Contracts.ErrorContractTests`, `Security.UserLinkTests` (90 tests).
+
+| Break (production code) | Result |
+|---|---|
+| The role check removed | Unit 5 failed (`Update_NonAdminChangesTheEmail_…` 3 rows, `…NurseGivesAnotherPatientsEmail_…`, `…NurseChangesTheEmailOfALinkedPatient_…`). API 6 (`UpdatePatient_AsNurse_ChangedEmail_…`, `…AsNurse_EmailOfLinkedPatient_…`, `…AsDoctorAndNurse_ChangedEmail_…`, `…AsNurse_ToAnotherPatientsEmail_…` 3 rows) |
+| A Nurse refused instead of everyone without Admin | Unit 2 (the `Admin,Nurse` rows of `Update_AdminChangesTheEmail_…` and `…OfALinkedPatient_…`). API 1 (`UpdatePatient_AsAdminAndNurse_ChangedEmail_…`) |
+| The linked check removed | Unit 3 (`Update_AdminChangesTheEmailOfALinkedPatient_…` 2 rows, `…AdminGivesALinkedPatientAnotherPatientsEmail_…`). API 5 (`…AsAdmin_EmailOfLinkedPatient_…`, `…LinkedPatientToAnotherPatientsEmail_…`, `…AsNurse_EmailOfLinkedPatient_…` at its 409 precondition, `UpdatePatient_EmailOfLinkedPatient_LeavesNoPersonalDataInTheLogs`, `LinkAndEmailChange_…("link","emailChange")`) |
+| The linked check before the role check | Unit 1 (`Update_NurseChangesTheEmailOfALinkedPatient_…`). API 1 (`UpdatePatient_AsNurse_EmailOfLinkedPatient_…`) |
+| The duplicate check before the email checks | Unit 2 (`…NurseGivesAnotherPatientsEmail_…`, `…AdminGivesALinkedPatientAnotherPatientsEmail_…`). API 4 (`…LinkedPatientToAnotherPatientsEmail_…`, `PatientDuplicateTests.UpdatePatient_AsNurse_ToAnotherPatientsEmail_…` 3 rows) |
+| The change judged on the email as sent, not normalised | Unit 2 (the spaces rows of `…NurseKeepsTheEmailInAnyCaseOrSpaces_…` and `…AdminRenamesALinkedPatient_…`). API 4 (`…LinkedPatientKeepsOwnEmailInOtherCase_…` both rows, and the existing `PatientDuplicateTests.UpdatePatient_KeepingOwnEmail_Returns200_AndStoresTheNewName` rows `upper` and `spaces`) |
+| `Denied()` carries a text | Unit not run for this break (the API filter only; the five unit tests that assert `(Forbidden, null)` were not run against it). API 6: `UpdatePatient_AsNurse_ChangedEmail_…`, `…AsNurse_EmailOfLinkedPatient_…`, `…AsDoctorAndNurse_ChangedEmail_…`, `…AsNurse_ToAnotherPatientsEmail_…` 3 rows (the body is not empty) |
+| Every `Forbidden` mapped to an empty 403 | API 1: `ErrorContractTests.UpdateAppointmentToCompleted_AsNurse_Returns403ProblemDetails_WithReason` |
+| The row lock never taken | API 2: `LinkAndEmailChange_SamePatientAtTheSameMoment_…` both rows |
+| `LinkAsync` does not lock | API 1: `LinkAndEmailChange_…("emailChange","link")` |
+| `UpdateAsync` does not lock | API 1: `LinkAndEmailChange_…("link","emailChange")` |
+| (2026-12-04, after the lock moved to `backend/Data/PatientLocking.cs`, Q-090) The row lock never taken, in its new place | API 2 of 14 (`Security.PatientEmailChangeTests`): `LinkAndEmailChange_SamePatientAtTheSameMoment_…` both rows |
+
+**The realm and its config rule** (Q-076, Q-084), `test_check_config.py`:
+
+| Break | Result |
+|---|---|
+| The realm file lets users edit `email` | 1 of 15 failed: `test_the_repository_passes` |
+| The rule ignores `registrationAllowed` | 1 of 15: `test_self_registration_fails_and_off_or_unset_passes` |
+| A realm without a user profile accepted | 1 of 15: `test_a_realm_without_a_user_profile_fails` |
+| `edit` compared without lower-casing | `test_email_editable_by_the_user_fails_in_any_letter_case` failed in 2 of its 3 sub-tests (`USER`, `User`); the lower-case row still passes |
+| `view` not checked | `test_email_hidden_from_the_user_fails` failed in both sub-tests (view `[admin]`; no `permissions`) |
+
+**The web form** (Q-078, Q-082, Q-087), Vitest `src/pages/Patient src/auth` (37 tests):
+
+| Break | Result |
+|---|---|
+| The email editable for everyone on edit | 2 failed: `$roles sees the stored email read-only when editing …` (Nurse; Doctor and Nurse) |
+| The email read-only on create too (`&&` → `\|\|`) | 8 failed, among them `lets a nurse type the email when registering a new patient` and both `$roles may change the email when editing` rows |
+| Only the first role counts (`roles[0] === "Admin"`) | 1 failed: `who may change a patient's email > 'Nurse and Admin' → true` |
+| The edit form opens with the list's row, without loading the patient | 3 failed: both rows of `the form shows and sends the current email, not the one in the list` and `shows why the patient cannot be loaded and does not open the form` |
+| (2026-12-04, found by G9 on pull request #92) `Patient.tsx` no longer sets the drawer title on edit (`setDrawerTitle("Edit patient")` removed, the mutant StrykerJS reported as surviving) | After the title check was added to `patientEmailAccess.test.tsx`: 2 of 3 failed, both rows of `the form shows and sends the current email, not the one in the list`. A local StrykerJS run on `Patient.tsx:45-56` then detected 7 of 7 mutants and `mutation_summary.py --fail-on-changed` passed |
+
+**After the change review (2026-12-04).** Two tests were added (Q-091 and the review's suggestion O1) and checked
+the same way. Break: `UserService.LinkAsync` no longer clears the account's old patient link (the clearing statement
+replaced by an empty block). Filter UnitTests `FullyQualifiedName~UserServiceTests`: 4 of 36 failed,
+`Link_DoctorOnly_ClearsTheAccountsPatientLink_AsToday`, `Link_AnotherPatientAfterTheAccountEmailChanged_ReplacesThePatientLink_AndAuditsBoth`,
+`Link_WrongPatientCorrected_UnlinkThenCorrectThenLink_…` and `Link_ClearingThePatientLink_AccountWithoutEmail_…`.
+The file was restored from a copy and compared byte for byte.

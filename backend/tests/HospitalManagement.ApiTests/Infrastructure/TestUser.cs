@@ -6,10 +6,14 @@ namespace HospitalManagement.ApiTests.Infrastructure;
 /// </summary>
 public sealed record TestUser(string Subject, string UserName, IReadOnlyList<string> Roles)
 {
+    /// <summary>The token's email claim. Null leaves the claim out, as Keycloak does for an account without email (Q-067).</summary>
+    public string? Email { get; init; }
+
     public static TestUser Create(string prefix, params string[] roles)
     {
         var id = Guid.NewGuid().ToString("N")[..10];
-        return new TestUser($"sub-{prefix}-{id}", $"{prefix}.{id}", roles);
+        var userName = $"{prefix}.{id}";
+        return new TestUser($"sub-{prefix}-{id}", userName, roles) { Email = $"{userName}@hospital.test" };
     }
 
     public static TestUser Admin() => Create("admin", "Admin");

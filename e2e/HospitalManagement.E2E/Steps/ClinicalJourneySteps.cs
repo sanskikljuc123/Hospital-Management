@@ -14,23 +14,33 @@ namespace HospitalManagement.E2E.Steps;
 public sealed class ClinicalJourneySteps : IDisposable
 {
     private readonly BrowserSession _browser;
+    private readonly ScenarioAccounts _accounts;
     private readonly Dictionary<string, HospitalApi> _apis = new();
     private HospitalApi? _current;
 
     private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _recordId, _appointmentId;
     private HttpStatusCode _lastStatus;
 
-    public ClinicalJourneySteps(BrowserSession browser) => _browser = browser;
+    public ClinicalJourneySteps(BrowserSession browser, ScenarioAccounts accounts)
+    {
+        _browser = browser;
+        _accounts = accounts;
+    }
 
     // ---------- Setup through the administrator (BUSINESS_FLOWS F-01, F-02) ----------
 
-    [Given("the administrator has linked {string} to a new patient record")]
-    public async Task LinkPatient(string user)
+    // A patient link needs the account's email to match the patient's (R-008, Q-065), and patient emails are unique, so
+    // every scenario creates its own Keycloak account with the new patient's email (Q-070). A 409 from the link means
+    // the real Keycloak token did not carry that email.
+    [Given("the administrator has linked a new patient's own Keycloak account to their new patient record")]
+    public async Task LinkPatient()
     {
-        await SignedIn(user); // the account's profile exists after its first API call
         var admin = await ApiFor("admin.user");
-        _patientId = await CreatePatientAsync(admin);
-        await LinkAsync(admin, user, new { patientId = _patientId });
+        var email = $"e2e.patient.{Tag()}@hospital.test";
+        _patientId = await CreatePatientAsync(admin, email);
+        await _accounts.CreatePatientAccountAsync(email);
+        await SignedIn(ScenarioAccounts.Patient); // the account's profile exists after its first API call
+        await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.Patient).UserName, new { patientId = _patientId });
     }
 
     [Given("the administrator has linked {string} to a new doctor profile")]
@@ -169,14 +179,15 @@ public sealed class ClinicalJourneySteps : IDisposable
     {
         if (_apis.TryGetValue(user, out var api)) return api;
         await _browser.Page.Context.ClearCookiesAsync(); // a fresh Keycloak session for each user
-        await _browser.SignInFromStartAsync(user, E2EConfig.UsersPassword);
+        var (userName, password) = _accounts.CredentialsFor(user);
+        await _browser.SignInFromStartAsync(userName, password);
         api = new HospitalApi(await _browser.CaptureAccessTokenAsync());
         await api.GetAsync("/api/User/me"); // the first API call provisions the local profile
         _apis[user] = api;
         return api;
     }
 
-    private static async Task<int> CreatePatientAsync(HospitalApi admin)
+    private static async Task<int> CreatePatientAsync(HospitalApi admin, string? email = null)
     {
         var (_, services) = await admin.GetAsync("/api/Service");
         int serviceId;
@@ -191,16 +202,16 @@ public sealed class ClinicalJourneySteps : IDisposable
         var tag = Tag();
         var (status, patient) = await admin.PostAsync("/api/Patient", new
         {
-            userName = $"E2E Patient {tag}", phone = 10000000, email = $"e2e.{tag}@hospital.test", serviceId
+            userName = $"E2E Patient {tag}", phone = 10000000, email = email ?? $"e2e.{tag}@hospital.test", serviceId
         });
         Assert.Equal(HttpStatusCode.Created, status);
         return patient.GetProperty("id").GetInt32();
     }
 
-    private static async Task LinkAsync(HospitalApi admin, string user, object link)
+    private static async Task LinkAsync(HospitalApi admin, string userName, object link)
     {
         var (_, users) = await admin.GetAsync("/api/User");
-        var userId = users.EnumerateArray().Single(u => u.GetProperty("userName").GetString() == user).GetProperty("id").GetInt32();
+        var userId = users.EnumerateArray().Single(u => u.GetProperty("userName").GetString() == userName).GetProperty("id").GetInt32();
         var (status, _) = await admin.PutAsync($"/api/User/{userId}/link", link);
         Assert.Equal(HttpStatusCode.OK, status);
     }

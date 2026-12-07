@@ -116,6 +116,7 @@ describe("editing a patient on the Patients page @R-049 @R-061", () => {
     const bodies: unknown[] = [];
     server.use(
       http.get(`${API}/Patient`, () => HttpResponse.json([stored])),
+      http.get(`${API}/Patient/32`, () => HttpResponse.json(stored)), // the form loads the patient first (Q-082)
       http.put(`${API}/Patient/32`, async ({ request }) => {
         bodies.push(await request.json());
         return HttpResponse.json({ ...stored, userName: "Test Patient Renamed" });
@@ -124,7 +125,7 @@ describe("editing a patient on the Patients page @R-049 @R-061", () => {
     const { user } = renderWithStore(<Patient />);
     const row = await screen.findByRole("row", { name: /Test Patient Old/ });
     await user.click(within(row).getByRole("button", { name: "Edit" }));
-    await user.clear(screen.getByLabelText("Patient Name"));
+    await user.clear(await screen.findByLabelText("Patient Name")); // the form opens once the patient is loaded
     await user.type(screen.getByLabelText("Patient Name"), "Test Patient Renamed");
 
     await user.click(screen.getByRole("button", { name: "Update Patient" }));

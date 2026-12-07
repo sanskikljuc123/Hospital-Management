@@ -31,7 +31,7 @@ public sealed class CatalogServiceTests : IDisposable
     public async Task Patient_CreateAndUpdate_AreAudited_WithoutPersonalData()
     {
         var serviceId = _db.AddService().Id;
-        var patients = new PatientServiceImp(_db, _audit);
+        var patients = new PatientServiceImp(_db, new FakeCaller(), _audit);
 
         var created = await patients.CreateAsync(new PatientCreationDto
         { UserName = "Ana Example", Email = "ana@hospital.test", Phone = 61234567, ServiceId = serviceId });
@@ -52,7 +52,7 @@ public sealed class CatalogServiceTests : IDisposable
     [Trait("Risk", "R-076")]
     public async Task Patient_UnknownService_IsInvalid_AndStoresNothing()
     {
-        var result = await new PatientServiceImp(_db, _audit).CreateAsync(new PatientCreationDto { UserName = "X", Email = "unknown.service@hospital.test", ServiceId = 999 });
+        var result = await new PatientServiceImp(_db, new FakeCaller(), _audit).CreateAsync(new PatientCreationDto { UserName = "X", Email = "unknown.service@hospital.test", ServiceId = 999 });
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         Assert.Empty(_db.Patients);
@@ -63,7 +63,7 @@ public sealed class CatalogServiceTests : IDisposable
     [Trait("Risk", "R-013")]
     public async Task Patient_UpdateOrDeleteUnknown_IsNotFound()
     {
-        var patients = new PatientServiceImp(_db, _audit);
+        var patients = new PatientServiceImp(_db, new FakeCaller(), _audit);
         var serviceId = _db.AddService().Id;
 
         Assert.Equal(ResultStatus.NotFound,
@@ -80,7 +80,7 @@ public sealed class CatalogServiceTests : IDisposable
         var service = _db.AddService("Cardiology consultation");
         var id = _db.AddPatient(service.Id).Id;
 
-        var patient = await new PatientServiceImp(_db, _audit).GetByIdAsync(id);
+        var patient = await new PatientServiceImp(_db, new FakeCaller(), _audit).GetByIdAsync(id);
 
         Assert.Equal(("Cardiology consultation", service.Id), (patient!.ServiceName, patient.ServiceId));
     }

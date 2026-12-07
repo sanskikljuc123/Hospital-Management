@@ -6,7 +6,8 @@ using System.Text.Json;
 namespace HospitalManagement.E2E.Support;
 
 /// <summary>
-/// Creates and deletes a temporary Keycloak user without a hospital role (BUSINESS_FLOWS F-01.6). Uses the Keycloak
+/// Creates and deletes temporary Keycloak users: one without a hospital role (BUSINESS_FLOWS F-01.6) and a patient
+/// whose email matches their patient record (R-008, Q-070). Uses the Keycloak
 /// admin API of the master realm; the hospital realm itself allows no password grant (R-027).
 /// </summary>
 public sealed class KeycloakAdmin : IDisposable
@@ -15,22 +16,40 @@ public sealed class KeycloakAdmin : IDisposable
 
     public async Task<(string Id, string UserName, string Password)> CreateUserWithoutRoleAsync()
     {
-        await AuthenticateAsync();
         var userName = "e2e.norole." + Guid.NewGuid().ToString("N")[..8];
+        return await CreateUserAsync(userName, $"{userName}@hospital.test", "No", "Role");
+    }
+
+    /// <summary>
+    /// A temporary account with a verified email (no SMTP, R-043) and a random password. The caller records the id
+    /// before adding a role, so the account is always deleted.
+    /// </summary>
+    public async Task<(string Id, string UserName, string Password)> CreateUserAsync(string userName, string email,
+        string firstName, string lastName)
+    {
+        await AuthenticateAsync();
         var password = Convert.ToBase64String(RandomNumberGenerator.GetBytes(18));
         var response = await _http.PostAsJsonAsync($"/admin/realms/{E2EConfig.Realm}/users", new
         {
             username = userName,
             enabled = true,
-            email = $"{userName}@hospital.test",
+            email,
             emailVerified = true,
-            firstName = "No",
-            lastName = "Role",
+            firstName,
+            lastName,
             credentials = new[] { new { type = "password", value = password, temporary = false } }
         });
         response.EnsureSuccessStatusCode();
-        var id = response.Headers.Location!.Segments.Last();
-        return (id, userName, password);
+        return (response.Headers.Location!.Segments.Last(), userName, password);
+    }
+
+    /// <summary>Gives the account a realm role of the hospital realm (Admin, Doctor, Nurse or Patient).</summary>
+    public async Task AssignRealmRoleAsync(string userId, string roleName)
+    {
+        await AuthenticateAsync();
+        var role = await _http.GetFromJsonAsync<JsonElement>($"/admin/realms/{E2EConfig.Realm}/roles/{roleName}");
+        (await _http.PostAsJsonAsync($"/admin/realms/{E2EConfig.Realm}/users/{userId}/role-mappings/realm",
+            new[] { new { id = role.GetProperty("id").GetString(), name = roleName } })).EnsureSuccessStatusCode();
     }
 
     public async Task DeleteUserAsync(string id)

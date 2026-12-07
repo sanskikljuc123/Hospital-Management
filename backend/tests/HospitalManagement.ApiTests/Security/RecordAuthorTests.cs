@@ -15,6 +15,7 @@ public class RecordAuthorTests : IAsyncLifetime
 
     private TestUser _d1 = null!, _d2 = null!;
     private int _d1Id, _d2Id, _patientId;
+    private string _patientEmail = "";
 
     public RecordAuthorTests(ApiFixture fixture)
     {
@@ -26,7 +27,8 @@ public class RecordAuthorTests : IAsyncLifetime
     {
         (_d1, _d1Id) = await _data.LinkedDoctorAsync();
         (_d2, _d2Id) = await _data.LinkedDoctorAsync();
-        _patientId = await _data.CreatePatientAsync();
+        _patientEmail = $"writer.{Guid.NewGuid():N}@hospital.test";
+        _patientId = await _data.CreatePatientAsync(_patientEmail);
     }
 
     // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
@@ -193,7 +195,7 @@ public class RecordAuthorTests : IAsyncLifetime
     /// <summary>A caller who is not a doctor; the patient is linked to this test's patient, so it is refused even for its own record.</summary>
     private async Task<TestUser> NonDoctorAsync(string role)
     {
-        var user = TestUser.Create("writer", role);
+        var user = TestUser.Create("writer", role) with { Email = _patientEmail }; // a patient link needs the patient's email (Q-065)
         if (role == "Patient") await _data.LinkAsync(user, patientId: _patientId); // arrange only, no assertion (rule 15)
         return user;
     }

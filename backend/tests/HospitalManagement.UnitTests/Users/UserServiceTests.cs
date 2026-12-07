@@ -5,6 +5,7 @@ using HospitalManagement.UnitTests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Services.Common;
+using Services.PatientService;
 using Services.UserService;
 
 namespace HospitalManagement.UnitTests.Users;
@@ -137,19 +138,25 @@ public sealed class UserServiceTests : IDisposable
     [Trait("Risk", "R-008")]
     [Trait("Risk", "R-013")]
     [Trait("Scenario", "F-01.5")]
-    public async Task Link_ReplacesThePreviousLink_AndIsAudited()
+    public async Task Link_WrongPatientCorrected_UnlinkThenCorrectThenLink_ReplacesTheLink_AndAuditsEveryStep()
     {
         var serviceId = _db.AddService().Id;
-        var first = _db.AddPatient(serviceId, "First");
-        var second = _db.AddPatient(serviceId, "Second");
-        var user = _db.AddUser("sub-p", "patient.user");
+        var wrong = _db.AddPatient(serviceId, "First", email: "pat.link@hospital.test"); // registered by mistake with this person's email
+        var right = _db.AddPatient(serviceId, "Second", email: "second.link@hospital.test");
+        var user = _db.AddUser("sub-p", "patient.user", email: "pat.link@hospital.test");
+        var patients = new PatientServiceImp(_db, _caller, _audit); // _caller is an Admin: only Admin changes an email (Q-073)
+        PatientCreationDto Dto(string name, string email) => new() { UserName = name, Phone = 10000000, Email = email, ServiceId = serviceId };
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = wrong.Id })).Status); // rule 18
 
-        await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = first.Id });
-        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = second.Id });
+        // Q-080: remove the link, correct the wrong patient's email, give the right patient the person's email, link again.
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto())).Status);
+        Assert.Equal(ResultStatus.Ok, (await patients.UpdateAsync(wrong.Id, Dto("First", "first.corrected@hospital.test"))).Status);
+        Assert.Equal(ResultStatus.Ok, (await patients.UpdateAsync(right.Id, Dto("Second", "pat.link@hospital.test"))).Status);
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = right.Id });
 
-        Assert.Equal(second.Id, result.Value!.PatientId);
-        Assert.Null((await _db.Patients.SingleAsync(p => p.Id == first.Id)).UserId);
-        Assert.Equal(2, _audit.Actions.Count(a => a == AuditActions.UserLinked));
+        Assert.Equal((ResultStatus.Ok, (int?)right.Id), (result.Status, result.Value!.PatientId));
+        Assert.Null((await _db.Patients.AsNoTracking().SingleAsync(p => p.Id == wrong.Id)).UserId);
+        Assert.Equal(new[] { "User.Linked", "User.Linked", "Patient.Updated", "Patient.Updated", "User.Linked" }, _audit.Actions.ToArray());
     }
 
     [Theory]
@@ -161,9 +168,10 @@ public sealed class UserServiceTests : IDisposable
     {
         var serviceId = _db.AddService().Id;
         var doctor = _db.AddDoctor();
-        var patient = _db.AddPatient(serviceId);
-        var owner = _db.AddUser("sub-owner", "owner");
-        var other = _db.AddUser("sub-other", "other");
+        // Both accounts carry the patient's email, so only the already-linked rule can refuse (Q-065).
+        var patient = _db.AddPatient(serviceId, email: "shared.owner@hospital.test");
+        var owner = _db.AddUser("sub-owner", "owner", email: "shared.owner@hospital.test");
+        var other = _db.AddUser("sub-other", "other", email: "shared.owner@hospital.test");
         await Service.LinkAsync(owner.Id, kind == "doctor" ? new UserLinkDto { DoctorId = doctor.Id } : new UserLinkDto { PatientId = patient.Id });
 
         var result = await Service.LinkAsync(other.Id,
@@ -183,6 +191,180 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal(ResultStatus.NotFound, (await Service.LinkAsync(999, new UserLinkDto { PatientId = 1 })).Status);
         Assert.Equal(ResultStatus.Invalid, (await Service.LinkAsync(user.Id, new UserLinkDto { DoctorId = 999 })).Status);
         Assert.Equal(ResultStatus.Invalid, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = 999 })).Status);
+    }
+
+    // R-008's Evidence cell: "a new link replaces the old one". The direct replacement of a patient link (no unlink
+    // in between) still happens when the account's email now matches another patient (Q-069).
+    [Fact]
+    [Trait("Risk", "R-008")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-01.5")]
+    public async Task Link_AnotherPatientAfterTheAccountEmailChanged_ReplacesThePatientLink_AndAuditsBoth()
+    {
+        var serviceId = _db.AddService().Id;
+        var first = _db.AddPatient(serviceId, "First", email: "first.link@hospital.test");
+        var second = _db.AddPatient(serviceId, "Second", email: "second.link@hospital.test");
+        var user = _db.AddUser("sub-p", "patient.user", email: "first.link@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = first.Id })).Status); // rule 18
+        user.Email = "second.link@hospital.test"; // a later sign-in after the Keycloak administrator changed the email
+        await _db.SaveChangesAsync();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = second.Id });
+
+        Assert.Equal((ResultStatus.Ok, (int?)second.Id), (result.Status, result.Value!.PatientId));
+        Assert.Null((await _db.Patients.AsNoTracking().SingleAsync(p => p.Id == first.Id)).UserId);
+        Assert.Equal(new[] { "User.Linked", "User.Linked" }, _audit.Actions.ToArray());
+    }
+
+    // A deliberate pin of R-083 (rule 11, RISK_REGISTER Q-091): today a link request that leaves out the patient id
+    // removes the account's patient link (API_ENDPOINTS: `null` clears a link). If the product owner decides otherwise,
+    // this test must change with the code.
+    [Fact]
+    [Trait("Risk", "R-083")]
+    [Trait("Risk", "R-013")]
+    public async Task Link_DoctorOnly_ClearsTheAccountsPatientLink_AsToday()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: "both.link@hospital.test");
+        var doctor = _db.AddDoctor();
+        var user = _db.AddUser("sub-both", "both.user", email: "both.link@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { DoctorId = doctor.Id, PatientId = patient.Id })).Status); // rule 18
+        _audit.Entries.Clear();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { DoctorId = doctor.Id });
+
+        int? noPatient = null;
+        Assert.Equal((ResultStatus.Ok, (int?)doctor.Id, noPatient), (result.Status, result.Value!.DoctorId, result.Value.PatientId));
+        Assert.Null((await _db.Patients.AsNoTracking().SingleAsync()).UserId);
+        Assert.Equal(new[] { "User.Linked" }, _audit.Actions.ToArray());
+    }
+
+    // ---------- Email check of a patient link (F-01.8, Q-065 … Q-069) ----------
+
+    // Q-066. A literal, not UserService.EmailMismatch (rule 2).
+    private const string Mismatch = "The account's email does not match the patient's email.";
+
+    [Theory]
+    [InlineData("someone.else@hospital.test")] // another person
+    [InlineData("ana.link@hospital.tes")]      // one character short
+    [InlineData("ana .link@hospital.test")]    // a space inside is not trimmed
+    [Trait("Risk", "R-008")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-01.8")]
+    public async Task Link_PatientEmailDiffers_IsConflictWithTheFixedText_AndKeepsTheOldLinks(string targetEmail)
+    {
+        var serviceId = _db.AddService().Id;
+        var own = _db.AddPatient(serviceId, "Own", email: "ana.link@hospital.test");
+        var target = _db.AddPatient(serviceId, "Target", email: targetEmail);
+        var doctor = _db.AddDoctor("Own");
+        var user = _db.AddUser("sub-ana", "ana.link", email: "ana.link@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { DoctorId = doctor.Id, PatientId = own.Id })).Status);
+        _audit.Entries.Clear();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = target.Id });
+
+        Assert.Equal((ResultStatus.Conflict, Mismatch), (result.Status, result.Error));
+        Assert.Equal(user.Id, (await _db.Patients.SingleAsync(p => p.Id == own.Id)).UserId); // the old links are not cleared (rule 5)
+        Assert.Equal(user.Id, (await _db.Doctors.SingleAsync(d => d.Id == doctor.Id)).UserId);
+        Assert.Null((await _db.Patients.SingleAsync(p => p.Id == target.Id)).UserId);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("\t")]
+    [Trait("Risk", "R-008")]
+    [Trait("Scenario", "F-01.8")]
+    public async Task Link_AccountWithoutEmail_IsConflict_AndLinksNothing(string? accountEmail)
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: "ana.link@hospital.test");
+        var user = _db.AddUser("sub-ana", "ana.link", email: accountEmail);
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id });
+
+        Assert.Equal((ResultStatus.Conflict, Mismatch), (result.Status, result.Error)); // Q-067: the same answer as a mismatch
+        Assert.Null((await _db.Patients.SingleAsync()).UserId);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData("  Ana.Link@Hospital.Test ", "ana.link@hospital.test")]   // account side: case and outer spaces
+    [InlineData("ANA.LINK@HOSPITAL.TEST", "ana.link@hospital.test")]      // account side: case only
+    [InlineData("\tana.link@hospital.test\n", "ana.link@hospital.test")]  // account side: other outer white space
+    [InlineData("ana.link@hospital.test", " Ana.Link@Hospital.TEST  ")]   // patient side: stored normalised since Q-053, compared normalised anyway (Q-065)
+    [Trait("Risk", "R-008")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-01.8")]
+    public async Task Link_EmailsDifferOnlyInLetterCaseOrOuterSpaces_LinksAndAudits(string accountEmail, string patientEmail)
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: patientEmail);
+        var user = _db.AddUser("sub-ana", "ana.link", email: accountEmail);
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id });
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Equal(user.Id, (await _db.Patients.SingleAsync()).UserId);
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal((AuditActions.UserLinked, user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)), (entry.Action, entry.EntityId));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-008")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-01.8")]
+    public async Task Link_SamePatientSentAgain_AfterTheAccountEmailChanged_IsConflict_AndKeepsTheLink()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: "ana.link@hospital.test");
+        var user = _db.AddUser("sub-ana", "ana.link", email: "ana.link@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id })).Status);
+        user.Email = "ana.changed@hospital.test"; // a later sign-in with another email (SyncCurrentUserAsync copies it)
+        await _db.SaveChangesAsync();
+        _audit.Entries.Clear();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id });
+
+        Assert.Equal((ResultStatus.Conflict, Mismatch), (result.Status, result.Error)); // Q-069: checked every time
+        Assert.Equal(user.Id, (await _db.Patients.SingleAsync()).UserId);               // the existing link stays (Q-069)
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-008")]
+    [Trait("Scenario", "F-01.4")]
+    public async Task Link_PatientLinkedToAnotherAccount_EmailAlsoDiffers_ReportsTheExistingLink()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: "owner.link@hospital.test");
+        var owner = _db.AddUser("sub-owner", "owner", email: "owner.link@hospital.test");
+        var other = _db.AddUser("sub-other", "other", email: "other.link@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(owner.Id, new UserLinkDto { PatientId = patient.Id })).Status);
+        _audit.Entries.Clear();
+
+        var result = await Service.LinkAsync(other.Id, new UserLinkDto { PatientId = patient.Id });
+
+        // Q-066: the already-linked answer is checked first. The id is the one this test created (rule 3).
+        Assert.Equal((ResultStatus.Conflict, $"Patient with ID {patient.Id} is already linked to another user"), (result.Status, result.Error));
+        Assert.Equal(owner.Id, (await _db.Patients.SingleAsync()).UserId);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-008")]
+    [Trait("Risk", "R-013")]
+    public async Task Link_ClearingThePatientLink_AccountWithoutEmail_ClearsIt_AndIsAudited()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: "ana.link@hospital.test");
+        var user = _db.AddUser("sub-ana", "ana.link", email: "ana.link@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id })).Status);
+        user.Email = null; // a later sign-in without an email
+        await _db.SaveChangesAsync();
+        _audit.Entries.Clear();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto());
+
+        Assert.Equal(ResultStatus.Ok, result.Status); // Q-065: clearing a link is not checked
+        Assert.Null((await _db.Patients.SingleAsync()).UserId);
+        Assert.Equal(new[] { AuditActions.UserLinked }, _audit.Actions.ToArray());
     }
 
     // ---------- Added after mutation testing (phase 5) ----------
@@ -262,12 +444,12 @@ public sealed class UserServiceTests : IDisposable
     public async Task CurrentIds_BelongToTheCaller_NotToAnyLinkedUser()
     {
         var serviceId = _db.AddService().Id;
-        var someoneElse = _db.AddUser("sub-else", "else.user");
-        var me = _db.AddUser(_caller.Subject!, _caller.UserName!);
+        var someoneElse = _db.AddUser("sub-else", "else.user", email: "theirs.link@hospital.test");
+        var me = _db.AddUser(_caller.Subject!, _caller.UserName!, email: "mine.link@hospital.test");
         var theirDoctor = _db.AddDoctor("Theirs");
-        var theirPatient = _db.AddPatient(serviceId, "Theirs");
+        var theirPatient = _db.AddPatient(serviceId, "Theirs", email: "theirs.link@hospital.test");
         var myDoctor = _db.AddDoctor("Mine");
-        var myPatient = _db.AddPatient(serviceId, "Mine");
+        var myPatient = _db.AddPatient(serviceId, "Mine", email: "mine.link@hospital.test");
         await Service.LinkAsync(someoneElse.Id, new UserLinkDto { DoctorId = theirDoctor.Id, PatientId = theirPatient.Id });
         await Service.LinkAsync(me.Id, new UserLinkDto { DoctorId = myDoctor.Id, PatientId = myPatient.Id });
 
@@ -304,8 +486,8 @@ public sealed class UserServiceTests : IDisposable
     {
         var serviceId = _db.AddService().Id;
         var doctor = _db.AddDoctor();
-        var patient = _db.AddPatient(serviceId);
-        var user = _db.AddUser(_caller.Subject!, _caller.UserName!);
+        var patient = _db.AddPatient(serviceId, email: "caller.link@hospital.test");
+        var user = _db.AddUser(_caller.Subject!, _caller.UserName!, email: "caller.link@hospital.test");
         Assert.Null(await Service.GetCurrentDoctorIdAsync());
 
         await Service.LinkAsync(user.Id, new UserLinkDto { DoctorId = doctor.Id, PatientId = patient.Id });

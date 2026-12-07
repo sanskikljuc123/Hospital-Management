@@ -12,14 +12,8 @@ namespace HospitalManagement.E2E.Steps;
 [Binding]
 public sealed class PatientRegistrySteps : IDisposable
 {
-    // The signed-in names of the sample users (SignIn.feature:16-18): they prove which user the browser is (rule 18).
-    private static readonly Dictionary<string, string> DisplayNames = new(StringComparer.Ordinal)
-    {
-        ["patient.user"] = "Pat Patient",
-        ["nurse.user"] = "Noel Nurse",
-    };
-
     private readonly BrowserSession _browser;
+    private readonly ScenarioAccounts _accounts;
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly List<Recorded> _recorded = new();
     private readonly List<Task> _pending = new();
@@ -27,7 +21,11 @@ public sealed class PatientRegistrySteps : IDisposable
     private int _otherPatientId, _serviceId;
     private string _user = "";
 
-    public PatientRegistrySteps(BrowserSession browser) => _browser = browser;
+    public PatientRegistrySteps(BrowserSession browser, ScenarioAccounts accounts)
+    {
+        _browser = browser;
+        _accounts = accounts;
+    }
 
     private string OtherName => $"E2E Other {_tag}";
     private string OtherEmail => $"e2e.other.{_tag}@hospital.test";
@@ -48,9 +46,9 @@ public sealed class PatientRegistrySteps : IDisposable
         _otherPatientId = patient.GetProperty("id").GetInt32();
     }
 
-    // Not "{string} calls the API with the token from their own Keycloak sign-in" (ClinicalJourneySteps.cs:62): that
+    // Not "{string} calls the API with the token from their own Keycloak sign-in" (ClinicalJourneySteps.SignedIn): that
     // step only picks an API client, and after the Background the browser is signed in as admin.user
-    // (ClinicalJourneySteps.cs:27-34).
+    // (AnotherPatientRegistered).
     [Given("{string} has signed in to the web application through the Keycloak login page")]
     public async Task WorksInTheWebApplication(string user)
     {
@@ -65,10 +63,16 @@ public sealed class PatientRegistrySteps : IDisposable
     public async Task OpenPatientsPage()
     {
         var page = _browser.Page;
+        // The sign-in returns as soon as the browser is back on the app, before the sign-in library of that page has
+        // exchanged its code for a token with Keycloak; the name appears only once that answer was read (AuthGate).
+        // Without this wait the exchange ran into the navigation below, was recorded, and its body was gone when
+        // read (flaky G7 on pull request #92; the trace shows the token POST of / sent 38 ms after the goto).
+        await Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(_accounts.DisplayNameFor(_user));
         page.Request += OnRequest;
         page.Response += OnResponse;
         await _browser.OpenAppAsync("/patient");
-        await Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(DisplayNames[_user]);
+        // The signed-in name proves which user the browser is (rule 18).
+        await Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(_accounts.DisplayNameFor(_user));
         // Absence is asserted only after the page's load-time requests have finished (rule 9).
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         page.Request -= OnRequest;
@@ -153,7 +157,8 @@ public sealed class PatientRegistrySteps : IDisposable
     private async Task SignInAsync(string user)
     {
         await _browser.Page.Context.ClearCookiesAsync(); // a fresh Keycloak session for this user
-        await _browser.SignInFromStartAsync(user, E2EConfig.UsersPassword);
+        var (userName, password) = _accounts.CredentialsFor(user);
+        await _browser.SignInFromStartAsync(userName, password);
     }
 
     /// <summary>
@@ -196,8 +201,22 @@ public sealed class PatientRegistrySteps : IDisposable
     private async Task RecordResponseAsync(IResponse response)
     {
         var request = response.Request;
-        var body = request.ResourceType is "fetch" or "xhr" && request.Method != "OPTIONS" ? await response.TextAsync() : "";
+        var body = request.ResourceType is "fetch" or "xhr" && request.Method != "OPTIONS" ? await BodyOfAsync(response) : "";
         lock (_recorded) _recorded.Add(new(true, response.Request.Method, new Uri(response.Url), response.Status, body));
+    }
+
+    /// <summary>The body, or a failure that names the response whose body could not be read (it still fails the scenario).</summary>
+    private static async Task<string> BodyOfAsync(IResponse response)
+    {
+        try
+        {
+            return await response.TextAsync();
+        }
+        catch (PlaywrightException e)
+        {
+            throw new InvalidOperationException(
+                $"Could not read the body of {response.Request.Method} {response.Url} ({response.Request.ResourceType}, {response.Status})", e);
+        }
     }
 
     /// <summary>A request or a response; ToString leaves out the body so a failure message stays readable (rule 19).</summary>

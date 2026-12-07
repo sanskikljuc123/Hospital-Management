@@ -48,9 +48,9 @@ public static class TestDb
         return doctor;
     }
 
-    public static User AddUser(this ApplicationDbContext db, string subject, string userName, bool isActive = true)
+    public static User AddUser(this ApplicationDbContext db, string subject, string userName, bool isActive = true, string? email = null)
     {
-        var user = new User { KeycloakId = subject, UserName = userName, IsActive = isActive, CreatedAt = DateTime.UtcNow };
+        var user = new User { KeycloakId = subject, UserName = userName, Email = email, IsActive = isActive, CreatedAt = DateTime.UtcNow };
         db.Users.Add(user);
         db.SaveChanges();
         return user;
