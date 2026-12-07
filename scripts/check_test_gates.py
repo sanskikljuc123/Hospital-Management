@@ -47,7 +47,7 @@ COMPONENT_TEST_DIR = ROOT / "frontend-web" / "src"
 # G4 (i): Critical and High risks that were open on 2026-11-27, when the rule became a gate (Q-045). A risk leaves this
 # list when it is Covered, Closed or accepted in §5; the script fails until it is removed here. Never add to it.
 OPEN_CRITICAL_HIGH_BASELINE = frozenset({
-    "R-012", "R-027", "R-028", "R-029", "R-030", "R-044", "R-050", "R-074",
+    "R-012", "R-027", "R-028", "R-029", "R-030", "R-050", "R-074",
 })
 
 RISK_ROW = re.compile(r"^[|] (R-[0-9]{3}) [|]")

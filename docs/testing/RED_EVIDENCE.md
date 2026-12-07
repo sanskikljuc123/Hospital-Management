@@ -308,3 +308,21 @@ byte. Control on the unchanged code: 61 of 61.
 | `access.ts`: `useCatalogueActions` ignores the roles (every user treated as Admin) | 14 of 61 failed: every non-admin row of `DoctorsPage_…` (5), `ServicesPage_…` (5) and `PatientsPage_ShowsOnlyTheActionsTheMatrixAllows` (4) |
 | `Services.tsx`: Delete shown regardless of `actions.remove` | 5 of 61 failed: every non-admin row of `ServicesPage_ShowsOnlyTheActionsTheMatrixAllows` |
 | `access.ts`: View hidden from every role (an allowed action hidden, the other direction of Q-022) | 23 of 61 failed: every row of `DoctorsPage_…`, `ServicesPage_…` and `PatientsPage_ShowsOnlyTheActionsTheMatrixAllows` (6 each) and every staff row of `patientListAccess.test.tsx` "shows $roles the patient list…" (5) |
+
+## 2026-12-07: the patient model and archiving (R-044, R-084, R-085), local and CI
+
+Evidence for the R-044 tests of #97. Each break was made alone in the production code, the named tests were run, and
+the file was restored from a copy; the same tests passed on the unchanged code. The mutation run (G9) of #97 then found
+no undetected mutant on a changed line.
+
+| Break (production code) | Result |
+|---|---|
+| `PatientServiceImp`: a date of birth of today refused (`>` → `>=`) | unit tests of `PatientModelTests` failed |
+| `PatientServiceImp.ArchiveAsync`: future appointments ignored | unit tests of `PatientModelTests` failed |
+| `AppointmentService`: booking does not check the archive (R-084) | unit tests of `AppointmentRulesTests` failed |
+| `PatientServiceImp.GetAllAsync`: archived patients listed (R-085) | unit tests of `PatientModelTests` failed |
+| `PatientServiceImp.GetAllAsync`: same name ordered by Id descending (G9 survivor) | `List_LeavesOutArchivedPatients_SortedByLastNameThenFirstName` failed |
+| `PatientServiceImp.ChangedFields`: a first-name change not listed (G9 survivor) | `Patient_CreateAndUpdate_AreAudited_WithoutPersonalData` failed |
+| `PatientForm.tsx`: the `^` of the E.164 pattern removed (G9 survivor) | 1 of 30 failed: the row `0+447700900123` |
+| `PatientForm.tsx`: first or last name not required, or its 100-character limit removed (4 G9 survivors) | 1 of 30 failed for each break |
+| `PatientForm.tsx`: phone not required, or its required rule removed (2 G9 survivors) | 1 of 30 failed for each break: `refuses to save without a phone` |
