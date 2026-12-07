@@ -50,9 +50,7 @@ Read these and follow them throughout:
 4. **Draft code** (only when asked) as text in a code block: xUnit for unit and API tests, Reqnroll feature
    + step definitions for E2E. Follow TEST_STRATEGY §4 conventions, including `[Trait("Risk", "R-xxx")]`.
    Use `[Theory]` for matrix rows. No retries, no sleeps, no `if` in test bodies.
-5. **Gherkin** for E2E describes behavior in domain words, not a script of clicks, and follows TEST_STRATEGY §9:
-   a page or button is named only where a person must use it to repeat the step, and nothing a person needs to
-   repeat the scenario by hand is left to the step code.
+5. **Gherkin** for E2E follows TEST_STRATEGY §9 (*Gherkin describes behavior first*).
 6. **For an uncovered risk or a surviving mutant:** name the missing assertion or input that would have
    caught it, at which level. Surviving mutants come from the Stryker report (TEST_STRATEGY §11); a mutant
    listed there as accepted needs no test.

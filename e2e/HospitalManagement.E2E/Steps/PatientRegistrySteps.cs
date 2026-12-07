@@ -98,9 +98,10 @@ public sealed class PatientRegistrySteps : IDisposable
         var body = _browser.Page.Locator("body");
         // Positive control: "the page lists the other patient" in the nurse scenario.
         await Assertions.Expect(body).Not.ToContainTextAsync(OtherName);
-        // Assertion rule 4 exception: no page shows a patient's email address as text (the Patients table has no
-        // email column, Patients.tsx:32-54), so no scenario can show this check finding it; it catches a column or
-        // view added later. The data itself is checked with a positive control in the network-log steps.
+        // Assertion rule 4 exception: no page shows a patient's email address as text (neither the Patients table nor
+        // the details drawer has it: Patients.tsx and PatientDetails.tsx in frontend-web/src/pages/Patient), so no
+        // scenario can show this check finding it; it catches a column or view added later. The data itself is
+        // checked with a positive control in the network-log steps.
         await Assertions.Expect(body).Not.ToContainTextAsync(OtherEmail);
     }
 

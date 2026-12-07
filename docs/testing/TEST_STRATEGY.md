@@ -362,7 +362,7 @@ Still known:
   records a diagnosis, a patient cannot see another patient's record.
 - **Gherkin describes behavior first:** what the user does and gets, in domain words
   (`Given the administrator has linked a new patient's own Keycloak account to their new patient record`, `When the patient books an
-  appointment with the linked doctor`), not a script of every click. A step names a page or button only where a
+  appointment with the linked doctor through POST /api/Appointment`), not a script of every click. A step names a page or button only where a
   person must use it to repeat the step (`on the Doctors page and clicks "Update Doctor"`). Gherkin also hides
   nothing a person needs to repeat the scenario by hand:
   - a step that does not take the usual way in (the menu, a button) says how the user gets there
