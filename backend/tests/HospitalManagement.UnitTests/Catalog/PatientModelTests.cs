@@ -259,7 +259,8 @@ public sealed class PatientModelTests : IDisposable
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         var stored = _db.Patients.AsNoTracking().Single();
-        Assert.Equal((Now, DateTimeKind.Utc), (stored.ArchivedAt!.Value, stored.ArchivedAt.Value.Kind));
+        var archivedAt = Assert.NotNull(stored.ArchivedAt);
+        Assert.Equal((Now, DateTimeKind.Utc), (archivedAt, archivedAt.Kind));
         var kept = _db.Appointments.AsNoTracking().Single();
         Assert.Equal((appointment.Id, patient.Id, status), (kept.Id, kept.PatientId, kept.Status));
         var entry = Assert.Single(_audit.Entries);
@@ -311,7 +312,8 @@ public sealed class PatientModelTests : IDisposable
 
         var result = await Service.RestoreAsync(patient.Id);
 
-        Assert.Equal((ResultStatus.Ok, (DateTime?)null), (result.Status, result.Value!.ArchivedAt));
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Null(result.Value!.ArchivedAt);
         Assert.Null(_db.Patients.AsNoTracking().Single().ArchivedAt);
         Assert.Equal(new[] { ("Patient.Archived", ""), ("Patient.Restored", "") },
             _audit.Entries.Select(e => (e.Action, e.Details)).ToArray());
@@ -399,7 +401,9 @@ public sealed class PatientModelTests : IDisposable
 
         var result = await Service.GetAllAsync(archived: true);
 
-        Assert.Equal((ResultStatus.Forbidden, (string?)null, (IReadOnlyList<PatientDto>?)null), (result.Status, result.Error, result.Value));
+        Assert.Equal(ResultStatus.Forbidden, result.Status);
+        Assert.Null(result.Error);
+        Assert.Null(result.Value);
         _caller.As("Admin"); // positive control: the same request of an Admin lists the patient (rule 4)
         Assert.Equal(new[] { archived.Id }, (await Service.GetAllAsync(archived: true)).Value!.Select(p => p.Id).ToArray());
     }
@@ -413,7 +417,7 @@ public sealed class PatientModelTests : IDisposable
 
         var read = await Service.GetByIdAsync(patient.Id);
 
-        Assert.Equal(("Ana", "Example", new DateOnly(1985, 5, 20), "+447700900100", "ana@hospital.test", (DateTime?)Now),
-            (read!.FirstName, read.LastName, read.DateOfBirth, read.Phone, read.Email, read.ArchivedAt));
+        Assert.Equal(("Ana", "Example", new DateOnly(1985, 5, 20), "+447700900100", "ana@hospital.test", Now),
+            (read!.FirstName, read.LastName, read.DateOfBirth, read.Phone, read.Email, read.ArchivedAt!.Value));
     }
 }

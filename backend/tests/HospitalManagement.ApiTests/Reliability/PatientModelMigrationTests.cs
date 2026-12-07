@@ -81,7 +81,7 @@ public class PatientModelMigrationTests : IAsyncLifetime
         var error = await Assert.ThrowsAsync<PostgresException>(() => InsertPatientsAsync(cs, ["Ben Example"], migrated: true, phone: "38761123456"));
 
         Assert.Equal(("23514", "CK_Patients_Phone"), (error.SqlState, error.ConstraintName)); // check_violation
-        Assert.Equal(ids.Select(id => id).ToArray(), (await PatientsAsync(cs)).Select(r => r.Id).ToArray());
+        Assert.Equal(ids.ToArray(), (await PatientsAsync(cs)).Select(r => r.Id).ToArray());
     }
 
     private async Task<string> NewDatabaseAsync(string tag)
