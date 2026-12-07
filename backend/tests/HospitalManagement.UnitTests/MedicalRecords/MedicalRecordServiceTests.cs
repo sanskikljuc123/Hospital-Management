@@ -334,7 +334,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal((ResultStatus.Conflict, "The patient is archived."), (refused.Status, refused.Error));
         Assert.Equal(new[] { _otherPatientId }, _db.MedicalRecords.Select(m => m.PatientId).ToArray());
         Assert.Equal(new[] { stored.Value!.Id }, _db.MedicalRecordRevisions.Select(r => r.MedicalRecordId).ToArray());
-        Assert.Equal(new[] { AuditActions.MedicalRecordCreated }, _audit.Actions.ToArray());
+        Assert.Equal(new[] { "MedicalRecord.Created" }, _audit.Actions.ToArray());
     }
 
     [Fact]

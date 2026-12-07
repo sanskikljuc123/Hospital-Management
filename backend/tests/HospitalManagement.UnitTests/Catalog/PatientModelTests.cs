@@ -98,6 +98,7 @@ public sealed class PatientModelTests : IDisposable
 
         Assert.Equal(accepted, result.Success);
         Assert.Equal(accepted ? 1 : 0, _db.Patients.Count());
+        Assert.Equal(accepted ? new[] { "Patient.Created" } : Array.Empty<string>(), _audit.Actions.ToArray());
     }
 
     // ---------- Names (Q-095 G) ----------
@@ -282,7 +283,7 @@ public sealed class PatientModelTests : IDisposable
 
         var record = _db.MedicalRecords.AsNoTracking().Single();
         Assert.Equal((patient.Id, "Synthetic diagnosis"), (record.PatientId, record.Diagnosis));
-        Assert.NotNull(_db.Patients.AsNoTracking().Single().ArchivedAt);
+        Assert.Equal(Now, _db.Patients.AsNoTracking().Single().ArchivedAt);
     }
 
     [Fact]

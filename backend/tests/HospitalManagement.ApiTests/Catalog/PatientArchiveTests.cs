@@ -164,7 +164,9 @@ public class PatientArchiveTests : IAsyncLifetime
 
         using var response = await admin.DeleteAsync($"/api/Patient/{id}");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // Q-095 B: the same answer as for a missing patient.
+        Assert.Equal($"Patient with ID {id} not found",
+            ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.NotFound, []).GetProperty("detail").GetString());
         Assert.True(JsonElement.DeepEquals(archived, await ReadAsync(admin, id)), "the archived patient changed");
         Assert.Equal(new[] { "Patient.Archived", "Patient.Created" }, await _data.AuditActionsAsync("Patient", id));
     }
@@ -205,6 +207,8 @@ public class PatientArchiveTests : IAsyncLifetime
 
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, []);
         Assert.Equal(ArchivedDetail, problem.GetProperty("detail").GetString());
+        // Positive control for both queries (rule 4): CatalogTests.DeletePatient_WithFutureAppointment_Returns409_AndChangesNothing
+        // finds a booked appointment and its notification with the same filters.
         Assert.Empty(await ListAsync(admin, $"/api/Appointment?patientId={id}"));
         Assert.Equal(0, await _data.NotificationCountAsync(id));
     }
@@ -228,8 +232,17 @@ public class PatientArchiveTests : IAsyncLifetime
 
         using var response = await admin.PostAsJsonAsync("/api/Patient", body, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        // The 400 names the field under test: "firstName" by validation, "$.dateOfBirth" when the JSON does not bind.
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Contains(problem.GetProperty("errors").EnumerateObject().Select(e => e.Name),
+            name => name.Equals(field, StringComparison.OrdinalIgnoreCase) || name.Equals("$." + field, StringComparison.Ordinal));
         Assert.DoesNotContain((await ListAsync(admin)).Select(p => p.GetProperty("lastName").GetString()), n => n == $"Zz{tag}");
+        // Positive control (rule 4): the same body with the field as TestData sends it is stored and found by that filter.
+        using var valid = await admin.PostAsJsonAsync("/api/Patient",
+            TestData.NewPatient($"Invalid Zz{tag}", $"invalid.{tag}@hospital.test", await _data.ServiceIdAsync()), TestData.Json);
+        Assert.Equal(HttpStatusCode.Created, valid.StatusCode);
+        _data.RegisterPatient((await valid.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32());
+        Assert.Single((await ListAsync(admin)).Select(p => p.GetProperty("lastName").GetString()), n => n == $"Zz{tag}");
     }
 
     [Fact]

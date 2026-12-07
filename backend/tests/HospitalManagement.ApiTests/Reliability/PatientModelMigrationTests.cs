@@ -62,9 +62,10 @@ public class PatientModelMigrationTests : IAsyncLifetime
         // From the ids the test inserted (rule 3): "+447700900" and the id's last three digits, zero-padded.
         Assert.Equal(ids.Select(id => "+447700900" + (id % 1000).ToString("000", CultureInfo.InvariantCulture)).ToArray(),
             rows.Select(r => r.Phone).ToArray());
-        Assert.NotEmpty(rows); // the checks below run on the six rows compared above (rule 7)
-        Assert.All(rows, r => Assert.InRange(r.DateOfBirth, new DateOnly(1950, 1, 1), new DateOnly(1999, 12, 31)));
-        Assert.All(rows, r => Assert.Null(r.ArchivedAt));
+        // The documented synthetic date, from the ids the test inserted (rule 3): 1950-01-01 plus (id × 37 mod 18262) days,
+        // which stays between 1950 and 1999.
+        Assert.Equal(ids.Select(id => new DateOnly(1950, 1, 1).AddDays(id * 37 % 18262)).ToArray(), rows.Select(r => r.DateOfBirth).ToArray());
+        Assert.Equal(ids.Select(_ => (DateTime?)null).ToArray(), rows.Select(r => r.ArchivedAt).ToArray());
     }
 
     [Fact]

@@ -505,6 +505,7 @@ public sealed class UserServiceTests : IDisposable
     {
         var patient = _db.AddPatient(_db.AddService().Id, email: "archived.link@hospital.test");
         patient.ArchivedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        await _db.SaveChangesAsync();
         var user = _db.AddUser("sub-archived", "archived.user", email: "archived.link@hospital.test");
 
         var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id });
