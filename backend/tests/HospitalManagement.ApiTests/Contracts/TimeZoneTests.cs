@@ -38,9 +38,21 @@ public class TimeZoneTests : IAsyncLifetime
             patientId, doctorId, scheduledAt = localWithoutOffset, durationMinutes = 30
         }, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        // The reason, not only the code: a 400 for any other field would also pass a status check (rule 18).
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Equal("scheduledAt must include a time zone: end it with Z (UTC) or an offset such as +01:00",
+            problem.GetProperty("detail").GetString());
         var appointments = await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment?doctorId={doctorId}", TestData.Json);
         Assert.Equal(0, appointments.GetArrayLength());
+        // Positive control (rule 4): the same booking with an offset is stored, and the same query finds it.
+        var booked = await admin.PostAsJsonAsync("/api/Appointment", new
+        {
+            patientId, doctorId, scheduledAt = localWithoutOffset + "Z", durationMinutes = 30
+        }, TestData.Json);
+        Assert.Equal(HttpStatusCode.Created, booked.StatusCode);
+        var bookedId = (await booked.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
+        appointments = await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment?doctorId={doctorId}", TestData.Json);
+        Assert.Equal(new[] { bookedId }, appointments.EnumerateArray().Select(a => a.GetProperty("id").GetInt32()).ToArray());
     }
 
     [Fact]

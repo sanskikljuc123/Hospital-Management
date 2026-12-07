@@ -242,6 +242,10 @@ public class BolaTests : IAsyncLifetime
         Assert.Empty(await response.Content.ReadAsStringAsync()); // an ownership 403 reveals nothing (R-017)
         var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentB}", TestData.Json);
         Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
+        // Rule 5: nothing audited and no "appointment cancelled" notification queued for patient B; the entry and the 1 are
+        // patient B's booking (positive control for both queries).
+        Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentB));
+        Assert.Equal(1, await _data.NotificationCountAsync(_patientBId));
     }
 
     private int OwnId(string pathFormat) => pathFormat.Contains("Patient/") ? _patientAId

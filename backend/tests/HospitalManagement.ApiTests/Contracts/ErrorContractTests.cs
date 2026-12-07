@@ -31,16 +31,16 @@ public class ErrorContractTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("GET", "/api/Doctor/{0}")]
-    [InlineData("GET", "/api/Patient/{0}")]
-    [InlineData("GET", "/api/Service/{0}")]
-    [InlineData("GET", "/api/Department/{0}")]
-    [InlineData("GET", "/api/Appointment/{0}")]
-    [InlineData("DELETE", "/api/Doctor/{0}")]
-    [InlineData("DELETE", "/api/Service/{0}")]
+    [InlineData("GET", "/api/Doctor/{0}", "Doctor with ID 2147483647 not found")]
+    [InlineData("GET", "/api/Patient/{0}", "Patient with ID 2147483647 not found")]
+    [InlineData("GET", "/api/Service/{0}", "Service with ID 2147483647 not found")]
+    [InlineData("GET", "/api/Department/{0}", "Department with ID 2147483647 not found")]
+    [InlineData("GET", "/api/Appointment/{0}", "Appointment with ID 2147483647 not found")]
+    [InlineData("DELETE", "/api/Doctor/{0}", "Doctor with ID 2147483647 not found")]
+    [InlineData("DELETE", "/api/Service/{0}", "Service with ID 2147483647 not found")]
     [Trait("Risk", "R-061")]
     [Trait("Risk", "R-017")]
-    public async Task MissingRecord_Returns404ProblemDetails_WithMessage(string method, string pathFormat)
+    public async Task MissingRecord_Returns404ProblemDetails_WithMessage(string method, string pathFormat, string detail)
     {
         using var admin = _data.Admin;
 
@@ -48,7 +48,7 @@ public class ErrorContractTests : IAsyncLifetime
         var response = await admin.SendAsync(request);
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.NotFound);
-        Assert.Contains("not found", problem.GetProperty("detail").GetString());
+        Assert.Equal(detail, problem.GetProperty("detail").GetString()); // the exact message names the entity and id (rule 16)
     }
 
     [Fact]

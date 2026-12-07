@@ -299,7 +299,10 @@ public class CatalogTests : IAsyncLifetime
 
         var response = await admin.PostAsJsonAsync("/api/Doctor", body, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        // The reason, not only the code: a 400 from model validation would also pass a status check (rule 18).
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Equal(field == "serviceIds" ? "One or more service IDs do not exist" : $"Department with ID {TestData.MissingId} not found",
+            problem.GetProperty("detail").GetString());
         var doctors = (await admin.GetFromJsonAsync<JsonElement>("/api/Doctor", TestData.Json)).EnumerateArray().ToList();
         Assert.NotEmpty(doctors);
         Assert.DoesNotContain(doctors, d => d.GetProperty("lastName").GetString() == lastName);
@@ -317,7 +320,8 @@ public class CatalogTests : IAsyncLifetime
         var response = await admin.PostAsJsonAsync("/api/Patient",
             TestData.NewPatient(userName, $"unknown.service.{Guid.NewGuid():N}@hospital.test", TestData.MissingId), TestData.Json);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Equal($"Service with ID {TestData.MissingId} not found", problem.GetProperty("detail").GetString());
         var patients = (await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray().ToList();
         Assert.NotEmpty(patients);
         Assert.DoesNotContain(patients, p => TestData.FullName(p) == userName);
