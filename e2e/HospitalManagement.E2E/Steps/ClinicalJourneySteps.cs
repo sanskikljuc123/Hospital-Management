@@ -143,8 +143,18 @@ public sealed class ClinicalJourneySteps : IDisposable
     }
 
     [Then("GET \\/api\\/MedicalRecord\\/:id for the other patient's record is refused with 403")]
-    public async Task OtherRecordRefused() =>
+    public async Task OtherRecordRefused()
+    {
+        // Precondition (rule 18): a record that does not exist is refused with the same 403 (MissingRecordRefused), so
+        // without this a wrong id would pass too. The doctor who wrote it reads it: it exists and is the other patient's.
+        var doctor = await ApiFor("doctor.user");
+        var (status, record) = await doctor.GetAsync($"/api/MedicalRecord/{_otherRecordId}");
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal((_otherRecordId, _otherPatientId),
+            (record.GetProperty("id").GetInt32(), record.GetProperty("patientId").GetInt32()));
+
         Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_otherRecordId}")).Status);
+    }
 
     [Then("GET \\/api\\/MedicalRecord\\/2147483647, a record that does not exist, is refused with 403")]
     // int.MaxValue: the stack persists between runs, so a guessed id could exist one day; this one never does
