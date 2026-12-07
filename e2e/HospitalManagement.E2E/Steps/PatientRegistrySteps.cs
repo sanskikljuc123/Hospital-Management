@@ -238,7 +238,9 @@ public sealed class PatientRegistrySteps : IDisposable
     {
         if (_admin == null) return;
         // The patient before the service: the API refuses (409) to delete a service still in use.
+        // Assertion rule 18 exception: clean-up of synthetic data; a failure here would hide the scenario's result.
         if (_otherPatientId != 0) await _admin.DeleteAsync($"/api/Patient/{_otherPatientId}");
+        // Assertion rule 18 exception: clean-up; the service is kept (409) while an archived patient still uses it.
         if (_serviceId != 0) await _admin.DeleteAsync($"/api/Service/{_serviceId}");
     }
 

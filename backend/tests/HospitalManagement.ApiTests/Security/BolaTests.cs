@@ -100,16 +100,17 @@ public class BolaTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/api/Appointment/{0}")]
-    [InlineData("/api/MedicalRecord/{0}")]
+    [InlineData("/api/Appointment/{0}", "Appointment with ID {0} not found")]
+    [InlineData("/api/MedicalRecord/{0}", "Medical record with ID {0} not found")]
     [Trait("Risk", "R-004")]
-    public async Task Staff_ReadsMissingId_Returns404(string pathFormat)
+    public async Task Staff_ReadsMissingId_Returns404(string pathFormat, string detailFormat)
     {
         using var client = _factory.ClientFor(TestUser.Nurse());
 
         var response = await client.GetAsync(string.Format(CultureInfo.InvariantCulture, pathFormat, MissingId));
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // The handler's "not found", not a 404 of an unmatched route.
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.NotFound, string.Format(CultureInfo.InvariantCulture, detailFormat, MissingId));
     }
 
     [Theory]

@@ -35,7 +35,8 @@ public class AccountStateTests
 
         var response = await client.GetAsync(path);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Contains("Account deactivated", await response.Content.ReadAsStringAsync());
+        var problem = await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden,
+            "This account has been deactivated. Contact an administrator.");
+        Assert.Equal("Account deactivated", problem.GetProperty("title").GetString());
     }
 }

@@ -39,6 +39,13 @@ public sealed class HospitalApi : IDisposable
         return (response.StatusCode, await ReadAsync(response));
     }
 
+    /// <summary>The answer's body as the raw text, for a refusal whose body must be empty.</summary>
+    public async Task<(HttpStatusCode Status, string Body)> PostTextAsync(string path, object body)
+    {
+        var response = await _http.PostAsJsonAsync(path, body, Json);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
     public async Task<(HttpStatusCode Status, JsonElement Body)> PutAsync(string path, object body)
     {
         var response = await _http.PutAsJsonAsync(path, body, Json);

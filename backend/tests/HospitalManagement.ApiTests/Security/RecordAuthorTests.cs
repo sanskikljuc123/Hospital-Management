@@ -99,7 +99,7 @@ public class RecordAuthorTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId = _patientId, diagnosis = "Synthetic" }, TestData.Json);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden, "This account is not linked to a doctor profile");
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 

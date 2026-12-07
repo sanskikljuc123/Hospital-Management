@@ -46,6 +46,8 @@ LINES = {
                               "**Tests that prove them** (names): `test_check_pr_template`"),
     "Tests removed, skipped or loosened?": ("**Tests removed, skipped or loosened?** No / Yes — why:",
                                             "**Tests removed, skipped or loosened?** No"),
+    "Red evidence per test": ("**Red evidence per test** (rule 21, TEST_STRATEGY §4):",
+                              "**Red evidence per test** (rule 21, TEST_STRATEGY §4): Not applicable – no test changed"),
     "Risk set to `Covered`?": ("**Risk set to `Covered`?** No / Yes — **red evidence** for each:",
                                "**Risk set to `Covered`?** No"),
     "Commands run, with their results": ("**Commands run, with their results**:",
@@ -80,7 +82,7 @@ ALL_PASSED = [
     ("## Open decisions and known limitations", "passed"), ("## Security", "passed"), ("## Documentation", "passed"),
     ("In plain language", "passed"), ("Risks this change touches", "passed"), ("Accepted behaviour", "passed"),
     ("Flow scenarios", "passed"), ("Tests that prove them", "passed"), ("Tests removed, skipped or loosened?", "passed"),
-    ("Risk set to `Covered`?", "passed"), ("Commands run, with their results", "passed"), ("Not run, and why", "passed"),
+    ("Red evidence per test", "passed"), ("Risk set to `Covered`?", "passed"), ("Commands run, with their results", "passed"), ("Not run, and why", "passed"),
     ("Decisions still needed from a person", "passed"), ("Known limitations", "passed"),
     ("Documents updated", "passed"),
     ("Red evidence for `Covered`", "not applicable"),
@@ -126,6 +128,7 @@ class TemplateTests(unittest.TestCase):
             "'Flow scenarios' is not answered",
             "'Tests that prove them' is not answered",
             "'Tests removed, skipped or loosened?' is not answered",
+            "'Red evidence per test' is not answered",
             "'Risk set to `Covered`?' is not answered",
             "'Commands run, with their results' is not answered",
             "'Not run, and why' is not answered",
@@ -148,6 +151,7 @@ class TemplateTests(unittest.TestCase):
             "the question 'Flow scenarios' of the template is missing",
             "the question 'Tests that prove them' of the template is missing",
             "the question 'Tests removed, skipped or loosened?' of the template is missing",
+            "the question 'Red evidence per test' of the template is missing",
             "the question 'Risk set to `Covered`?' of the template is missing",
             "the question 'Commands run, with their results' of the template is missing",
             "the question 'Not run, and why' of the template is missing",
@@ -189,7 +193,8 @@ class TemplateTests(unittest.TestCase):
     def test_check_not_applicable_without_reason_is_refused_on_every_question(self):
         # Covered and Commands run have rules of their own (the tests below).
         for label in ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
-                      "Tests that prove them", "Tests removed, skipped or loosened?", "Not run, and why",
+                      "Tests that prove them", "Tests removed, skipped or loosened?", "Red evidence per test",
+                      "Not run, and why",
                       "Decisions still needed from a person", "Known limitations") + DOC_LABELS:
             with self.subTest(label):
                 self.assertEqual(check_pr_template.check(answered(label, "Not applicable")),
@@ -203,7 +208,7 @@ class TemplateTests(unittest.TestCase):
 
     def test_check_none_is_refused_outside_the_three_questions_that_allow_it(self):
         for label in ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
-                      "Tests that prove them", "Tests removed, skipped or loosened?") + DOC_LABELS:
+                      "Tests that prove them", "Tests removed, skipped or loosened?", "Red evidence per test") + DOC_LABELS:
             for answer in ("None", "none", "None.", "*None*", "**None**", "`None`", "_None_"):
                 with self.subTest(label=label, answer=answer):
                     self.assertEqual(check_pr_template.check(answered(label, answer)), [none_refused(label)])

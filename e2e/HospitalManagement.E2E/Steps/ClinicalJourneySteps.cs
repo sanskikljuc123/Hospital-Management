@@ -20,6 +20,7 @@ public sealed class ClinicalJourneySteps : IDisposable
 
     private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherAppointmentId, _recordId, _appointmentId;
     private HttpStatusCode _lastStatus;
+    private string _lastBody = "";
 
     public ClinicalJourneySteps(BrowserSession browser, ScenarioAccounts accounts)
     {
@@ -127,13 +128,19 @@ public sealed class ClinicalJourneySteps : IDisposable
 
     [When("the patient tries to book an appointment for the other patient through POST \\/api\\/Appointment")]
     public async Task BookForOther() =>
-        (_lastStatus, _) = await _current!.PostAsync("/api/Appointment", new
+        (_lastStatus, _lastBody) = await _current!.PostTextAsync("/api/Appointment", new
         {
             patientId = _otherPatientId, doctorId = _doctorId, scheduledAt = FutureSlot(), durationMinutes = 30
         });
 
+    // Refused by the ownership check, which answers with an empty body (R-017); a 403 with a JSON problem would come
+    // from another check (assertion rule 21).
     [Then("the API refuses it with 403")]
-    public void Refused() => Assert.Equal(HttpStatusCode.Forbidden, _lastStatus);
+    public void Refused()
+    {
+        Assert.Equal(HttpStatusCode.Forbidden, _lastStatus);
+        Assert.Empty(_lastBody);
+    }
 
     // Rule 5: the refused booking stored nothing. The one appointment is the Background's, which shows that the query
     // finds the other patient's appointments (positive control).
@@ -170,14 +177,12 @@ public sealed class ClinicalJourneySteps : IDisposable
     }
 
     [Then("GET \\/api\\/MedicalRecord\\/:id for the other patient's record is refused with 403")]
-    public async Task OtherRecordRefused() =>
-        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_otherRecordId}")).Status);
+    public Task OtherRecordRefused() => RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{_otherRecordId}");
 
     [Then("GET \\/api\\/MedicalRecord\\/2147483647, a record that does not exist, is refused with 403")]
     // int.MaxValue: the stack persists between runs, so a guessed id could exist one day; this one never does
     // (TEST_STRATEGY §6, identity integers counted up from 1).
-    public async Task MissingRecordRefused() =>
-        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{int.MaxValue}")).Status);
+    public Task MissingRecordRefused() => RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{int.MaxValue}");
 
     [When("the doctor amends the diagnosis to {string} through PUT \\/api\\/MedicalRecord\\/:id")]
     public async Task Amend(string diagnosis)
@@ -196,10 +201,20 @@ public sealed class ClinicalJourneySteps : IDisposable
     }
 
     [Then("GET \\/api\\/MedicalRecord\\/:id\\/history is refused with 403")]
-    public async Task HistoryRefused() =>
-        Assert.Equal(HttpStatusCode.Forbidden, (await _current!.GetAsync($"/api/MedicalRecord/{_recordId}/history")).Status);
+    public Task HistoryRefused() => RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{_recordId}/history");
 
     // ---------- Helpers ----------
+
+    /// <summary>
+    /// A 403 from the ownership or role check, which says nothing (R-017, Q-073): a 403 with a reason, or a 404, comes
+    /// from another check (assertion rule 21).
+    /// </summary>
+    private async Task RefusedWithEmptyBodyAsync(string path)
+    {
+        var (status, body) = await _current!.GetTextAsync(path);
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        Assert.Empty(body);
+    }
 
     /// <summary>Signs the user in through the real login page once per scenario and keeps an API client.</summary>
     private async Task<HospitalApi> ApiFor(string user)

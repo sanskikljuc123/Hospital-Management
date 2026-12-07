@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Quality gate G4 (g): the assertion rules a script can check (docs/testing/TEST_STRATEGY.md §4, Assertion rules).
 
-The 20 rules are mandatory for every test. Most need judgement (is this the business result? is the oracle
+The 21 rules are mandatory for every test. Most need judgement (is this the business result? is the oracle
 independent?) and are checked in review by qe-reviewer and the code owner. These five show in the text of a test
 and are checked here, on every pull request:
 
@@ -22,12 +22,33 @@ and are checked here, on every pull request:
            arrange helper that asserts its own precondition (TestData's Assert.Equal(Created, ...)) counts as the test's
            assertion: a test that only arranges through such helpers is not caught.
 
+In the API and E2E tests (backend/tests/HospitalManagement.ApiTests, e2e), where a test reads HTTP answers:
+
+  rule 21  a refusal asserted by its status alone: Assert.Equal with a 4xx status (a HttpStatusCode or
+           StatusCodes.Status4xx name, a 4xx number, or a cast of a variable named expected...) and no other
+           assertion in the same method on the answer's body or headers (its content, detail, title, errors, a
+           problem, the WWW-Authenticate header, or a helper such as ErrorBody or AssertProblemAsync). The same
+           status can come from another check, so the test must name the reason it expects.
+  rule 5   (a test method only) a write (POST, PUT, PATCH, DELETE) that is refused, with nothing read again after
+           the refusal: no Get / Count / Find / Single / Any / ... Async call, no database, outbox, audit or
+           notification read, so a refusal that still changed something passes.
+  rule 18  an HTTP call whose status is thrown away: `await api.DeleteAsync(...)` as a statement, `_ = await ...`,
+           or a (_, body) deconstruction of an E2E answer. Setup that silently failed then fails a later step, for
+           another reason, or not at all. (GetFromJsonAsync throws on an error status and is not flagged.)
+  rule 16  Assert.Contains / StartsWith / EndsWith of a literal in an error answer (its detail or title, or the
+           body read as text): the whole message is known, so assert it with Equal.
+
 A finding is accepted only with a comment on the assertion's line or directly above it (it covers the next
 assertion within ten lines, and only that one):
     // Assertion rule N exception: <reason of at least ten characters>
-The comment itself is checked too: a rule number outside 1-20 or a missing reason is a finding.
+The comment itself is checked too: a rule number outside 1-21 or a missing reason is a finding.
 
-Heuristics on text, not a compiler. Known limits: an assertion inside a for or while loop is not flagged; a value
+Heuristics on text, not a compiler. Known limits of rules 5, 16, 18 and 21: the reason of rule 21 is any assertion
+after the status in the same method that mentions the body, a problem, a detail, errors, a title or headers, whatever
+response it reads, and a theory whose expected status is a parameter not named expected... is not seen; rule 5 checks
+only [Fact] and [Theory] methods, not E2E steps (a scenario spreads the act and its checks over steps), and any awaited
+call after the refusal counts as reading again; rule 16 sees a message only when the literal and the detail, title or
+body are on one line; rule 18 sees only a call whose result is discarded on the same line. Other known limits: an assertion inside a for or while loop is not flagged; a value
 copied into a variable before it is asserted (var done = task.IsCompleted) is not followed; a TypeScript regular
 expression literal containing a quote can hide the rest of its line. Reads files only. Exit code 1 when a rule is
 broken. Usage: python3 -I scripts/check_assertion_rules.py
@@ -48,6 +69,27 @@ HEADER = re.compile(r"^(else\s+if|if|switch|catch|foreach|for|while|else|try|fin
 COUNT = re.compile(r"\b(?:Count|Length|GetArrayLength)\b|\.Data\[")
 LOWER_BOUND = re.compile(r"(?:>=|>(?!=))\s*-?\d|\d\s*(?:<=|<(?!=))")
 GENERIC = re.compile(r"(?<=\w)<[\w\s.,?\[\]]+>")
+RULE_COUNT = 21
+
+# Rules 5, 16, 18 and 21 on HTTP answers: only where the tests read them.
+HTTP_TEST_FOLDERS = ("backend/tests/HospitalManagement.ApiTests/", "e2e/")
+REFUSAL_STATUS = re.compile(
+    r"\bAssert\.Equal\s*\(\s*(?:\(\s*HttpStatusCode\s*\)\s*(?:expected\w*|4\d\d)"
+    r"|HttpStatusCode\.(?:BadRequest|Unauthorized|PaymentRequired|Forbidden|NotFound|MethodNotAllowed|NotAcceptable|"
+    r"Conflict|Gone|PreconditionFailed|RequestEntityTooLarge|UnsupportedMediaType|UnprocessableEntity|"
+    r"UnprocessableContent|TooManyRequests)\b|StatusCodes\.Status4\d\d\w*|4\d\d)\s*,")
+REFUSAL_REASON = re.compile(r"Content\b|ReadAs\w*Async|ErrorBody\.|AssertProblem|AssertRefused|[Pp]roblem|[Dd]etail|"
+                            r"\berrors\b|\bErrors\b|[Bb]ody\b|\bTitle\b|\btitle\b|WwwAuthenticate|Headers")
+HTTP_CALL = r"\.(?:Get|Post|Put|Patch|Delete|Send)(?:Text|AsJson)?Async\s*\("
+WRITE_CALL = re.compile(r"\.(?:Post|Put|Patch|Delete)(?:AsJson)?Async\s*\(|HttpMethod\.(?:Post|Put|Patch|Delete)\b")
+# After a refusal, any awaited call or data access that is not the answer's own body counts as reading again.
+READ_AGAIN = re.compile(r"\b(?!ReadAs\w*Async|ReadFromJsonAsync|Assert\w*Async)\w+Async\s*(?:<[^<>()]*>)?\s*\("
+                        r"|\bDb\b|DbContext|\.Set<|Outbox|Audit|Notification|Messages\b|Sent\b")
+STATUS_OF = re.compile(r",\s*([A-Za-z_]\w*)\.StatusCode\s*\)")
+DISCARDED_STATUS = re.compile(r"(?:\bvar\s*\(\s*_\s*,|\(\s*_\s*,\s*\w+\s*\)\s*=)\s*await\s+[\w.!()]+" + HTTP_CALL
+                              + r"|^\s*(?:(?:else\s+)?if\s*\(.*\)\s*|else\s+)?(?:_\s*=\s*)?await\s+[\w.!()]+" + HTTP_CALL)
+PARTIAL_MESSAGE = re.compile(r"\bAssert\.(?:Contains|StartsWith|EndsWith)\s*\(\s*\"[^\"]*\"\s*,\s*[^;]*"
+                             r"(?:\"detail\"|\"title\"|\.Detail\b|\.Title\b|ReadAsStringAsync)")
 
 
 def source_files(root=ROOT):
@@ -320,14 +362,19 @@ def exceptions(lines, codes):
         if not match:
             continue
         rule, reason = int(match.group(1)), match.group(2).strip()
-        if not 1 <= rule <= 20:
-            findings.append((index, "exception", f"names rule {rule}; the rules are 1-20 (TEST_STRATEGY, Assertion rules)"))
+        if not 1 <= rule <= RULE_COUNT:
+            findings.append((index, "exception", f"names rule {rule}; the rules are 1-{RULE_COUNT} (TEST_STRATEGY, "
+                                                 "Assertion rules)"))
             continue
         if len(reason) < 10:
             findings.append((index, "exception", f"an exception to rule {rule} needs its reason after the colon"))
             continue
+        # A rule 18 exception is about a call whose status is thrown away, which is no assertion.
         target = next((j for j in range(index, min(index + EXCEPTION_WINDOW + 1, len(lines)))
-                       if ASSERTION.search(codes[j]) or "Assert.All" in codes[j] or codes[j].lstrip().startswith("foreach")),
+                       if (DISCARDED_STATUS.search(codes[j]) if rule == 18 else
+                           ASSERTION.search(codes[j]) or "Assert.All" in codes[j]
+                           or re.search(r"\bAssert\w+Async\s*\(", codes[j])
+                           or codes[j].lstrip().startswith("foreach"))),
                       None)
         if target is not None:
             excepted.setdefault(target, set()).add(rule)
@@ -390,6 +437,8 @@ def check_file(path, text):
                         findings.append((index, 16, "a lower bound where the exact value is known: assert the exact value"))
             if re.search(r"\bAssert\.NotEqual\s*\(\s*0\s*,", code):
                 findings.append((index, 16, "NotEqual(0, ...) is a lower bound: assert the exact value"))
+            if path.as_posix().startswith(HTTP_TEST_FOLDERS):
+                findings.extend(http_answer_findings(lines, codes, index, code))
 
             for call in re.finditer(r"\bAssert\.All\s*\(", code):
                 args = arguments("\n".join(codes[index:index + 15]), call.end() - 1)
@@ -423,6 +472,54 @@ def check_file(path, text):
 
     return [(index, rule, message) for index, rule, message in findings
             if rule == "exception" or rule not in excepted.get(index, set())]
+
+
+def attribute_lines(codes, start):
+    """The line `start` and the attribute lines directly above it ([Fact], [Trait(...)], ...)."""
+    index = start
+    while index > 0 and (codes[index - 1].strip().startswith("[") or not codes[index - 1].strip()):
+        index -= 1
+    return range(index, start + 1)
+
+
+def refused_write_findings(codes, index, start, end, response):
+    """Rule 5, in a [Fact] or [Theory] only: the refused answer `response` comes from a write assigned earlier in the
+    test, and nothing is read again after the refusal."""
+    act = next((j for j in range(index - 1, start - 1, -1) if re.search(rf"\b{response}\s*=\s*await\b", codes[j])), None)
+    is_test = any(CS_TEST_ATTRIBUTE.match(codes[j]) for j in attribute_lines(codes, start))
+    if is_test and act is not None and WRITE_CALL.search(codes[act]) and not any(
+            READ_AGAIN.search(codes[j]) for j in range(index + 1, end)):
+        return [(index, 5, "a refused write with nothing read again after it: show that nothing changed "
+                           "(the stored state, audit entries, outbox messages, notifications)")]
+    return []
+
+
+def http_answer_findings(lines, codes, index, code):
+    """Rules 21, 5, 18 and 16 on one line of an API or E2E test: is a refusal asserted with its reason and its side
+    effects, and is every HTTP status looked at?"""
+    found = []
+    refusal_helper = re.search(r"\b(?:ErrorBody\.)?Assert(?:Refused|Problem)\w*\s*\(\s*([A-Za-z_]\w*)\s*,\s*"
+                               r"(?:HttpStatusCode\.\w+|\(HttpStatusCode\)\s*4\d\d)", code)
+    if refusal_helper and not re.search(r"\bTask\b|\bstatic\b", code):
+        start, end = method_bounds(lines, index)
+        found.extend(refused_write_findings(codes, index, start, end, refusal_helper.group(1)))
+    if REFUSAL_STATUS.search(code):
+        start, end = method_bounds(lines, index)
+        others = [codes[j] for j in range(index + 1, end)]  # the reason is asserted after the status, not before
+        if not any(REFUSAL_REASON.search(other) for other in others
+                   if ASSERTION.search(other) or re.search(r"\b(?:ErrorBody|AssertProblem\w*|AssertRefused\w*)\b", other)):
+            found.append((index, 21, "a refusal asserted by its status alone: another check can give the same status; "
+                                     "assert its reason too (the detail or errors, or the empty body of a role refusal)"))
+        subject = STATUS_OF.search(code)
+        if subject:
+            found.extend(refused_write_findings(codes, index, start, end, subject.group(1)))
+    if DISCARDED_STATUS.search(code):
+        found.append((index, 18, "the HTTP status of this call is thrown away: assert it, so a setup or clean-up "
+                                 "that failed is reported here and not by a later step"))
+    # On the line as written: code_only blanks the "detail" literal the pattern looks for.
+    if re.search(r"\bAssert\.(?:Contains|StartsWith|EndsWith)\s*\(", code) and PARTIAL_MESSAGE.search(lines[index]):
+        found.append((index, 16, "part of an error message where the whole message is known: assert it with Equal"))
+    return found
 
 
 CS_TEST_ATTRIBUTE = re.compile(r"^\s*\[(?:Fact|Theory)\b")
@@ -567,7 +664,8 @@ def main():
               "'// Assertion rule N exception: <reason>' where the rule truly does not apply (TEST_STRATEGY, "
               "Assertion rules).")
         return 1
-    print(f"G4 (g) passed: {len(files)} test files, rules 7, 12, 13 (a test with no assertion), 15, 16 and 19 checked.")
+    print(f"G4 (g) passed: {len(files)} test files, rules 7, 12, 13 (a test with no assertion), 15, 16 and 19 checked, "
+          "and in the API and E2E tests rules 5, 16, 18 and 21 on HTTP answers.")
     return 0
 
 

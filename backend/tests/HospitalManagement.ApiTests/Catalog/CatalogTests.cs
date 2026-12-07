@@ -119,7 +119,8 @@ public class CatalogTests : IAsyncLifetime
 
         var response = await admin.DeleteAsync($"/api/Service/{serviceId}");
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        // The service's own check, not the foreign key behind it, which answers 409 with another detail (R-057).
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, "The service is still used by patients or doctors");
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Patient/{patientId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Service/{serviceId}")).StatusCode);
     }
@@ -133,7 +134,7 @@ public class CatalogTests : IAsyncLifetime
         var id = (await created.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/Service/{id}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/Service/{id}")).StatusCode);
+        await ErrorBody.AssertRefusedAsync(await admin.GetAsync($"/api/Service/{id}"), HttpStatusCode.NotFound, $"Service with ID {id} not found");
     }
 
     [Fact]
@@ -148,7 +149,8 @@ public class CatalogTests : IAsyncLifetime
 
         var response = await admin.DeleteAsync($"/api/Doctor/{doctorId}");
 
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        // Refused by the database's foreign key and answered by DbUpdateExceptionHandler (R-019).
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, "The record is referenced by other data or violates a uniqueness rule.");
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Doctor/{doctorId}")).StatusCode);
     }
 
