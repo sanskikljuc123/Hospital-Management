@@ -58,6 +58,8 @@ const AppointmentPage: React.FC = () => {
   const [drawer, setDrawer] = useState<Drawer>();
   const [correcting, setCorrecting] = useState<Appointment>();
 
+  // Stryker disable ArrayDeclaration: the effect's empty dependency list runs it once; a constant one ("Stryker was
+  // here") does the same, so that mutant is equivalent.
   useEffect(() => {
     if (actions.listOwnOnly)
       api
@@ -69,9 +71,9 @@ const AppointmentPage: React.FC = () => {
     store.dispatch(fetchDoctors());
     store.dispatch(fetchServices());
     if (staffLists) store.dispatch(fetchPatients());
-    // Stryker disable once ArrayDeclaration: a constant dependency runs the effect once, as no dependency does
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page visit: the roles come from the token the page opened with
   }, []);
+  // Stryker restore ArrayDeclaration
 
   // Filters live in this component only, never in the URL or storage (R-090).
   const query = useMemo<AppointmentFilter>(
