@@ -1,12 +1,13 @@
-import { Button, Popconfirm, Space, Table, TableProps, Tooltip } from "antd";
+import { Button, Popconfirm, Radio, Space, Table, TableProps, Tooltip } from "antd";
 import Input, { SearchProps } from "antd/es/input";
 import { useEffect, useState } from "react";
 import { PatientsProps } from "./PatientsProps";
 import Title from "antd/es/typography/Title";
-import { HiOutlineEye, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
+import { HiOutlineEye, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineReply, HiOutlineTrash } from "react-icons/hi";
 import "./Patients.scss";
 import { useCatalogueActions } from "../../../auth/access";
 import { Patient } from "../../../types/Patient";
+import { formatArchivedAt } from "../archivedAt";
 
 const Patients: React.FC<PatientsProps> = ({
   patients,
@@ -15,7 +16,11 @@ const Patients: React.FC<PatientsProps> = ({
   handleEditPatient,
   handleDeletePatient,
   handleCreatePatient,
+  view = "active",
+  handleViewChange,
+  handleRestorePatient,
 }: PatientsProps) => {
+  const archivedView = view === "archived";
   // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
   const actions = useCatalogueActions("Patient");
   const { Search } = Input;
@@ -65,6 +70,18 @@ const Patients: React.FC<PatientsProps> = ({
       dataIndex: "serviceId",
       key: "serviceId",
     },
+    // The archive time in the user's local time (RISK_REGISTER Q-098).
+    ...(archivedView
+      ? [
+          {
+            title: "Archived at",
+            dataIndex: "archivedAt",
+            key: "archivedAt",
+            // Every patient of the archived list has the time (Q-095 C).
+            render: (archivedAt: string) => formatArchivedAt(archivedAt),
+          },
+        ]
+      : []),
     {
       title: "Action",
       key: "action",
@@ -81,7 +98,17 @@ const Patients: React.FC<PatientsProps> = ({
               />
             </Tooltip>
           )}
-          {actions.edit && (
+          {archivedView && handleRestorePatient && (
+            <Tooltip title='Restore'>
+              <Popconfirm
+                title='Restore this patient? They will be listed and bookable again.'
+                onConfirm={() => handleRestorePatient(record.id)}
+              >
+                <Button aria-label='Restore' className='table--action-btn' icon={<HiOutlineReply />} />
+              </Popconfirm>
+            </Tooltip>
+          )}
+          {!archivedView && actions.edit && (
             <Tooltip title='Edit'>
               <Button
                 aria-label='Edit'
@@ -91,7 +118,7 @@ const Patients: React.FC<PatientsProps> = ({
               />
             </Tooltip>
           )}
-          {actions.remove && (
+          {!archivedView && actions.remove && (
             // Deleting archives the patient; their appointments and records stay (RISK_REGISTER Q-094).
             <Tooltip title='Delete'>
               <Popconfirm
@@ -119,7 +146,19 @@ const Patients: React.FC<PatientsProps> = ({
             onSearch={onSearch}
             style={{ width: 200 }}
           />
-          {actions.add && (
+          {handleViewChange && (
+            // Admin only: the page passes the handler when the roles may list archived patients (R-067).
+            <Radio.Group
+              optionType='button'
+              value={view}
+              onChange={(event) => handleViewChange(event.target.value)}
+              options={[
+                { label: "Active", value: "active" },
+                { label: "Archived", value: "archived" },
+              ]}
+            />
+          )}
+          {!archivedView && actions.add && (
             <Button
               onClick={() => {
                 handleCreatePatient();

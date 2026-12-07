@@ -23,12 +23,14 @@ const listed = {
   serviceName: "Test Service A",
 };
 
-/** Opens /patient as a user with `roles`; returns every request the page sends ("METHOD /path"). */
+/** Opens /patient as a user with `roles`; returns every request the page sends ("METHOD /path?query"). */
 function openPatientsPageAs(roles: HospitalRole[]) {
   vi.mocked(getHospitalRoles).mockReturnValue(roles);
   const requests: string[] = [];
   const record = ({ request }: { request: Request }) => {
-    requests.push(`${request.method} ${new URL(request.url).pathname}`);
+    // With the query: an Admin's first load must not ask for archived patients (Q-098).
+    const url = new URL(request.url);
+    requests.push(`${request.method} ${url.pathname}${url.search}`);
   };
   server.events.on("request:start", record);
   onTestFinished(() => {
@@ -75,7 +77,7 @@ describe("the Patients page follows the user's roles @R-067", () => {
   it("asks the API for nothing and shows no 'not allowed' message to a patient", () => {
     const requests = openPatientsPageAs(["Patient"]);
 
-    // A list load marks the slice "loading" as it starts (patientSlice.ts:74-76), and render() has run the page's
+    // A list load marks the slice "loading" as it starts (patientSlice.ts:140-143), and render() has run the page's
     // effects, so "idle" proves no load was ever started (rule 9). Positive control: the staff tests below.
     // `requests` alone cannot catch a list request here: the API client awaits the token first, so a request would
     // start only after these synchronous checks. The "idle" check above carries the proof; keep it.
@@ -108,7 +110,7 @@ describe("the Patients page follows the user's roles @R-067", () => {
 
     expect(screen.getByRole("main").textContent).toBe(EXPLANATION);
     expect(menuItems()).toEqual(PATIENT_MENU);
-    // "idle" proves no list load ever started (patientSlice.ts:74-76); `requests` alone cannot, see above (rule 9).
+    // "idle" proves no list load ever started (patientSlice.ts:140-143); `requests` alone cannot, see above (rule 9).
     expect(store.getState().patient.status).toBe("idle");
     expect(requests).toEqual([]);
   });

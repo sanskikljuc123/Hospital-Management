@@ -15,6 +15,8 @@ export const ENDPOINT_ROLES = {
   "POST /api/Patient": ["Admin", "Nurse"],
   "PUT /api/Patient/{id}": ["Admin", "Nurse"],
   "DELETE /api/Patient/{id}": ["Admin"],
+  "GET /api/Patient?archived=true": ["Admin"],
+  "POST /api/Patient/{id}/restore": ["Admin"],
   "GET /api/Service": ["Admin", "Doctor", "Nurse", "Patient"],
   "POST /api/Service": ["Admin"],
   "PUT /api/Service/{id}": ["Admin"],
@@ -44,6 +46,14 @@ export const useCatalogueActions = (catalogue: Catalogue): CatalogueActions =>
 
 /** Roles that may open the patient registry: the API's Staff policy for GET /api/Patient (SECURITY_TESTING §2). */
 export const canOpenPatientList = (roles: readonly HospitalRole[]): boolean => mayCall(roles, "GET /api/Patient");
+
+/** The patient archive (Q-095 A, C): who may list archived patients and restore one. */
+export type PatientArchiveActions = { list: boolean; restore: boolean };
+
+export const patientArchiveActions = (roles: readonly HospitalRole[]): PatientArchiveActions => ({
+  list: mayCall(roles, "GET /api/Patient?archived=true"),
+  restore: mayCall(roles, "POST /api/Patient/{id}/restore"),
+});
 
 /** Only an administrator changes a patient's email (RISK_REGISTER Q-073, Q-078); Admin with another role still may (Q-081). */
 export const canChangePatientEmail = (roles: readonly HospitalRole[]): boolean => roles.includes("Admin");

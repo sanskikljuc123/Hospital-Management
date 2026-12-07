@@ -2,6 +2,7 @@ import { ReactElement, ReactNode } from "react";
 import { Provider } from "react-redux";
 import { ConfigProvider } from "antd";
 import { render } from "@testing-library/react";
+import { vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { store } from "../store/store";
 
@@ -32,5 +33,24 @@ export async function inTimeZone(timeZone: string, body: () => Promise<void>) {
     await body();
   } finally {
     process.env.TZ = previous;
+  }
+}
+
+/**
+ * Runs `body` as a browser that reports `timeZone` as the user's zone (Intl.DateTimeFormat().resolvedOptions()).
+ * Unlike `inTimeZone`, it also works in a worker thread, where a changed TZ is not picked up (StrykerJS runs there).
+ * It affects only code that reads the zone from `resolvedOptions()`, not `Date`'s local methods or dayjs.
+ */
+export async function inBrowserTimeZone(timeZone: string, body: () => Promise<void>) {
+  const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
+  const spy = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (
+    this: Intl.DateTimeFormat,
+  ) {
+    return { ...resolvedOptions.call(this), timeZone };
+  });
+  try {
+    await body();
+  } finally {
+    spy.mockRestore();
   }
 }
