@@ -21,7 +21,7 @@ public sealed class AppointmentNotificationHandlerTests : IDisposable
 
     private AppointmentNotificationHandler Handler => new(_db, _gateways, _gateways);
 
-    private async Task<int> PatientAsync(int phone, string email)
+    private async Task<int> PatientAsync(string phone, string email)
     {
         var patient = _db.AddPatient(_db.AddService().Id);
         patient.Phone = phone;
@@ -35,14 +35,14 @@ public sealed class AppointmentNotificationHandlerTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-042")]
-    public async Task HandleAsync_PatientWithPhone_SendsTheSmsToTheDigitsOfTheNumber()
+    public async Task HandleAsync_PatientWithPhone_SendsTheSmsToTheStoredE164Number()
     {
-        var patientId = await PatientAsync(38761234, "patient.one@hospital.test");
+        var patientId = await PatientAsync("+38761234567", "patient.one@hospital.test");
 
         await Handler.HandleAsync(Payload(patientId));
 
         var sms = Assert.Single(_gateways.Sms);
-        Assert.Equal("38761234", sms.Number);
+        Assert.Equal("+38761234567", sms.Number);
         Assert.Equal("Your appointment is scheduled for 2027-03-01 09:30:00Z.", sms.Message);
         Assert.Equal(("patient.one@hospital.test", "Appointment scheduled", "Your appointment is scheduled for 2027-03-01 09:30:00Z."),
             Assert.Single(_gateways.Email));
@@ -52,7 +52,7 @@ public sealed class AppointmentNotificationHandlerTests : IDisposable
     [Trait("Risk", "R-042")]
     public async Task HandleAsync_PatientWithoutPhone_SendsTheEmailButNoSms()
     {
-        var patientId = await PatientAsync(0, "patient.two@hospital.test");
+        var patientId = await PatientAsync("", "patient.two@hospital.test");
 
         await Handler.HandleAsync(Payload(patientId));
 
@@ -67,19 +67,19 @@ public sealed class AppointmentNotificationHandlerTests : IDisposable
     [Trait("Risk", "R-042")]
     public async Task HandleAsync_PatientWithoutEmail_SendsTheSmsButNoEmail(string email)
     {
-        var patientId = await PatientAsync(38761234, email);
+        var patientId = await PatientAsync("+38761234567", email);
 
         await Handler.HandleAsync(Payload(patientId));
 
         Assert.Empty(_gateways.Email);
-        Assert.Equal("38761234", Assert.Single(_gateways.Sms).Number);
+        Assert.Equal("+38761234567", Assert.Single(_gateways.Sms).Number);
     }
 
     [Fact]
     [Trait("Risk", "R-042")]
     public async Task HandleAsync_PatientNoLongerExists_SendsNothing_AndDoesNotFail()
     {
-        var knownPatientId = await PatientAsync(38761234, "patient.three@hospital.test"); // proves the gateways work
+        var knownPatientId = await PatientAsync("+38761234567", "patient.three@hospital.test"); // proves the gateways work
 
         await Handler.HandleAsync(Payload(knownPatientId + 1000));
 

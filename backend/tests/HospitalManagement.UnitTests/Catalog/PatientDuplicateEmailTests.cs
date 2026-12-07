@@ -25,15 +25,14 @@ public sealed class PatientDuplicateEmailTests : IDisposable
     public PatientDuplicateEmailTests() => _serviceId = _db.AddService().Id;
     public void Dispose() => _db.Dispose();
 
-    private PatientServiceImp Service => new(_db, new FakeCaller(), _audit); // an Admin by default: some tests change an email (Q-073)
+    private PatientServiceImp Service => new(_db, new FakeCaller(), _audit, TestClock.Create()); // an Admin by default: some tests change an email (Q-073)
 
-    // Phone and service as AddPatient stores them, so only the fields a test changes differ.
-    private PatientCreationDto Dto(string name, string email) =>
-        new() { UserName = name, Phone = 10000000, Email = email, ServiceId = _serviceId };
+    // Date of birth, phone and service as AddPatient stores them, so only the fields a test changes differ.
+    private PatientCreationDto Dto(string name, string email) => TestDb.PatientDto(name, email, _serviceId);
 
     private (int, string?, string?)[] Stored() =>
-        _db.Patients.AsNoTracking().OrderBy(p => p.Id).Select(p => new { p.Id, p.UserName, p.Email }).AsEnumerable()
-            .Select(p => (p.Id, p.UserName, p.Email)).ToArray();
+        _db.Patients.AsNoTracking().OrderBy(p => p.Id).AsEnumerable()
+            .Select(p => (p.Id, (string?)p.FullName(), p.Email)).ToArray();
 
     [Theory]
     [InlineData("ana@hospital.test")]
@@ -77,8 +76,7 @@ public sealed class PatientDuplicateEmailTests : IDisposable
         _db.AddPatient(_serviceId, "Existing Patient", "ana@hospital.test");
 
         // Q-059: the unknown service wins over the duplicate email.
-        var result = await Service.CreateAsync(new PatientCreationDto
-        { UserName = "Second Registration", Phone = 10000000, Email = "ana@hospital.test", ServiceId = _serviceId + 1000 });
+        var result = await Service.CreateAsync(TestDb.PatientDto("Second Registration", "ana@hospital.test", _serviceId + 1000));
 
         Assert.Equal((ResultStatus.Invalid, $"Service with ID {_serviceId + 1000} not found"), (result.Status, result.Error));
         Assert.Single(_db.Patients); // positive control for the duplicate: Create_EmailOfAnotherPatient_IsConflict_…
@@ -130,10 +128,10 @@ public sealed class PatientDuplicateEmailTests : IDisposable
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         var stored = _db.Patients.AsNoTracking().Single(p => p.Id == own.Id);
-        Assert.Equal(("Ana Renamed", "ana@hospital.test"), (stored.UserName, stored.Email));
+        Assert.Equal(("Ana Renamed", "ana@hospital.test"), (stored.FullName(), stored.Email));
         // Q-056: only fields whose stored value changed are listed.
         var entry = Assert.Single(_audit.Entries);
-        Assert.Equal(("Patient.Updated", """{"ChangedFields":["UserName"]}"""), (entry.Action, entry.Details));
+        Assert.Equal(("Patient.Updated", """{"ChangedFields":["LastName"]}"""), (entry.Action, entry.Details));
     }
 
     [Theory]

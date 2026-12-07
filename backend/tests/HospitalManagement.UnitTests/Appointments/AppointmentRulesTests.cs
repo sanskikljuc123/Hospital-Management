@@ -1,6 +1,7 @@
 using Domain.Constants;
 using Domain.Dtos;
 using Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 using Services.Common;
 using static HospitalManagement.UnitTests.Appointments.AppointmentTestBed;
 
@@ -616,5 +617,63 @@ public sealed class AppointmentRulesTests : IDisposable
         var result = await _bed.Service.UpdateAsync(a.Id, AppointmentTestBed.UpdateOf(a, final));
         Assert.True(result.Success, result.Error);
         return result.Value!;
+    }
+
+    // ---------- Archived patients (RISK_REGISTER Q-095 D, Q-096) ----------
+
+    private void ArchivePatient()
+    {
+        var patient = _bed.Db.Patients.Single(p => p.Id == _bed.PatientId);
+        patient.ArchivedAt = Now.UtcDateTime.AddDays(-1);
+        _bed.Db.SaveChanges();
+    }
+
+    [Fact]
+    [Trait("Risk", "R-085")]
+    [Trait("Risk", "R-084")]
+    public async Task Book_AnArchivedPatient_IsConflict_AndCreatesNothing()
+    {
+        ArchivePatient();
+        var dto = new AppointmentCreateDto
+        {
+            PatientId = _bed.PatientId, DoctorId = _bed.DoctorId, ScheduledAt = At(1, 9), DurationMinutes = 30
+        };
+
+        var result = await _bed.Service.CreateAsync(dto);
+
+        Assert.Equal((ResultStatus.Conflict, "The patient is archived."), (result.Status, result.Error));
+        Assert.Empty(_bed.Db.Appointments);
+        Assert.Empty(_bed.Audit.Entries);
+        Assert.Empty(_bed.Notifications.Sent);
+    }
+
+    // The positive control is Correct_ReopenCancelledBeforeStart_IsScheduled: the same correction for an active patient.
+    [Fact]
+    [Trait("Risk", "R-084")]
+    public async Task Correct_ReopenCancelled_OfAnArchivedPatient_IsConflict_AndChangesNothing()
+    {
+        var a = await MakeFinalAsync(AppointmentStatus.Cancelled);
+        ArchivePatient();
+        _bed.Audit.Entries.Clear();
+        _bed.Notifications.Sent.Clear();
+
+        var result = await CorrectAsync(a.Id, AppointmentStatus.Scheduled);
+
+        Assert.Equal((ResultStatus.Conflict, "The patient is archived."), (result.Status, result.Error));
+        Assert.Equal(AppointmentStatus.Cancelled, _bed.Db.Appointments.AsNoTracking().Single().Status);
+        Assert.Empty(_bed.Audit.Entries);
+        Assert.Empty(_bed.Notifications.Sent);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-085")]
+    public async Task Correct_NoShowToCompleted_OfAnArchivedPatient_IsStillApplied()
+    {
+        var a = await MakeFinalAsync(AppointmentStatus.NoShow);
+        ArchivePatient();
+
+        var result = await CorrectAsync(a.Id, AppointmentStatus.Completed);
+
+        Assert.Equal((ResultStatus.Ok, AppointmentStatus.Completed), (result.Status, _bed.Db.Appointments.AsNoTracking().Single().Status));
     }
 }

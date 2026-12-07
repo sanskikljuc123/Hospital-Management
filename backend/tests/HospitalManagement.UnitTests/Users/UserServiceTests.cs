@@ -144,8 +144,8 @@ public sealed class UserServiceTests : IDisposable
         var wrong = _db.AddPatient(serviceId, "First", email: "pat.link@hospital.test"); // registered by mistake with this person's email
         var right = _db.AddPatient(serviceId, "Second", email: "second.link@hospital.test");
         var user = _db.AddUser("sub-p", "patient.user", email: "pat.link@hospital.test");
-        var patients = new PatientServiceImp(_db, _caller, _audit); // _caller is an Admin: only Admin changes an email (Q-073)
-        PatientCreationDto Dto(string name, string email) => new() { UserName = name, Phone = 10000000, Email = email, ServiceId = serviceId };
+        var patients = new PatientServiceImp(_db, _caller, _audit, TestClock.Create()); // _caller is an Admin: only Admin changes an email (Q-073)
+        PatientCreationDto Dto(string name, string email) => TestDb.PatientDto(name, email, serviceId);
         Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = wrong.Id })).Status); // rule 18
 
         // Q-080: remove the link, correct the wrong patient's email, give the right patient the person's email, link again.
@@ -494,5 +494,44 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal(doctor.Id, await Service.GetCurrentDoctorIdAsync());
         Assert.Equal(patient.Id, await Service.GetCurrentPatientIdAsync());
+    }
+
+    // ---------- Archived patients (RISK_REGISTER Q-095 E) ----------
+
+    [Fact]
+    [Trait("Risk", "R-085")]
+    [Trait("Risk", "R-008")]
+    public async Task Link_ToAnArchivedPatient_IsConflict_AndLinksNothing()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: "archived.link@hospital.test");
+        patient.ArchivedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        var user = _db.AddUser("sub-archived", "archived.user", email: "archived.link@hospital.test");
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id });
+
+        Assert.Equal((ResultStatus.Conflict, "The patient is archived."), (result.Status, result.Error));
+        Assert.Null(_db.Patients.AsNoTracking().Single().UserId);
+        Assert.Empty(_audit.Entries);
+        // Positive control: after a restore the same link is made (rule 4).
+        patient.ArchivedAt = null;
+        await _db.SaveChangesAsync();
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id })).Status);
+        Assert.Equal(user.Id, _db.Patients.AsNoTracking().Single().UserId);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-085")]
+    public async Task Link_RepeatedForTheSameAccount_KeepsTheLinkOfAnArchivedPatient()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: "kept.link@hospital.test");
+        var user = _db.AddUser("sub-kept", "kept.user", email: "kept.link@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id })).Status); // rule 18
+        patient.ArchivedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+        await _db.SaveChangesAsync();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id });
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Equal(user.Id, _db.Patients.AsNoTracking().Single().UserId);
     }
 }

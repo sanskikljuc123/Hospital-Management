@@ -53,8 +53,11 @@ namespace Services.AppointmentService
             var scheduledAt = dto.ScheduledAt.ToUniversalTime();
             if (scheduledAt <= UtcNow)
                 return ServiceResult<AppointmentDto>.Invalid("An appointment must be scheduled in the future");
-            if (!await _context.Patients.AnyAsync(p => p.Id == dto.PatientId, cancellationToken))
+            // Locked, so an archive of this patient at the same moment waits and then sees the booking (Q-096, R-084).
+            var patient = await _context.FindPatientForUpdateAsync(dto.PatientId, cancellationToken);
+            if (patient == null)
                 return ServiceResult<AppointmentDto>.Invalid($"Patient with ID {dto.PatientId} not found");
+            if (patient.ArchivedAt != null) return ServiceResult<AppointmentDto>.Conflict(PatientRules.Archived);
 
             var error = await ValidateSlotAsync(null, dto.DoctorId, dto.ServiceId, scheduledAt, dto.DurationMinutes, cancellationToken);
             if (error != null) return error;
@@ -203,6 +206,9 @@ namespace Services.AppointmentService
                 // Reopening a cancelled appointment is only possible while it can still take place.
                 if (appointment.ScheduledAt <= UtcNow)
                     return ServiceResult<AppointmentDto>.Conflict("A cancelled appointment that has already started cannot be reopened");
+                // An archived patient gets no future appointment back (Q-096, R-084); locked as in booking.
+                var patient = await _context.FindPatientForUpdateAsync(appointment.PatientId, cancellationToken);
+                if (patient?.ArchivedAt != null) return ServiceResult<AppointmentDto>.Conflict(PatientRules.Archived);
                 var slotError = await ValidateSlotAsync(id, appointment.DoctorId, appointment.ServiceId,
                     appointment.ScheduledAt, appointment.DurationMinutes, cancellationToken);
                 if (slotError != null) return slotError;
@@ -304,7 +310,7 @@ namespace Services.AppointmentService
             {
                 Id = a.Id,
                 PatientId = a.PatientId,
-                PatientName = a.Patient!.UserName,
+                PatientName = a.Patient!.FirstName + " " + a.Patient.LastName,
                 DoctorId = a.DoctorId,
                 DoctorName = a.Doctor!.FirstName + " " + a.Doctor.LastName,
                 ServiceId = a.ServiceId,

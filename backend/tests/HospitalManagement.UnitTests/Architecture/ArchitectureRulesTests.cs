@@ -128,12 +128,13 @@ public class ArchitectureRulesTests
         }
 
         Assert.Contains("AppointmentService.cs: CancelAsync", writes); // positive control: the scan finds the writes
-        // The service methods that save, on 2026-11-30. A new one changes this number on purpose: review its audit.
+        // The service methods that save, on 2026-11-30, and on 2026-12-07 the patient's delete replaced by archive and
+        // restore (both audited, Q-095 I). A new one changes this number on purpose: review its audit.
         Assert.Equal(WritesOn20261130, writes.Count);
         Assert.True(offenders.Count == 0, "Service writes without an audit entry:\n" + string.Join("\n", offenders));
     }
 
-    private const int WritesOn20261130 = 22;
+    private const int WritesOn20261130 = 23;
 
     /// <summary>
     /// The classes of a C# file: name, header (with a primary constructor's parameters), base list, body and the whole

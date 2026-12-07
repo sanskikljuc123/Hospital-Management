@@ -31,20 +31,28 @@ public sealed class CatalogServiceTests : IDisposable
     public async Task Patient_CreateAndUpdate_AreAudited_WithoutPersonalData()
     {
         var serviceId = _db.AddService().Id;
-        var patients = new PatientServiceImp(_db, new FakeCaller(), _audit);
+        var patients = new PatientServiceImp(_db, new FakeCaller(), _audit, TestClock.Create());
 
         var created = await patients.CreateAsync(new PatientCreationDto
-        { UserName = "Ana Example", Email = "ana@hospital.test", Phone = 61234567, ServiceId = serviceId });
+        {
+            FirstName = "Ana", LastName = "Example", DateOfBirth = new DateOnly(1985, 5, 20), Phone = "+38761234567",
+            Email = "ana@hospital.test", ServiceId = serviceId
+        });
         await patients.UpdateAsync(created.Value!.Id, new PatientCreationDto
-        { UserName = "Ana Renamed", Email = "ana@hospital.test", Phone = 61234567, ServiceId = serviceId });
+        {
+            FirstName = "Ana", LastName = "Renamed", DateOfBirth = new DateOnly(1985, 5, 21), Phone = "+38761234568",
+            Email = "ana@hospital.test", ServiceId = serviceId
+        });
 
         Assert.Equal(new[] { AuditActions.PatientCreated, AuditActions.PatientUpdated }, _audit.Actions.ToArray());
-        Assert.Contains("UserName", _audit.Entries[1].Details);
-        Assert.DoesNotContain("Email", _audit.Entries[1].Details); // unchanged field not listed
+        // Q-095 I: the names of the changed fields only; unchanged fields are not listed.
+        Assert.Equal("""{"ChangedFields":["LastName","DateOfBirth","Phone"]}""", _audit.Entries[1].Details);
         var all = string.Join(" ", _audit.Entries.Select(e => e.Details));
         Assert.DoesNotContain("Ana", all);
+        Assert.DoesNotContain("Renamed", all);
         Assert.DoesNotContain("ana@hospital.test", all);
-        Assert.DoesNotContain("61234567", all);
+        Assert.DoesNotContain("1985", all);
+        Assert.DoesNotContain("38761234", all);
     }
 
     [Fact]
@@ -52,26 +60,31 @@ public sealed class CatalogServiceTests : IDisposable
     [Trait("Risk", "R-076")]
     public async Task Patient_UnknownService_IsInvalid_AndStoresNothing()
     {
-        var result = await new PatientServiceImp(_db, new FakeCaller(), _audit).CreateAsync(new PatientCreationDto { UserName = "X", Email = "unknown.service@hospital.test", ServiceId = 999 });
+        var result = await new PatientServiceImp(_db, new FakeCaller(), _audit, TestClock.Create())
+            .CreateAsync(TestDb.PatientDto("Ana Example", "unknown.service@hospital.test", 999));
 
-        Assert.Equal(ResultStatus.Invalid, result.Status);
+        Assert.Equal((ResultStatus.Invalid, "Service with ID 999 not found"), (result.Status, result.Error));
         Assert.Empty(_db.Patients);
         Assert.Empty(_audit.Entries);
     }
 
     [Fact]
     [Trait("Risk", "R-013")]
-    public async Task Patient_UpdateOrDeleteUnknown_IsNotFound()
+    [Trait("Risk", "R-044")]
+    public async Task Patient_UpdateArchiveOrRestoreUnknown_IsNotFound()
     {
-        var patients = new PatientServiceImp(_db, new FakeCaller(), _audit);
+        var patients = new PatientServiceImp(_db, new FakeCaller(), _audit, TestClock.Create());
         var serviceId = _db.AddService().Id;
 
-        Assert.Equal(ResultStatus.NotFound,
-            (await patients.UpdateAsync(999, new PatientCreationDto { UserName = "X", Email = "missing.patient@hospital.test", ServiceId = serviceId })).Status);
-        Assert.False(await patients.DeleteAsync(999), "deleting an unknown patient must report that it is not found");
+        Assert.Equal((ResultStatus.NotFound, "Patient with ID 999 not found"),
+            Status(await patients.UpdateAsync(999, TestDb.PatientDto("Ana Example", "missing.patient@hospital.test", serviceId))));
+        Assert.Equal((ResultStatus.NotFound, "Patient with ID 999 not found"), Status(await patients.ArchiveAsync(999)));
+        Assert.Equal((ResultStatus.NotFound, "Patient with ID 999 not found"), Status(await patients.RestoreAsync(999)));
         Assert.Empty(_db.Patients);
         Assert.Empty(_audit.Entries); // nothing was changed, so nothing is audited (rule 5)
     }
+
+    private static (ResultStatus, string?) Status<T>(ServiceResult<T> result) => (result.Status, result.Error);
 
     [Fact]
     [Trait("Risk", "R-054")]
@@ -80,7 +93,7 @@ public sealed class CatalogServiceTests : IDisposable
         var service = _db.AddService("Cardiology consultation");
         var id = _db.AddPatient(service.Id).Id;
 
-        var patient = await new PatientServiceImp(_db, new FakeCaller(), _audit).GetByIdAsync(id);
+        var patient = await new PatientServiceImp(_db, new FakeCaller(), _audit, TestClock.Create()).GetByIdAsync(id);
 
         Assert.Equal(("Cardiology consultation", service.Id), (patient!.ServiceName, patient.ServiceId));
     }

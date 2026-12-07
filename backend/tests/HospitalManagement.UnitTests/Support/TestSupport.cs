@@ -1,8 +1,10 @@
 using Data;
 using Domain.Constants;
+using Domain.Dtos;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Time.Testing;
 using Services.AuditService;
 using Services.Common;
 
@@ -28,12 +30,40 @@ public static class TestDb
         return service;
     }
 
+    /// <summary>The phone every test patient gets unless the test changes it (E.164, Q-016).</summary>
+    public const string Phone = "+447700900100";
+
+    /// <summary>The date of birth every test patient gets; far from both limits of Q-094.</summary>
+    public static readonly DateOnly DateOfBirth = new(1985, 5, 20);
+
+    /// <summary>"Ana Example" is first name "Ana", last name "Example"; a name without a space is a last name.</summary>
+    public static (string First, string Last) SplitName(string name)
+    {
+        var space = name.IndexOf(' ', StringComparison.Ordinal);
+        return space < 0 ? ("Test", name) : (name[..space], name[(space + 1)..]);
+    }
+
+    /// <summary>First and last name with one space, as <see cref="SplitName"/> takes them apart.</summary>
+    public static string FullName(this Patient patient) => patient.FirstName + " " + patient.LastName;
+
+    /// <summary>A valid registration with these name, email and service; the other fields as <see cref="AddPatient"/> stores them.</summary>
+    public static PatientCreationDto PatientDto(string name, string email, int serviceId)
+    {
+        var (first, last) = SplitName(name);
+        return new PatientCreationDto
+        {
+            FirstName = first, LastName = last, DateOfBirth = DateOfBirth, Phone = Phone, Email = email, ServiceId = serviceId
+        };
+    }
+
     /// <summary>A patient with a unique email unless the test names one (one patient per email, RISK_REGISTER Q-053).</summary>
     public static Patient AddPatient(this ApplicationDbContext db, int serviceId, string name = "Test Patient", string? email = null)
     {
+        var (first, last) = SplitName(name);
         var patient = new Patient
         {
-            UserName = name, Email = email ?? $"patient.{Guid.NewGuid():N}@hospital.test", Phone = 10000000, ServiceId = serviceId
+            FirstName = first, LastName = last, DateOfBirth = DateOfBirth, Phone = Phone,
+            Email = email ?? $"patient.{Guid.NewGuid():N}@hospital.test", ServiceId = serviceId
         };
         db.Patients.Add(patient);
         db.SaveChanges();
@@ -97,4 +127,12 @@ public sealed class AuditSpy : IAuditService
         Task.FromResult<IReadOnlyList<Domain.Dtos.AuditLogDto>>(Array.Empty<Domain.Dtos.AuditLogDto>());
 
     public IEnumerable<string> Actions => Entries.Select(e => e.Action);
+}
+
+/// <summary>A clock fixed at one instant, so a rule about "today" gives the same answer on every run (assertion rule 17).</summary>
+public static class TestClock
+{
+    public static readonly DateTimeOffset Now = new(2026, 3, 10, 12, 0, 0, TimeSpan.Zero);
+
+    public static FakeTimeProvider Create() => new(Now);
 }

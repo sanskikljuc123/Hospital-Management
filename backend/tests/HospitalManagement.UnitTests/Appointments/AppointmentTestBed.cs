@@ -1,3 +1,4 @@
+using HospitalManagement.UnitTests.Support;
 using Data;
 using Domain.Constants;
 using Domain.Dtos;
@@ -37,7 +38,7 @@ public sealed class AppointmentTestBed : IDisposable
         var service = new Service { Name = "Synthetic service" };
         Db.Services.Add(service);
         Db.SaveChanges();
-        var patient = new Patient { UserName = "Test Patient", Email = "patient@hospital.test", ServiceId = service.Id };
+        var patient = new Patient { FirstName = "Test", LastName = "Patient", DateOfBirth = TestDb.DateOfBirth, Phone = TestDb.Phone, Email = "patient@hospital.test", ServiceId = service.Id };
         var doctor = new Doctor { FirstName = "Test", LastName = "Doctor A", DoctorServices = new List<DoctorService>() };
         var other = new Doctor { FirstName = "Test", LastName = "Doctor B", DoctorServices = new List<DoctorService>() };
         Db.AddRange(patient, doctor, other);
