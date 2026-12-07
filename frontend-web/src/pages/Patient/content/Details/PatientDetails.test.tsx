@@ -102,7 +102,7 @@ describe("patient details @R-063", () => {
 });
 
 describe("patient details show when the patient was archived @R-065", () => {
-  // 23:30 UTC on 1 December: already 2 December in Sarajevo, 18:30 in New York; UTC would show neither (Q-097).
+  // 23:30 UTC on 1 December: already 2 December in Sarajevo, 18:30 in New York; UTC would show neither (Q-098).
   const zones = [
     { timeZone: "Europe/Sarajevo", shown: "2026-12-02 00:30" },
     { timeZone: "America/New_York", shown: "2026-12-01 18:30" },

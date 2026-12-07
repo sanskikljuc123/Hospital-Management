@@ -41,7 +41,7 @@ const initialState: PatientState = {
   archivedStatus: "idle",
 };
 
-/** A refused restore: the message to show, and the status that decides whether the list is reloaded (RISK_REGISTER Q-097). */
+/** A refused restore: the message to show, and the status that decides whether the list is reloaded (RISK_REGISTER Q-098). */
 export type RestoreRefusal = { message: string; status?: number };
 
 export const fetchPatients = createAsyncThunk<{ patient: Patient[] }, void, { rejectValue: string }>(

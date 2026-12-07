@@ -37,7 +37,7 @@ const PatientC: React.FC = () => {
   const activeStatus = useSelector(selectStatus);
   const archivedPatients = useSelector(selectArchivedPatients);
   const archivedStatus = useSelector(selectArchivedStatus);
-  // Only an Admin may list and restore archived patients; others get no switch (R-067, Q-097).
+  // Only an Admin may list and restore archived patients; others get no switch (R-067, Q-098).
   const archive = patientArchiveActions(getHospitalRoles());
   const [view, setView] = useState<PatientView>("active");
   // Each view shows only its own list, so a late answer for the other view never lands here (R-085).
@@ -62,7 +62,7 @@ const PatientC: React.FC = () => {
         handleViewChange={
           archive.list
             ? (next) => {
-                // Each switch loads the chosen list again, so it shows what the API holds now (Q-097).
+                // Each switch loads the chosen list again, so it shows what the API holds now (Q-098).
                 setView(next);
                 loadList(next);
               }
@@ -76,7 +76,7 @@ const PatientC: React.FC = () => {
             .catch((refusal: RestoreRefusal) => {
               message.error(refusal.message);
               // Restored or removed meanwhile (409, 404): reload, so the list matches the API. A 403 keeps the
-              // list as it is (Q-097).
+              // list as it is (Q-098).
               if (refusal.status === 409 || refusal.status === 404) loadList("archived");
             });
         }}

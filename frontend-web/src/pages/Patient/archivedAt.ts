@@ -1,5 +1,5 @@
 /**
- * When a patient was archived, in the user's local time as "YYYY-MM-DD HH:mm" (RISK_REGISTER Q-097).
+ * When a patient was archived, in the user's local time as "YYYY-MM-DD HH:mm" (RISK_REGISTER Q-098).
  * The zone is the one the browser reports, passed explicitly, so the result never depends on a cached process zone.
  */
 export const formatArchivedAt = (archivedAt: string): string => {

@@ -70,7 +70,7 @@ const Patients: React.FC<PatientsProps> = ({
       dataIndex: "serviceId",
       key: "serviceId",
     },
-    // The archive time in the user's local time (RISK_REGISTER Q-097).
+    // The archive time in the user's local time (RISK_REGISTER Q-098).
     ...(archivedView
       ? [
           {

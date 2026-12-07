@@ -68,7 +68,7 @@ describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => 
   it.each(OPERATIONS)("RoleTable_%s_AllowsTheRolesOfTheSecurityMatrix", (operation) => {
     const cells = operations.find(([key]) => key === operation)?.[1] ?? [];
 
-    // "403 (empty)" is a refusal with an empty body; exactly these two texts count as refused (RISK_REGISTER Q-097).
+    // "403 (empty)" is a refusal with an empty body; exactly these two texts count as refused (RISK_REGISTER Q-098).
     expect(cells.filter((cell) => cell !== "Yes" && cell !== "403" && cell !== "403 (empty)")).toEqual([]);
     expect([...ENDPOINT_ROLES[operation as keyof typeof ENDPOINT_ROLES]].sort()).toEqual(
       ROLE_COLUMNS.filter((_, column) => cells[column] === "Yes").sort(),

@@ -28,7 +28,7 @@ function openPatientsPageAs(roles: HospitalRole[]) {
   vi.mocked(getHospitalRoles).mockReturnValue(roles);
   const requests: string[] = [];
   const record = ({ request }: { request: Request }) => {
-    // With the query: an Admin's first load must not ask for archived patients (Q-097).
+    // With the query: an Admin's first load must not ask for archived patients (Q-098).
     const url = new URL(request.url);
     requests.push(`${request.method} ${url.pathname}${url.search}`);
   };

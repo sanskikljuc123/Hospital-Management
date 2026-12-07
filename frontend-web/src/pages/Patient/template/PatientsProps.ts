@@ -9,7 +9,7 @@ export interface PatientsProps {
   handleDeletePatient: (id: number) => void;
   handleViewPatient: (patient: Patient) => void;
   handleCreatePatient: () => void;
-  /** Which list is shown; "archived" offers View and Restore only (RISK_REGISTER Q-097). Default "active". */
+  /** Which list is shown; "archived" offers View and Restore only (RISK_REGISTER Q-098). Default "active". */
   view?: PatientView;
   /** Shows the Active / Archived switch; the page passes it for an Admin only (R-067). */
   handleViewChange?: (view: PatientView) => void;

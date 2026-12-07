@@ -7,7 +7,7 @@ import { getHospitalRoles, type HospitalRole } from "../auth/keycloak";
 import { store } from "../store/store";
 import Patient from "./Patient/Patient";
 
-// The patient archive in the web application (RISK_REGISTER Q-097). Expected values are literals (rule 2): the toasts
+// The patient archive in the web application (RISK_REGISTER Q-098). Expected values are literals (rule 2): the toasts
 // from the accepted criteria, the API texts from PatientRules.NotArchived and PatientServiceImp (404), the 403 text
 // from apiError.ts.
 const RESTORED = "Patient restored";
@@ -225,7 +225,7 @@ describe("a restore is confirmed and never looks like success when refused @R-06
   it.each(refusals)(
     "RestorePatient_Refused_ShowsTheReasonAndReloadsTheArchivedList ($status)",
     async ({ status, title, detail }) => {
-      // Q-097: after a 409 or 404 the archived list is loaded again; here the server no longer lists patient 41.
+      // Q-098: after a 409 or 404 the archived list is loaded again; here the server no longer lists patient 41.
       answerLists({ active: [[active]], archived: [[archivedA, archivedB], [archivedB]] });
       server.use(http.post(`${API}/Patient/41/restore`, () => problem(status, title, detail)));
       const requests = recordRequests();
