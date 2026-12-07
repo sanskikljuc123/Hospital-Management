@@ -152,6 +152,8 @@ describe("the patient archive is offered to administrators only @R-067", () => {
     answerLists({ active: [[active]], archived: [[archivedA]] });
     const requests = recordRequests();
     const { user } = renderWithStore(<Patient />);
+    await screen.findByRole("row", { name: /Patient Active/ });
+    expect(headerActions()).toEqual(["Add a new Patient"]); // positive control for the empty header below (rule 4)
 
     await openArchived(user);
 
@@ -262,6 +264,7 @@ describe("a restore is confirmed and never looks like success when refused @R-06
     await settle();
     expect(requests).toEqual(["GET /api/Patient", "GET /api/Patient?archived=true", "POST /api/Patient/41/restore"]);
     expect(screen.getByRole("row", { name: /Patient Archived A/ })).toBeInTheDocument();
+    // Positive control: RestorePatient_Confirmed_RemovesTheRowAndTheActiveListShowsThePatient finds RESTORED (rule 4).
     expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
   });
 });
@@ -283,6 +286,7 @@ describe("a restore that cannot reach the server says so @R-062", () => {
     await settle();
     expect(requests).toEqual(["GET /api/Patient", "GET /api/Patient?archived=true", "POST /api/Patient/41/restore"]);
     expect(screen.getByRole("row", { name: /Patient Archived A/ })).toBeInTheDocument();
+    // Positive control: RestorePatient_Confirmed_RemovesTheRowAndTheActiveListShowsThePatient finds RESTORED (rule 4).
     expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
   });
 });
@@ -413,6 +417,8 @@ describe("the rows always belong to the selected view @R-085", () => {
     expect(viewSwitch("Active")).toBeChecked();
     expect(screen.getAllByRole("button", { name: "View" })).toHaveLength(1);
     expect(rowActions(screen.getByRole("row", { name: /Patient Active/ }))).toEqual(["View", "Edit", "Delete"]);
+    // Positive control for both: PatientsPage_ActiveAnswerArrivesAfterSwitchingToArchived_ShowsOnlyArchived finds the
+    // archived row and its Restore button with the same queries (rule 4).
     expect(screen.queryByRole("row", { name: /Patient Archived A/ })).not.toBeInTheDocument();
     expect(screen.queryAllByRole("button", { name: "Restore" })).toEqual([]);
   });
@@ -429,6 +435,7 @@ describe("the rows always belong to the selected view @R-085", () => {
 
     expect(await screen.findByText(NOT_ALLOWED)).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /Patient Active/ })).not.toBeInTheDocument();
+    // Positive control: PatientsPage_ArchivedView_ListsArchivedWithViewAndRestoreOnly finds Restore (rule 4).
     expect(screen.queryAllByRole("button", { name: "Restore" })).toEqual([]);
     expect(tableIsLoading()).toBe(false); // positive control: the first race test sees it loading
   });

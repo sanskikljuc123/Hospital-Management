@@ -39,6 +39,7 @@ export async function inTimeZone(timeZone: string, body: () => Promise<void>) {
 /**
  * Runs `body` as a browser that reports `timeZone` as the user's zone (Intl.DateTimeFormat().resolvedOptions()).
  * Unlike `inTimeZone`, it also works in a worker thread, where a changed TZ is not picked up (StrykerJS runs there).
+ * It affects only code that reads the zone from `resolvedOptions()`, not `Date`'s local methods or dayjs.
  */
 export async function inBrowserTimeZone(timeZone: string, body: () => Promise<void>) {
   const resolvedOptions = Intl.DateTimeFormat.prototype.resolvedOptions;
