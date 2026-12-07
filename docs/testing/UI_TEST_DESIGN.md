@@ -149,7 +149,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-NEG-01 | Medium | Required fields empty | Any form → submit empty | Field messages; **no request sent** | Request sent with empty body | Comp | P2 |
 | UI-NEG-02 | High | Delete a service still in use (R-019) — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a service cannot be deleted and keeps its row (409)"), E2E not written | Service used by a patient → Delete → confirm | Message "still used…"; row stays | 409 swallowed | Comp + E2E | P1 |
 | UI-NEG-03 | High | Delete a patient who has appointments — fixed (D-6); component half in `catalogueErrors.test.tsx` ("shows why a patient cannot be deleted and keeps the row (409)", 2026-12-02, with the doctor delete beside it); the API's 409 for it is pinned by `CatalogTests` (F-02.5); E2E not written | Patient with an appointment → Delete | Message; row stays | 409 swallowed | Comp + E2E | P2 |
-| UI-NEG-04 | Medium | Doctor, nurse, patient cannot change doctors or services — fixed (D-7); component half in `roleVisibility.test.tsx`, E2E not written | Each role → Doctors and Services pages | Add/Edit/Delete not shown (Q-015); forcing the request shows "not allowed" | Actions shown to wrong roles; 403 swallowed | Comp + E2E | P1 |
+| UI-NEG-04 | Medium | Doctor, nurse, patient cannot change doctors or services — fixed (D-7); component half in `roleVisibility.test.tsx`, E2E not written; the forced request is tested for a refused service save (`catalogueErrors.test.tsx`), not for doctors | Each role → Doctors and Services pages | Add/Edit/Delete not shown (Q-015); forcing the request shows "not allowed" | Actions shown to wrong roles; 403 swallowed | Comp + E2E | P1 |
 | UI-NEG-05 | Critical | A patient sees no other patient (R-003). **Known limitation:** the E2E signs in as Patient and Nurse only (the nurse is the positive control, Q-050); a Doctor's real Keycloak sign-in on this page is not covered E2E. Doctor is covered by the component tests (`patientListAccess.test.tsx`) and the API matrix (`AuthorizationMatrix.cs`). This is a deliberate choice, not evidence that every staff role passes E2E | `patient.user` → Patients page | No patient data in the page **or in any network response**; a short explanation instead of an empty table (Q-015) | Data leak through UI; confusing empty page | Comp + E2E (Q-050) | P1 |
 | UI-NEG-06 | Medium | Nurse cannot delete a patient — fixed (D-7); Delete not shown in `roleVisibility.test.tsx`; the forced request is not tested in the UI (the API refuses it, `AuthorizationMatrixTests`) | Nurse → Patients | Delete not shown (Q-015); forced request shows "not allowed"; row stays | Wrong role mapping in UI | Comp | P2 |
 | UI-NEG-07 | Low | Unknown URL — **fails today (D-14)** | Signed in → `/does-not-exist` | "Page not found" with a link home | Blank page | Comp | P3 |
@@ -366,7 +366,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 ### C. Missing test areas
 
 - Component tests exist since 2026-11-23 for the edit forms, the tables, the doctor slice, error toasts (D-6) and
-  patient details (D-13). Role-based actions (D-7) have none, because they are not built. Nothing tests the
+  patient details (D-13). Role-based actions (D-7) are tested in `roleVisibility.test.tsx` and `accessMatrix.test.ts` (2026-12-07). Nothing tests the
   details drawers of doctors and services, the submit buttons' in-progress state, or what a cleared field sends:
   all three hid defects until the 2026-11-24 probe (D-8, D-20, D-21).
 - No UI for appointments and medical records, so the clinical flows have no UI tests (only API through E2E).
@@ -382,7 +382,7 @@ All use Playwright route interception on API requests; the stack itself stays re
    must force the zone.
 4. **Environment wiring** (redirects, CORS, base URLs): not visible to unit or API tests; the 2026-11-23
    redirect shows it happens.
-5. **Role display** (D-7): low harm, but every new page will copy the pattern.
+5. **Role display** (D-7): fixed 2026-12-07; a new page must take its actions from `access.ts`, or it shows every action again.
 6. **Duplicates from a double click** (D-21): both saves succeed, so nobody sees an error; the second record
    shows up only as a split patient history later (R-049).
 7. **Values that read as other values** (D-18): "12" looks valid, so a reader has no reason to doubt it.

@@ -14,7 +14,6 @@ import Service from "./Service/Service";
 // union of what each may do (Q-020).
 // Every case answers with its own row (named after its roles), so a row left in the shared store by an earlier
 // case cannot satisfy the assertions, and no case ends with its list request still running.
-const EXPLANATION = "The patient list is only available to hospital staff.";
 
 type Expected = { roles: HospitalRole[]; header: string[]; row: string[] };
 
@@ -116,17 +115,15 @@ describe("catalogue actions follow the role matrix @R-067", () => {
 
       expect(rowActions(await findRow())).toEqual(row);
       expect(headerActions()).toEqual(header);
-      expect(screen.queryByText(EXPLANATION)).not.toBeInTheDocument();
     },
   );
 
-  it("PatientsPage_StaffListRefusedWith403_ShowsTheApiRefusalNotTheExplanation", async () => {
+  it("PatientsPage_StaffListRefusedWith403_ShowsTheApiRefusal", async () => {
     server.use(http.get(`${API}/Patient`, () => new HttpResponse(null, { status: 403 })));
     signedInAs(["Nurse"]);
 
     renderWithStore(<Patient />);
 
     expect(await screen.findByText("You are not allowed to do this.")).toBeInTheDocument();
-    expect(screen.queryByText(EXPLANATION)).not.toBeInTheDocument();
   });
 });

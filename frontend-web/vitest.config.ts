@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react-swc";
 // API mocked at the network boundary by MSW. No Keycloak, no backend, no browser.
 export default defineConfig({
   plugins: [react()],
-  // permissions.test.ts compares the frontend's role table with the matrix in SECURITY_TESTING.md (R-067). Vite
+  // accessMatrix.test.ts compares the frontend's role table with the matrix in SECURITY_TESTING.md (R-067). Vite
   // loads no file outside the project unless its folder is listed (a single file is refused with "?raw").
   server: { fs: { allow: [".", "../docs/testing"] } },
   test: {
