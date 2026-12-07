@@ -56,13 +56,19 @@ public class ErrorContractTests : IAsyncLifetime
     [Trait("Risk", "R-017")]
     public async Task BusinessRuleBroken_Returns400ProblemDetails_WithMessage()
     {
+        var (_, existingDoctorId) = await _data.LinkedDoctorAsync(); // the list below is not empty (rule 4)
         using var admin = _data.Admin;
+        var lastName = "Doctor " + Guid.NewGuid().ToString("N")[..8];
 
         var response = await admin.PostAsJsonAsync("/api/Doctor",
-            new { firstName = "Test", lastName = "Doctor", serviceIds = new[] { Missing } }, TestData.Json);
+            new { firstName = "Test", lastName, serviceIds = new[] { Missing } }, TestData.Json);
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.BadRequest);
         Assert.Equal("One or more service IDs do not exist", problem.GetProperty("detail").GetString());
+        // Rule 5: the refused doctor was not stored.
+        var doctors = (await admin.GetFromJsonAsync<JsonElement>("/api/Doctor", TestData.Json)).EnumerateArray().ToList();
+        Assert.Contains(doctors, d => d.GetProperty("id").GetInt32() == existingDoctorId);
+        Assert.DoesNotContain(doctors, d => d.GetProperty("lastName").GetString() == lastName);
     }
 
     [Fact]
@@ -91,10 +97,13 @@ public class ErrorContractTests : IAsyncLifetime
         await _data.CreatePatientAsync(); // registered to the shared test service
         using var admin = _data.Admin;
 
-        var response = await admin.DeleteAsync($"/api/Service/{await _data.ServiceIdAsync()}");
+        var serviceId = await _data.ServiceIdAsync();
+
+        var response = await admin.DeleteAsync($"/api/Service/{serviceId}");
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.Conflict);
         Assert.Equal("The service is still used by patients or doctors", problem.GetProperty("detail").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Service/{serviceId}")).StatusCode); // rule 5: still there
     }
 
     [Fact]
@@ -108,8 +117,9 @@ public class ErrorContractTests : IAsyncLifetime
         var response = await doctor.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId, diagnosis = "Synthetic" }, TestData.Json);
 
+        // Assertion rule 5 exception: this test is about the error contract; RecordAuthorTests.UnlinkedDoctor_CreatesRecord_Returns403 asserts that nothing is stored.
         var problem = await AssertProblemAsync(response, HttpStatusCode.Forbidden);
-        Assert.Contains("not linked to a doctor profile", problem.GetProperty("detail").GetString());
+        Assert.Equal("This account is not linked to a doctor profile", problem.GetProperty("detail").GetString());
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

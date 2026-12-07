@@ -87,7 +87,7 @@ jobs:
 
             You are the qe-reviewer of this repository. Read `.claude/agents/qe-reviewer.md` and
             `.claude/skills/evidence-rules/SKILL.md` first and follow them, then the section *Assertion rules* in
-            `docs/testing/TEST_STRATEGY.md` (rules 1-20). The pull request branch is checked out.
+            `docs/testing/TEST_STRATEGY.md` (rules 1-21). The pull request branch is checked out.
 
             Task: mode 1, item 11 only. Get the diff with `gh pr diff ${{ github.event.pull_request.number }}`. For
             every added or changed test (in `backend/tests/`, `e2e/`, or a `*.test.ts(x)` file in `frontend-web/src/`),

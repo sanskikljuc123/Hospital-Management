@@ -147,7 +147,7 @@ class ExceptionComments(unittest.TestCase):
     def test_an_exception_without_reason_or_with_an_unknown_rule_is_a_finding(self):
         self.assertEqual(["exception comment"], rules(cs_test("// Assertion rule 3 exception:\nx = 1;\nAssert.Equal(1, x);")))
         self.assertEqual(["exception comment"],
-                         rules(cs_test("// Assertion rule 21 exception: no such rule here\nx = 1;\nAssert.Equal(1, x);")))
+                         rules(cs_test("// Assertion rule 22 exception: no such rule here\nx = 1;\nAssert.Equal(1, x);")))
 
     def test_the_exception_reaches_ten_lines_and_no_further(self):
         filler = "\n".join(["x = 1;"] * 11)
@@ -226,6 +226,151 @@ class ReviewFindingsOfPR74(unittest.TestCase):
     def test_verbatim_string_does_not_unbalance_the_braces(self):
         text = cs_test('var p = @"C:\\dir\\";\nif (x) { y = 1; }\nAssert.Equal(1, y);')
         self.assertEqual([], rules(text))
+
+
+API = "backend/tests/HospitalManagement.ApiTests/Sample/SampleTests.cs"
+E2E = "e2e/HospitalManagement.E2E/Steps/SampleSteps.cs"
+
+
+class Rule21RefusalReason(unittest.TestCase):
+    """A refusal asserted by its status alone passes when another check refuses with the same status."""
+
+    def test_status_alone_is_flagged_in_an_api_test(self):
+        text = cs_test("var response = await client.GetAsync(path);\nAssert.Equal(HttpStatusCode.Forbidden, response.StatusCode);")
+        self.assertEqual(["rule 21"], rules(text, API))
+
+    def test_every_way_of_writing_a_4xx_is_seen(self):
+        for status in ("HttpStatusCode.Conflict", "(HttpStatusCode)expectedStatus", "(HttpStatusCode)409",
+                       "StatusCodes.Status400BadRequest", "404"):
+            with self.subTest(status=status):
+                text = cs_test(f"var response = await client.GetAsync(path);\nAssert.Equal({status}, response.StatusCode);")
+                self.assertEqual(["rule 21"], rules(text, API))
+
+    def test_a_success_status_is_not_a_refusal(self):
+        text = cs_test("var response = await client.GetAsync(path);\nAssert.Equal(HttpStatusCode.OK, response.StatusCode);")
+        self.assertEqual([], rules(text, API))
+
+    def test_the_reason_in_the_same_test_passes(self):
+        for reason in ('Assert.Empty(await response.Content.ReadAsStringAsync());',
+                       'Assert.Equal("x", problem.GetProperty("detail").GetString());',
+                       'Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme);',
+                       'Assert.Equal(JsonValueKind.Undefined, body.ValueKind);'):
+            with self.subTest(reason=reason):
+                text = cs_test("var response = await client.GetAsync(path);\n"
+                               f"Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);\n{reason}")
+                self.assertEqual([], rules(text, API))
+
+    def test_a_reason_helper_counts_without_an_assert_on_its_line(self):
+        text = cs_test("var response = await client.GetAsync(path);\nAssert.Equal(HttpStatusCode.Forbidden, response.StatusCode);\n"
+                       "await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden, \"x\");")
+        self.assertEqual([], rules(text, API))
+
+    def test_a_reason_that_is_not_asserted_does_not_count(self):
+        text = cs_test("var response = await client.GetAsync(path);\nAssert.Equal(HttpStatusCode.Forbidden, response.StatusCode);\n"
+                       "var body = await response.Content.ReadAsStringAsync();")
+        self.assertEqual(["rule 21"], rules(text, API))
+
+    def test_an_e2e_step_is_checked_too(self):
+        text = ("public class SampleSteps\n{\n    [Then(\"it is refused\")]\n"
+                "    public void Refused() => Assert.Equal(HttpStatusCode.Forbidden, _lastStatus);\n}")
+        self.assertEqual(["rule 21"], rules(text, E2E))
+
+    def test_unit_tests_are_not_checked(self):
+        text = cs_test("Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);")
+        self.assertEqual([], rules(text, CS))
+
+    def test_an_exception_comment_names_rule_21(self):
+        text = cs_test("var response = await client.GetAsync(path);\n"
+                       "// Assertion rule 21 exception: the status is the whole contract of this probe\n"
+                       "Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);")
+        self.assertEqual([], rules(text, API))
+
+
+class Rule5RefusedWrites(unittest.TestCase):
+    def test_a_refused_write_with_nothing_read_after_it_is_flagged(self):
+        text = cs_test("var response = await client.PostAsJsonAsync(path, body);\n"
+                       "await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, \"x\");\n"
+                       "Assert.Equal(1, x);")
+        self.assertEqual(["rule 5"], rules(text, API))
+
+    def test_the_same_through_a_plain_status_assertion(self):
+        text = cs_test("var response = await client.PostAsJsonAsync(path, body);\n"
+                       "Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);\n"
+                       "Assert.Empty(await response.Content.ReadAsStringAsync());")
+        self.assertEqual(["rule 5"], rules(text, API))
+
+    def test_a_reason_asserted_before_the_status_does_not_count(self):
+        text = cs_test("Assert.Single(body);\nvar response = await client.GetAsync(path);\n"
+                       "Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);")
+        self.assertEqual(["rule 21"], rules(text, API))
+
+    def test_reading_the_state_again_passes(self):
+        text = cs_test("var response = await client.DeleteAsync(path);\n"
+                       "Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);\n"
+                       "Assert.Empty(await response.Content.ReadAsStringAsync());\n"
+                       "Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(path)).StatusCode);")
+        self.assertEqual([], rules(text, API))
+
+    def test_reading_the_body_is_not_reading_the_state(self):
+        text = cs_test("var response = await client.PutAsJsonAsync(path, body);\n"
+                       "Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);\n"
+                       "Assert.Empty(await response.Content.ReadAsStringAsync());")
+        self.assertEqual(["rule 5"], rules(text, API))
+
+    def test_a_refused_read_after_a_write_in_the_arrange_needs_no_reread(self):
+        text = cs_test("await client.PutAsJsonAsync(link, body);\n"
+                       "using var refused = await person.GetAsync(path);\n"
+                       "Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);\n"
+                       "Assert.Empty(await refused.Content.ReadAsStringAsync());")
+        self.assertEqual(["rule 18"], rules(text, API))  # the arrange write throws its status away
+
+    def test_a_helper_that_reads_the_state_counts(self):
+        text = cs_test("var response = await client.PutAsJsonAsync(path, body);\n"
+                       "Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);\n"
+                       "Assert.Empty(await response.Content.ReadAsStringAsync());\n"
+                       "Assert.Equal(before, (await PatientAsync(admin, id)).GetRawText());")
+        self.assertEqual([], rules(text, API))
+
+    def test_a_refused_read_needs_no_reread(self):
+        text = cs_test("var response = await client.GetAsync(path);\n"
+                       "Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);\n"
+                       "Assert.Empty(await response.Content.ReadAsStringAsync());")
+        self.assertEqual([], rules(text, API))
+
+
+class Rule18DiscardedStatus(unittest.TestCase):
+    def test_a_status_thrown_away_is_flagged(self):
+        for line in ("await api.DeleteAsync(path);", "_ = await client.PostAsync(path, null);",
+                     "var (_, body) = await _admin.GetTextAsync(path);", "(_, created) = await admin.PostAsync(path, x);",
+                     "if (id != 0) await api.DeleteAsync(path);"):
+            with self.subTest(line=line):
+                self.assertEqual(["rule 18"], rules(cs_test(line + "\nAssert.Equal(1, x);"), E2E))
+
+    def test_a_kept_status_or_a_throwing_read_passes(self):
+        for line in ("var (status, body) = await api.GetAsync(path);",
+                     "var item = await client.GetFromJsonAsync<JsonElement>(path);",
+                     "(await client.PostAsync(path, null)).EnsureSuccessStatusCode();",
+                     "var (_, doctorId) = await _data.LinkedDoctorAsync();"):
+            with self.subTest(line=line):
+                self.assertEqual([], rules(cs_test(line + "\nAssert.Equal(1, x);"), API))
+
+    def test_an_exception_comment_covers_the_call_not_the_next_assertion(self):
+        text = cs_test("// Assertion rule 18 exception: clean-up of synthetic data, kept on purpose\n"
+                       "foreach (var path in paths)\n    await api.DeleteAsync(path);\nAssert.Equal(1, x);")
+        self.assertEqual([], rules(text, E2E))
+
+
+class Rule16PartialErrorMessage(unittest.TestCase):
+    def test_part_of_an_error_message_is_flagged(self):
+        for line in ('Assert.Contains("not found", problem.GetProperty("detail").GetString());',
+                     'Assert.Contains("Account deactivated", await response.Content.ReadAsStringAsync());',
+                     'Assert.StartsWith("Doctor", problem.GetProperty("title").GetString());'):
+            with self.subTest(line=line):
+                self.assertEqual(["rule 16"], rules(cs_test(line), API))
+
+    def test_an_item_in_a_list_passes(self):
+        text = cs_test('Assert.Contains("Patient.Created", actions);')
+        self.assertEqual([], rules(text, API))
 
 
 class Report(unittest.TestCase):

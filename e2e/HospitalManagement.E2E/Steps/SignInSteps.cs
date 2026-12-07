@@ -53,7 +53,10 @@ public sealed class SignInSteps : IDisposable
     {
         // The "No access" screen makes no API call, so obtain the account's real token from its Keycloak session.
         using var api = new HospitalApi(await TokenFromAuthorizationCodeAsync());
-        Assert.Equal(HttpStatusCode.Forbidden, (await api.GetAsync("/api/User/me")).Status);
+        var (status, body) = await api.GetTextAsync("/api/User/me");
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        // The role check (R-015) answers with an empty body; a deactivated account's 403 has a problem body instead.
+        Assert.Empty(body);
     }
 
     /// <summary>

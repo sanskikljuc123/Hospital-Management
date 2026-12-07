@@ -43,7 +43,7 @@ TEMPLATE = pathlib.Path(__file__).resolve().parent.parent / ".github" / "pull_re
 SECTIONS = ("## What and why", "## Risks and tests", "## Validation", "## Open decisions and known limitations",
             "## Security", "## Documentation")
 ANSWERS = ("In plain language", "Risks this change touches", "Accepted behaviour", "Flow scenarios",
-           "Tests that prove them", "Tests removed, skipped or loosened?", "Risk set to `Covered`?",
+           "Tests that prove them", "Tests removed, skipped or loosened?", "Red evidence per test", "Risk set to `Covered`?",
            "Commands run, with their results", "Not run, and why", "Decisions still needed from a person",
            "Known limitations", "Documents updated")
 COVERED = "Risk set to `Covered`?"

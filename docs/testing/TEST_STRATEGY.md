@@ -147,9 +147,11 @@ assertion review on 2026-11-27 found such tests in this repository; the examples
 How they are enforced:
 
 - **Gate G4 (g)**, on every pull request: `scripts/check_assertion_rules.py` fails the build on the rules a script can
-  see in the text, 7, 12, 15, 16 and 19, and on the simplest case of 13, a test with no assertion (QUALITY_GATES §1). Same result on every run; it blocks the merge. It is a
-  text heuristic with known limits, listed at the top of the script.
-- **Review**, for the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20): `qe-reviewer` checks every rule in a
+  see in the text, 7, 12, 15, 16 and 19, and on the simplest case of 13, a test with no assertion (QUALITY_GATES §1); in
+  the API and E2E tests also on the simplest cases of 21 (a refusal asserted by its status alone), 5 (in a `[Fact]` or
+  `[Theory]`, a refused write with nothing read again after it), 18 (an HTTP status thrown away) and 16 (part of an error message). Same result on
+  every run; it blocks the merge. It is a text heuristic with known limits, listed at the top of the script.
+- **Review**, for the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20, 21): `qe-reviewer` checks every rule in a
   change review (mode 1, item 11), also as the advisory CI job *Assertion review* when the repository has an API key;
   its findings are proposals. The code owner decides at the merge (G8).
 - `qe-test-designer` designs to the rules, and the pull request answers for them (QUALITY_GATES §2).
@@ -173,13 +175,14 @@ after it. A deviation without that comment is a finding.
 | 11 | **Known defect detection** | Give an open risk a known-gap test that asserts the **correct** behavior (§4 rule 2). A test that pins current, accepted behavior on purpose names its risk in a `Risk` trait and in a comment, so fixing the risk makes it fail visibly. | `KnownSession_IsServedFromTheCache` pins R-039. |
 | 12 | **Exception handling** | Assert an expected exception by its exact type (and message or parameter where it matters) with `Assert.Throws` / `ThrowsAsync` / `rejects`. No `try`/`catch` that swallows a failure. A finished task is checked as not faulted: `IsCompleted` is also true for a faulted task. | `Stop_EndsTheLoop` checked `IsCompleted` only. |
 | 13 | **Assertion coverage** | Assert every outcome the test's name promises. A name with "AndCreatesNothing", "AndAudited" or "ToThePatient" and no assertion for it is a finding. | "Delivers to the patient" without checking the recipient. |
-| 14 | **Evidence grounding** | Show the test failing once on broken code or a mutant (red evidence, §10). An expected value that is not obvious cites where it comes from (flow scenario, risk, contract, decision). | |
+| 14 | **Evidence grounding** | Show the test failing on broken code (rule 21). An expected value that is not obvious cites where it comes from (flow scenario, risk, contract, decision). | |
 | 15 | **No conditional asserting** | No `if`, `switch`, `try` or early `return` around an assertion; no assertion inside a branch that may not run. Use data rows, or separate tests per expected result. | A matrix test that chose its assertion with `switch`. |
 | 16 | **Assertion specificity** | Use the narrowest assertion that states the requirement: `Equal` over `Contains`, the exact message over "not empty", an exact count over `>=`, `toEqual` over `toMatchObject` when the whole object is the contract (a PUT body). | `toMatchObject` on a patient PUT body that did not check the phone. |
 | 17 | **Equality semantics** | Know what the comparison compares. `DateTime` equality ignores `Kind` (assert `Kind` too); strings compare ordinally unless culture is the point; JSON is compared parsed unless the raw text is the contract. A value that depends on the machine (time zone, culture) is tested with a fixed setting, not with the runner's, which is UTC in CI. | `Book_LocalTime_IsConvertedToUtc` passed on a UTC runner with the conversion removed. |
 | 18 | **Precondition guards** | Before asserting that something did not happen, assert that the act took the path the test is about (the request was refused with the expected status, the data was set up as assumed). | `RejectedChange_SendsNoNotification` never checked that the booking was refused. |
 | 19 | **Failure diagnostics** | Prefer assertions that print expected and actual (`Equal`, `Single`, `Contains`) over `Assert.True(bool)`; every `Assert.True` / `False` gets a message saying what was expected. A failure must be triageable from the log alone (QUALITY_GATES §3). | |
 | 20 | **Concurrency invariants** | In a race or parallel test, assert the invariant on the stored state after all requests have finished (exactly one booking, record XOR NoShow), not only the status codes. | A race test that trusted 201/409 without reading what was saved. |
+| 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the break, and the test's failure on it, are in the pull request; (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
 
 ## 5. Test identities
 
@@ -409,7 +412,8 @@ How they run:
 ## 10. What makes a test "done"
 
 A test is done when it is tagged with its risk, follows the assertion rules (§4, *Assertion rules*), fails when
-the behavior is broken (checked once by breaking the code or by mutation), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
+the behavior is broken (checked by breaking the control it names, for each test and not once per risk, assertion
+rule 21), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
 names it. The check that it fails is not taken on trust: the pull request that sets a risk to `Covered` links
 the run where the test failed (red evidence, QUALITY_GATES §2). For the risks set to `Covered` before that rule, the
 breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.md).
