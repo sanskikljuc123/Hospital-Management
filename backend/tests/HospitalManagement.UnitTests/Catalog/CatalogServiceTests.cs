@@ -40,15 +40,16 @@ public sealed class CatalogServiceTests : IDisposable
         });
         await patients.UpdateAsync(created.Value!.Id, new PatientCreationDto
         {
-            FirstName = "Ana", LastName = "Renamed", DateOfBirth = new DateOnly(1985, 5, 21), Phone = "+38761234568",
+            FirstName = "Anna", LastName = "Renamed", DateOfBirth = new DateOnly(1985, 5, 21), Phone = "+38761234568",
             Email = "ana@hospital.test", ServiceId = serviceId
         });
 
         Assert.Equal(new[] { AuditActions.PatientCreated, AuditActions.PatientUpdated }, _audit.Actions.ToArray());
         // Q-095 I: the names of the changed fields only; unchanged fields are not listed.
-        Assert.Equal("""{"ChangedFields":["LastName","DateOfBirth","Phone"]}""", _audit.Entries[1].Details);
+        Assert.Equal("""{"ChangedFields":["FirstName","LastName","DateOfBirth","Phone"]}""", _audit.Entries[1].Details);
         var all = string.Join(" ", _audit.Entries.Select(e => e.Details));
         Assert.DoesNotContain("Ana", all);
+        Assert.DoesNotContain("Anna", all);
         Assert.DoesNotContain("Renamed", all);
         Assert.DoesNotContain("ana@hospital.test", all);
         Assert.DoesNotContain("1985", all);
