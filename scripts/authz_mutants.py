@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Mutation of the authorization attributes (docs/testing/TEST_STRATEGY.md §11, R-005, R-020, R-069).
+
+Stryker.NET does not mutate attributes, and the controllers are outside its scope, so a removed or loosened
+`[Authorize]` reached no mutation gate: with `DoctorOnly` removed from PUT /api/MedicalRecord/{id} the matrix still
+passed (TEST_STRATEGY §4, rule 21). This script makes those mutants itself, one at a time, in
+backend/api/Controllers/*.cs:
+
+  removed   a method's or a class's [Authorize(Policy = ...)] or [Authorize(Roles = ...)] is deleted, so the
+            class attribute or the fallback policy (any hospital role) applies instead
+  role+:X   one hospital role X is let in that the attribute refuses: a method's policy is replaced by its roles plus
+            X (AdminOnly -> [Authorize(Roles = Roles.Admin + "," + Roles.Doctor)], with Roles written
+            in full), a class's Roles list gains X. One
+            mutant per role, so every refused role needs a test of its own. A method's mutant only lets in roles its
+            class's Roles list lets in: ASP.NET Core requires both attributes, so any other role changes nothing
+  role-:X   a class's Roles list loses role X, so a caller who is allowed is refused
+
+A bare [Authorize] is not mutated: removing it leaves the fallback policy, which is the same policy (Policies.cs),
+so that mutant is equivalent. First the API tests run once on the unchanged code and must pass: otherwise a broken environment (Docker, a restore,
+a flaky test) would count every mutant as killed. Then, for each mutant, it builds and runs the API tests (one command,
+below) and restores the file byte for byte (also after Ctrl+C, a cancelled job or an error). A mutant is killed only when the tests ran
+and some failed, survived when they pass, and an error otherwise (the build failed, or no test result). Exit code 1
+when the baseline failed, a mutant survived or could not be run, or an accepted mutant no longer exists.
+
+A mutant that truly cannot be killed is accepted with a comment directly above the attribute, reviewed in the diff:
+    // Authorization mutant accepted: <mutant id> : <reason of at least ten characters>
+where the id is the one this script prints (e.g. `removed`, `role+:Nurse`, `role-:Nurse`).
+
+Usage:
+  python3 -I scripts/authz_mutants.py --list [files...]      the mutants, nothing run
+  python3 -I scripts/authz_mutants.py [files...]             every controller when no file is named
+Writes a Markdown summary to $GITHUB_STEP_SUMMARY when it is set. Changes the controller files while it runs and
+restores them; run it in a clean checkout.
+"""
+import os
+import pathlib
+import re
+import signal
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CONTROLLERS = ROOT / "backend" / "api" / "Controllers"
+POLICIES = ROOT / "backend" / "api" / "Auth" / "Policies.cs"
+ROLES = ("Admin", "Doctor", "Nurse", "Patient")
+TEST_COMMAND = ["dotnet", "test", "backend/tests/HospitalManagement.ApiTests", "-c", "Release"]
+
+ATTRIBUTE = re.compile(r"^(?P<indent>\s*)\[Authorize\((?P<args>[^\]]*)\)\]\s*$")
+ACCEPTED = re.compile(r"//\s*Authorization mutant accepted:\s*(?P<id>[\w:+-]+)\s*:\s*(?P<reason>.*)$")
+CLASS_LINE = re.compile(r"^\s*(?:public\s+|internal\s+)?(?:sealed\s+|abstract\s+)*class\s")
+
+
+def policy_roles(text=None):
+    """{policy name: set of roles} from Policies.cs (options.AddPolicy(Name, p => p.RequireRole(Roles.A, ...)))."""
+    text = text if text is not None else POLICIES.read_text(encoding="utf-8")
+    found = {}
+    for match in re.finditer(r"AddPolicy\(\s*(\w+)\s*,\s*\w+\s*=>\s*\w+\.RequireRole\(([^)]*)\)\s*\)", text):
+        found[match.group(1)] = set(re.findall(r"Roles\.(\w+)", match.group(2)))
+    return found
+
+
+def roles_expression(roles, prefix="Roles."):
+    """The C# expression of a Roles list, as the controllers write it: Roles.A + "," + Roles.B."""
+    return ' + "," + '.join(prefix + role for role in roles)
+
+
+# A controller with only a policy need not import Domain.Constants, so a method's role+ mutant names Roles in full.
+QUALIFIED = "global::Domain.Constants.Roles."
+
+
+def is_class_attribute(lines, index):
+    """True when the attribute on line `index` belongs to a class (the next non-attribute line declares one)."""
+    for line in lines[index + 1:]:
+        stripped = line.strip()
+        if not stripped or stripped.startswith(("[", "//")):
+            continue
+        return bool(CLASS_LINE.match(line))
+    return False
+
+
+def class_roles(lines, policies):
+    """The roles a class's [Authorize(Roles = ...)] or [Authorize(Policy = ...)] lets in, or every role when the class
+    has neither. ASP.NET Core requires every [Authorize] on the class and the method, so a method can never let in a
+    role its class refuses."""
+    for index, line in enumerate(lines):
+        match = ATTRIBUTE.match(line)
+        if not match or not is_class_attribute(lines, index):
+            continue
+        roles = re.fullmatch(r"\s*Roles\s*=\s*(.+?)\s*", match.group("args"))
+        if roles:
+            return set(re.findall(r"Roles\.(\w+)", roles.group(1)))
+        policy = re.fullmatch(r"\s*Policy\s*=\s*Policies\.(\w+)\s*", match.group("args"))
+        if policy and policy.group(1) in policies:
+            return set(policies[policy.group(1)])
+    return set(ROLES)
+
+
+def mutants(path, text, policies):
+    """[(line index, mutant id, mutated text)] for one controller file."""
+    lines = text.split("\n")
+    result, allowed_by_class = [], class_roles(lines, policies)
+    for index, line in enumerate(lines):
+        match = ATTRIBUTE.match(line)
+        if not match:
+            continue
+        args, indent = match.group("args"), match.group("indent")
+
+        def replaced(new_line):
+            return "\n".join(lines[:index] + ([new_line] if new_line is not None else []) + lines[index + 1:])
+
+        result.append((index, "removed", replaced(None)))
+        policy = re.fullmatch(r"\s*Policy\s*=\s*Policies\.(\w+)\s*", args)
+        if policy:
+            own = [role for role in ROLES if role in policies.get(policy.group(1), set())]
+            limit = set(ROLES) if is_class_attribute(lines, index) else allowed_by_class
+            for role in ROLES:
+                if role not in own and role in limit:
+                    result.append((index, f"role+:{role}",
+                                   replaced(f"{indent}[Authorize(Roles = {roles_expression(own + [role], QUALIFIED)})]")))
+        roles = re.fullmatch(r"\s*Roles\s*=\s*(.+?)\s*", args)
+        if roles and is_class_attribute(lines, index):
+            present = re.findall(r"Roles\.(\w+)", roles.group(1))
+            for role in present:
+                rest = [r for r in present if r != role]
+                if rest:
+                    result.append((index, f"role-:{role}", replaced(f"{indent}[Authorize(Roles = {roles_expression(rest)})]")))
+            for role in ROLES:
+                if role not in present:
+                    result.append((index, f"role+:{role}",
+                                   replaced(f"{indent}[Authorize(Roles = {roles_expression(present + [role])})]")))
+    return result
+
+
+def accepted(text, index):
+    """{mutant id: reason} accepted by comments directly above the attribute on line `index`."""
+    lines, found, above = text.split("\n"), {}, index - 1
+    while above >= 0 and lines[above].strip().startswith("//"):
+        match = ACCEPTED.search(lines[above])
+        if match and len(match.group("reason").strip()) >= 10:
+            found[match.group("id")] = match.group("reason").strip()
+        above -= 1
+    return found
+
+
+def stale_acceptances(text, found):
+    """Accepted ids above an attribute that no longer names one of its mutants: [(line index, id)]."""
+    ids = {}
+    for index, mutant_id, _ in found:
+        ids.setdefault(index, set()).add(mutant_id)
+    return [(index, accepted_id) for index in ids for accepted_id in accepted(text, index) if accepted_id not in ids[index]]
+
+
+def run_tests():
+    """'killed' (tests ran and some failed), 'survived' (all passed) or 'error', and the result lines of the output."""
+    process = subprocess.run(TEST_COMMAND, cwd=ROOT, capture_output=True, text=True)
+    output = process.stdout + process.stderr
+    tail = "\n".join(line for line in output.splitlines() if re.search(r"Failed!|Passed!|error CS|Build FAILED", line))
+    if process.returncode == 0 and re.search(r"Passed!.*Failed:\s+0\b", output):
+        return "survived", tail
+    if process.returncode != 0 and re.search(r"Failed!\s+-\s+Failed:\s+[1-9]", output):
+        return "killed", tail
+    return "error", tail
+
+
+def _terminated(signum, frame):
+    raise KeyboardInterrupt  # so the finally below restores the mutated file when the job is cancelled
+
+
+def main(argv):
+    signal.signal(signal.SIGTERM, _terminated)
+    args = list(argv)
+    listing = "--list" in args
+    files = [ROOT / a for a in args if a != "--list"] or sorted(CONTROLLERS.glob("*.cs"))
+    policies = policy_roles()
+
+    rows, failed = [], False
+    for path in files:
+        original = path.read_text(encoding="utf-8")
+        for index, stale in stale_acceptances(original, mutants(path, original, policies)):
+            print(f"{path.relative_to(ROOT).as_posix()}:{index + 1}: accepted mutant {stale} does not exist "
+                  "(any more): remove or correct the comment")
+            failed = True
+    if not listing:
+        status, tail = run_tests()
+        print(f"Baseline (unchanged code): {status}", flush=True)
+        if status != "survived":
+            print("The API tests must pass on the unchanged code before mutants can be judged:\n" + tail)
+            return 1
+    for path in files:
+        original_bytes = path.read_bytes()
+        original = original_bytes.decode("utf-8")
+        for index, mutant_id, mutated in mutants(path, original, policies):
+            name = f"{path.relative_to(ROOT).as_posix()}:{index + 1} {mutant_id}"
+            reason = accepted(original, index).get(mutant_id)
+            if listing:
+                print(name + (f" (accepted: {reason})" if reason else ""))
+                continue
+            if reason:
+                rows.append((name, "accepted", reason))
+                continue
+            path.write_bytes(mutated.encode("utf-8"))
+            try:
+                status, tail = run_tests()
+            finally:
+                path.write_bytes(original_bytes)
+            print(f"{name}: {status}", flush=True)
+            rows.append((name, status, tail.replace("\n", " ")[:200]))
+            failed |= status != "killed"
+    if listing:
+        return 1 if failed else 0
+    counts = {s: sum(1 for _, status, _ in rows if status == s) for s in ("killed", "survived", "error", "accepted")}
+    summary = ["## Mutation of the authorization attributes", "",
+               f"{counts['killed']} killed, {counts['survived']} survived, {counts['error']} could not be run, "
+               f"{counts['accepted']} accepted, of {len(rows)} mutants in {len(files)} controller file(s).", ""]
+    if rows:
+        summary += ["| Mutant | Result | Detail |", "|---|---|---|"]
+        summary += [f"| `{name}` | {status} | {detail.replace('|', '/')} |" for name, status, detail
+                    in sorted(rows, key=lambda r: (r[1] == "killed", r[0]))]
+    text = "\n".join(summary) + "\n"
+    print(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as handle:
+            handle.write(text)
+    if failed:
+        print("A mutant survived or could not be run: add the test that refuses (or lets in) that caller, or accept an "
+              "equivalent mutant with '// Authorization mutant accepted: <id> : <reason>' above the attribute.")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

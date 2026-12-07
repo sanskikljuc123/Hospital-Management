@@ -4,10 +4,11 @@
 #   policy (backend/api/Auth/PatientAccessPolicy.cs) and the rest of backend/api/Auth/ (against the API tests), in
 #   full. Fails when a score drops below the "break" threshold in backend/tests/HospitalManagement.UnitTests/
 #   stryker-config.json, stryker-config.api.json or backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json.
-# - On every pull request (G9), and again on every merge to master: the changed code of four areas, each only when it changed: any service in
+# - On every pull request (G9), and again on every merge to master: the changed code of five areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
-#   backend/api/Auth/ (Stryker.NET, API tests) and the web frontend's source in frontend-web/src (StrykerJS,
-#   component tests). Fails when a mutant on a line the pull
+#   backend/api/Auth/ (Stryker.NET, API tests), the web frontend's source in frontend-web/src (StrykerJS,
+#   component tests) and the [Authorize] attributes of the changed controllers in backend/api/Controllers
+#   (scripts/authz_mutants.py, API tests; it fails on any surviving mutant of those attributes). Fails when a mutant on a line the pull
 #   request changed goes undetected (scripts/mutation_summary.py), so new code arrives with tests that would notice
 #   it break, while old survivors elsewhere in a file never block.
 name: Mutation
@@ -43,6 +44,7 @@ jobs:
       api: ${{ steps.diff.outputs.api }}
       auth: ${{ steps.diff.outputs.auth }}
       frontend: ${{ steps.diff.outputs.frontend }}
+      controllers: ${{ steps.diff.outputs.controllers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,6 +80,14 @@ jobs:
           done
           echo "frontend=$frontend" >> "$GITHUB_OUTPUT"
           echo "Frontend lines to mutate: ${frontend:-none}"
+          # The controllers whose [Authorize] attributes are mutated (scripts/authz_mutants.py). When only the script,
+          # the policies or this workflow changed, one controller with every kind of mutant shows that it still works.
+          controllers="$(echo "$changed" | grep -E '^backend/api/Controllers/[^/]+\.cs$' | tr '\n' ' ' || true)"
+          if [ -z "$controllers" ] && echo "$changed" | grep -Eq '^scripts/authz_mutants\.py$|^backend/api/Auth/Policies\.cs$|\.github/workflows/mutation\.yml$'; then
+            controllers="backend/api/Controllers/MedicalRecordController.cs"
+          fi
+          echo "controllers=$controllers" >> "$GITHUB_OUTPUT"
+          echo "Controllers whose attributes are mutated: ${controllers:-none}"
 
   # Runs on every pull request, so the required check never hangs on a skipped job. Each area's steps run only
   # when that area changed; a pull request that changes none of them passes after the first step.
@@ -86,13 +96,14 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       SERVICES: ${{ needs.changes.outputs.services }}
       API: ${{ needs.changes.outputs.api }}
       AUTH: ${{ needs.changes.outputs.auth }}
       FRONTEND: ${{ needs.changes.outputs.frontend }}
+      CONTROLLERS: ${{ needs.changes.outputs.controllers }}
       # Stryker.NET starts several vstest hosts; on a busy runner the default 90 s connection timeout is too short.
       VSTEST_CONNECTION_TIMEOUT: "300"
     steps:
@@ -103,19 +114,19 @@ jobs:
           RESULT: ${{ needs.changes.result }}
         run: |
           if [ "$RESULT" != success ]; then echo "Change detection: $RESULT. G9 cannot decide."; exit 1; fi
-          echo "services=${SERVICES:-false} access-policy=${API:-false} auth=${AUTH:-false} frontend=${FRONTEND:-none}"
+          echo "services=${SERVICES:-false} access-policy=${API:-false} auth=${AUTH:-false} frontend=${FRONTEND:-none} controllers=${CONTROLLERS:-none}"
           # The check turns green without a mutant run; the summary says so (QUALITY_GATES §1, What a summary says).
-          if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ]; then
+          if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ] && [ -z "$CONTROLLERS" ]; then
             echo "Mutation testing of changed code: not applicable: no mutation-tested code changed." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''
+        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != '' || env.CONTROLLERS != ''
         with:
           fetch-depth: 0 # --since and the changed-line check compare with the base commit
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true'
+        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.CONTROLLERS != ''
         with:
           dotnet-version: 10.0.x
 
@@ -150,6 +161,12 @@ jobs:
         run: >
           dotnet tool run dotnet-stryker --config-file stryker-config.auth.json --concurrency 2
           --since:"$BASE_SHA" --break-at 0 --output "$RUNNER_TEMP/stryker-auth"
+
+      # Every [Authorize] with a policy or roles in the changed controllers is removed, lets in one role it refuses or
+      # (on a class) loses one role, one mutant at a time against the API tests (about a minute each); a mutant that survives fails the job (TEST_STRATEGY §11).
+      - name: Authorization attributes of the changed controllers
+        if: env.CONTROLLERS != ''
+        run: python3 -I scripts/authz_mutants.py $CONTROLLERS
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: env.FRONTEND != ''
@@ -199,6 +216,23 @@ jobs:
             frontend-web/reports/mutation
           if-no-files-found: ignore
           retention-days: 14
+
+  # Every [Authorize] with a policy or roles in every controller: removed, one refused role let in, or one role
+  # taken away, one mutant at a time against the API tests (scripts/authz_mutants.py). Stryker.NET does not mutate attributes.
+  authorization-attributes:
+    name: Authorization attribute mutants
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Mutate every authorization attribute
+        run: python3 -I scripts/authz_mutants.py
 
   stryker:
     name: Stryker.NET mutation score
