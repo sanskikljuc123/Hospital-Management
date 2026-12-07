@@ -98,7 +98,7 @@ public class PatientWriteAccessTests
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
         using var admin = _data.Admin;
         var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{id}", TestData.Json);
-        Assert.Equal($"Test Patient R069 {tag}", stored.GetProperty("userName").GetString());
+        Assert.Equal($"Test Patient R069 {tag}", TestData.FullName(stored));
         Assert.Equal($"r069.{tag}@hospital.test", stored.GetProperty("email").GetString());
         var entries = await admin.GetFromJsonAsync<JsonElement>($"/api/AuditLog?entityType=Patient&entityId={id}", TestData.Json);
         Assert.Contains("Patient.Created", entries.EnumerateArray().Select(e => e.GetProperty("action").GetString()));
@@ -126,8 +126,8 @@ public class PatientWriteAccessTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
-        Assert.Equal(($"Renamed Patient R069 {tag}", 40000000, email),
-            (stored.GetProperty("userName").GetString(), stored.GetProperty("phone").GetInt32(), stored.GetProperty("email").GetString()));
+        Assert.Equal(($"Renamed Patient R069 {tag}", "+38761400000", email),
+            (TestData.FullName(stored), stored.GetProperty("phone").GetString(), stored.GetProperty("email").GetString()));
     }
 
     // ---------- One allowed role is enough (Q-026, Q-035) ----------
@@ -147,7 +147,7 @@ public class PatientWriteAccessTests
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
         using var admin = _data.Admin;
         var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{id}", TestData.Json);
-        Assert.Equal($"Test Patient R069 {tag}", stored.GetProperty("userName").GetString());
+        Assert.Equal($"Test Patient R069 {tag}", TestData.FullName(stored));
     }
 
     [Fact]
@@ -166,8 +166,8 @@ public class PatientWriteAccessTests
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
-        Assert.Equal(($"Renamed Patient R069 {tag}", 40000000),
-            (stored.GetProperty("userName").GetString(), stored.GetProperty("phone").GetInt32()));
+        Assert.Equal(($"Renamed Patient R069 {tag}", "+38761400000"),
+            (TestData.FullName(stored), stored.GetProperty("phone").GetString()));
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class PatientWriteAccessTests
         Assert.Empty(await response.Content.ReadAsStringAsync());
         using var admin = _data.Admin;
         var patients = await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json);
-        Assert.DoesNotContain(patients.EnumerateArray(), p => p.GetProperty("userName").GetString() == userName);
+        Assert.DoesNotContain(patients.EnumerateArray(), p => TestData.FullName(p) == userName);
         var created = await admin.GetFromJsonAsync<JsonElement>(
             $"/api/AuditLog?action=Patient.Created&userId={Uri.EscapeDataString(user.Subject)}", TestData.Json);
         Assert.Empty(created.EnumerateArray());
@@ -252,7 +252,7 @@ public class PatientWriteAccessTests
             (await nurse.PostAsJsonAsync("/api/Patient", await BodyAsync(userName, email), TestData.Json)).StatusCode);
         var patients = await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json);
         Assert.Contains(patients.EnumerateArray(), p => p.GetProperty("id").GetInt32() == existingId); // the list is read (rule 4)
-        Assert.DoesNotContain(patients.EnumerateArray(), p => p.GetProperty("userName").GetString() == userName);
+        Assert.DoesNotContain(patients.EnumerateArray(), p => TestData.FullName(p) == userName);
         var created = await admin.GetFromJsonAsync<JsonElement>(
             $"/api/AuditLog?action=Patient.Created&userId={Uri.EscapeDataString(user.Subject)}", TestData.Json);
         Assert.Empty(created.EnumerateArray()); // positive control: CreatePatient_AsAdminOrNurse_Returns201_AndStoresThePatient
@@ -303,8 +303,9 @@ public class PatientWriteAccessTests
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
-    private async Task<object> BodyAsync(string userName, string email) =>
-        new { userName, phone = 40000000, email, serviceId = await _data.ServiceIdAsync() };
+    // A phone other than TestData.Phone, so an edit with this body changes the phone of a patient of CreatePatientAsync.
+    private async Task<object> BodyAsync(string name, string email) =>
+        TestData.NewPatient(name, email, await _data.ServiceIdAsync(), phone: "+38761400000");
 
     private static string Tag() => Guid.NewGuid().ToString("N")[..8];
 }

@@ -64,7 +64,7 @@ public class PatientDuplicateTests : IAsyncLifetime
         Assert.Equal(DuplicateDetail, problem.GetProperty("detail").GetString());
         var patients = await AllPatientsAsync(admin);
         Assert.Equal(existingId, Assert.Single(patients, p => p.GetProperty("email").GetString() == email).GetProperty("id").GetInt32());
-        Assert.DoesNotContain(patients, p => p.GetProperty("userName").GetString() == newName);
+        Assert.DoesNotContain(patients, p => TestData.FullName(p) == newName);
         Assert.Equal(existing.GetRawText(), (await PatientAsync(admin, existingId)).GetRawText());
         // Positive control for this query: PatientWriteAccessTests.CreatePatient_AsAdminOrNurse_Returns201_AndStoresThePatient.
         Assert.Empty((await CreatedByAsync(admin, nurseUser)).EnumerateArray());
@@ -90,7 +90,7 @@ public class PatientDuplicateTests : IAsyncLifetime
         Assert.Equal(DuplicateDetail, problem.GetProperty("detail").GetString());
         var patients = await AllPatientsAsync(admin);
         Assert.Contains(patients, p => p.GetProperty("id").GetInt32() == existingId); // the list is read (rule 4)
-        Assert.DoesNotContain(patients, p => p.GetProperty("userName").GetString() == newName);
+        Assert.DoesNotContain(patients, p => TestData.FullName(p) == newName);
     }
 
     [Fact]
@@ -133,7 +133,7 @@ public class PatientDuplicateTests : IAsyncLifetime
         using var admin = _data.Admin;
         var patients = await AllPatientsAsync(admin);
         Assert.Contains(patients, p => p.GetProperty("id").GetInt32() == controlId);
-        Assert.DoesNotContain(patients, p => p.GetProperty("userName").GetString() == name);
+        Assert.DoesNotContain(patients, p => TestData.FullName(p) == name);
     }
 
     // ---------- Update (F-02.2, F-02.7) ----------
@@ -206,7 +206,7 @@ public class PatientDuplicateTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var stored = await PatientAsync(admin, patientId);
-        Assert.Equal((newName, email), (stored.GetProperty("userName").GetString(), stored.GetProperty("email").GetString()));
+        Assert.Equal((newName, email), (TestData.FullName(stored), stored.GetProperty("email").GetString()));
     }
 
     // ---------- The database decides (F-02.8) ----------
@@ -231,17 +231,22 @@ public class PatientDuplicateTests : IAsyncLifetime
         await using var transaction = await holder.BeginTransactionAsync();
         // The same person registered by another request that has not committed yet: the service's check cannot see it.
         await using (var insert = new NpgsqlCommand(
-            """INSERT INTO "Patients" ("UserName", "Phone", "Email", "ServiceId") VALUES (@name, 0, @email, @service)""",
+            """
+            INSERT INTO "Patients" ("FirstName", "LastName", "DateOfBirth", "Phone", "Email", "ServiceId")
+            VALUES (@first, @last, DATE '1985-05-20', '+447700900100', @email, @service)
+            """,
             holder, transaction))
         {
-            insert.Parameters.AddWithValue("name", heldName);
+            var (first, last) = TestData.SplitName(heldName);
+            insert.Parameters.AddWithValue("first", first);
+            insert.Parameters.AddWithValue("last", last);
             insert.Parameters.AddWithValue("email", email);
             insert.Parameters.AddWithValue("service", serviceId);
             await insert.ExecuteNonQueryAsync();
         }
 
         var pending = nurse.PostAsJsonAsync("/api/Patient",
-            new { userName = secondName, phone = 40000000, email = sent, serviceId }, TestData.Json);
+            TestData.NewPatient(secondName, sent, serviceId), TestData.Json);
         await WaitUntilBlockedByAsync(holder.ProcessID, TimeSpan.FromSeconds(10));
         await transaction.CommitAsync();
         var response = await pending;
@@ -254,8 +259,8 @@ public class PatientDuplicateTests : IAsyncLifetime
         Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(logged.Exception?.InnerException).SqlState);
         using var admin = _data.Admin;
         var patients = await AllPatientsAsync(admin);
-        Assert.Equal(heldName, Assert.Single(patients, p => p.GetProperty("email").GetString() == email).GetProperty("userName").GetString());
-        Assert.DoesNotContain(patients, p => p.GetProperty("userName").GetString() == secondName);
+        Assert.Equal(heldName, TestData.FullName(Assert.Single(patients, p => p.GetProperty("email").GetString() == email)));
+        Assert.DoesNotContain(patients, p => TestData.FullName(p) == secondName);
         Assert.Empty((await CreatedByAsync(admin, nurseUser)).EnumerateArray());
         await AssertNoPersonalDataInLogsAsync([email, sent.Trim(), heldName, secondName]);
     }
@@ -279,7 +284,7 @@ public class PatientDuplicateTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode); // precondition: the duplicate was refused (rule 18)
         // Both the stored and the sent form: Leaks.InLog compares case-sensitively.
-        await AssertNoPersonalDataInLogsAsync([email, sent, existing.GetProperty("userName").GetString()!, newName]);
+        await AssertNoPersonalDataInLogsAsync([email, sent, TestData.FullName(existing), newName]);
     }
 
     [Theory]
@@ -326,7 +331,7 @@ public class PatientDuplicateTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode); // precondition: refused as linked (rule 18)
         Assert.Equal(current.GetRawText(), (await PatientAsync(admin, patientId)).GetRawText()); // rule 5: nothing changed
         Assert.Equal(new[] { "Patient.Created" }, await ActionsForAsync(admin, patientId)); // and nothing audited
-        await AssertNoPersonalDataInLogsAsync([account.Email!, newEmail, current.GetProperty("userName").GetString()!]);
+        await AssertNoPersonalDataInLogsAsync([account.Email!, newEmail, TestData.FullName(current)]);
     }
 
     /// <summary>
@@ -374,11 +379,16 @@ public class PatientDuplicateTests : IAsyncLifetime
     };
 
     private async Task<object> BodyAsync(string userName, string email) =>
-        new { userName, phone = 40000000, email, serviceId = await _data.ServiceIdAsync() };
+        TestData.NewPatient(userName, email, await _data.ServiceIdAsync());
 
     private async Task<Dictionary<string, object?>> BodyWithoutEmailAsync(string userName, string shape)
     {
-        var body = new Dictionary<string, object?> { ["userName"] = userName, ["phone"] = 40000000, ["serviceId"] = await _data.ServiceIdAsync() };
+        var (firstName, lastName) = TestData.SplitName(userName);
+        var body = new Dictionary<string, object?>
+        {
+            ["firstName"] = firstName, ["lastName"] = lastName, ["dateOfBirth"] = TestData.DateOfBirth, ["phone"] = TestData.Phone,
+            ["serviceId"] = await _data.ServiceIdAsync()
+        };
         switch (shape)
         {
             case "missing": break;

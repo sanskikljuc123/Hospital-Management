@@ -101,11 +101,8 @@ public class OutboxCleanupTests : IAsyncLifetime
     private async Task<int> CreatePatientDirectlyAsync(HttpClient admin)
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
-        var response = await admin.PostAsJsonAsync("/api/Patient", new
-        {
-            userName = $"Test Patient {tag}", phone = 10000000, email = $"patient.{tag}@hospital.test",
-            serviceId = await _own.ServiceIdAsync()
-        }, TestData.Json);
+        var response = await admin.PostAsJsonAsync("/api/Patient",
+            TestData.NewPatient($"Test Patient {tag}", $"patient.{tag}@hospital.test", await _own.ServiceIdAsync()), TestData.Json);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
     }

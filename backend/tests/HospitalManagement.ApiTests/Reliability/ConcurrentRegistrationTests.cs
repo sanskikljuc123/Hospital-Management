@@ -39,13 +39,9 @@ public class ConcurrentRegistrationTests
         try
         {
             // Half send the email in another case with spaces: the guard must hold for the normalised value (Q-053, Q-055).
-            var responses = await Task.WhenAll(clients.Select((c, i) => c.PostAsJsonAsync("/api/Patient", new
-            {
-                userName = $"Parallel {tag} {i}",
-                phone = 40000000,
-                email = i % 2 == 0 ? email : $" PARALLEL.{tag}@Hospital.Test ",
-                serviceId
-            }, TestData.Json)));
+            var responses = await Task.WhenAll(clients.Select((c, i) => c.PostAsJsonAsync("/api/Patient",
+                TestData.NewPatient($"Parallel {tag} {i}", i % 2 == 0 ? email : $" PARALLEL.{tag}@Hospital.Test ", serviceId),
+                TestData.Json)));
 
             Assert.Equal("201, " + string.Join(", ", Enumerable.Repeat("409", Parallel - 1)),
                 string.Join(", ", responses.Select(r => (int)r.StatusCode).OrderBy(s => s)));
@@ -55,7 +51,7 @@ public class ConcurrentRegistrationTests
             // Rule 20: the invariant in the stored state, after every request has finished.
             using var admin = _data.Admin;
             var saved = Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/Patient", TestData.Json)).EnumerateArray(),
-                p => p.GetProperty("userName").GetString()!.StartsWith($"Parallel {tag} ", StringComparison.Ordinal));
+                p => TestData.FullName(p).StartsWith($"Parallel {tag} ", StringComparison.Ordinal));
             Assert.Equal(email, saved.GetProperty("email").GetString());
             var created = await Task.WhenAll(users.Select(async u => (await admin.GetFromJsonAsync<JsonElement>(
                 $"/api/AuditLog?action=Patient.Created&userId={Uri.EscapeDataString(u.Subject)}", TestData.Json)).GetArrayLength()));

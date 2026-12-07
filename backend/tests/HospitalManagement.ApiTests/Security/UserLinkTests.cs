@@ -55,7 +55,7 @@ public class UserLinkTests
         // Positive control (rule 4): PutUserLink_PatientLinkedToAnotherAccount_EmailAlsoDiffers_Returns409AlreadyLinked
         // finds the patient id in the same readable text.
         Assert.All(new[] { account.Email!, account.UserName, other.GetProperty("email").GetString()!,
-                other.GetProperty("userName").GetString()!, otherId.ToString(CultureInfo.InvariantCulture) },
+                TestData.FullName(other), otherId.ToString(CultureInfo.InvariantCulture) },
             value => Assert.DoesNotContain(value, readable, StringComparison.OrdinalIgnoreCase));
         var user = await GetAsync(admin, $"/api/User/{userId}");
         Assert.Equal((ownId, doctorId), (user.GetProperty("patientId").GetInt32(), user.GetProperty("doctorId").GetInt32()));

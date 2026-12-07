@@ -47,7 +47,9 @@ public static class AuthorizationMatrix
         // Q-017, Q-024: a doctor neither registers nor edits patients (R-069); a nurse or an administrator does (F-02).
         new("POST", "/api/Patient", "AN"),
         new("PUT", "/api/Patient/{id}", "AN"),
+        // Q-094, Q-095 A: deleting archives the patient; only an administrator archives or restores one (R-044).
         new("DELETE", "/api/Patient/{id}", "A"),
+        new("POST", "/api/Patient/{id}/restore", "A"),
 
         new("GET", "/api/Service", "ADNP"),
         new("GET", "/api/Service/{id}", "ADNP"),

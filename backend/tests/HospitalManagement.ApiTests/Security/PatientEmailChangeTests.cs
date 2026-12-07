@@ -46,7 +46,7 @@ public class PatientEmailChangeTests
         var patientId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
         var before = await PatientAsync(admin, patientId);
-        var body = TestData.PatientBody(before, userName: $"Renamed {Tag()}", email: $"changed.{Tag()}@hospital.test");
+        var body = TestData.PatientBody(before, name: $"Renamed {Tag()}", email: $"changed.{Tag()}@hospital.test");
         using var nurse = _factory.ClientFor(TestUser.Nurse());
 
         using var response = await nurse.PutAsJsonAsync($"/api/Patient/{patientId}", body, TestData.Json);
@@ -70,7 +70,7 @@ public class PatientEmailChangeTests
         using var nurse = _factory.ClientFor(TestUser.Nurse());
 
         using var response = await nurse.PutAsJsonAsync($"/api/Patient/{TestData.MissingId}",
-            new { userName = "Missing Patient", phone = 10000000, email = $"missing.{Tag()}@hospital.test", serviceId = await _data.ServiceIdAsync() },
+            TestData.NewPatient("Missing Patient", $"missing.{Tag()}@hospital.test", await _data.ServiceIdAsync()),
             TestData.Json);
 
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.NotFound, _secrets);
@@ -159,13 +159,13 @@ public class PatientEmailChangeTests
         var newEmail = $"changed.{Tag()}@hospital.test";
 
         using var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}",
-            TestData.PatientBody(before, userName: $"Renamed {Tag()}", email: newEmail), TestData.Json);
+            TestData.PatientBody(before, name: $"Renamed {Tag()}", email: newEmail), TestData.Json);
 
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, _secrets);
         Assert.Equal(LinkedDetail, problem.GetProperty("detail").GetString());
         // Positive control for this text search: UserLinkTests.AssertAlreadyLinkedAsync finds a patient id in ReadableText.
         var readable = ErrorBody.ReadableText(problem);
-        Assert.All(new[] { account.Email!, account.UserName, newEmail, before.GetProperty("userName").GetString()!,
+        Assert.All(new[] { account.Email!, account.UserName, newEmail, TestData.FullName(before),
                 patientId.ToString(CultureInfo.InvariantCulture) },
             value => Assert.DoesNotContain(value, readable, StringComparison.OrdinalIgnoreCase));
         Assert.Equal(before.GetRawText(), (await PatientAsync(admin, patientId)).GetRawText());
@@ -190,13 +190,13 @@ public class PatientEmailChangeTests
         var sent = new Dictionary<string, string> { ["upper"] = email.ToUpperInvariant(), ["spaces"] = $"  {email} " }[shape];
 
         using var response = await admin.PutAsJsonAsync($"/api/Patient/{patientId}",
-            TestData.PatientBody(before, userName: newName, email: sent), TestData.Json);
+            TestData.PatientBody(before, name: newName, email: sent), TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var after = await PatientAsync(admin, patientId);
-        Assert.Equal((newName, email), (after.GetProperty("userName").GetString(), after.GetProperty("email").GetString()));
+        Assert.Equal((newName, email), (TestData.FullName(after), after.GetProperty("email").GetString()));
         Assert.Equal(new[] { userId }, await _data.UsersLinkedToPatientAsync(patientId));
-        Assert.Equal(new[] { "UserName" }, await NewestChangedFieldsAsync(patientId));
+        Assert.Equal(new[] { "FirstName", "LastName" }, await NewestChangedFieldsAsync(patientId));
     }
 
     [Fact]
@@ -261,14 +261,14 @@ public class PatientEmailChangeTests
         using var nurse = _factory.ClientFor(TestUser.Nurse());
 
         using var response = await nurse.PutAsJsonAsync($"/api/Patient/{patientId}",
-            TestData.PatientBody(before, userName: newName, phone: 40000000, serviceId: otherServiceId), TestData.Json);
+            TestData.PatientBody(before, name: newName, phone: "+38761400000", serviceId: otherServiceId), TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var after = await PatientAsync(admin, patientId);
-        Assert.Equal((newName, 40000000, before.GetProperty("email").GetString(), otherServiceId),
-            (after.GetProperty("userName").GetString(), after.GetProperty("phone").GetInt32(),
+        Assert.Equal((newName, "+38761400000", before.GetProperty("email").GetString(), otherServiceId),
+            (TestData.FullName(after), after.GetProperty("phone").GetString(),
              after.GetProperty("email").GetString(), after.GetProperty("serviceId").GetInt32()));
-        Assert.Equal(new[] { "UserName", "Phone", "ServiceId" }, await NewestChangedFieldsAsync(patientId));
+        Assert.Equal(new[] { "FirstName", "LastName", "Phone", "ServiceId" }, await NewestChangedFieldsAsync(patientId));
     }
 
     [Fact]

@@ -397,8 +397,8 @@ public class DataExposureTests : IAsyncLifetime
         }
 
         return new Sweep(
-            new Person(aId, a.GetProperty("userName").GetString()!, a.GetProperty("email").GetString()!, aDiagnosis, aAppointment),
-            new Person(bId, b.GetProperty("userName").GetString()!, b.GetProperty("email").GetString()!, bDiagnosis, bAppointment),
+            new Person(aId, TestData.FullName(a), a.GetProperty("email").GetString()!, aDiagnosis, aAppointment),
+            new Person(bId, TestData.FullName(b), b.GetProperty("email").GetString()!, bDiagnosis, bAppointment),
             responses);
     }
 
