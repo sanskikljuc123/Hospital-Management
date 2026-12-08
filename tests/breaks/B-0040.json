@@ -1,0 +1,15 @@
+{
+  "id": "B-0040",
+  "control": "An edit starts from the stored treatment, so an untouched one is sent back (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "treatment: props.record.treatment,",
+  "replace": "treatment: undefined,",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_DiagnosisChanged_SendsTreatmentAndNotesUnchanged"
+  ],
+  "expect_message": "to deeply equal [ 'Synthetic treatment' ]"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0055",
+  "control": "A refused edit shows the API's reason and keeps the input",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "message.success(\"Medical record saved\");\n                  setDrawer(undefined);\n                } catch (reason) {\n                  message.error(reason as string);",
+  "replace": "message.success(\"Medical record saved\");\n                  setDrawer(undefined);\n                } catch (reason) {\n                  void reason;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Refused403_ShowsReasonKeepsForm"
+  ],
+  "expect_message": "Unable to find"
+}

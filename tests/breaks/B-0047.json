@@ -1,0 +1,15 @@
+{
+  "id": "B-0047",
+  "control": "The edit form starts from the record as stored now (Q-109)",
+  "risks": [
+    "R-056"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".then((current) => setDrawer({ mode: \"edit\", record: current }))",
+  "replace": ".then(() => setDrawer({ mode: \"edit\", record }))",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Opened_UsesTheReloadedRecordNotTheListRow"
+  ],
+  "expect_message": "Colleague's synthetic notes"
+}

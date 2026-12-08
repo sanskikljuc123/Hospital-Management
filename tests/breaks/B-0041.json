@@ -1,0 +1,15 @@
+{
+  "id": "B-0041",
+  "control": "The appointment picker offers an appointment that starts exactly now (Q-111)",
+  "risks": [
+    "R-053"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "Date.parse(appointment.scheduledAt) <= now &&",
+  "replace": "Date.parse(appointment.scheduledAt) < now &&",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_AppointmentPicker_OffersOnlyStartedNotCancelledOrNoShow"
+  ],
+  "expect_message": "09:00 Confirmed"
+}

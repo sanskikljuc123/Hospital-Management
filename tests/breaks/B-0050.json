@@ -1,0 +1,15 @@
+{
+  "id": "B-0050",
+  "control": "A list that cannot be loaded says so (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/medicalRecord/medicalRecordSlice.ts",
+  "find": "state.status = \"failed\";",
+  "replace": "state.status = \"idle\";",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_ListFails_ShowsTheReasonInsteadOfAnEmptyTable"
+  ],
+  "expect_message": "Unable to find"
+}

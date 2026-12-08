@@ -1,0 +1,18 @@
+{
+  "id": "B-0051",
+  "control": "A late list answer for an earlier patient is dropped",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/medicalRecord/medicalRecordSlice.ts",
+  "find": ".addCase(fetchMedicalRecords.fulfilled, (state, action) => {\n        if (action.meta.requestId !== state.requestId) return;",
+  "replace": ".addCase(fetchMedicalRecords.fulfilled, (state, action) => {",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > a late list answer never replaces the patient chosen last @R-064 MedicalRecordsPage_LateAnswer_KeepsTheChosenPatientsList ($name)",
+      "row": "an older list"
+    }
+  ],
+  "expect_message": "to deeply equal [ true ]"
+}

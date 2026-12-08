@@ -1,0 +1,15 @@
+{
+  "id": "B-0038",
+  "control": "A new record carries the chosen appointment (MedicalRecordCreateDto)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "appointmentId: values.appointmentId ?? null,",
+  "replace": "appointmentId: null,",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_Doctor_SendsPatientAppointmentAndTexts"
+  ],
+  "expect_message": "to deeply equal [ 81 ]"
+}

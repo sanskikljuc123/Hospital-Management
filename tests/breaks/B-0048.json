@@ -1,0 +1,15 @@
+{
+  "id": "B-0048",
+  "control": "The history shows the edit time in the user's zone (Q-110)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/RecordHistory.tsx",
+  "find": "{formatLocal(revision.editedAt)}",
+  "replace": "{revision.editedAt}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > RecordHistory_Opened_ShowsVersionsFieldsEditorLocalTime"
+  ],
+  "expect_message": "2027-03-01T07:30:00Z"
+}

@@ -150,7 +150,7 @@ Steps: at or after the start, the doctor marks `Completed`, or staff mark `NoSho
 
 ### F-08 Writing a medical record
 
-Steps: the doctor writes diagnosis, treatment and notes, optionally for an appointment. API ✅ · UI ❌
+Steps: the doctor writes diagnosis, treatment and notes, optionally for an appointment. API ✅ · UI ✅ (Medical records page, Q-106 … Q-113)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -160,10 +160,12 @@ Steps: the doctor writes diagnosis, treatment and notes, optionally for an appoi
 | F-08.4 | Attach to an own appointment that cannot have taken place (not started yet, `Cancelled`, `NoShow`) | 409, nothing written. Allowed: started and `Scheduled`, `Confirmed` or `Completed` (the doctor may write during the visit) | R-053 |
 | F-08.5 | Nurse, admin or patient tries to write | 403 | R-010, R-020 (Q-063) |
 | F-08.6 | Diagnosis missing or over the length limit | 400 | – |
+| F-08.7 | Web page: a doctor whose account is not linked to a doctor profile opens Medical records | Reads the chosen patient's records; "Your account is not linked to a doctor profile. Ask an administrator to link it."; no Create or Edit (Q-108); component tests, no scenario test (as Q-103 5) | R-067 |
+| F-08.8 | Web page: the doctor picks the appointment of a new record | Only this doctor's appointments with this patient that have started and are not `Cancelled` or `NoShow` are offered (Q-111, Q-114 1); component tests | R-053 |
 
 ### F-09 Amending a record
 
-Steps: any linked doctor edits; every change becomes a revision. API ✅ · UI ❌
+Steps: any linked doctor edits; every change becomes a revision. API ✅ · UI ✅ (Medical records page, Q-109, Q-110, Q-112)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -172,10 +174,13 @@ Steps: any linked doctor edits; every change becomes a revision. API ✅ · UI �
 | F-09.3 | Two doctors edit the same record; the second saves after the first | **Gap:** the second save overwrites the first without warning (no version check); the history keeps both, but the second doctor never saw the first change. Saves at the very same moment: one gets 409 (unique revision number) | R-056 |
 | F-09.4 | Doctor or nurse reads the history | All revisions in order with editors | R-011 |
 | F-09.5 | Patient or admin reads the history | 403 | R-020 |
+| F-09.6 | Web page: a doctor or nurse opens Medical records | No record request until a patient is chosen; then one request with that patient's id, never an unfiltered list (Q-107); component tests | R-095 |
+| F-09.7 | Web page: a doctor or nurse opens a record's history | Every version, newest first, with its changed fields, its editor and the local time (Q-110); component tests | R-065 |
+| F-09.8 | Web page: a doctor edits one text of a record | The form opens with the record as stored now (Q-109); the texts not touched are sent back unchanged, a cleared one as `null`, an untouched `null` stays `null` (Q-112); component tests | R-059, R-056 |
 
 ### F-10 Patient views own data
 
-Steps: the patient signs in and opens appointments and records. API ✅ · UI: appointments ✅ (Q-102), records ❌
+Steps: the patient signs in and opens appointments and records. API ✅ · UI: appointments ✅ (Q-102), records ✅ (Q-106)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -184,6 +189,7 @@ Steps: the patient signs in and opens appointments and records. API ✅ · UI: a
 | F-10.3 | Unlinked patient | Empty lists, 403 on IDs | R-001 |
 | F-10.4 | Response content | Nothing about other patients; no internal fields (account IDs, links) | R-054 |
 | F-10.5 | Web page: a patient without a linked patient record opens Appointments | "Your account is not linked to a patient record yet. Ask the clinic to link it.", no list request (Q-103 3); component tests, no scenario test (Q-103 5) | R-067 |
+| F-10.6 | Web page: a patient opens Medical records | Own records with diagnosis, treatment and notes, no patient picker, no `patientId` in the request, no history (Q-106); without a linked patient record the explanation of F-10.5 and no record request; component tests | R-067, R-065 |
 
 ### F-11 Status correction
 

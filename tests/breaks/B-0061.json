@@ -1,0 +1,15 @@
+{
+  "id": "B-0061",
+  "control": "Closing the drawer closes the form",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "handleClose={() => setDrawer(undefined)}",
+  "replace": "handleClose={() => undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Closed_SendsNothing"
+  ],
+  "expect_message": "to be null"
+}

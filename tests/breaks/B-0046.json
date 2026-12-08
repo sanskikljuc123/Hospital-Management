@@ -1,0 +1,15 @@
+{
+  "id": "B-0046",
+  "control": "A failed reload before an edit shows the reason (as Q-087)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".then((current) => setDrawer({ mode: \"edit\", record: current }))\n      .catch((reason: string) => message.error(reason));",
+  "replace": ".then((current) => setDrawer({ mode: \"edit\", record: current }))\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_ReloadFails_ShowsReasonOpensNoForm"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0060",
+  "control": "One save at a time: a double click creates one record (as Q-103 1)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "<Button type='primary' htmlType='submit' loading={isSaving}>",
+  "replace": "<Button type='primary' htmlType='submit'>",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_DoubleClick_SendsOnePost"
+  ],
+  "expect_message": "to deeply equal [ 'POST /api/MedicalRecord' ]"
+}

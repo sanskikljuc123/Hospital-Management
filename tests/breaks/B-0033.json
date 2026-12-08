@@ -1,0 +1,23 @@
+{
+  "id": "B-0033",
+  "control": "The Medical records page is routed only for roles that may read records (Admin may not, Q-106)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/routes/PrivateRoutes.tsx",
+  "find": "const mayOpenMedicalRecords = mayCall(getHospitalRoles(), \"GET /api/MedicalRecord\");",
+  "replace": "const mayOpenMedicalRecords = mayCall(getHospitalRoles(), \"GET /api/Appointment\");",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/routes/medicalRecordsRoute.test.tsx > the Medical records page is routed only for roles that may read records @R-067 MedicalRecordsRoute_RendersNothingAndHidesTheMenuItem ($name)",
+      "row": "Admin",
+      "expect_message": "to be ''"
+    },
+    {
+      "test": "src/routes/patientListAccess.test.tsx > the Patients page follows the user's roles @R-067 shows $roles the patient list and its menu item, loaded with one request",
+      "row": "Admin"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

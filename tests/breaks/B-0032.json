@@ -1,0 +1,15 @@
+{
+  "id": "B-0032",
+  "control": "Create only once a patient is chosen (Q-107)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const mayCreate = mayEdit && patientId !== undefined;",
+  "replace": "const mayCreate = mayEdit;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_Doctor_OfferedOnlyOnceAPatientIsChosen"
+  ],
+  "expect_message": "to be null"
+}
