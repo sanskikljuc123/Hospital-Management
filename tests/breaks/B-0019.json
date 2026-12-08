@@ -5,8 +5,8 @@
     "R-094"
   ],
   "file": "backend/api/Auth/HttpCurrentUserContext.cs",
-  "find": "User?.FindFirst(\"email_verified\")?.Value == \"true\";",
-  "replace": "User?.FindFirst(\"email_verified\")?.Value == \"True\";",
+  "find": "bool.TryParse(User?.FindFirst(\"email_verified\")?.Value, out var verified) && verified;",
+  "replace": "bool.TryParse(User?.FindFirst(\"email_verified\")?.Value, out var verified) && !verified;",
   "level": "api",
   "tests": [
     "UserAutoLinkTests.GetUserMe_VerifiedPatientFirstSignIn_LinksAndPersonSeesOwnPatient"

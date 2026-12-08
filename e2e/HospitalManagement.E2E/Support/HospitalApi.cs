@@ -14,8 +14,13 @@ public sealed class HospitalApi : IDisposable
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
 
+    /// <summary>The token's claims as JSON, for a failure message that shows what the API was given.</summary>
+    public string TokenClaims { get; }
+
     public HospitalApi(string accessToken)
     {
+        var payload = accessToken.Split('.')[1].Replace('-', '+').Replace('_', '/');
+        TokenClaims = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=')));
         _http = new HttpClient { BaseAddress = new Uri(E2EConfig.ApiUrl) };
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
     }

@@ -16,7 +16,7 @@ namespace api.Auth
         public string? UserName => User?.FindFirst("preferred_username")?.Value;
         public string? Email => User?.FindFirst("email")?.Value;
         public bool EmailVerified =>
-            User?.FindFirst("email_verified")?.Value == "true";
+            bool.TryParse(User?.FindFirst("email_verified")?.Value, out var verified) && verified;
         public string? FirstName => User?.FindFirst("given_name")?.Value;
         public string? LastName => User?.FindFirst("family_name")?.Value;
         public string? SessionId => User?.FindFirst("sid")?.Value;

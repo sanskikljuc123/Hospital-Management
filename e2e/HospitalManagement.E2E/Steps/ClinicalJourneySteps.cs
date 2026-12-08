@@ -46,9 +46,12 @@ public sealed class ClinicalJourneySteps : IDisposable
         var (usersStatus, users) = await admin.GetAsync("/api/User");
         Assert.Equal(HttpStatusCode.OK, usersStatus);
         var user = users.EnumerateArray().Single(u => u.GetProperty("userName").GetString() == userName);
-        Assert.Equal(_patientId, user.GetProperty("patientId").GetInt32());
         var (auditStatus, audit) = await admin.GetAsync($"/api/AuditLog?entityType=User&entityId={user.GetProperty("id").GetInt32()}");
         Assert.Equal(HttpStatusCode.OK, auditStatus);
+        Assert.True(user.GetProperty("patientId").ValueKind == JsonValueKind.Number,
+            $"the account was not linked at sign-in. Profile: {user.GetRawText()}. Audit: {audit.GetRawText()}. " +
+            $"Token: {_apis[ScenarioAccounts.Patient].TokenClaims}");
+        Assert.Equal(_patientId, user.GetProperty("patientId").GetInt32());
         Assert.Equal("User.AutoLinked", audit.EnumerateArray().First().GetProperty("action").GetString()); // newest first
     }
 
