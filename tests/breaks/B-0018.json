@@ -11,5 +11,5 @@
   "tests": [
     "UserServiceTests.Sync_AutoLinkSaveFails_StaysUnlinkedWithoutAudit"
   ],
-  "expect_message": "Value is not null"
+  "expect_message": "has a value"
 }
