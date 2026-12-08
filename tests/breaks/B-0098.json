@@ -1,0 +1,15 @@
+{
+  "id": "B-0098",
+  "control": "View hands over the clicked service (R-063)",
+  "risks": [
+    "R-063"
+  ],
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "onClick={() => handleViewService(record)}",
+  "replace": "onClick={() => handleViewService(tableContent[0])}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > catalogue tables open the clicked row in View @R-063 passes the clicked service to View"
+  ],
+  "expect_message": "to be called with arguments"
+}

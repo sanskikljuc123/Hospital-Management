@@ -1,0 +1,15 @@
+{
+  "id": "B-0072",
+  "control": "A listed department is shown by its name",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "department.id === departmentId)?.name",
+  "replace": "department.id !== departmentId)?.name",
+  "level": "component",
+  "tests": [
+    "src/pages/departmentLabel.test.ts > departmentLabel @R-059 @R-065 DepartmentLabel_KnownDepartment_ShowsItsName"
+  ],
+  "expect_message": "Test Department B"
+}

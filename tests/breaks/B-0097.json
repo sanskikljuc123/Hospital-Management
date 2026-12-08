@@ -1,0 +1,15 @@
+{
+  "id": "B-0097",
+  "control": "View hands over the clicked doctor (R-063)",
+  "risks": [
+    "R-063"
+  ],
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "onClick={() => handleViewDoctor(record)}",
+  "replace": "onClick={() => handleViewDoctor(tableContent[0])}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > catalogue tables open the clicked row in View @R-063 passes the clicked doctor to View"
+  ],
+  "expect_message": "to be called with arguments"
+}

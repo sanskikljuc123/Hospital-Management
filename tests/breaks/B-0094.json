@@ -1,0 +1,22 @@
+{
+  "id": "B-0094",
+  "control": "The role table is checked against the GET /api/Department row of SECURITY_TESTING §2 (Q-126)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "docs/testing/SECURITY_TESTING.md",
+  "find": "| `GET /api/Department`, `GET /api/Department/{id}` |",
+  "replace": "| `GET /api/Department/{id}` |",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/auth/accessMatrix.test.ts > the frontend's role table follows SECURITY_TESTING §2 @R-067 SecurityMatrix_CatalogueAppointmentAndMedicalRecordOperations_AreEachFoundExactlyOnce",
+      "expect_message": "to deeply equal"
+    },
+    {
+      "test": "src/auth/accessMatrix.test.ts > the frontend's role table follows SECURITY_TESTING §2 @R-067 RoleTable_%s_AllowsTheRolesOfTheSecurityMatrix",
+      "row": "GET /api/Department"
+    }
+  ],
+  "expect_message": "to have a length of 4"
+}

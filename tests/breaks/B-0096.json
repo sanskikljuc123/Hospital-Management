@@ -1,0 +1,15 @@
+{
+  "id": "B-0096",
+  "control": "The services table keeps the whole record for Edit and View (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "services.map((service) => ({ ...service }))",
+  "replace": "services.map((service) => ({ ...service, departmentId: undefined }))",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > catalogue tables @R-059 passes the whole service record to Edit, including the department"
+  ],
+  "expect_message": "to be called with arguments"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0064",
+  "control": "The department list is stored when it arrives",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/features/department/departmentSlice.ts",
+  "find": "        state.departments = action.payload;",
+  "replace": "        state.departments = [];",
+  "level": "component",
+  "tests": [
+    "src/features/department/departmentSlice.test.ts > departmentSlice @R-059 @R-064 FetchDepartments_ListArrives_StoresItAsLoaded"
+  ],
+  "expect_message": "expected [] to deeply equal"
+}

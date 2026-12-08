@@ -5,6 +5,7 @@ import { store } from "../../../../store/store";
 import { fetchServices, selectServices } from "../../../../features/service/serviceSlice";
 import { useSelector } from "react-redux";
 import { Doctor } from "../../../../types/Dctor";
+import DepartmentField from "../../../DepartmentField";
 
 interface DoctorFormProps {
   doctor?: Doctor;
@@ -29,6 +30,8 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
     onSubmit({
       ...values,
       birthday: values.birthday ? values.birthday.format("YYYY-MM-DD") : null,
+      // A cleared picker sends null, never leaves the field out (Q-116).
+      departmentId: values.departmentId ?? null,
     } as unknown as Doctor);
   };
 
@@ -37,13 +40,6 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
       {/* Hidden input field for id */}
       {doctor && (
         <Form.Item name='id' style={{ display: "none" }}>
-          <Input type='hidden' />
-        </Form.Item>
-      )}
-      {/* The form has no department picker yet. Sending the current department keeps it: the API's PUT
-          replaces every field, and a missing one would be cleared. */}
-      {doctor && (
-        <Form.Item name='departmentId' style={{ display: "none" }}>
           <Input type='hidden' />
         </Form.Item>
       )}
@@ -91,6 +87,8 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
           ))}
         </Select>
       </Form.Item>
+      {/* The API's PUT replaces every field: the picker sends the stored department back unless it is changed (R-059). */}
+      <DepartmentField storedId={doctor?.departmentId} />
       <Form.Item>
         <Button type='primary' htmlType='submit'>
           {doctor ? "Update Doctor" : "Create Doctor"}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0091",
+  "control": "The service drawer shows the department (Q-121)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Details/ServiceDetails.tsx",
+  "find": "{departmentLabel(service.departmentId, departments, departmentsStatus)}",
+  "replace": "{service.departmentId}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department in the drawers @R-065 ServiceView_NoDepartmentWhileTheListFailed_SaysNoDepartment"
+  ],
+  "expect_message": "No department"
+}

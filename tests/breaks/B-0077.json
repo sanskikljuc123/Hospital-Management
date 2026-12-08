@@ -1,0 +1,15 @@
+{
+  "id": "B-0077",
+  "control": "The kept option uses the table's text",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "{ value: storedId, label: departmentLabel(storedId, departments, status) }",
+  "replace": "{ value: storedId, label: UNKNOWN_DEPARTMENT }",
+  "level": "component",
+  "tests": [
+    "src/pages/departmentLabel.test.ts > departmentOptions @R-059 DepartmentOptions_ListFailed_KeepsTheStoredIdAsDepartmentUnavailable"
+  ],
+  "expect_message": "expected [ 'Unknown department' ]"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0066",
+  "control": "A failed department list is marked failed (Q-118)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/department/departmentSlice.ts",
+  "find": "        state.status = \"failed\";",
+  "replace": "        state.status = \"loaded\";",
+  "level": "component",
+  "tests": [
+    "src/features/department/departmentSlice.test.ts > departmentSlice @R-059 @R-064 FetchDepartments_ApiFails_IsFailed"
+  ],
+  "expect_message": "to be 'failed'"
+}

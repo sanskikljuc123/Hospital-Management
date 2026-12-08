@@ -1,0 +1,15 @@
+{
+  "id": "B-0079",
+  "control": "The services table shows the department's name",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "render: (_text, record) => departmentLabel(record.departmentId, departments, departmentsStatus),",
+  "replace": "render: (_text, record) => String(record.departmentId),",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department column @R-059 @R-064 @R-065 @R-067 ServicesPage_DepartmentColumn_ShowsNameNoDepartmentOrUnknown"
+  ],
+  "expect_message": "Unable to find role=\"cell\" and name \"Test Department A\""
+}

@@ -7,6 +7,11 @@ import { useSelector } from "react-redux";
 import { Doctor } from "../../types/Dctor";
 import { store } from "../../store/store";
 import {
+  fetchDepartments,
+  selectDepartments,
+  selectDepartmentsStatus,
+} from "../../features/department/departmentSlice";
+import {
   addDoctor,
   deleteDoctor,
   fetchDoctors,
@@ -19,6 +24,8 @@ import Doctors from "./template/Doctors";
 const Doctorc: React.FC = () => {
   const doctors = useSelector(selectDoctors);
   const status = useSelector(selectStatus);
+  const departments = useSelector(selectDepartments);
+  const departmentsStatus = useSelector(selectDepartmentsStatus);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [doctorDetails, setDoctorDetails] = useState<Doctor>();
   const [doctorToUpdate, setDoctorToUpdate] = useState<Doctor>();
@@ -30,6 +37,8 @@ const Doctorc: React.FC = () => {
       .dispatch(fetchDoctors())
       .unwrap()
       .catch((error: string) => message.error(error));
+    // A failed department list is shown in the column and the form (Q-118), not as a second error toast.
+    store.dispatch(fetchDepartments());
   }, []);
 
   return (
@@ -37,6 +46,8 @@ const Doctorc: React.FC = () => {
       <Doctors
         doctors={doctors}
         status={status}
+        departments={departments}
+        departmentsStatus={departmentsStatus}
         handleFilterChange={(_filter) => {
           console.log("Filter doctor");
         }}
@@ -86,7 +97,7 @@ const Doctorc: React.FC = () => {
               doctor={drawerContent === "update" ? doctorToUpdate : undefined}
             />
           ) : (
-            <DoctorDetails doctor={doctorDetails!} />
+            <DoctorDetails doctor={doctorDetails!} departments={departments} departmentsStatus={departmentsStatus} />
           )
         }
         handleClose={() => setIsDrawerOpen(false)}

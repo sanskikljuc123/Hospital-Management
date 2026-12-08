@@ -1,0 +1,15 @@
+{
+  "id": "B-0073",
+  "control": "A department missing from the list reads as \"Unknown department\" (Q-120)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "?.name ?? UNKNOWN_DEPARTMENT;",
+  "replace": "?.name ?? \"\";",
+  "level": "component",
+  "tests": [
+    "src/pages/departmentLabel.test.ts > departmentLabel @R-059 @R-065 DepartmentLabel_IdNotInTheList_SaysUnknownDepartment"
+  ],
+  "expect_message": "Unknown department"
+}

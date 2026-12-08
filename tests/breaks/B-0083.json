@@ -1,0 +1,15 @@
+{
+  "id": "B-0083",
+  "control": "The Services page loads the department list",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "    store.dispatch(fetchDepartments());\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department column @R-059 @R-064 @R-065 @R-067 ServicesPage_DepartmentColumn_ShowsNameNoDepartmentOrUnknown"
+  ],
+  "expect_message": "Unable to find role=\"cell\" and name \"Test Department A\""
+}

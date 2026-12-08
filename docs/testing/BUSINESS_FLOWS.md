@@ -234,6 +234,23 @@ Steps: the administrator reads the audit trail. API ✅ · UI ❌
 | F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content | R-013, R-041 |
 | F-14.2 | Non-admin reads the audit log | 403 | R-005 |
 
+### F-15 Catalogue administration
+
+Steps: the administrator adds, edits and deletes doctors and services and sets their department; departments themselves
+change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pages, Q-116 … Q-125)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-15.1 | Admin picks a department for a doctor or service | That department's id is sent; the column and the drawer show its name | R-059, R-065 |
+| F-15.2 | Admin clears the department | `departmentId: null` is sent; "No department" is shown (Q-116) | R-059 |
+| F-15.3 | Admin changes another field only | The stored department is sent back unchanged | R-059 |
+| F-15.4 | The department list cannot be loaded | "Department unavailable" in the column (a row without a department still says "No department"); the picker is locked with "Departments could not be loaded. The department is kept as it is."; a save sends the stored id (Q-118) | R-059, R-064 |
+| F-15.5 | The stored department no longer exists | "Unknown department"; a save sends the same id, and the API's 400 is shown with the form open (Q-120) | R-059, R-062 |
+| F-15.6 | Any role opens the Doctors or Services page | The department column is shown (Q-119); only Admin sees Add, Edit and Delete | R-067 |
+| F-15.7 | Admin deletes a department through Swagger | Its doctors and services lose it; the audit names only the department (not tested yet) | R-096 |
+| F-15.8 | A non-admin creates, changes or deletes a department | 403 | R-005 |
+| F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
+
 ## 4. Synthetic data rules
 
 | Rule | Why |
