@@ -80,7 +80,7 @@ API ✅ · UI ✅ (patients list and form)
 ### F-03 Booking an appointment
 
 Steps: patient (for self) or staff (for any patient) picks doctor, service, time and duration.
-API ✅ · UI ❌
+API ✅ · UI ✅ (Appointments page, Q-102); a patient picks doctor, service, time and reason, for a fixed 30 minutes (Q-102)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -94,20 +94,23 @@ API ✅ · UI ❌
 | F-03.8 | Patient books for another patient | 403, nothing created | R-002 |
 | F-03.9 | Two or more bookings for the same or overlapping slot of one doctor at the same moment | Exactly one is saved (201); every other gets 409 and nothing is saved. Decided by the database, not by timing | R-048 |
 | F-03.10 | Time sent without a time zone, or with an offset (e.g. across a daylight-saving change) | Without a time zone: 400, nothing booked or changed (also on `PUT`). With `Z` or an offset: stored as the same instant in UTC (`09:00+01:00` → `08:00Z`) | R-051 |
+| F-03.11 | Web page: Book is double-clicked | Exactly one booking request (Q-103 1); component tests, no scenario test (Q-103 5) | R-062 |
+| F-03.12 | Web page: 09:00 local is picked, on either side of a daylight-saving change | Sent with that day's offset and shown as 09:00 again (Q-102); component tests, no scenario test (Q-103 5) | R-060, R-065 |
 
 ### F-04 Confirmation
 
-Steps: staff confirm a scheduled appointment. API ✅ · UI ❌
+Steps: staff confirm a scheduled appointment. API ✅ · UI ✅ (Appointments page, Q-102)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-04.1 | Confirm a scheduled appointment | 200, `Confirmed` | R-014 |
 | F-04.2 | Patient tries to confirm | 403 (patients cannot `PUT`) | R-014 |
 | F-04.3 | Confirm a final appointment | 409 | R-014 |
+| F-04.4 | Web page: staff change only the status or the notes | The `PUT` sends back every stored field and the exact `scheduledAt` the API returned, so it is not a move; the API keeps the chosen status (Q-102); component tests, no scenario test (Q-103 5) and the API test `AppointmentRoundTripTests` | R-087, R-059 |
 
 ### F-05 Rescheduling
 
-Steps: staff change time, doctor, service or duration. API ✅ · UI ❌
+Steps: staff change time, doctor, service or duration. API ✅ · UI ✅ (Appointments page, Q-102)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -121,7 +124,7 @@ Steps: staff change time, doctor, service or duration. API ✅ · UI ❌
 
 ### F-06 Cancellation
 
-Steps: patient (own) or staff cancel before the start. API ✅ · UI ❌
+Steps: patient (own) or staff cancel before the start. API ✅ · UI ✅ (Appointments page, Q-102)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -132,7 +135,7 @@ Steps: patient (own) or staff cancel before the start. API ✅ · UI ❌
 
 ### F-07 The visit
 
-Steps: at or after the start, the doctor marks `Completed`, or staff mark `NoShow`. API ✅ · UI ❌
+Steps: at or after the start, the doctor marks `Completed`, or staff mark `NoShow`. API ✅ · UI ✅ (Appointments page, Q-102)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -169,7 +172,7 @@ Steps: any linked doctor edits; every change becomes a revision. API ✅ · UI �
 
 ### F-10 Patient views own data
 
-Steps: the patient signs in and opens appointments and records. API ✅ · UI ❌
+Steps: the patient signs in and opens appointments and records. API ✅ · UI: appointments ✅ (Q-102), records ❌
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -177,10 +180,11 @@ Steps: the patient signs in and opens appointments and records. API ✅ · UI �
 | F-10.2 | Open another patient's item, or an ID that does not exist | 403 in both cases | R-004 |
 | F-10.3 | Unlinked patient | Empty lists, 403 on IDs | R-001 |
 | F-10.4 | Response content | Nothing about other patients; no internal fields (account IDs, links) | R-054 |
+| F-10.5 | Web page: a patient without a linked patient record opens Appointments | "Your account is not linked to a patient record yet. Ask the clinic to link it.", no list request (Q-103 3); component tests, no scenario test (Q-103 5) | R-067 |
 
 ### F-11 Status correction
 
-Steps: an administrator corrects a final status set by mistake, with a reason. API ✅ · UI ❌
+Steps: an administrator corrects a final status set by mistake, with a reason. API ✅ · UI ✅ (Appointments page, Q-102)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|

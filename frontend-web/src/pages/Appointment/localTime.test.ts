@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import { inBrowserTimeZone } from "../../test/render";
+import { endOfDay, withOffset } from "./localTime";
+
+// The offset a local appointment time is sent with (RISK_REGISTER R-060, Q-102). Expected values are literals (rule 2):
+// EU summer time 2027 starts on 03-28 at 01:00 UTC.
+describe("a local time is sent with the offset of its own moment @R-060", () => {
+  const rows = [
+    // Zero offset is written "+00:00", never "-00:00" (RFC 3339 reserves -00:00 for an unknown offset).
+    { timeZone: "Europe/London", date: "2027-01-10", time: "09:00", sent: "2027-01-10T09:00:00+00:00" },
+    // 01:30 local is still winter time, although 01:30 UTC is already summer time: the first guess is wrong here.
+    { timeZone: "Europe/Sarajevo", date: "2027-03-28", time: "01:30", sent: "2027-03-28T01:30:00+01:00" },
+    { timeZone: "Europe/Sarajevo", date: "2027-03-28", time: "03:30", sent: "2027-03-28T03:30:00+02:00" },
+  ];
+  it.each(rows)("WithOffset_$timeZone $date $time", async ({ timeZone, date, time, sent }) => {
+    await inBrowserTimeZone(timeZone, async () => {
+      expect(withOffset(date, time)).toBe(sent);
+    });
+  });
+
+  it("EndOfDay_IsTheLastMillisecondOfTheLocalDay", async () => {
+    await inBrowserTimeZone("America/New_York", async () => {
+      expect(endOfDay("2027-03-01")).toBe("2027-03-01T23:59:59.999-05:00");
+    });
+  });
+});
