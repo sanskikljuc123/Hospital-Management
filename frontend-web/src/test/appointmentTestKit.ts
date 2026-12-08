@@ -1,0 +1,178 @@
+import { onTestFinished, vi } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { API, server, services } from "./server";
+import { getHospitalRoles, type HospitalRole } from "../auth/keycloak";
+import { store } from "../store/store";
+import type { renderWithStore } from "./render";
+
+export type User = ReturnType<typeof renderWithStore>["user"];
+
+/** The fixed clock of these tests (assertion rule 3). Only Date is faked, so user-event and MSW run normally. */
+export const NOW = "2027-03-01T08:00:00Z";
+export const fixClock = () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(NOW));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+};
+
+export const signedInAs = (roles: HospitalRole[]) => vi.mocked(getHospitalRoles).mockReturnValue(roles);
+
+// DTO shapes from contracts/openapi.json; synthetic values (BUSINESS_FLOWS §4).
+export const doctor = {
+  id: 7,
+  firstName: "Test",
+  lastName: "Doctor",
+  birthday: "1980-01-02T00:00:00Z",
+  address: "7 Test Street",
+  departmentId: 1,
+  serviceIds: [1],
+};
+export const patient = {
+  id: 31,
+  firstName: "Test",
+  lastName: "Patient 31",
+  dateOfBirth: "1985-05-20",
+  phone: "+447700900131",
+  email: "test.31@hospital.test",
+  serviceId: 1,
+  serviceName: services[0].name,
+  archivedAt: null,
+};
+export const meDto = (patientId: number | null) => ({
+  id: 5,
+  keycloakId: "00000000-0000-0000-0000-000000000005",
+  userName: "test.user",
+  email: "test.user@hospital.test",
+  firstName: "Test",
+  lastName: "User",
+  role: "Patient",
+  isActive: true,
+  createdAt: "2026-12-01T10:00:00Z",
+  lastLoginAt: null,
+  doctorId: null,
+  patientId,
+});
+
+export type Dto = {
+  id: number;
+  patientId: number;
+  patientName: string;
+  doctorId: number;
+  doctorName: string;
+  serviceId: number | null;
+  serviceName: string | null;
+  scheduledAt: string;
+  durationMinutes: number;
+  status: "Scheduled" | "Confirmed" | "Completed" | "Cancelled" | "NoShow";
+  reason: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+};
+export const appointment = (id: number, scheduledAt: string, status: Dto["status"], over: Partial<Dto> = {}): Dto => ({
+  id,
+  patientId: 31,
+  patientName: `Test Patient ${id}`,
+  doctorId: 7,
+  doctorName: "Test Doctor",
+  serviceId: 1,
+  serviceName: services[0].name,
+  scheduledAt,
+  durationMinutes: 45,
+  status,
+  reason: "Synthetic check-up",
+  notes: "Synthetic note",
+  createdAt: "2026-12-01T10:00:00Z",
+  updatedAt: null,
+  ...over,
+});
+
+export const problem = (status: number, title: string, detail: string) =>
+  HttpResponse.json(
+    { type: "https://tools.ietf.org/html/rfc9110", title, status, detail },
+    { status, headers: { "Content-Type": "application/problem+json" } },
+  );
+
+/**
+ * The lists the page loads. `me` is answered only when a test passes it: staff never ask (the page asks only for a
+ * patient without a staff role), so an unexpected call fails the test (setup.ts, onUnhandledRequest).
+ */
+export function answer({ list, me: patientId }: { list: Dto[] | (() => Response); me?: number | null }) {
+  server.use(
+    http.get(`${API}/doctor`, () => HttpResponse.json([doctor])),
+    http.get(`${API}/Patient`, () => HttpResponse.json([patient])),
+    http.get(`${API}/Appointment`, () => (typeof list === "function" ? list() : HttpResponse.json(list))),
+    ...(patientId === undefined ? [] : [http.get(`${API}/User/me`, () => HttpResponse.json(meDto(patientId)))]),
+  );
+}
+
+/** Every request the page sends, "METHOD /path?query". */
+export function recordRequests() {
+  const requests: string[] = [];
+  const record = ({ request }: { request: Request }) => {
+    const url = new URL(request.url);
+    requests.push(`${request.method} ${url.pathname}${url.search}`);
+  };
+  server.events.on("request:start", record);
+  onTestFinished(() => {
+    server.events.removeListener("request:start", record);
+  });
+  return requests;
+}
+export const writes = (requests: string[]) => requests.filter((request) => !request.startsWith("GET "));
+/** The query of every appointment list request, as an object. */
+export const listQueries = (requests: string[]) =>
+  requests
+    .filter((request) => request.startsWith("GET /api/Appointment?") || request === "GET /api/Appointment")
+    .map((request) => Object.fromEntries(new URLSearchParams(request.split("?")[1] ?? "")));
+
+/** Awaits every thunk the page dispatched, so an absence can be asserted (rule 9). */
+export function trackDispatches() {
+  const spy = vi.spyOn(store, "dispatch");
+  onTestFinished(() => spy.mockRestore());
+  return () =>
+    act(async () => {
+      await Promise.allSettled(spy.mock.results.map((result) => result.value));
+    });
+}
+
+/** The row of an appointment, found by its patient's name. */
+export const rowOf = (id: number) => screen.getByRole("row", { name: new RegExp(`Test Patient ${id}\\b`) });
+export const findRow = (id: number) => screen.findByRole("row", { name: new RegExp(`Test Patient ${id}\\b`) });
+
+/** antd hides the radio input itself; a user clicks its label. */
+export const statusChoices = () =>
+  screen
+    .getAllByRole("radio")
+    .map((radio) => radio.closest("label")!.textContent)
+    .sort();
+export const chooseRadio = (user: User, name: string) =>
+  user.click(screen.getByRole("radio", { name }).closest("label")!);
+
+/** Picks an option of an antd Select by its label. */
+export async function choose(user: User, label: string, option: string) {
+  await user.click(screen.getByLabelText(label));
+  const options = await screen.findAllByTitle(option);
+  await user.click(options[options.length - 1]);
+}
+
+/** Fills the booking form as staff (patient and duration fields) or as a patient (without them). */
+export async function fillBooking(
+  user: User,
+  { date, time, staff = true }: { date: string; time: string; staff?: boolean },
+) {
+  await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+  if (staff) await choose(user, "Patient", "Test Patient 31");
+  await choose(user, "Doctor", "Test Doctor");
+  await choose(user, "Service", services[0].name);
+  await user.type(screen.getByLabelText("Date"), date);
+  await user.type(screen.getByLabelText("Time"), time);
+  if (staff) {
+    await user.clear(screen.getByLabelText("Duration (minutes)"));
+    await user.type(screen.getByLabelText("Duration (minutes)"), "45");
+  }
+  await user.type(screen.getByLabelText("Reason"), "Synthetic check-up");
+}

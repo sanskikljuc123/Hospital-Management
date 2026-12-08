@@ -2,12 +2,14 @@ import { configureStore } from "@reduxjs/toolkit";
 import doctorSlice from "../features/doctor/doctorSlice";
 import patientSlice from "../features/patient/patientSlice";
 import serviceSlice from "../features/service/serviceSlice";
+import appointmentSlice from "../features/appointment/appointmentSlice";
 
 // Exported so the component tests reset the store with the same reducers the app uses (src/test/setup.ts, R-071).
 export const reducer = {
   doctor: doctorSlice,
   patient: patientSlice,
   service: serviceSlice,
+  appointment: appointmentSlice,
 };
 
 export const store = configureStore({ reducer });
