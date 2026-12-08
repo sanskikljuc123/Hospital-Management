@@ -10,8 +10,10 @@ import PrivateRoutes from "./PrivateRoutes";
 
 // Decided in RISK_REGISTER Q-018, Q-019, Q-020, Q-030, Q-102; literals, not read from the code under test (rule 2).
 const EXPLANATION = "The patient list is only available to hospital staff.";
-const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments"];
-const PATIENT_MENU = ["Home", "Doctors List", "Services List", "Appointments"];
+// Medical records are clinical content: every role but Admin may read them (RISK_REGISTER Q-106).
+const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments", "Medical Records"];
+const ADMIN_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments"];
+const PATIENT_MENU = ["Home", "Doctors List", "Services List", "Appointments", "Medical Records"];
 // Without a recognised role no list may be opened, appointments included (Q-031, Q-102).
 const NO_ROLE_MENU = ["Home", "Doctors List", "Services List"];
 const listed = {
@@ -89,23 +91,26 @@ describe("the Patients page follows the user's roles @R-067", () => {
     expect(screen.queryByText("You are not allowed to do this.")).not.toBeInTheDocument();
   });
 
-  const staff: { roles: HospitalRole[] }[] = [
-    { roles: ["Nurse"] },
-    { roles: ["Doctor"] },
-    { roles: ["Admin"] },
-    { roles: ["Admin", "Patient"] }, // the union of roles: the admin view (Q-020)
-    { roles: ["Nurse", "Patient"] }, // the union of roles: a staff role is enough to see the list (Q-020)
+  const staff: { roles: HospitalRole[]; menu: string[] }[] = [
+    { roles: ["Nurse"], menu: STAFF_MENU },
+    { roles: ["Doctor"], menu: STAFF_MENU },
+    { roles: ["Admin"], menu: ADMIN_MENU },
+    { roles: ["Admin", "Patient"], menu: STAFF_MENU }, // the union of roles: the admin view (Q-020) and own records
+    { roles: ["Nurse", "Patient"], menu: STAFF_MENU }, // the union of roles: a staff role is enough to see the list (Q-020)
   ];
-  it.each(staff)("shows $roles the patient list and its menu item, loaded with one request", async ({ roles }) => {
-    const requests = openPatientsPageAs(roles);
+  it.each(staff)(
+    "shows $roles the patient list and its menu item, loaded with one request",
+    async ({ roles, menu }) => {
+      const requests = openPatientsPageAs(roles);
 
-    const row = await screen.findByRole("row", { name: /Patient B/ });
-    expect(menuItems()).toEqual(STAFF_MENU);
-    expect(requests).toEqual(["GET /api/Patient"]);
-    // Positive control for the patient's "no button in the main area" check: every staff role gets View in the row
-    // (Add is not one of them: a doctor may not register patients, Q-017; roleVisibility.test.tsx) (rule 4).
-    expect(within(row).getByRole("button", { name: "View" })).toBeInTheDocument();
-  });
+      const row = await screen.findByRole("row", { name: /Patient B/ });
+      expect(menuItems()).toEqual(menu);
+      expect(requests).toEqual(["GET /api/Patient"]);
+      // Positive control for the patient's "no button in the main area" check: every staff role gets View in the row
+      // (Add is not one of them: a doctor may not register patients, Q-017; roleVisibility.test.tsx) (rule 4).
+      expect(within(row).getByRole("button", { name: "View" })).toBeInTheDocument();
+    },
+  );
 
   it("fails closed without a recognised role: explanation, no menu item, no request", () => {
     const requests = openPatientsPageAs([]);

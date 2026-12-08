@@ -1,0 +1,27 @@
+{
+  "id": "B-0034",
+  "control": "The Medical records menu item is shown to roles that may read records",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/routes/PrivateRoutes.tsx",
+  "find": "(item.key !== \"/medical-record\" || mayOpenMedicalRecords),",
+  "replace": "item.key !== \"/medical-record\",",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/routes/medicalRecordsRoute.test.tsx > the Medical records page is routed only for roles that may read records @R-067 MedicalRecordsRoute_OpensThePageAndListsIt ($role)",
+      "row": "Nurse"
+    },
+    {
+      "test": "src/routes/patientListAccess.test.tsx > the Patients page follows the user's roles @R-067 shows $roles the patient list and its menu item, loaded with one request",
+      "row": "Nurse",
+      "expect_message": "to deeply equal"
+    },
+    {
+      "test": "src/routes/patientListAccess.test.tsx > the Patients page follows the user's roles @R-067 hides the Patients List menu item from a patient",
+      "expect_message": "to deeply equal"
+    }
+  ],
+  "expect_message": "not to be null"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0043",
+  "control": "The diagnosis is limited to 2000 characters, as the API (MedicalRecordDtos.cs)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "const DIAGNOSIS_MAX = 2000;",
+  "replace": "const DIAGNOSIS_MAX = 2001;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > the form refuses exactly what the API refuses @R-062 CreateRecord_OverTheLimit_ShowsRuleSendsNothing ($field)",
+      "row": "Diagnosis"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

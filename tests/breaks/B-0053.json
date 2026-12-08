@@ -1,0 +1,22 @@
+{
+  "id": "B-0053",
+  "control": "The list shows every record, without pages, and loading while it loads",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "<Table loading={status === \"loading\"} columns={columns} dataSource={records} rowKey='id' pagination={false} />",
+  "replace": "<Table loading={false} columns={columns} dataSource={records} rowKey='id' />",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_ElevenRecords_AreAllShown",
+      "expect_message": "expected"
+    },
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_ListPending_ShowsTheTableLoading",
+      "expect_message": "not to be null"
+    }
+  ],
+  "expect_message": "expected"
+}

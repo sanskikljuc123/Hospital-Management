@@ -1,0 +1,15 @@
+{
+  "id": "B-0037",
+  "control": "A patient sees the record's treatment (Q-106)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{ title: \"Treatment\", dataIndex: \"treatment\", key: \"treatment\" },",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Patient_SeesDiagnosisTreatmentAndNotes"
+  ],
+  "expect_message": "Unable to find an element with the text: Synthetic treatment"
+}

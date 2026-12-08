@@ -1,0 +1,18 @@
+{
+  "id": "B-0031",
+  "control": "Only an unlinked doctor gets the explanation (Q-108)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{actions.create && me !== undefined && me.doctorId === null && (",
+  "replace": "{actions.create && me !== undefined && (",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Actions_FollowRole ($name)",
+      "row": "linked Doctor"
+    }
+  ],
+  "expect_message": "to be null"
+}

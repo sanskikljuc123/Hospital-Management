@@ -1,0 +1,24 @@
+{
+  "id": "B-0028",
+  "control": "A patient alone lists only their own records, with no picker (OWN_ONLY, Q-106)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/auth/access.ts",
+  "find": "listOwnOnly: onlyOwn(roles, \"GET /api/MedicalRecord\"),",
+  "replace": "listOwnOnly: false,",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Patient_ListsOwnWithoutPatientIdOrPicker",
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_UnlinkedPatient_ShowsExplanationAndLoadsNoRecords",
+      "expect_message": "Unable to find"
+    },
+    {
+      "test": "src/auth/access.test.ts > what each role may do on the Medical records page @R-067 $name → $expected",
+      "row": "Patient only",
+      "expect_message": "listOwnOnly: true"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

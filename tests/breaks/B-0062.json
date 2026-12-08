@@ -1,0 +1,15 @@
+{
+  "id": "B-0062",
+  "control": "Closing the history closes it",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "onCancel={() => setHistory(undefined)}",
+  "replace": "onCancel={() => undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > RecordHistory_Closed_IsGone"
+  ],
+  "expect_message": "to be null"
+}

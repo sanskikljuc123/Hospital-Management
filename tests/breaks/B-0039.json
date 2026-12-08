@@ -1,0 +1,16 @@
+{
+  "id": "B-0039",
+  "control": "An empty text is sent as null, never \"\" (Q-112)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "text === undefined || text === \"\" ? null : text;",
+  "replace": "text === undefined ? null : text;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_EmptyOptionalFields_SendNull",
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Fields_SendClearedAsNullAndUntouchedNullAsNull"
+  ],
+  "expect_message": "expected [ '' ] to deeply equal [ null ]"
+}

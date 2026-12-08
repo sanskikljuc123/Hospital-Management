@@ -1,0 +1,23 @@
+{
+  "id": "B-0063",
+  "control": "A role the operation refuses does not count: Admin and Patient read only their own medical records (Q-115)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/auth/access.ts",
+  "find": "      !(ENDPOINT_ROLES[operation] as readonly HospitalRole[]).includes(role) || OWN_ONLY[operation]!.includes(role),",
+  "replace": "      OWN_ONLY[operation]!.includes(role),",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Actions_FollowRole ($name)",
+      "row": "Admin and Patient",
+      "expect_message": "Unable to find"
+    },
+    {
+      "test": "src/auth/access.test.ts > what each role may do on the Medical records page @R-067 $name → $expected",
+      "row": "Admin and Patient"
+    }
+  ],
+  "expect_message": "listOwnOnly: true"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0045",
+  "control": "Treatment and notes of exactly 4000 characters are accepted, as the API",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "const TEXT_MAX = 4000;",
+  "replace": "const TEXT_MAX = 3999;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_AtTheLimits_Sends"
+  ],
+  "expect_message": "Unable to find"
+}

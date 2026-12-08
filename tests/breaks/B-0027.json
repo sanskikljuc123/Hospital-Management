@@ -1,0 +1,22 @@
+{
+  "id": "B-0027",
+  "control": "Staff load no record before a patient is chosen (Q-107)",
+  "risks": [
+    "R-095"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "else if (!actions.listOwnOnly && patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));",
+  "replace": "else if (!actions.listOwnOnly) store.dispatch(fetchMedicalRecords({ patientId }));",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Staff_SendsNoRecordRequestUntilAPatientIsChosen ($role)",
+      "row": "Doctor"
+    },
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Staff_SendsNoRecordRequestUntilAPatientIsChosen ($role)",
+      "row": "Nurse"
+    }
+  ],
+  "expect_message": "to deeply equal []"
+}

@@ -1,0 +1,84 @@
+import { screen } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { API, server } from "./server";
+import { meDto, patient, type Dto } from "./appointmentTestKit";
+
+// DTO shapes from contracts/openapi.json; synthetic values (BUSINESS_FLOWS §4).
+export type RecordDto = {
+  id: number;
+  patientId: number;
+  patientName: string;
+  doctorId: number;
+  doctorName: string;
+  appointmentId: number | null;
+  diagnosis: string;
+  treatment: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+  lastEditedByDoctorId: number | null;
+  lastEditedByDoctorName: string | null;
+  revision: number;
+};
+
+export const record = (id: number, over: Partial<RecordDto> = {}): RecordDto => ({
+  id,
+  patientId: 31,
+  patientName: "Test Patient 31",
+  doctorId: 7,
+  doctorName: "Test Doctor",
+  appointmentId: null,
+  diagnosis: `Synthetic diagnosis ${id}`,
+  treatment: "Synthetic treatment",
+  notes: "Synthetic notes",
+  createdAt: "2027-02-20T09:00:00Z",
+  updatedAt: null,
+  lastEditedByDoctorId: null,
+  lastEditedByDoctorName: null,
+  revision: 1,
+  ...over,
+});
+
+/** /User/me with the caller's patient and doctor links. */
+export const me = ({ patientId = null, doctorId = null }: { patientId?: number | null; doctorId?: number | null }) => ({
+  ...meDto(patientId),
+  doctorId,
+});
+
+/**
+ * What the page loads. `me` is answered only when a test passes it, and `appointments` only when given: a request the
+ * test did not expect fails it (setup.ts, onUnhandledRequest). `byId` answers GET /api/MedicalRecord/{id}.
+ */
+export function answerRecords({
+  list,
+  me: links,
+  byId,
+  appointments,
+}: {
+  list: RecordDto[] | (() => Response);
+  me?: { patientId?: number | null; doctorId?: number | null };
+  byId?: (id: number) => Response;
+  appointments?: Dto[];
+}) {
+  server.use(
+    http.get(`${API}/Patient`, () => HttpResponse.json([patient])),
+    http.get(`${API}/MedicalRecord`, () => (typeof list === "function" ? list() : HttpResponse.json(list))),
+    ...(links === undefined ? [] : [http.get(`${API}/User/me`, () => HttpResponse.json(me(links)))]),
+    ...(byId === undefined ? [] : [http.get(`${API}/MedicalRecord/:id`, ({ params }) => byId(Number(params.id)))]),
+    ...(appointments === undefined ? [] : [http.get(`${API}/Appointment`, () => HttpResponse.json(appointments))]),
+  );
+}
+
+/** The query of every medical record list request, as an object. */
+export const recordListQueries = (requests: string[]) =>
+  requests
+    .filter((request) => request.startsWith("GET /api/MedicalRecord?") || request === "GET /api/MedicalRecord")
+    .map((request) => Object.fromEntries(new URLSearchParams(request.split("?")[1] ?? "")));
+
+/** The row of a record, found by its diagnosis. */
+export const findRecordRow = (id: number) =>
+  screen.findByRole("row", { name: new RegExp(`Synthetic diagnosis ${id}\\b`) });
+
+/** The action buttons of a row, by name. */
+export const actionNames = (row: HTMLElement) =>
+  Array.from(row.querySelectorAll("button[aria-label]")).map((button) => button.getAttribute("aria-label"));

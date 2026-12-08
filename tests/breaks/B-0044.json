@@ -1,0 +1,22 @@
+{
+  "id": "B-0044",
+  "control": "Treatment and notes are limited to 4000 characters, as the API",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "const TEXT_MAX = 4000;",
+  "replace": "const TEXT_MAX = 4001;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > the form refuses exactly what the API refuses @R-062 CreateRecord_OverTheLimit_ShowsRuleSendsNothing ($field)",
+      "row": "Treatment"
+    },
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > the form refuses exactly what the API refuses @R-062 CreateRecord_OverTheLimit_ShowsRuleSendsNothing ($field)",
+      "row": "Notes"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

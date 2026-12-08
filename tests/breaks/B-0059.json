@@ -1,0 +1,18 @@
+{
+  "id": "B-0059",
+  "control": "A missing diagnosis is refused",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "{ required: true, whitespace: true, message: \"Please enter the diagnosis\" },",
+  "replace": "{ message: \"Please enter the diagnosis\" },",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > a refused or failed action shows the API's reason and keeps the input @R-062 CreateRecord_DiagnosisBlank_ShowsRuleSendsNothing ($name)",
+      "row": "Empty"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

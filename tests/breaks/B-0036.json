@@ -1,0 +1,15 @@
+{
+  "id": "B-0036",
+  "control": "SECURITY_TESTING §2 lists the medical record history row the role table copies",
+  "risks": [
+    "R-067"
+  ],
+  "file": "docs/testing/SECURITY_TESTING.md",
+  "find": "| `GET /api/MedicalRecord/{id}/history` | 403 | Yes | Yes | 403 | 403 | R-011, R-020 |",
+  "replace": "| `GET /api/MedicalRecord/{id}/revisions` | 403 | Yes | Yes | 403 | 403 | R-011, R-020 |",
+  "level": "component",
+  "tests": [
+    "src/auth/accessMatrix.test.ts > the frontend's role table follows SECURITY_TESTING §2 @R-067 SecurityMatrix_CatalogueAppointmentAndMedicalRecordOperations_AreEachFoundExactlyOnce"
+  ],
+  "expect_message": "to deeply equal"
+}

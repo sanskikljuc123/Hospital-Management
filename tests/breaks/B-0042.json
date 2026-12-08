@@ -1,0 +1,15 @@
+{
+  "id": "B-0042",
+  "control": "The appointment picker hides NoShow appointments (Q-114 1)",
+  "risks": [
+    "R-053"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "appointment.status !== \"NoShow\",",
+  "replace": "true,",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_AppointmentPicker_OffersOnlyStartedNotCancelledOrNoShow"
+  ],
+  "expect_message": "to not include '2027-02-26 09:00"
+}

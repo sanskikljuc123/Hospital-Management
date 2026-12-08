@@ -28,6 +28,12 @@ export const ENDPOINT_ROLES = {
   "PUT /api/Appointment/{id} status: Completed": ["Doctor"],
   "POST /api/Appointment/{id}/cancel": ["Admin", "Doctor", "Nurse", "Patient"],
   "POST /api/Appointment/{id}/correct-status": ["Admin"],
+  "GET /api/MedicalRecord": ["Doctor", "Nurse", "Patient"],
+  "GET /api/MedicalRecord/{id}": ["Doctor", "Nurse", "Patient"],
+  // "Linked" in §2: the API also needs the account linked to a doctor profile, which the page reads from /User/me.
+  "POST /api/MedicalRecord": ["Doctor"],
+  "PUT /api/MedicalRecord/{id}": ["Doctor"],
+  "GET /api/MedicalRecord/{id}/history": ["Doctor", "Nurse"],
 } as const satisfies Record<string, readonly HospitalRole[]>;
 
 export type Operation = keyof typeof ENDPOINT_ROLES;
@@ -42,11 +48,21 @@ export const OWN_ONLY: Partial<Record<Operation, readonly HospitalRole[]>> = {
   "GET /api/Appointment/{id}": ["Patient"],
   "POST /api/Appointment": ["Patient"],
   "POST /api/Appointment/{id}/cancel": ["Patient"],
+  "GET /api/MedicalRecord": ["Patient"],
+  "GET /api/MedicalRecord/{id}": ["Patient"],
 };
 
-/** True when the user's roles allow the operation, each only for the user's own record (no staff role). */
+/**
+ * True when the user's roles allow the operation, each only for the user's own record (no staff role). A role the
+ * operation refuses does not count: Admin and Patient read only their own medical records, as the API answers them
+ * (RISK_REGISTER Q-115).
+ */
 export const onlyOwn = (roles: readonly HospitalRole[], operation: keyof typeof OWN_ONLY): boolean =>
-  mayCall(roles, operation) && roles.every((role) => OWN_ONLY[operation]!.includes(role));
+  mayCall(roles, operation) &&
+  roles.every(
+    (role) =>
+      !(ENDPOINT_ROLES[operation] as readonly HospitalRole[]).includes(role) || OWN_ONLY[operation]!.includes(role),
+  );
 export type Catalogue = "Doctor" | "Patient" | "Service";
 
 /** Several roles give the union of what each allows; no recognised role allows nothing (RISK_REGISTER Q-020). */
@@ -102,4 +118,23 @@ export const appointmentActions = (roles: readonly HospitalRole[]): AppointmentA
   complete: mayCall(roles, "PUT /api/Appointment/{id} status: Completed"),
   cancel: mayCall(roles, "POST /api/Appointment/{id}/cancel"),
   correct: mayCall(roles, "POST /api/Appointment/{id}/correct-status"),
+});
+
+/**
+ * What the Medical records page may offer by role (RISK_REGISTER Q-106 … Q-111). Create and edit also need the account
+ * linked to a doctor profile ("Linked" in SECURITY_TESTING §2); the page checks that from /User/me (Q-108).
+ */
+export type MedicalRecordActions = {
+  /** Sees only their own records: no patient picker and no patientId in the list request (Q-106). */
+  listOwnOnly: boolean;
+  create: boolean;
+  edit: boolean;
+  history: boolean;
+};
+
+export const medicalRecordActions = (roles: readonly HospitalRole[]): MedicalRecordActions => ({
+  listOwnOnly: onlyOwn(roles, "GET /api/MedicalRecord"),
+  create: mayCall(roles, "POST /api/MedicalRecord"),
+  edit: mayCall(roles, "PUT /api/MedicalRecord/{id}"),
+  history: mayCall(roles, "GET /api/MedicalRecord/{id}/history"),
 });

@@ -1,0 +1,18 @@
+{
+  "id": "B-0029",
+  "control": "Only Doctor and Nurse open a record's history (Q-110)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/auth/access.ts",
+  "find": "history: mayCall(roles, \"GET /api/MedicalRecord/{id}/history\"),",
+  "replace": "history: mayCall(roles, \"GET /api/MedicalRecord\"),",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Actions_FollowRole ($name)",
+      "row": "Patient"
+    }
+  ],
+  "expect_message": "History"
+}

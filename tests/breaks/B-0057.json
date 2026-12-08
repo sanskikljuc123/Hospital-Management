@@ -1,0 +1,15 @@
+{
+  "id": "B-0057",
+  "control": "A failed history load shows the reason",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".then(setHistory)\n      .catch((reason: string) => message.error(reason));",
+  "replace": ".then(setHistory)\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > RecordHistory_LoadFails_ShowsReasonOpensNoHistory"
+  ],
+  "expect_message": "Unable to find"
+}

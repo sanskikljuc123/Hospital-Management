@@ -1,0 +1,15 @@
+{
+  "id": "B-0049",
+  "control": "The chosen patient stays out of browser storage (BUSINESS_FLOWS §5, Browser)",
+  "risks": [
+    "R-090"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "onChange={(value?: number) => setPatientId(value ?? undefined)}",
+  "replace": "onChange={(value?: number) => {\n                setPatientId(value ?? undefined);\n                localStorage.setItem(\"patient\", patients.map(fullName).join());\n              }}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_KeepsClinicalTextOutOfUrlTitleAndStorage"
+  ],
+  "expect_message": "to deeply equal [ false, false ]"
+}

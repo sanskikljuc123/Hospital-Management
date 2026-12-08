@@ -1,0 +1,15 @@
+{
+  "id": "B-0056",
+  "control": "A failed appointment load before a create shows the reason",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".catch((failure) => message.error(apiErrorMessage(failure)));",
+  "replace": ".catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_AppointmentsCannotBeLoaded_ShowsReasonOpensNoForm"
+  ],
+  "expect_message": "Unable to find"
+}

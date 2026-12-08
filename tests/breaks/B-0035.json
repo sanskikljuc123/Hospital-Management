@@ -1,0 +1,18 @@
+{
+  "id": "B-0035",
+  "control": "The role table follows SECURITY_TESTING §2 for POST /api/MedicalRecord",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/auth/access.ts",
+  "find": "\"POST /api/MedicalRecord\": [\"Doctor\"],",
+  "replace": "\"POST /api/MedicalRecord\": [\"Doctor\", \"Nurse\"],",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/auth/accessMatrix.test.ts > the frontend's role table follows SECURITY_TESTING §2 @R-067 RoleTable_%s_AllowsTheRolesOfTheSecurityMatrix",
+      "row": "POST /api/MedicalRecord"
+    }
+  ],
+  "expect_message": "expected"
+}
