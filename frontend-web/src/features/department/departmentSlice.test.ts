@@ -2,11 +2,19 @@ import { describe, expect, it } from "vitest";
 import { delay, http, HttpResponse } from "msw";
 import { API, departments, server } from "../../test/server";
 import { store } from "../../store/store";
-import { fetchDepartments } from "./departmentSlice";
+import departmentReducer, { fetchDepartments } from "./departmentSlice";
 
 // The department column and picker read this list (RISK_REGISTER Q-116 … Q-120). "loaded" only once the list arrived,
 // so no department is called unknown before then; a late answer to an older request never replaces a newer list (R-064).
 describe("departmentSlice @R-059 @R-064", () => {
+  it("DepartmentSlice_BeforeAnyRequest_HasNoDepartmentsAndIsIdle", () => {
+    // A form opened before the list arrived offers no department but the stored one (Q-127).
+    const state = departmentReducer(undefined, { type: "test/init" });
+
+    expect(state.departments).toEqual([]);
+    expect(state).toEqual({ departments: [], status: "idle" });
+  });
+
   it("FetchDepartments_ListArrives_StoresItAsLoaded", async () => {
     await store.dispatch(fetchDepartments());
 
