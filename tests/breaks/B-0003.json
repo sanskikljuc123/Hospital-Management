@@ -1,0 +1,15 @@
+{
+  "id": "B-0003",
+  "control": "Changing a patient's email to that of a patient linked to an account is refused as a linked account (PatientServiceImp)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (patient.UserId.HasValue) return ServiceResult<PatientDto>.Conflict(LinkedEmail);",
+  "replace": "if (patient.UserId.HasValue) return ServiceResult<PatientDto>.Conflict(DuplicateEmail);",
+  "level": "api",
+  "tests": [
+    "PatientDuplicateTests.UpdatePatient_EmailOfLinkedPatient_LeavesNoPersonalDataInTheLogs"
+  ],
+  "expect_message": "Expected: \"The email of a patient who is linked to a"
+}

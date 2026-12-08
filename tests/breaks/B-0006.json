@@ -1,0 +1,15 @@
+{
+  "id": "B-0006",
+  "control": "A doctor account not linked to a doctor profile is refused with its reason when writing a record (MedicalRecordController)",
+  "risks": [
+    "R-010"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "            var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);\n            if (doctorId == null)\n                return ForbiddenProblem(\"This account is not linked to a doctor profile\");\n\n            var result = await _records.CreateAsync(",
+  "replace": "            var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);\n            if (doctorId == null)\n                return Forbid();\n\n            var result = await _records.CreateAsync(",
+  "level": "api",
+  "tests": [
+    "ErrorContractTests.UnlinkedDoctorWritesRecord_Returns403ProblemDetails_WithReason"
+  ],
+  "expect_message": "application/problem+json"
+}

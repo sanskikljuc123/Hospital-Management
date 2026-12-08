@@ -1,0 +1,15 @@
+{
+  "id": "B-0001",
+  "control": "A refused write the database turns away (foreign key) answers 409 with its decided detail (DbUpdateExceptionHandler)",
+  "risks": [
+    "R-019"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": ": \"The record is referenced by other data or violates a uniqueness rule.\"",
+  "replace": ": \"Another change to the same data was saved at the same moment; reload and try again.\"",
+  "level": "api",
+  "tests": [
+    "CatalogTests.DeleteDoctor_WithAppointments_Returns409"
+  ],
+  "expect_message": "referenced by other data"
+}

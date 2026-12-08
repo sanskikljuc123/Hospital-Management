@@ -20,7 +20,7 @@ VERIFY = (ROOT / "scripts" / "verify.sh").as_posix()
 STEP = re.compile(r"^- (?P<step>.+): (?P<status>passed|failed|not run \(.+\))$")
 STOPPED = "not run (stopped at the first failure)"
 NO_FRONTEND = "not run (--no-frontend)"
-ON_THE_PULL_REQUEST = "Not run locally: G7, G8, G9, G10 (they run on the pull request)."
+ON_THE_PULL_REQUEST = "Not run locally: G7, G8, G9, G10, G11 (they run on the pull request)."
 AGAIN = "then run scripts/verify.sh again."
 NEXT = {
     "Prerequisites": f"Next step: install or start what the message above names, {AGAIN}",

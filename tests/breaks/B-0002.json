@@ -1,0 +1,15 @@
+{
+  "id": "B-0002",
+  "control": "A new patient with the email of another patient is refused as a duplicate, not as a linked account (PatientServiceImp)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "            if (await _context.Patients.AnyAsync(p => p.Email == email, cancellationToken))\n                return ServiceResult<PatientDto>.Conflict(DuplicateEmail);\n",
+  "replace": "            if (await _context.Patients.AnyAsync(p => p.Email == email, cancellationToken))\n                return ServiceResult<PatientDto>.Conflict(LinkedEmail);\n",
+  "level": "api",
+  "tests": [
+    "PatientDuplicateTests.CreatePatient_EmailOfAnotherPatient_LeavesNoPersonalDataInTheLogs"
+  ],
+  "expect_message": "Expected: \"A patient with this email is already"
+}

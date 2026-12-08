@@ -46,7 +46,8 @@ def run_step(workflow, marker, reports=(), **env):
 
 class ChangeSummaryTests(unittest.TestCase):
     def test_e2e_only_skippable_files_changed_summary_says_not_run_not_applicable(self):
-        for changed in ("docs/testing/README.md\nscripts/verify.sh\n.github/workflows/ci.yml\n", ""):
+        for changed in ("docs/testing/README.md\nscripts/verify.sh\n.github/workflows/ci.yml\n",
+                        "tests/breaks/B-0001.json\n.github/workflows/red-evidence.yml\n", ""):
             with self.subTest(changed=changed):
                 run, _ = run_step(E2E, DIFF, STUB_CHANGED=changed)
                 self.assertEqual(run.code, 0, run.stderr)
