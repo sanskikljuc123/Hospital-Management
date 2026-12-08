@@ -430,16 +430,19 @@ some unit test fails. A change that no test notices is a test that is missing.
 | Run locally | `dotnet tool restore`, then `dotnet tool run dotnet-stryker --concurrency 2` in that folder (about 25 minutes; report in `StrykerOutput/`) |
 | CI | `.github/workflows/mutation.yml`: the four services, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request, and again on every merge to `master` against the commit before it: only what it changed (G9, below) |
 | Threshold | The run fails below **90 %** (`break`); the rest of `backend/api/Auth/` below **80 %** for now: its first run on 2026-11-27 scored 82.61 % (34 killed, 4 timeout, 2 survived, 6 without coverage, below; the three `KeycloakOptions` mutants time out, which Stryker counts as detected), and the threshold is raised to 90 % once those have tests |
+| Authorization attributes | Stryker.NET does not mutate attributes, and the controllers are outside its scope. `scripts/authz_mutants.py` does it: every `[Authorize]` with a policy or roles in `backend/api/Controllers/` is removed (`removed`), lets in one role it refuses (`role+:<role>`, one mutant per refused role, so each refused role needs its own test; on a method only the roles its class lets in, since ASP.NET Core requires both attributes) and, on a class, loses one role (`role-:<role>`), one mutant at a time against the API tests, after a baseline run on the unchanged code that must pass; a mutant that survives fails the run. Nightly and on demand for every controller (job *Authorization attribute mutants*, about 100 mutants of a minute or so each); on every pull request for the controllers it changes (G9); a pull request that changes only the API tests or `Domain/Constants/Roles.cs` is checked by the nightly run, not by G9. A bare `[Authorize]` is not mutated: the fallback policy is the same policy. An equivalent mutant is accepted with `// Authorization mutant accepted: <id> : <reason>` directly above the attribute, reviewed in the diff (Q-099) |
 | SDK | Pinned to 10.0.x in `global.json`. The GitHub runner also has a newer SDK preinstalled; built with it, the VSTest that Stryker 4.16 ships aborts test discovery (`NullReferenceException` in `GetTestHostPath`, 0 tests found), while `dotnet test` itself still works. The same pin keeps local and CI builds on one SDK |
 
 ### Mutation testing of changed code (G9)
 
-On every pull request the job mutates only what the pull request changed, in four areas: the files changed in
+On every pull request the job mutates only what the pull request changed, in five areas: the files changed in
 `backend/Services/` (`--since`, any service, not only the four above), `PatientAccessPolicy.cs` when it changed
 (`--since`, unit tests), the other files of `backend/api/Auth/` when they changed (`--since`, API tests, with
 `stryker-config.auth.json`; minutes per file, because a mutant of start-up code is covered by every API test), and the
 changed lines of `frontend-web/src/` outside the tests (StrykerJS gets them as
-line ranges such as src/a.tsx:10-18, and runs the component tests). StrykerJS runs in place, not in a sandbox copy,
+line ranges such as src/a.tsx:10-18, and runs the component tests), and the `[Authorize]` attributes of the changed
+controllers in `backend/api/Controllers/` (`scripts/authz_mutants.py`, API tests, every mutant of those attributes
+must be killed or accepted; see *Authorization attributes* above). StrykerJS runs in place, not in a sandbox copy,
 because the component tests read `contracts/openapi.json` outside `frontend-web`. `scripts/mutation_summary.py` then fails the job when a
 mutant on a line the pull request changed went undetected, and lists every undetected mutant in the job summary,
 changed lines first. The rule is about the change, not the file: a file's score includes old survivors (some

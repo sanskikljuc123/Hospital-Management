@@ -12,6 +12,7 @@ namespace api.Controllers
     [Route("api/[controller]")]
     [ApiController]
     // Staff and patients only: an authenticated identity without a hospital role has no access.
+    // Authorization mutant accepted: removed : the fallback policy (Policies.cs) requires the same four roles
     [Authorize(Roles = Roles.Admin + "," + Roles.Doctor + "," + Roles.Nurse + "," + Roles.Patient)]
     public class AppointmentController : HospitalControllerBase
     {

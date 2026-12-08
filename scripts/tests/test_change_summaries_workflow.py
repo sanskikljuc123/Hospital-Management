@@ -20,7 +20,7 @@ MUTATION = (WORKFLOWS / "mutation.yml").read_text(encoding="utf-8")
 DIFF = "- id: diff"
 DETECTION = "- name: Change detection succeeded"
 SUMMARY = "- name: Undetected mutants on changed lines"
-AREAS_UNSET = {"SERVICES": "", "API": "", "AUTH": "", "FRONTEND": ""}
+AREAS_UNSET = {"SERVICES": "", "API": "", "AUTH": "", "FRONTEND": "", "CONTROLLERS": ""}
 SKIPPED_SUMMARY = ("End-to-end journeys (G7): not run (not applicable): only docs, other tests, tooling or housekeeping "
                    "changed.\nNext step: to run the journeys anyway, add the label `e2e` to the pull request.\n")
 LABELLED_SUMMARY = ("End-to-end journeys (G7) run, because the pull request has the label `e2e`; the changed files alone "
@@ -76,7 +76,29 @@ class ChangeSummaryTests(unittest.TestCase):
         self.assertIn("    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}\n",
                       MUTATION)
         self.assertEqual(MUTATION.count(
-            "        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''\n"), 2)
+            "        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''\n"), 1)
+        self.assertEqual(MUTATION.count(
+            "        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''"
+            " || env.CONTROLLERS != ''\n"), 1)
+
+    def test_mutation_changed_controllers_are_the_ones_whose_attributes_are_mutated(self):
+        run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="backend/api/Controllers/UserController.cs\n"
+                                                       "backend/api/Controllers/DoctorController.cs\ndocs/x.md\n")
+        self.assertEqual(run.code, 0, run.stderr)
+        self.assertIn("controllers=backend/api/Controllers/UserController.cs backend/api/Controllers/DoctorController.cs \n",
+                      run.output)
+
+    def test_mutation_only_the_script_or_the_policies_changed_mutates_one_sample_controller(self):
+        for changed in ("scripts/authz_mutants.py", "backend/api/Auth/Policies.cs"):
+            with self.subTest(changed):
+                run, _ = run_step(MUTATION, DIFF, STUB_CHANGED=changed + "\n")
+                self.assertEqual(run.code, 0, run.stderr)
+                self.assertIn("controllers=backend/api/Controllers/MedicalRecordController.cs\n", run.output)
+
+    def test_mutation_no_controller_changed_mutates_none(self):
+        run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="docs/x.md\n")
+        self.assertEqual(run.code, 0, run.stderr)
+        self.assertIn("controllers=\n", run.output)  # positive control: the two tests above
 
     def test_mutation_no_area_changed_summary_says_not_applicable(self):
         run, _ = run_step(MUTATION, DETECTION, RESULT="success")
@@ -84,7 +106,8 @@ class ChangeSummaryTests(unittest.TestCase):
         self.assertEqual(run.summary, NOTHING_TO_MUTATE)
 
     def test_mutation_one_area_changed_no_not_applicable_line(self):
-        for area, value in (("SERVICES", "true"), ("API", "true"), ("AUTH", "true"), ("FRONTEND", "src/App.tsx:3-4")):
+        for area, value in (("SERVICES", "true"), ("API", "true"), ("AUTH", "true"), ("FRONTEND", "src/App.tsx:3-4"),
+                            ("CONTROLLERS", "backend/api/Controllers/UserController.cs")):
             with self.subTest(area):
                 run, _ = run_step(MUTATION, DETECTION, RESULT="success", **{area: value})
                 self.assertEqual(run.code, 0, run.stderr)
