@@ -83,6 +83,7 @@ For every endpoint marked **Own**, test with two linked patients A and B and one
 | A cancels B's appointment | 403, and B's appointment is unchanged |
 | Unlinked patient lists | Empty list |
 | Unlinked patient requests any ID | 403 |
+| A Patient-only account with a verified email signs in, one active, unlinked patient has its email | Linked to that patient only (`UserAutoLinkTests`, Q-105); not with an unverified email, another role as well, or after an admin removed the link |
 | Staff requests an ID that does not exist | 404 |
 
 "Unchanged" and "not created" are checked by reading the database or by a follow-up request as staff,

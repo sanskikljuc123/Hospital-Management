@@ -9,6 +9,12 @@ public sealed record TestUser(string Subject, string UserName, IReadOnlyList<str
     /// <summary>The token's email claim. Null leaves the claim out, as Keycloak does for an account without email (Q-067).</summary>
     public string? Email { get; init; }
 
+    /// <summary>
+    /// The token's email_verified claim. Null (the default) leaves it out, so no test account is linked at sign-in
+    /// unless the test asks for it (RISK_REGISTER Q-105); the admin link tests stay about the admin link.
+    /// </summary>
+    public bool? EmailVerified { get; init; }
+
     public static TestUser Create(string prefix, params string[] roles)
     {
         var id = Guid.NewGuid().ToString("N")[..10];

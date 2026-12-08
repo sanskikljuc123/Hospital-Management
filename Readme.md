@@ -61,18 +61,21 @@ The API decides what each role may do; the full list per endpoint is the role ma
 | `admin.user` (Admin) | Everything: list, add, edit and delete doctors, patients and services | Departments, users and account links, audit log, appointment status corrections and deletes. No medical records |
 | `doctor.user` (Doctor) | List doctors, patients and services. Add and Edit on the Patients page are still shown but refused (403) until the web frontend hides them (R-067) | Appointments (also marking them `Completed`); medical records, once an admin links the account to a doctor record |
 | `nurse.user` (Nurse) | List doctors, patients and services; add and edit patients (the email of an existing patient only an admin changes) | Appointments; read medical records and their history |
-| `patient.user` (Patient) | List doctors and services. The Patients page stays empty | Own appointments and medical records, once an admin links the account to a patient record |
+| `patient.user` (Patient) | List doctors and services. The Patients page stays empty | Own appointments and medical records, once the account is linked to a patient record (at sign-in, by email) |
 
 Things to know when you try the frontend:
 
 - **The frontend shows every button to every role.** Add, edit and delete are visible even when the role may
   not use them. The API refuses the request with 403, the page shows "You are not allowed to do this.", and the list or form
   does not change. Use `admin.user` to manage doctors and services.
-- **The sample users are not linked to doctor or patient records.** Until an admin links them
-  (`PUT /api/User/{id}/link`), `doctor.user` cannot write medical records and `patient.user` sees no own data.
-  A patient link needs a patient registered with the account's email (`patient@hospital.local` for `patient.user`);
-  otherwise it is refused with 409.
-- Appointments, medical records, departments, users and the audit log have no pages yet; use Swagger.
+- **`patient.user` is linked at its first sign-in.** The sample data registers a patient with its email
+  (`patient@hospital.local`), and a patient account with a verified email is linked to the patient with the same
+  email when it signs in. A database created before this change has no such patient: register one with that email,
+  then sign in again.
+- **`doctor.user` is not linked to a doctor record.** Until an admin links it (`PUT /api/User/{id}/link` with its
+  `doctorId`), it cannot write medical records.
+- Appointments have their own page. Medical records, departments, users and the audit log have no pages yet; use
+  Swagger.
 
 #### Setting up the Frontend (Web):
 

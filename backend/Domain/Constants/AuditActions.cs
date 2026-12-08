@@ -7,6 +7,8 @@ namespace Domain.Constants
         public const string UserActivated = "User.Activated";
         public const string UserDeactivated = "User.Deactivated";
         public const string UserLinked = "User.Linked";
+        /// <summary>An account was linked to its patient record at sign-in, by email (RISK_REGISTER Q-105).</summary>
+        public const string UserAutoLinked = "User.AutoLinked";
         public const string AppointmentCreated = "Appointment.Created";
         public const string AppointmentUpdated = "Appointment.Updated";
         public const string AppointmentDeleted = "Appointment.Deleted";

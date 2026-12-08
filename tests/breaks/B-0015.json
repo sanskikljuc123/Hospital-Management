@@ -1,0 +1,15 @@
+{
+  "id": "B-0015",
+  "control": "Removing an account's patient link blocks linking at sign-in (Q-105 A)",
+  "risks": [
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "else if (hadPatientLink) user.PatientAutoLinkBlocked = true;",
+  "replace": "else if (hadPatientLink) user.PatientAutoLinkBlocked = false;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_RemovingPatientLink_BlocksAutoLink_UntilAdminLinksAgain"
+  ],
+  "expect_message": "removing the patient link must block"
+}

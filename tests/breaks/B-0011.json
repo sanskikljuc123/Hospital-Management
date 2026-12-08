@@ -1,0 +1,18 @@
+{
+  "id": "B-0011",
+  "control": "A patient account is linked at sign-in only when Keycloak verified its email (Q-105 D)",
+  "risks": [
+    "R-094"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.PatientAutoLinkBlocked || !_currentUser.EmailVerified) return;",
+  "replace": "if (user.PatientAutoLinkBlocked) return;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Sync_NotEligible_DoesNotLink",
+      "row": "email not verified"
+    }
+  ],
+  "expect_message": "User.AutoLinked"
+}

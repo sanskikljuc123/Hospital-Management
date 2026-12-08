@@ -30,18 +30,30 @@ public sealed class ClinicalJourneySteps : IDisposable
 
     // ---------- Setup through the administrator (BUSINESS_FLOWS F-01, F-02) ----------
 
-    // A patient link needs the account's email to match the patient's (R-008, Q-065), and patient emails are unique, so
-    // every scenario creates its own Keycloak account with the new patient's email (Q-070). A 409 from the link means
-    // the real Keycloak token did not carry that email.
-    [Given("the administrator has linked a new patient's own Keycloak account to their new patient record")]
-    public async Task LinkPatient()
+    // The account carries the new patient's email, verified by Keycloak, and only the Patient role, so its first sign-in
+    // links it to the record (RISK_REGISTER Q-105, F-01.9). Patient emails are unique, so every scenario creates its own
+    // account. The admin's view and the audit entry show the link came from the sign-in, not from an earlier step.
+    [Given("a new patient's own Keycloak account is linked to their new patient record at its first sign-in")]
+    public async Task LinkPatientAtSignIn()
     {
         var admin = await ApiFor("admin.user");
         var email = $"e2e.patient.{Tag()}@hospital.test";
         _patientId = await CreatePatientAsync(admin, email);
         await _accounts.CreatePatientAccountAsync(email);
-        await SignedIn(ScenarioAccounts.Patient); // the account's profile exists after its first API call
-        await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.Patient).UserName, new { patientId = _patientId });
+        await SignedIn(ScenarioAccounts.Patient); // the first sign-in links the account
+        // The web application's first request of the session links the account and answers only after the link is
+        // saved; a request sent while it runs is not a new sign-in and answers at once. Wait until the browser's
+        // requests have been answered (rule 9).
+        await _browser.Page.WaitForLoadStateAsync(Microsoft.Playwright.LoadState.NetworkIdle);
+
+        var userName = _accounts.CredentialsFor(ScenarioAccounts.Patient).UserName;
+        var (usersStatus, users) = await admin.GetAsync("/api/User");
+        Assert.Equal(HttpStatusCode.OK, usersStatus);
+        var user = users.EnumerateArray().Single(u => u.GetProperty("userName").GetString() == userName);
+        var (auditStatus, audit) = await admin.GetAsync($"/api/AuditLog?entityType=User&entityId={user.GetProperty("id").GetInt32()}");
+        Assert.Equal(HttpStatusCode.OK, auditStatus);
+        Assert.Equal(_patientId, user.GetProperty("patientId").GetInt32());
+        Assert.Equal("User.AutoLinked", audit.EnumerateArray().First().GetProperty("action").GetString()); // newest first
     }
 
     [Given("the administrator has linked {string} to a new doctor profile")]

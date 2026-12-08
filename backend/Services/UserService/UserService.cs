@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Data;
 using Domain.Constants;
 using Domain.Dtos;
@@ -74,18 +75,80 @@ namespace Services.UserService
                 // also recorded the login.
                 _context.Entry(user).State = EntityState.Detached;
                 isNew = isLogin = false;
+                // That request also links a patient account at sign-in (Q-105). This one tries too, so its own answer
+                // already shows the link: the row lock lets only one of them link, the other then finds it done.
+                await TryAutoLinkPatientAsync(
+                    await _context.Users.AsNoTracking().FirstAsync(u => u.KeycloakId == subject, cancellationToken),
+                    cancellationToken);
             }
 
             if (isNew)
                 await _audit.LogAsync(AuditActions.UserProvisioned, nameof(User), user.Id,
                     new { user.UserName, user.Role }, cancellationToken: cancellationToken);
             if (isLogin)
+            {
                 await _audit.LogAsync(AuditActions.UserLogin, nameof(User), user.Id,
                     new { user.Role, SessionId = _currentUser.SessionId }, cancellationToken: cancellationToken);
+                await TryAutoLinkPatientAsync(user, cancellationToken);
+            }
 
             _cache.Set(CacheKey(subject), session, SyncCacheDuration);
             return true;
         }
+
+        /// <summary>
+        /// Links a patient account to its patient record at sign-in (RISK_REGISTER Q-105): only a token with the Patient
+        /// role and no other hospital role, a verified email, no patient link yet, no link removed by an admin
+        /// (<see cref="User.PatientAutoLinkBlocked"/>), and an active, unlinked patient with the same email. The patient
+        /// row is locked and checked again, as in <see cref="LinkAsync"/> (Q-085). If the link cannot be saved, the
+        /// request goes on unlinked and the next sign-in tries again; nothing is audited (R-093).
+        /// </summary>
+        private async Task TryAutoLinkPatientAsync(User user, CancellationToken cancellationToken)
+        {
+            if (user.PatientAutoLinkBlocked || !_currentUser.EmailVerified) return;
+            if (!_currentUser.IsInRole(Roles.Patient)
+                || Roles.All.Any(role => role != Roles.Patient && _currentUser.IsInRole(role))) return;
+            if (string.IsNullOrWhiteSpace(user.Email)) return;
+            if (await _context.Patients.AnyAsync(p => p.UserId == user.Id, cancellationToken)) return;
+
+            // Patient emails are stored trimmed and in lower case, and are unique (Q-053): at most one candidate.
+            var email = user.Email.Trim().ToLowerInvariant();
+            var candidateId = await _context.Patients
+                .Where(p => p.Email == email)
+                .Select(p => (int?)p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (candidateId is not int patientId) return;
+
+            try
+            {
+                await _context.InOwnTransactionAsync(async () =>
+                {
+                    // Checked on the locked row: an archived or already linked patient gets no new link (Q-095 E, F-01.4),
+                    // and neither does one whose email changed since the query above (Q-085).
+                    var patient = await _context.FindPatientForUpdateAsync(patientId, cancellationToken);
+                    if (patient is not { UserId: null, ArchivedAt: null }) return;
+                    if (!SameEmail(user.Email, patient.Email)) return;
+                    patient.UserId = user.Id;
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await _audit.LogAsync(AuditActions.UserAutoLinked, nameof(User), user.Id,
+                        new { PatientId = patient.Id }, cancellationToken: cancellationToken);
+                }, cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                ForgetFailedAutoLink();
+            }
+            catch (DbException)
+            {
+                ForgetFailedAutoLink(); // e.g. the row lock could not be taken
+            }
+        }
+
+        /// <summary>
+        /// The transaction is rolled back when disposed; the unsaved link and its audit entry are forgotten too, so no
+        /// later save of this request stores them (R-093).
+        /// </summary>
+        private void ForgetFailedAutoLink() => _context.ChangeTracker.Clear();
 
         public async Task<UserDto?> GetCurrentAsync(CancellationToken cancellationToken = default)
         {
@@ -175,8 +238,16 @@ namespace Services.UserService
             // Saved separately so the unique indexes never see two rows for the same user.
             foreach (var d in await _context.Doctors.Where(d => d.UserId == id).ToListAsync(cancellationToken))
                 d.UserId = null;
+            var hadPatientLink = false;
             foreach (var p in await _context.Patients.Where(p => p.UserId == id).ToListAsync(cancellationToken))
+            {
                 p.UserId = null;
+                hadPatientLink = true;
+            }
+
+            // A removed patient link stays removed: no link at sign-in until an admin links a patient again (Q-105).
+            if (patient != null) user.PatientAutoLinkBlocked = false;
+            else if (hadPatientLink) user.PatientAutoLinkBlocked = true;
 
             // Inside a write request the request transaction already covers both saves (TransactionalWriteFilter);
             // only open one when called on its own.

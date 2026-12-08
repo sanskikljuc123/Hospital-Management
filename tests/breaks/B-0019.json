@@ -1,0 +1,15 @@
+{
+  "id": "B-0019",
+  "control": "The API reads email_verified from the token (Q-105 D)",
+  "risks": [
+    "R-094"
+  ],
+  "file": "backend/api/Auth/HttpCurrentUserContext.cs",
+  "find": "bool.TryParse(User?.FindFirst(\"email_verified\")?.Value, out var verified) && verified;",
+  "replace": "bool.TryParse(User?.FindFirst(\"email_verified\")?.Value, out var verified) && !verified;",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.GetUserMe_VerifiedPatientFirstSignIn_LinksAndPersonSeesOwnPatient"
+  ],
+  "expect_message": "type 'Null'"
+}

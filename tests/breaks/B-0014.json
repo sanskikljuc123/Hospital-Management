@@ -1,0 +1,15 @@
+{
+  "id": "B-0014",
+  "control": "An account that already has a patient link is never linked to another patient at sign-in (Q-069, Q-105)",
+  "risks": [
+    "R-008"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "            if (await _context.Patients.AnyAsync(p => p.UserId == user.Id, cancellationToken)) return;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_AlreadyLinkedUser_EmailNowMatchesAnother_KeepsLink"
+  ],
+  "expect_message": "User.AutoLinked"
+}

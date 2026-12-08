@@ -39,19 +39,22 @@ it points to the risk that tracks it.
 ### F-01 Staff and patient account onboarding
 
 Steps: an administrator creates the Keycloak account and role → the person signs in for the first time and
-the API creates a local profile → the administrator links the account to a doctor or patient record.
-API ✅ · UI ❌ (accounts in the Keycloak console, linking only through Swagger)
+the API creates a local profile → a patient account is linked to its patient record at sign-in by email (Q-105);
+the administrator links a doctor account, and any account the sign-in does not link.
+API ✅ · UI ❌ (accounts in the Keycloak console, admin linking only through Swagger)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-01.1 | First sign-in | Local profile created, `User.Provisioned` and `User.Login` audited | R-013 |
 | F-01.2 | Doctor signs in before being linked, tries to write a record | 403 "not linked to a doctor profile", nothing written | R-021 |
-| F-01.3 | Patient signs in before being linked | Empty lists; 403 on any ID | R-001 – R-004 |
+| F-01.3 | Patient signs in before being linked (no patient with the account's email yet, or linking at sign-in not allowed, F-01.9) | Empty lists; 403 on any ID | R-001 – R-004 |
 | F-01.4 | Link to a doctor or patient record already linked to another account | 409, existing link unchanged | R-008 |
 | F-01.5 | Link the wrong patient by mistake, then correct it | Remove the link, correct the wrong patient's email, register or correct the right patient, link again (Q-080): link replaced, the person sees only the right patient, every change audited (`User.Linked`) | R-008 |
 | F-01.6 | Account without a hospital role signs in | UI shows "No access"; every `/api/*` call 403 | R-015, R-024 |
 | F-01.7 | Role removed or changed in Keycloak while the person is signed in | **Gap:** old role works until the access token expires (15 min) | R-052 |
 | F-01.8 | Link an account to a patient whose email differs from the account's email, or an account with no email | 409 "The account's email does not match the patient's email.", no email in the answer, nothing changed, no audit entry (Q-065 … Q-069) | R-008 |
+| F-01.9 | A patient signs in for the first time (or in a new session) and one active, unlinked patient carries the account's email | The account is linked to that patient (email compared trimmed and in lower case) and `User.AutoLinked` is audited with the patient id and no email; the person sees their own data at once. Nothing is linked when the email is not verified, the token has a role besides Patient, the account already has a patient link, or the patient is archived or linked to another account (Q-105) | R-091, R-092, R-093, R-094, R-008 |
+| F-01.10 | An admin removes an account's patient link (F-01.5 or by mistake, R-083), and the person signs in again before the wrong patient's email is corrected | No new link at sign-in: the account stays unlinked until an admin links a patient again (Q-105 A) | R-091 |
 
 ### F-02 Patient registration
 
@@ -234,7 +237,7 @@ Steps: the administrator reads the audit trail. API ✅ · UI ❌
 | **Identifiers that cannot be real**: record numbers `TEST-000123`, e-mail on the reserved `.test` domain, phone numbers from a reserved fictional range, no national ID numbers | No synthetic record can match a real person |
 | Names and addresses come from a generator, never from a real list of people | Same |
 | No value has the form of a documentation ID (R, A or Q, a hyphen and three digits; Q, a hyphen and one letter; D, F or G with a number; UI-HP and the like): use `TEST-` numbers instead | Gate G4 (e) reads every line of the tests and would take it for a reference (Q-039) |
-| The Keycloak sample users are not linked on import: an administrator links them, and a patient link needs a patient registered with the account's email (Q-070) | R-008 |
+| The Keycloak sample users are not linked on import. Where the seed runs (local development), the first sample patient carries `patient@hospital.local`, so `patient.user` is linked at its first sign-in; an administrator links `doctor.user` (Q-070, Q-105) | R-008 |
 | Production-like configuration loads **no** sample data; the generator runs only in development and test environments | R-029 |
 
 ## 5. Leakage checklist

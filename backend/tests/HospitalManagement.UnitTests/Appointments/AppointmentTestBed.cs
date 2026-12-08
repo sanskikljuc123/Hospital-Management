@@ -80,6 +80,7 @@ public sealed class AppointmentTestBed : IDisposable
         public string? Subject => "sub-test";
         public string? UserName => "test.user";
         public string? Email => null;
+        public bool EmailVerified => false;
         public string? FirstName => null;
         public string? LastName => null;
         public string? SessionId => "session";

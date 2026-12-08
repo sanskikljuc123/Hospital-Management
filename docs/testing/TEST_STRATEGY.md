@@ -365,7 +365,7 @@ Still known:
 - **Few journeys, high value.** 3–5 scenarios: sign in per role, book an appointment as a patient, a doctor
   records a diagnosis, a patient cannot see another patient's record.
 - **Gherkin describes behavior first:** what the user does and gets, in domain words
-  (`Given the administrator has linked a new patient's own Keycloak account to their new patient record`, `When the patient books an
+  (`Given a new patient's own Keycloak account is linked to their new patient record at its first sign-in`, `When the patient books an
   appointment with the linked doctor through POST /api/Appointment`), not a script of every click. A step names a page or button only where a
   person must use it to repeat the step (`on the Doctors page and clicks "Update Doctor"`). Gherkin also hides
   nothing a person needs to repeat the scenario by hand:
@@ -504,4 +504,4 @@ checked yet). `Policies.cs` and
 | `AppointmentService.ToUtc`, unspecified kind → `ToUniversalTime()` | Treats a time without offset as local instead of UTC | No longer present: since R-051 was fixed (PR #14, ARCHITECTURE D-13) a time without an offset is refused with 400, and the method is gone. Kept as history |
 | `OutboxProcessor` and `UserService.LinkAsync` transaction handling | Begin/commit removed or forced | Equivalent on the in-memory database (it has no transactions); the real transactional behavior is covered by the API tests on PostgreSQL (`OutboxTests`, `TransactionalWriteTests`, linking in every API test) |
 | `OutboxProcessor.Truncate`, `<=` → `<` | Cut at exactly 500 characters | Equivalent: cutting a 500-character string to 500 characters returns the same string |
-| `UserService` concurrent first sign-in (`DbUpdateException` branch) | Not covered | Needs two requests racing on the unique index of a real database; not reachable on the in-memory database |
+| `UserService` concurrent first sign-in (`DbUpdateException` branch) | No longer accepted | Covered since Q-105: `Sync_ConcurrentFirstSignIn_RequestThatLosesTheProfileInsertAlsoLinks` stages the lost insert with an interceptor. Kept as history |

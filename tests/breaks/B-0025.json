@@ -1,0 +1,18 @@
+{
+  "id": "B-0025",
+  "control": "An account whose patient link an admin removed is not linked at sign-in (Q-105 A)",
+  "risks": [
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.PatientAutoLinkBlocked || !_currentUser.EmailVerified) return;",
+  "replace": "if (!_currentUser.EmailVerified) return;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Sync_NotEligible_DoesNotLink",
+      "row": "link removed by an admin"
+    }
+  ],
+  "expect_message": "User.AutoLinked"
+}

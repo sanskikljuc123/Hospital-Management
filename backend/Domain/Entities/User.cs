@@ -20,5 +20,10 @@ namespace Domain.Entities
         public DateTime? LastLoginAt { get; set; }
         /// <summary>Keycloak session id of the last recorded login.</summary>
         public string? LastSessionId { get; set; }
+        /// <summary>
+        /// Set when an admin removes the account's patient link, cleared when an admin links a patient again. While set,
+        /// the account is not linked to a patient automatically at sign-in (RISK_REGISTER Q-105, R-091).
+        /// </summary>
+        public bool PatientAutoLinkBlocked { get; set; }
     }
 }

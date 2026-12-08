@@ -1,0 +1,15 @@
+{
+  "id": "B-0013",
+  "control": "A patient account is linked only at a new sign-in, not on every request (Q-105 B)",
+  "risks": [
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var isLogin = isNew || user.LastSessionId != _currentUser.SessionId;",
+  "replace": "var isLogin = true;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_SameSessionThenNewSession_LinksOnlyAtNewSession"
+  ],
+  "expect_message": "User.AutoLinked"
+}

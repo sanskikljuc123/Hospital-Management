@@ -2,7 +2,7 @@ namespace HospitalManagement.E2E.Support;
 
 /// <summary>
 /// Who a step signs in as. "the patient" is a temporary Keycloak account with the Patient role and the email of the
-/// patient record it is linked to, because a patient link needs matching emails (R-008, Q-065, Q-070); every other
+/// patient record, so its first sign-in links it to that record (R-008, Q-065, Q-105); every other
 /// name is a sample user of the realm file with the shared password. Reqnroll gives every step class of a scenario
 /// the same instance and disposes it at the end, which deletes the temporary account.
 /// </summary>

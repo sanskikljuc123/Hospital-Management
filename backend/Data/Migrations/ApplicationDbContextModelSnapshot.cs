@@ -477,6 +477,9 @@ namespace Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<bool>("PatientAutoLinkBlocked")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Role")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");

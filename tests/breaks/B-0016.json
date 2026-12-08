@@ -1,0 +1,15 @@
+{
+  "id": "B-0016",
+  "control": "An admin's new patient link lifts the block on linking at sign-in (Q-105 A)",
+  "risks": [
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (patient != null) user.PatientAutoLinkBlocked = false;\n            else if (hadPatientLink)",
+  "replace": "if (hadPatientLink)",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_RemovingPatientLink_BlocksAutoLink_UntilAdminLinksAgain"
+  ],
+  "expect_message": "must lift the block"
+}
