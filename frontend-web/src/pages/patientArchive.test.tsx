@@ -112,7 +112,8 @@ async function confirmRestore(user: User, name: RegExp) {
 }
 
 describe("the patient archive is offered to administrators only @R-067", () => {
-  it.each([{ roles: ["Admin"] as HospitalRole[] }, { roles: ["Admin", "Patient"] as HospitalRole[] }])(
+  // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
+  it.each([{ roles: ["Admin"] as HospitalRole[] }])(
     "PatientsPage_Admin_ShowsTheSwitchWithActiveSelectedAndLoadsOnlyActive ($roles)",
     async ({ roles }) => {
       answerLists({ active: [[active]], archived: [[archivedA]] });
@@ -128,12 +129,7 @@ describe("the patient archive is offered to administrators only @R-067", () => {
     },
   );
 
-  const otherStaff: { roles: HospitalRole[] }[] = [
-    { roles: ["Doctor"] },
-    { roles: ["Nurse"] },
-    { roles: ["Doctor", "Nurse"] },
-    { roles: ["Nurse", "Patient"] },
-  ];
+  const otherStaff: { roles: HospitalRole[] }[] = [{ roles: ["Doctor"] }, { roles: ["Nurse"] }];
   it.each(otherStaff)("PatientsPage_OtherStaff_HasNoSwitchAndNeverAsksForArchived ($roles)", async ({ roles }) => {
     answerLists({ active: [[active]], archived: [[archivedA]] });
     signedInAs(roles);

@@ -228,7 +228,8 @@ describe("PatientForm @R-059", () => {
 
 // RISK_REGISTER Q-073, Q-078, Q-081: on edit only a user holding Admin changes the email; on create everyone types it.
 describe("the email on the patient form follows the user's roles @R-067", () => {
-  it.each<{ roles: HospitalRole[] }>([{ roles: ["Nurse"] }, { roles: ["Doctor", "Nurse"] }])(
+  // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
+  it.each<{ roles: HospitalRole[] }>([{ roles: ["Nurse"] }])(
     "$roles sees the stored email read-only when editing and sends it unchanged",
     async ({ roles }) => {
       vi.mocked(getHospitalRoles).mockReturnValue(roles);
@@ -256,7 +257,8 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
     },
   );
 
-  it.each<{ roles: HospitalRole[] }>([{ roles: ["Admin"] }, { roles: ["Admin", "Nurse"] }])(
+  // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
+  it.each<{ roles: HospitalRole[] }>([{ roles: ["Admin"] }])(
     "$roles may change the email when editing",
     async ({ roles }) => {
       vi.mocked(getHospitalRoles).mockReturnValue(roles);
