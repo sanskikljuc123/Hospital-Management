@@ -75,6 +75,11 @@ namespace Services.UserService
                 // also recorded the login.
                 _context.Entry(user).State = EntityState.Detached;
                 isNew = isLogin = false;
+                // That request also links a patient account at sign-in (Q-105). This one tries too, so its own answer
+                // already shows the link: the row lock lets only one of them link, the other then finds it done.
+                await TryAutoLinkPatientAsync(
+                    await _context.Users.AsNoTracking().FirstAsync(u => u.KeycloakId == subject, cancellationToken),
+                    cancellationToken);
             }
 
             if (isNew)
@@ -112,7 +117,7 @@ namespace Services.UserService
                 .Where(p => p.Email == email)
                 .Select(p => (int?)p.Id)
                 .FirstOrDefaultAsync(cancellationToken);
-            if (candidateId == null) return;
+            if (candidateId is not int patientId) return;
 
             try
             {
@@ -120,7 +125,7 @@ namespace Services.UserService
                 {
                     // Checked on the locked row: an archived or already linked patient gets no new link (Q-095 E, F-01.4),
                     // and neither does one whose email changed since the query above (Q-085).
-                    var patient = await _context.FindPatientForUpdateAsync(candidateId.Value, cancellationToken);
+                    var patient = await _context.FindPatientForUpdateAsync(patientId, cancellationToken);
                     if (patient is not { UserId: null, ArchivedAt: null }) return;
                     if (!SameEmail(user.Email, patient.Email)) return;
                     patient.UserId = user.Id;

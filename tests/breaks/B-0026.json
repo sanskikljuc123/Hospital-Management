@@ -1,0 +1,15 @@
+{
+  "id": "B-0026",
+  "control": "A request that loses the race to create the profile still links the patient account at sign-in, so its answer shows the link (Q-105)",
+  "risks": [
+    "R-093"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await TryAutoLinkPatientAsync(\n                    await _context.Users.AsNoTracking().FirstAsync(u => u.KeycloakId == subject, cancellationToken),\n                    cancellationToken);\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_ConcurrentFirstSignIn_RequestThatLosesTheProfileInsertAlsoLinks"
+  ],
+  "expect_message": "User.AutoLinked"
+}

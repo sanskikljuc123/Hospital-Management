@@ -674,7 +674,8 @@ public sealed class UserServiceTests : IDisposable
 
         // Positive control (rule 4): Sync_NewSessionVerifiedPatientEmailMatches_LinksAndAuditsAutoLinked.
         Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
-        Assert.Equal((user.Id, (int?)null), (StoredUserIdOf(own.Id)!.Value, StoredUserIdOf(other.Id)));
+        Assert.Equal(user.Id, StoredUserIdOf(own.Id));
+        Assert.Null(StoredUserIdOf(other.Id));
     }
 
     [Fact]
@@ -765,6 +766,53 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Null(db.Patients.AsNoTracking().Single(p => p.Id == patient.Id).UserId);
         Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-093")]
+    [Trait("Risk", "R-094")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_ConcurrentFirstSignIn_RequestThatLosesTheProfileInsertAlsoLinks()
+    {
+        // Another request of the same sign-in creates the profile first; this request's insert then fails on the
+        // unique subject, as on PostgreSQL (the in-memory database has no unique index, so the double stages it).
+        var store = "unit-" + Guid.NewGuid();
+        DbContextOptions<ApplicationDbContext> Options(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) =>
+            new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseInMemoryDatabase(store)
+                .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+                .AddInterceptors(interceptors)
+                .Options;
+        var otherRequest = new ProfileCreatedByAnotherRequestFirst(() => new ApplicationDbContext(Options()));
+        await using var request = new ApplicationDbContext(Options(otherRequest));
+        var patient = request.AddPatient(request.AddService().Id, email: AutoEmail);
+        SignInAsVerifiedPatient();
+
+        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
+        Assert.True(otherRequest.Created, "the other request must have created the profile first"); // rule 18
+
+        Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
+        Assert.Equal(otherRequest.ProfileId, request.Patients.AsNoTracking().Single(p => p.Id == patient.Id).UserId);
+    }
+
+    /// <summary>Before the first profile insert, saves the same profile from another context and fails the insert.</summary>
+    private sealed class ProfileCreatedByAnotherRequestFirst(Func<ApplicationDbContext> otherContext)
+        : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public bool Created { get; private set; }
+        public int ProfileId { get; private set; }
+
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var insert = eventData.Context!.ChangeTracker.Entries<Domain.Entities.User>().SingleOrDefault(e => e.State == EntityState.Added);
+            if (Created || insert == null) return result;
+            Created = true;
+            await using var other = otherContext();
+            ProfileId = other.AddUser(insert.Entity.KeycloakId, insert.Entity.UserName, email: insert.Entity.Email).Id;
+            throw new DbUpdateException("duplicate key value violates unique constraint \"IX_Users_KeycloakId\"");
+        }
     }
 
     /// <summary>Fails the first save that links a patient, as a lost lock or a unique index would.</summary>
