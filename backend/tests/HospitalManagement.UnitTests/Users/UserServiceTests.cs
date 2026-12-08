@@ -570,7 +570,7 @@ public sealed class UserServiceTests : IDisposable
         var user = await _db.Users.AsNoTracking().SingleAsync();
         Assert.Equal(user.Id, StoredUserIdOf(patient.Id));
         var linked = _audit.Entries.Single(e => e.Action == "User.AutoLinked");
-        Assert.Equal(("User", user.Id.ToString(), $"{{\"PatientId\":{patient.Id}}}"), (linked.EntityType, linked.EntityId, linked.Details));
+        Assert.Equal(("User", user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{{\"PatientId\":{patient.Id}}}"), (linked.EntityType, linked.EntityId, linked.Details));
     }
 
     /// <summary>Each row changes one input of the linking test above, which is its positive control (rule 4).</summary>
