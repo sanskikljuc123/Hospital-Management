@@ -7,10 +7,13 @@ import "./Doctors.scss";
 import { useCatalogueActions } from "../../../auth/access";
 import { DoctorsProps } from "./DoctorsProps";
 import { Doctor } from "../../../types/Dctor";
+import { departmentLabel } from "../../departmentLabel";
 
 const Doctors: React.FC<DoctorsProps> = ({
   doctors,
   status,
+  departments,
+  departmentsStatus,
   handleViewDoctor,
   handleEditDoctor,
   handleDeleteDoctor,
@@ -64,6 +67,12 @@ const Doctors: React.FC<DoctorsProps> = ({
       title: "Service ID",
       dataIndex: "serviceIds",
       key: "serviceIds",
+    },
+    {
+      // Every role sees each row's department by name (Q-119).
+      title: "Department",
+      key: "department",
+      render: (_text, record) => departmentLabel(record.departmentId, departments, departmentsStatus),
     },
     {
       title: "Action",

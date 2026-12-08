@@ -1,0 +1,15 @@
+{
+  "id": "B-0103",
+  "control": "No department is listed before the list was loaded (Q-127)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/features/department/departmentSlice.ts",
+  "find": "{ departments: [], status: \"idle\" }",
+  "replace": "{ departments: [{ id: 0, name: \"Not loaded\" }], status: \"idle\" }",
+  "level": "component",
+  "tests": [
+    "src/features/department/departmentSlice.test.ts > departmentSlice @R-059 @R-064 DepartmentSlice_BeforeAnyRequest_HasNoDepartmentsAndIsIdle"
+  ],
+  "expect_message": "to deeply equal []"
+}

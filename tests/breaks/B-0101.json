@@ -1,0 +1,15 @@
+{
+  "id": "B-0101",
+  "control": "An edit of another field sends the stored department back (service, F-15.3)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "onSubmit({ ...values, departmentId: values.departmentId ?? null });",
+  "replace": "onSubmit({ ...values, departmentId: null });",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department picker @R-059 @R-064 ServiceEdit_DescriptionChanged_SendsTheWholeRecordWithTheStoredDepartment"
+  ],
+  "expect_message": "to deeply equal"
+}

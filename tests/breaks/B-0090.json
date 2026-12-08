@@ -1,0 +1,23 @@
+{
+  "id": "B-0090",
+  "control": "The doctor drawer shows the department (Q-121)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Details/DoctorDetails.tsx",
+  "find": "{departmentLabel(doctor.departmentId, departments, departmentsStatus)}",
+  "replace": "{doctor.departmentId}",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueDepartments.test.tsx > department in the drawers @R-065 DoctorView_ShowsTheDepartmentName",
+      "expect_message": "expected 'Department: 2' to be 'Department: Test Department B'"
+    },
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails @R-065 DoctorDetails_Department_ShowsItsName",
+    {
+      "test": "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails @R-065 DoctorDetails_DepartmentListFailed_SaysDepartmentUnavailable",
+      "expect_message": "expected 'Department: 1' to be 'Department: Department unavailable'"
+    }
+  ],
+  "expect_message": "expected 'Department: 1' to be 'Department: Test Department A'"
+}

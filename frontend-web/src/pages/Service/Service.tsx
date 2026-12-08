@@ -9,6 +9,11 @@ import {
   updateService,
 } from "../../features/service/serviceSlice";
 import { store } from "../../store/store";
+import {
+  fetchDepartments,
+  selectDepartments,
+  selectDepartmentsStatus,
+} from "../../features/department/departmentSlice";
 import { useEffect, useState } from "react";
 import { message } from "antd";
 import ServiceDetails from "./content/Details/ServiceDetails";
@@ -19,6 +24,8 @@ import DrawerComponent from "../../components/atoms/drawer/DrawerComponent";
 const Service: React.FC = () => {
   const services = useSelector(selectServices);
   const status = useSelector(selectStatus);
+  const departments = useSelector(selectDepartments);
+  const departmentsStatus = useSelector(selectDepartmentsStatus);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [serviceDetails, setServiceDetails] = useState<service>();
   const [serviceToUpdate, setServiceToUpdate] = useState<service>();
@@ -30,6 +37,8 @@ const Service: React.FC = () => {
       .dispatch(fetchServices())
       .unwrap()
       .catch((error: string) => message.error(error));
+    // A failed department list is shown in the column and the form (Q-118), not as a second error toast.
+    store.dispatch(fetchDepartments());
   }, []);
 
   return (
@@ -37,6 +46,8 @@ const Service: React.FC = () => {
       <Services
         services={services}
         status={status}
+        departments={departments}
+        departmentsStatus={departmentsStatus}
         handleFilterChange={(_filter) => {
           console.log("Filter Service");
         }}
@@ -86,7 +97,7 @@ const Service: React.FC = () => {
               service={drawerContent === "update" ? serviceToUpdate : undefined}
             />
           ) : (
-            <ServiceDetails service={serviceDetails!} />
+            <ServiceDetails service={serviceDetails!} departments={departments} departmentsStatus={departmentsStatus} />
           )
         }
         handleClose={() => setIsDrawerOpen(false)}

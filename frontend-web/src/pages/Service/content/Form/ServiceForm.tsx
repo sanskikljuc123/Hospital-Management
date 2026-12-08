@@ -1,6 +1,7 @@
 import React from "react";
 import { Form, Input, Button } from "antd";
 import { service } from "../../../../types/Service";
+import DepartmentField from "../../../DepartmentField";
 
 interface ServiceFormProps {
   service?: service;
@@ -15,7 +16,8 @@ const ServiceForm: React.FC<ServiceFormProps> = ({ service, onSubmit }) => {
 
   // Handle form submission
   const handleSubmit = async (values: service) => {
-    onSubmit(values);
+    // A cleared picker sends null, never leaves the field out (Q-116).
+    onSubmit({ ...values, departmentId: values.departmentId ?? null });
   };
 
   return (
@@ -23,13 +25,6 @@ const ServiceForm: React.FC<ServiceFormProps> = ({ service, onSubmit }) => {
       {/* Hidden input field for id */}
       {service && (
         <Form.Item name='id' style={{ display: "none" }}>
-          <Input type='hidden' />
-        </Form.Item>
-      )}
-      {/* The form has no department picker yet. Sending the current department keeps it: the API's PUT
-          replaces every field, and a missing one would be cleared. */}
-      {service && (
-        <Form.Item name='departmentId' style={{ display: "none" }}>
           <Input type='hidden' />
         </Form.Item>
       )}
@@ -44,6 +39,8 @@ const ServiceForm: React.FC<ServiceFormProps> = ({ service, onSubmit }) => {
       >
         <Input.TextArea />
       </Form.Item>
+      {/* The API's PUT replaces every field: the picker sends the stored department back unless it is changed (R-059). */}
+      <DepartmentField storedId={service?.departmentId} />
       <Form.Item>
         <Button type='primary' htmlType='submit'>
           {service ? "Update Service" : "Create Service"}

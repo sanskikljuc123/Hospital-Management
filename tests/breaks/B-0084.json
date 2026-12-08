@@ -1,0 +1,15 @@
+{
+  "id": "B-0084",
+  "control": "A picked department is sent (doctor)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "      departmentId: values.departmentId ?? null,",
+  "replace": "      departmentId: doctor?.departmentId ?? null,",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department picker @R-059 @R-064 DoctorEdit_PicksAnotherDepartment_SendsItsId"
+  ],
+  "expect_message": "[ 2 ]"
+}

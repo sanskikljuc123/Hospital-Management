@@ -1,0 +1,15 @@
+{
+  "id": "B-0075",
+  "control": "No stored department adds no option",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "storedId != null && !departments.some(",
+  "replace": "!departments.some(",
+  "level": "component",
+  "tests": [
+    "src/pages/departmentLabel.test.ts > departmentOptions @R-059 DepartmentOptions_NoStoredDepartment_OffersTheList"
+  ],
+  "expect_message": "expected [ 1, 2, null ]"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "B-0071",
+  "control": "No department reads as unknown while the list loads (Q-125)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "  if (status !== \"loaded\") return \"\";\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/departmentLabel.test.ts > departmentLabel @R-059 @R-065 DepartmentLabel_ListNotLoaded_IsEmpty (%s)",
+      "row": "loading",
+      "expect_message": "expected 'Test Department A' to be ''"
+    },
+    "src/pages/catalogueDepartments.test.tsx > department column @R-059 @R-064 @R-065 @R-067 DoctorsPage_DepartmentListStillLoading_LeavesTheCellEmpty"
+  ],
+  "expect_message": "Unknown department"
+}

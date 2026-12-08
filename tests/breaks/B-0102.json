@@ -1,0 +1,15 @@
+{
+  "id": "B-0102",
+  "control": "The service drawer gets the loaded department list (Q-121)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "<ServiceDetails service={serviceDetails!} departments={departments}",
+  "replace": "<ServiceDetails service={serviceDetails!} departments={[]}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department in the drawers @R-065 ServiceView_ShowsTheDepartmentName"
+  ],
+  "expect_message": "Unknown department"
+}

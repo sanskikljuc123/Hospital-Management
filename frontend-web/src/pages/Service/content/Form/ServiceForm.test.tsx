@@ -19,4 +19,18 @@ describe("ServiceForm @R-059", () => {
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     expect(onSubmit.mock.calls[0][0]).toEqual({ id: 5, name: "Test Service", description: "After", departmentId: 2 });
   });
+
+  it("ServiceCreate_NoDepartmentPicked_SendsNull", async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<ServiceForm onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText("Name"), "New Service");
+    await user.type(screen.getByLabelText("Description"), "Synthetic");
+    await user.click(screen.getByRole("button", { name: "Create Service" }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    // Sent as null, not left out (Q-116).
+    expect(onSubmit.mock.calls[0][0].departmentId).toBeNull();
+    expect(onSubmit.mock.calls[0][0]).toEqual({ name: "New Service", description: "Synthetic", departmentId: null });
+  });
 });

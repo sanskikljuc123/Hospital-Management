@@ -1,0 +1,15 @@
+{
+  "id": "B-0065",
+  "control": "The department list is loading while its request runs (Q-125: empty cell, not unknown)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/department/departmentSlice.ts",
+  "find": "        state.status = \"loading\";",
+  "replace": "        state.status = \"idle\";",
+  "level": "component",
+  "tests": [
+    "src/features/department/departmentSlice.test.ts > departmentSlice @R-059 @R-064 FetchDepartments_WhileWaiting_IsLoading"
+  ],
+  "expect_message": "to be 'loading'"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "B-0070",
+  "control": "A failed list reads as \"Department unavailable\" (Q-118)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "  if (status === \"failed\") return DEPARTMENT_UNAVAILABLE;\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/departmentLabel.test.ts > departmentLabel @R-059 @R-065 DepartmentLabel_ListFailed_SaysDepartmentUnavailable",
+      "expect_message": "expected '' to be 'Department unavailable'"
+    },
+    "src/pages/catalogueDepartments.test.tsx > department column @R-059 @R-064 @R-065 @R-067 DoctorsPage_DepartmentListFails_SaysUnavailableButKeepsNoDepartment",
+    "src/pages/catalogueDepartments.test.tsx > department column @R-059 @R-064 @R-065 @R-067 ServicesPage_DepartmentListFails_SaysUnavailableButKeepsNoDepartment"
+  ],
+  "expect_message": "Unable to find"
+}

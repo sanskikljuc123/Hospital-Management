@@ -1,0 +1,15 @@
+{
+  "id": "B-0099",
+  "control": "The picker is locked while the list loads (Q-127)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/DepartmentField.tsx",
+  "find": "disabled={status !== \"loaded\"}",
+  "replace": "disabled={status === \"failed\"}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department picker @R-059 @R-064 DoctorEdit_DepartmentListLoading_LocksThePickerAndSendsTheStoredId"
+  ],
+  "expect_message": "toBeDisabled"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0069",
+  "control": "No department reads as \"No department\", even when the list failed (Q-125)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "  if (departmentId == null) return NO_DEPARTMENT;\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/departmentLabel.test.ts > departmentLabel @R-059 @R-065 DepartmentLabel_NoDepartment_SaysNoDepartment (%s)",
+      "row": "failed"
+    }
+  ],
+  "expect_message": "to be 'No department'"
+}

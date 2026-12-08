@@ -1,0 +1,15 @@
+{
+  "id": "B-0068",
+  "control": "A late failure of an older list request is dropped",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/department/departmentSlice.ts",
+  "find": "        if (action.meta.requestId !== state.requestId) return;\n        state.status = \"failed\";",
+  "replace": "        state.status = \"failed\";",
+  "level": "component",
+  "tests": [
+    "src/features/department/departmentSlice.test.ts > departmentSlice @R-059 @R-064 FetchDepartments_OlderRequestFailsLast_KeepsTheNewerList"
+  ],
+  "expect_message": "to be 'loaded'"
+}
