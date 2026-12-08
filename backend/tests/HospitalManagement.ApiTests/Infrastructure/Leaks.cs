@@ -108,7 +108,9 @@ public static class ErrorBody
     public static async Task<JsonElement> AssertRefusedAsync(HttpResponseMessage response, HttpStatusCode expected, string detail)
     {
         var problem = AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), expected, []);
-        Assert.Equal(detail, problem.GetProperty("detail").GetString());
+        // A missing detail fails with the detail that was expected, not a bare KeyNotFoundException (rule 21).
+        Assert.True(problem.TryGetProperty("detail", out var actual), $"The problem has no detail; expected \"{detail}\".");
+        Assert.Equal(detail, actual.GetString());
         return problem;
     }
 

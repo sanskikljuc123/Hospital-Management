@@ -1,0 +1,18 @@
+{
+  "id": "B-0007",
+  "control": "Only a doctor may create a medical record (DoctorOnly on POST /api/MedicalRecord)",
+  "risks": [
+    "R-020"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "        [ProducesResponseType<MedicalRecordDto>(StatusCodes.Status201Created)]\n        [Authorize(Policy = Policies.DoctorOnly)]",
+  "replace": "        [ProducesResponseType<MedicalRecordDto>(StatusCodes.Status201Created)]",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus",
+      "row": "method: \"POST\", template: \"/api/MedicalRecord\", identity: \"Nurse\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

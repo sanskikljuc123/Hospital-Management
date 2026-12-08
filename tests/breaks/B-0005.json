@@ -1,0 +1,15 @@
+{
+  "id": "B-0005",
+  "control": "Staff asking for a missing ID get 404 with a detail that names it (HospitalControllerBase.Denied)",
+  "risks": [
+    "R-004"
+  ],
+  "file": "backend/api/Infrastructure/HospitalControllerBase.cs",
+  "find": "decision == AccessDecision.NotFound ? NotFoundProblem(notFoundMessage) : Forbid();",
+  "replace": "decision == AccessDecision.NotFound ? NotFound() : Forbid();",
+  "level": "api",
+  "tests": [
+    "BolaTests.Staff_ReadsMissingId_Returns404"
+  ],
+  "expect_message": "The problem has no detail"
+}

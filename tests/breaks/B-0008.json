@@ -1,0 +1,15 @@
+{
+  "id": "B-0008",
+  "control": "An appointment must be booked in the future (AppointmentService.CreateAsync)",
+  "risks": [
+    "R-018"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            if (scheduledAt <= UtcNow)\n                return ServiceResult<AppointmentDto>.Invalid(\"An appointment must be scheduled in the future\");\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.Book_PastOrNow_IsInvalid"
+  ],
+  "expect_message": "Expected: Invalid"
+}

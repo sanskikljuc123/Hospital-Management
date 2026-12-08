@@ -105,6 +105,7 @@ in a row since.
 | Formatting | `dotnet format whitespace` with `.editorconfig`; Prettier with `frontend-web/.prettierrc.json` (G1) |
 | Code analysis | .NET analyzers, rule set `10.0-recommended`, every warning an error (`Directory.Build.props`, G1) |
 | Static analysis | CodeQL, C# and TypeScript (`.github/workflows/codeql.yml`, G10) |
+| Red evidence | The break catalog `tests/breaks/`, run by `scripts/red_evidence.py` (`.github/workflows/red-evidence.yml`, G11, §10) |
 | Secret scanning | gitleaks in CI |
 
 ## 4. Project layout and conventions
@@ -182,7 +183,7 @@ after it. A deviation without that comment is a finding.
 | 18 | **Precondition guards** | Before asserting that something did not happen, assert that the act took the path the test is about (the request was refused with the expected status, the data was set up as assumed). | `RejectedChange_SendsNoNotification` never checked that the booking was refused. |
 | 19 | **Failure diagnostics** | Prefer assertions that print expected and actual (`Equal`, `Single`, `Contains`) over `Assert.True(bool)`; every `Assert.True` / `False` gets a message saying what was expected. A failure must be triageable from the log alone (QUALITY_GATES §3). | |
 | 20 | **Concurrency invariants** | In a race or parallel test, assert the invariant on the stored state after all requests have finished (exactly one booking, record XOR NoShow), not only the status codes. | A race test that trusted 201/409 without reading what was saved. |
-| 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the break, and the test's failure on it, are in the pull request; (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
+| 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the break is a file in `tests/breaks/`, and the job `Red evidence (G11)` saw the test fail on it with the expected message (unit, API and component tests; an E2E step's break and failure are still in the pull request); (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
 
 ## 5. Test identities
 
@@ -413,10 +414,24 @@ How they run:
 
 A test is done when it is tagged with its risk, follows the assertion rules (§4, *Assertion rules*), fails when
 the behavior is broken (checked by breaking the control it names, for each test and not once per risk, assertion
-rule 21), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
+rule 21: its break is in `tests/breaks/` and G11 ran it), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
 names it. The check that it fails is not taken on trust: the pull request that sets a risk to `Covered` links
 the run where the test failed (red evidence, QUALITY_GATES §2). For the risks set to `Covered` before that rule, the
 breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.md).
+
+**The break catalog (G11, since 2026-12-08).** One JSON file per break in `tests/breaks/` (`B-0001.json`): the
+control it removes, its risks, the file, the exact text it finds (exactly once) and what replaces it, the level
+(`unit`, `api` or `component`), the tests that must fail and the text their failure message must contain. The format is
+described at the top of `scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must
+pass), applies the break, runs them again (each must fail with that message) and restores the file. On a pull request it
+runs the breaks the pull request adds or changes and those that name a test it adds or changes, and it requires every
+unit, API or component test the pull request adds or changes to be named by a break, or to carry
+`// Break exception: <reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every
+break, so an old test that stops protecting its control shows up. A break should replace the control with the nearest
+wrong rule (a role check by an ownership check, an exact detail by another detail), not only delete it: a deleted
+check is often refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps
+and scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
+#100.
 
 ## 11. Mutation testing
 

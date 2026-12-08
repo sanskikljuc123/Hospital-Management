@@ -2,8 +2,8 @@
 # Runs the same steps as CI (.github/workflows/ci.yml), in the same order, on this machine: G1 (restore with
 # package audit, build with every analyzer warning an error, the E2E project's build, formatting, frontend audit,
 # build, lint and formatting), G2 (unit tests, frontend component tests), G3 (API tests on .NET 10), G4 and G5 (gate scripts), G6 (gitleaks on the files and on the commits since
-# origin/master). A full green run here means ci.yml is green; E2E (G7), mutation of changed code (G9) and CodeQL
-# (G10) run on the pull request. Stops at the first failing gate. Needs: .NET 10 SDK, Node 24 (as CI), Docker, Python 3.
+# origin/master). A full green run here means ci.yml is green; E2E (G7), mutation of changed code (G9), CodeQL
+# (G10) and red evidence (G11) run on the pull request. Stops at the first failing gate. Needs: .NET 10 SDK, Node 24 (as CI), Docker, Python 3.
 # Ends with every step as passed, failed or not run with the reason, never a step it did not run as passed, and one
 # next step after a failure (QUALITY_GATES §1, *What a summary says*; R-079). With --no-frontend it ends "Partially
 # verified": the frontend steps of Frontend build (G1) did not run.
@@ -64,7 +64,7 @@ summary() {
   else
     printf '\033[33mPartially verified: the frontend steps did not run (--no-frontend).\033[0m\n'
   fi
-  printf 'Not run locally: G7, G8, G9, G10 (they run on the pull request).\n'
+  printf 'Not run locally: G7, G8, G9, G10, G11 (they run on the pull request).\n'
 }
 fail() {
   printf '\n\033[31mFAILED: %s\033[0m\n' "$1"

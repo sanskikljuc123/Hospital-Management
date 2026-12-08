@@ -1,0 +1,15 @@
+{
+  "id": "B-0004",
+  "control": "A deactivated account is stopped with the decided 'Account deactivated' problem (UserSyncMiddleware)",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/api/Auth/UserSyncMiddleware.cs",
+  "find": "                await Results.Problem(\n                    statusCode: StatusCodes.Status403Forbidden,\n                    title: \"Account deactivated\",\n                    detail: \"This account has been deactivated. Contact an administrator.\").ExecuteAsync(context);",
+  "replace": "                await Results.StatusCode(StatusCodes.Status403Forbidden).ExecuteAsync(context);",
+  "level": "api",
+  "tests": [
+    "AccountStateTests.DeactivatedUser_NextRequest_Returns403AccountDeactivated"
+  ],
+  "expect_message": "application/problem+json"
+}

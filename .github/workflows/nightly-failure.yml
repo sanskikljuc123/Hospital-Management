@@ -9,7 +9,7 @@ name: Nightly failure report
 
 on:
   workflow_run:
-    workflows: [CodeQL, E2E, Flaky tests, Mutation]
+    workflows: [CodeQL, E2E, Flaky tests, Mutation, Red evidence]
     types: [completed]
 
 permissions: {}

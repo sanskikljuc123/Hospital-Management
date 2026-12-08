@@ -39,10 +39,11 @@ counts as a test of level CI (and a Config risk is proven at that level), so a r
 the test of its own check | script output |
 | G5 | No silent skips | every PR | every skip names either an open risk (`Known gap R-054`) or a GitHub issue (`#123`): a C# `Skip = "…"` (a string literal, on the attribute's line or a later one); the title of a skipped component test (`.skip`, `.todo`, `.skipIf`, `.runIf`); a Gherkin `@ignore` (any letter case, on a feature, rule, scenario or `Examples` block), with `@knowngap:R-054` or `@issue:123` next to it. A component test with any other modifier (`.only`, `.fails`, …) and `xit` / `xdescribe` / `fit` fail | script output |
 | G6 | Secret scan | every PR | gitleaks finds nothing in the files, nor in any commit of the pull request (a secret added and deleted again inside one PR stays in the history once merged) | gitleaks report |
-| G7 | E2E | every PR that changes something the E2E stack runs: anything except docs and Markdown, `.claude/`, tests of other levels (`backend/tests/`, frontend component tests), gate scripts and tool manifests (`scripts/`, `dotnet-tools.json`), the other workflows, the Aspire AppHost and repository housekeeping; PR label `e2e`, merge to `master`, nightly | all scenarios pass, no retries | Reqnroll report, Playwright trace on failure |
+| G7 | E2E | every PR that changes something the E2E stack runs: anything except docs and Markdown, `.claude/`, tests of other levels (`backend/tests/`, frontend component tests, the break catalog `tests/breaks/`), gate scripts and tool manifests (`scripts/`, `dotnet-tools.json`), the other workflows, the Aspire AppHost and repository housekeeping; PR label `e2e`, merge to `master`, nightly | all scenarios pass, no retries | Reqnroll report, Playwright trace on failure |
 | G8 | Review | every PR | a code owner approved; the [PR template](../../.github/pull_request_template.md) is filled in: every section is there and every question is answered — the plain-language summary, the risks, the accepted behaviour and flow scenarios, the proving tests, "removed, skipped or loosened?", the red evidence per test (TEST_STRATEGY §4, rule 21), "set to `Covered`?", the commands run with their results (at least one command in backticks or a fenced block, or a GitHub Actions run link), the checks not run, the decisions still needed and the known limitations, and the documents updated: each with its section and whether the entry is existing or new (README, [Making a change](README.md#making-a-change)), every document the pull request changes named (Markdown at the root or under `docs/`, and `contracts/openapi.json`) and every file named changed; "Not applicable" counts only with its reason, and "None" only for the checks not run, the decisions and the known limitations, and a risk set to `Covered` links its red evidence (a GitHub Actions run, or pasted output in a fenced block). The template part is checked by `Pull request template (G8)` (`.github/workflows/pr-template.yml`, `scripts/check_pr_template.py`, tests in `scripts/tests/test_check_pr_template.py` and `scripts/tests/test_pr_template_workflow.py`) on every edit of the description, with a passed / failed / not applicable / not checked line per item in the job summary; apart from the documents, which it compares with `git diff --name-only` of the pull request, it checks that the questions are answered, not that the answers are true. A rule or decision written twice in different words is not caught by any script (`scripts/check_ids.py`, G4 e, catches only an ID defined twice or a reference that does not resolve): the reviewer checks it. Dependabot's pull requests are skipped | GitHub review, script output, job summary |
 | G9 | Mutation of changed code | every PR; it mutates only what the PR changed in `backend/Services/` (Stryker.NET, unit tests), `backend/api/Auth/PatientAccessPolicy.cs` (Stryker.NET, unit tests), every other file of `backend/api/Auth/`, including files added later (Stryker.NET, API tests, since they have no unit tests), `frontend-web/src/` outside the tests (StrykerJS, component tests), and the `[Authorize]` attributes of the controllers it changed in `backend/api/Controllers/` (`scripts/authz_mutants.py`, API tests) | no mutant on a line the PR changed goes undetected by the tests, and no mutant of an authorization attribute in a changed controller survives; a truly equivalent one is accepted in the code with `// Stryker disable once <Mutator> : <reason>` or `// Authorization mutant accepted: <id> : <reason>`, reviewed in the diff. The file's overall score does not count, so old survivors never block an unrelated change (TEST_STRATEGY §11) | job summary, Stryker report artifact |
 | G10 | Static analysis | every PR, merge to `master`, weekly | CodeQL (`security-and-quality` queries, C# and TypeScript, `.github/workflows/codeql.yml`) reports no new alert of severity high or above; a false positive is dismissed in the Security tab by a person, with a reason | code scanning alerts |
+| G11 | Red evidence | every PR; nightly and on demand for every break (`.github/workflows/red-evidence.yml`) | every break the PR adds or changes, or that names a test it adds or changes, holds: its tests pass on the unchanged code and each fails on the break with the expected message; every unit, API or component test the PR adds or changes is named by a break in `tests/breaks/` or carries `// Break exception: <reason>`, which the code owner approves in review (`scripts/red_evidence.py`, TEST_STRATEGY §10, rule 21, Q-099). Reports only until the test owner adds it to the ruleset, two weeks after 2026-12-08 | job summary (break, test, result, failure message) |
 
 **Enforcement on GitHub.** The ruleset *Protect master* (repository settings → Rulesets) makes G1–G7, G9 and
 the template part of G8 binding, not advisory: changes reach `master` only through a pull request, the four CI checks
@@ -83,6 +84,8 @@ nothing. Pull requests from forks get no secrets, so they get the same notice.
   see *Accepted exception — branches not kept up to date* below.
 - **G10:** the checks `CodeQL (G10) csharp` and `CodeQL (G10) javascript-typescript`, or a code scanning rule for
   alerts of severity high and above. Until then an alert shows on the pull request but does not block the merge.
+- **G11:** the check `Red evidence (G11)`. It reports only for two weeks after it was added (2026-12-08, Q-099 (1));
+  then the test owner adds it to the ruleset.
 
 **G9 in the ruleset** (since 2026-11-23). A pull request cannot merge while a mutant on one of its changed lines
 goes undetected. Since 2026-11-24 the check runs on every pull request and covers its areas, each only when the
@@ -111,7 +114,7 @@ anyway (the label `e2e`), or which changed files make them run; `Mutation testin
 applicable" when no mutation-tested code changed, and names an area that ran but left no report. When the jobs run
 is unchanged. `Pull request template (G8)` lists each item as passed, failed, not applicable or not checked, with the next
 step when one failed. `scripts/verify.sh` ends with every local step as passed, failed or not run with the reason, says
-"Partially verified" after `--no-frontend`, names G7–G10 as not run locally, and gives one next step on a failure.
+"Partially verified" after `--no-frontend`, names G7–G11 as not run locally, and gives one next step on a failure.
 Tests: `scripts/tests/test_change_summaries_workflow.py`, `test_pr_template_workflow.py`, `test_verify_script.py`.
 
 **Accepted exception — single maintainer (since 2026-11-20).** The repository has one code owner, and
@@ -199,7 +202,7 @@ rules; it is handled like a failure on `master` (§4).
 **Run the gates locally:** `scripts/verify.sh` (Git Bash, Linux, macOS) or `scripts/verify.ps1` (PowerShell, runs
 the same script) runs every step of `ci.yml` (G1–G6: builds including the E2E project, audits, lint, formatting, unit,
 component and API tests, gate scripts, gitleaks) in the CI order and stops at the first failure, so a full green
-run locally means `ci.yml` green. G7, G9 and G10 run on the pull request. It needs the .NET 10 SDK, Node 24 (as CI),
+run locally means `ci.yml` green. G7, G9, G10 and G11 run on the pull request. It needs the .NET 10 SDK, Node 24 (as CI),
 Docker and Python 3; `--no-frontend` skips the frontend part, and the run then ends "Partially verified", not
 green for `Frontend build (G1)`.
 
@@ -246,7 +249,7 @@ It only detects: nothing is re-run to green, and it is not a required check. A t
 The three runs use the same order, so they do not find a test that depends on the order of the tests. A job of its
 own does: it runs the unit and API tests three times each in a seeded shuffled order (TEST_STRATEGY §8, *Test
 independence*; R-072, Q-044, Q-048), and the component tests run three more times in a shuffled order (R-071, Q-042),
-each seed and result in the job summary. A failed scheduled run of the flaky, E2E, mutation or CodeQL
+each seed and result in the job summary. A failed scheduled run of the flaky, E2E, mutation, red-evidence or CodeQL
 workflow opens a GitHub issue labelled `nightly-failure`, or comments on the open one
 (`.github/workflows/nightly-failure.yml`, no AI): that issue is the ticket the flaky-test or incident template is filled
 in on, with its owner.

@@ -1,0 +1,15 @@
+{
+  "id": "B-0009",
+  "control": "Only Admin may change a patient's email in the web application (canChangePatientEmail)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/auth/access.ts",
+  "find": "export const canChangePatientEmail = (roles: readonly HospitalRole[]): boolean => roles.includes(\"Admin\");",
+  "replace": "export const canChangePatientEmail = (roles: readonly HospitalRole[]): boolean => roles.length > 0;",
+  "level": "component",
+  "tests": [
+    "src/auth/access.test.ts > who may change a patient's email @R-067 $name → $expected"
+  ],
+  "expect_message": "expected true to be false"
+}
