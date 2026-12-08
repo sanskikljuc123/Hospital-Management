@@ -207,8 +207,9 @@ editable. Record the date and result in A-008.
 Sample users: `admin.user`, `doctor.user`, `nurse.user`, `patient.user`. The realm file holds no
 password: it contains the placeholder `${DEV_USERS_PASSWORD}`, which Keycloak replaces with the
 environment variable of that name when it first imports the realm. docker-compose takes the value from
-`.env`; Aspire takes it from the `dev-users-password` parameter (user secrets). These users exist for
-local use only; remove them from the realm file for any shared environment.
+`.env`; Aspire takes it from the `dev-users-password` parameter (user secrets). Where the seed runs, the first
+sample patient carries `patient@hospital.local`, so `patient.user` is linked to it at its first sign-in (Q-105).
+These users exist for local use only; remove them from the realm file for any shared environment.
 
 API configuration (`Keycloak` section, overridable with `Keycloak__*` environment variables):
 
@@ -361,12 +362,15 @@ Two trails exist, both written **in the same transaction as the change** (decisi
 
 The clinical content lives only in the revisions; the audit log records who did what, never the content.
 Sign-in events (`User.Login`, `User.Provisioned`) are written by the user sync before any action runs, in
-their own short transaction.
+their own short transaction. The link of a patient account at sign-in (`User.AutoLinked`, Q-105) has its own
+transaction too: the link and its audit entry commit together, or both are rolled back and the request goes on
+unlinked.
 
 | Event | Action | Recorded details |
 |---|---|---|
 | User login | `User.Login` | Role, Keycloak session id |
 | First sign-in | `User.Provisioned` | User name, role |
+| Patient account linked at sign-in by email (Q-105) | `User.AutoLinked` | Patient id (no email) |
 | Appointment creation | `Appointment.Created` | Patient, doctor, time |
 | Appointment update, cancel | `Appointment.Updated` | Doctor, time and status before and after |
 | Admin status correction | `Appointment.StatusCorrected` | Old status, new status, reason |

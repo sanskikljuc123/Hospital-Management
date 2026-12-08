@@ -1,0 +1,15 @@
+{
+  "id": "B-0012",
+  "control": "A patient already linked to another account gets no new link at sign-in (F-01.4, Q-105)",
+  "risks": [
+    "R-008"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (patient is not { UserId: null, ArchivedAt: null })",
+  "replace": "if (patient is not { ArchivedAt: null })",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_PatientLinkedToAnotherUser_KeepsThatLink"
+  ],
+  "expect_message": "User.AutoLinked"
+}

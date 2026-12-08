@@ -1,0 +1,15 @@
+{
+  "id": "B-0023",
+  "control": "A patient whose email changed between the query and the row lock gets no link at sign-in (Q-085, Q-105)",
+  "risks": [
+    "R-093"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                    if (!SameEmail(user.Email, patient.Email)) return;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_PatientEmailChangedBeforeTheLock_DoesNotLink"
+  ],
+  "expect_message": "User.AutoLinked"
+}

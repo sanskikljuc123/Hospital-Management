@@ -48,7 +48,7 @@ namespace Data
                     new Patient
                     {
                         FirstName = "Patient", LastName = "One", DateOfBirth = new DateOnly(1980, 1, 1),
-                        Phone = "+447700900001", Email = "patient1@hospital.local", ServiceId = services[0].Id
+                        Phone = "+447700900001", Email = "patient@hospital.local", ServiceId = services[0].Id
                     },
                     new Patient
                     {

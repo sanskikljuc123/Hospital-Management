@@ -6,15 +6,15 @@ Feature: A patient sees no other patient on the Patients page
 
   To repeat a scenario by hand: as admin.user, create a service if none exists (POST /api/Service; a patient needs
   one) and register a patient record with a new email (POST /api/Patient); create a Keycloak account with that same
-  email, the Patient role and a password, sign in as it once (its profile exists only after its first API call), and
-  link it to the record (PUT /api/User/{id}/link with its patientId; a patient link needs matching emails, R-008).
+  email (verified), the Patient role and a password, and sign in as it once: the first sign-in links it to the record
+  (RISK_REGISTER Q-105).
   Then create a second patient with a name and email address you will search for. Open the browser's developer tools
   on the Network tab before you open the Patients page. The Patients menu item is hidden from patients (Q-018), so
   every scenario reaches the page by typing its address. Only fetch and XHR responses carry data to the page; the
   HTML, JavaScript and CSS come from the static build.
 
   Background:
-    Given the administrator has linked a new patient's own Keycloak account to their new patient record
+    Given a new patient's own Keycloak account is linked to their new patient record at its first sign-in
     And another patient is registered
 
   @R-003 @F-10.4

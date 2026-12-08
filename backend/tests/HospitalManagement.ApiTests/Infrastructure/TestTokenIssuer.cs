@@ -41,6 +41,8 @@ public static class TestTokenIssuer
             new("realm_access", JsonSerializer.Serialize(new { roles = user.Roles }), JsonClaimValueTypes.Json),
         };
         if (user.Email != null) claims.Add(new("email", user.Email));
+        if (user.EmailVerified is bool verified)
+            claims.Add(new("email_verified", verified ? "true" : "false", ClaimValueTypes.Boolean));
 
         var descriptor = new SecurityTokenDescriptor
         {

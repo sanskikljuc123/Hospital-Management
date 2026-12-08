@@ -535,4 +535,254 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.Equal(user.Id, _db.Patients.AsNoTracking().Single().UserId);
     }
+
+    // ---------- Link at sign-in by email (F-01.9, F-01.10; Q-105) ----------
+
+    private const string AutoEmail = "auto.link@hospital.test";
+
+    /// <summary>A Patient-only caller with a verified email, signing in for the first time.</summary>
+    private void SignInAsVerifiedPatient(string? email = AutoEmail)
+    {
+        _caller.As(Roles.Patient);
+        _caller.Subject = "sub-auto";
+        _caller.UserName = "auto.user";
+        _caller.Email = email;
+        _caller.EmailVerified = true;
+    }
+
+    private int? StoredUserIdOf(int patientId) => _db.Patients.AsNoTracking().Single(p => p.Id == patientId).UserId;
+
+    private bool StoredBlockFlagOf(int userId) => _db.Users.AsNoTracking().Single(u => u.Id == userId).PatientAutoLinkBlocked;
+
+    [Fact]
+    [Trait("Risk", "R-091")]
+    [Trait("Risk", "R-094")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_NewSessionVerifiedPatientEmailMatches_LinksAndAuditsAutoLinked()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail);
+        SignInAsVerifiedPatient("  Auto.Link@Hospital.TEST "); // other case and outer spaces still match (Q-053)
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "an active patient must be let in");
+
+        Assert.Equal(new[] { "User.Provisioned", "User.Login", "User.AutoLinked" }, _audit.Actions.ToArray());
+        var user = await _db.Users.AsNoTracking().SingleAsync();
+        Assert.Equal(user.Id, StoredUserIdOf(patient.Id));
+        var linked = _audit.Entries.Single(e => e.Action == "User.AutoLinked");
+        Assert.Equal(("User", user.Id.ToString(), $"{{\"PatientId\":{patient.Id}}}"), (linked.EntityType, linked.EntityId, linked.Details));
+    }
+
+    /// <summary>Each row changes one input of the linking test above, which is its positive control (rule 4).</summary>
+    private static readonly Dictionary<string, Action<FakeCaller, ApplicationDbContext, Domain.Entities.Patient>> NotEligible = new()
+    {
+        ["email not verified"] = (caller, _, _) => caller.EmailVerified = false,
+        ["no email"] = (caller, _, _) => caller.Email = null,
+        ["blank email"] = (caller, _, _) => caller.Email = "   ",
+        ["email one character short"] = (caller, _, _) => caller.Email = "auto.link@hospital.tes",
+        ["Patient and Doctor"] = (caller, _, _) => caller.RoleSet.Add(Roles.Doctor),
+        ["Patient and Nurse"] = (caller, _, _) => caller.RoleSet.Add(Roles.Nurse),
+        ["Patient and Admin"] = (caller, _, _) => caller.RoleSet.Add(Roles.Admin),
+        ["Nurse only"] = (caller, _, _) => caller.As(Roles.Nurse),
+        ["patient archived"] = (_, db, patient) =>
+        {
+            patient.ArchivedAt = new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc);
+            db.SaveChanges();
+        },
+        ["link removed by an admin"] = (caller, db, _) =>
+        {
+            var user = db.AddUser(caller.Subject!, caller.UserName!, email: AutoEmail);
+            user.PatientAutoLinkBlocked = true;
+            db.SaveChanges();
+        },
+    };
+
+    public static TheoryData<string> NotEligibleCases => new(NotEligible.Keys);
+
+    [Theory]
+    [MemberData(nameof(NotEligibleCases))]
+    [Trait("Risk", "R-091")]
+    [Trait("Risk", "R-094")]
+    [Trait("Risk", "R-008")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_NotEligible_DoesNotLink(string notEligibleCase)
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail);
+        SignInAsVerifiedPatient();
+        NotEligible[notEligibleCase](_caller, _db, patient);
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "the sign-in itself must succeed"); // rule 18
+
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+        Assert.Null(StoredUserIdOf(patient.Id));
+        Assert.Contains("User.Login", _audit.Actions); // the sign-in took the path that tries to link
+    }
+
+    [Fact]
+    [Trait("Risk", "R-008")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_PatientLinkedToAnotherUser_KeepsThatLink()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail);
+        var owner = _db.AddUser("sub-owner", "owner.user", email: AutoEmail);
+        patient.UserId = owner.Id;
+        await _db.SaveChangesAsync();
+        SignInAsVerifiedPatient();
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "the sign-in itself must succeed");
+
+        // Positive control (rule 4): Sync_NewSessionVerifiedPatientEmailMatches_LinksAndAuditsAutoLinked.
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+        Assert.Equal(owner.Id, StoredUserIdOf(patient.Id));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-091")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_SameSessionThenNewSession_LinksOnlyAtNewSession()
+    {
+        SignInAsVerifiedPatient();
+        Assert.True(await Service.SyncCurrentUserAsync(), "first sign-in"); // no patient yet: nothing to link
+        var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail); // registered during the session
+
+        // The same session again, past the sync cache: not a new sign-in, so no link yet.
+        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+            "the same session must be let in again"); // rule 18
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions); // positive control: the new session below links (rule 4)
+        Assert.Null(StoredUserIdOf(patient.Id));
+
+        _caller.SessionId = "session-2";
+        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+            "the new session must be let in");
+        Assert.Equal(_db.Users.AsNoTracking().Single().Id, StoredUserIdOf(patient.Id));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-008")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_AlreadyLinkedUser_EmailNowMatchesAnother_KeepsLink()
+    {
+        var serviceId = _db.AddService().Id;
+        var own = _db.AddPatient(serviceId, "Own", email: "own.link@hospital.test");
+        var other = _db.AddPatient(serviceId, "Other", email: AutoEmail);
+        var user = _db.AddUser("sub-auto", "auto.user", email: "own.link@hospital.test");
+        own.UserId = user.Id;
+        await _db.SaveChangesAsync();
+        SignInAsVerifiedPatient(); // the account's email now matches the other patient
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "the sign-in itself must succeed");
+
+        // Positive control (rule 4): Sync_NewSessionVerifiedPatientEmailMatches_LinksAndAuditsAutoLinked.
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+        Assert.Equal((user.Id, (int?)null), (StoredUserIdOf(own.Id)!.Value, StoredUserIdOf(other.Id)));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-093")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_PatientEmailChangedBeforeTheLock_DoesNotLink()
+    {
+        // Two contexts on one in-memory store: this request's context still holds the patient with its old email (what
+        // the locked row returns), while the store already has the account's email (what the candidate query reads),
+        // as when an admin changes the email between the query and the lock (Q-085).
+        var store = "unit-" + Guid.NewGuid();
+        DbContextOptions<ApplicationDbContext> Options() => new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(store)
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+        await using var request = new ApplicationDbContext(Options());
+        var patient = request.AddPatient(request.AddService().Id, email: "before.change@hospital.test");
+        await using (var admin = new ApplicationDbContext(Options()))
+        {
+            admin.Patients.Single(p => p.Id == patient.Id).Email = AutoEmail;
+            await admin.SaveChangesAsync();
+        }
+        Assert.Equal("before.change@hospital.test", patient.Email); // the request still sees the old email (rule 18)
+        SignInAsVerifiedPatient();
+
+        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the sign-in itself must succeed");
+
+        // Positive control (rule 4): Sync_NewSessionVerifiedPatientEmailMatches_LinksAndAuditsAutoLinked.
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+        Assert.Null(patient.UserId);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-091")]
+    [Trait("Scenario", "F-01.10")]
+    public async Task Link_RemovingPatientLink_BlocksAutoLink_UntilAdminLinksAgain()
+    {
+        var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail);
+        var user = _db.AddUser("sub-auto", "auto.user", email: AutoEmail);
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id })).Status); // rule 18
+        Assert.False(StoredBlockFlagOf(user.Id), "a linked account is not blocked");
+
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto())).Status);
+        Assert.True(StoredBlockFlagOf(user.Id), "removing the patient link must block linking at sign-in");
+
+        SignInAsVerifiedPatient();
+        _caller.SessionId = "session-after-unlink";
+        Assert.True(await Service.SyncCurrentUserAsync(), "the sign-in itself must succeed");
+        Assert.Null(StoredUserIdOf(patient.Id));
+
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { PatientId = patient.Id })).Status);
+        Assert.False(StoredBlockFlagOf(user.Id), "an admin's new patient link must lift the block");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-091")]
+    public async Task Link_NoPreviousPatientLink_NoPatientId_LeavesFlagFalse()
+    {
+        var doctor = _db.AddDoctor();
+        var user = _db.AddUser("sub-auto", "auto.user", email: AutoEmail);
+
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { DoctorId = doctor.Id })).Status);
+
+        Assert.False(StoredBlockFlagOf(user.Id), "without an earlier patient link nothing was removed, so nothing is blocked");
+        Assert.Equal(user.Id, _db.Doctors.AsNoTracking().Single().UserId); // the act took the link path (rule 18)
+    }
+
+    [Theory]
+    [InlineData("update")]
+    [InlineData("database")]
+    [Trait("Risk", "R-093")]
+    [Trait("Scenario", "F-01.9")]
+    public async Task Sync_AutoLinkSaveFails_StaysUnlinkedWithoutAudit(string failure)
+    {
+        var failOnce = new FailPatientSaveOnce(failure);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase("unit-" + Guid.NewGuid())
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+            .AddInterceptors(failOnce)
+            .Options;
+        await using var db = new ApplicationDbContext(options);
+        var patient = db.AddPatient(db.AddService().Id, email: AutoEmail);
+        SignInAsVerifiedPatient();
+
+        Assert.True(await new UserService(db, _caller, _audit, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
+        Assert.True(failOnce.Failed, "the link save must have been attempted and failed"); // rule 18
+        await db.SaveChangesAsync(); // a later save of the same request must not store the failed link
+
+        Assert.Null(db.Patients.AsNoTracking().Single(p => p.Id == patient.Id).UserId);
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+    }
+
+    /// <summary>Fails the first save that links a patient, as a lost lock or a unique index would.</summary>
+    private sealed class FailPatientSaveOnce(string failure) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public bool Failed { get; private set; }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var linksAPatient = eventData.Context!.ChangeTracker.Entries<Domain.Entities.Patient>()
+                .Any(e => e.State == EntityState.Modified && e.Entity.UserId != null);
+            if (Failed || !linksAPatient) return ValueTask.FromResult(result);
+            Failed = true;
+            throw failure == "update"
+                ? new DbUpdateException("link failed")
+                : new Npgsql.PostgresException("lock not available", "ERROR", "ERROR", "55P03");
+        }
+    }
 }

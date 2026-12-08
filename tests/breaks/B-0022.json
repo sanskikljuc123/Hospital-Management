@@ -1,0 +1,15 @@
+{
+  "id": "B-0022",
+  "control": "A link at sign-in and its audit entry commit together or not at all (Q-105 F)",
+  "risks": [
+    "R-093"
+  ],
+  "file": "backend/Data/OwnTransaction.cs",
+  "find": "context.Database.CurrentTransaction == null",
+  "replace": "context.Database.CurrentTransaction != null",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.GetUserMe_AutoLinkSaveFails_StaysUnlinkedWithoutAudit_LinksNextSession"
+  ],
+  "expect_message": "Number"
+}

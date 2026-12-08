@@ -7,13 +7,13 @@ Feature: A visit from booking to medical record
   call. To repeat a scenario by hand: sign in to the web application as the user, copy the bearer token from any
   /api request in the browser's network log, and send the request the step names with that token. Setup as
   admin.user: create a doctor profile (POST /api/Doctor) and link doctor.user to it (PUT /api/User/:id/link with its
-  doctorId). For the patient, register a patient record with a new email (POST /api/Patient), create a Keycloak
-  account with that same email, the Patient role and a password, and link that account to the record with its
-  patientId: a patient link needs matching emails (R-008). A user's profile exists only after their first API call,
-  so call GET /api/User/me with their token before linking.
+  doctorId). For the patient, register a patient record with a new email (POST /api/Patient) and create a Keycloak
+  account with that same email (verified), the Patient role and a password; its first sign-in links it to the record
+  (RISK_REGISTER Q-105). A user's profile exists only after their first API call, so call GET /api/User/me with their
+  token before linking the doctor.
 
   Background:
-    Given the administrator has linked a new patient's own Keycloak account to their new patient record
+    Given a new patient's own Keycloak account is linked to their new patient record at its first sign-in
     And the administrator has linked "doctor.user" to a new doctor profile
     And another patient has a medical record written by that doctor
     And the administrator has booked an appointment for the other patient with that doctor

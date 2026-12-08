@@ -1,0 +1,15 @@
+{
+  "id": "B-0010",
+  "control": "A patient account's email is compared trimmed and in lower case at sign-in (Q-053, Q-105)",
+  "risks": [
+    "R-094"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var email = user.Email.Trim().ToLowerInvariant();",
+  "replace": "var email = user.Email;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NewSessionVerifiedPatientEmailMatches_LinksAndAuditsAutoLinked"
+  ],
+  "expect_message": "User.AutoLinked"
+}

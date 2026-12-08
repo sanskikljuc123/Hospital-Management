@@ -1,0 +1,15 @@
+{
+  "id": "B-0021",
+  "control": "A patient link removed by an admin is not re-created at the next sign-in (Q-105 A)",
+  "risks": [
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "else if (hadPatientLink) user.PatientAutoLinkBlocked = true;",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.GetUserMe_AdminRemovedLink_NewSession_StaysUnlinked"
+  ],
+  "expect_message": "Number"
+}

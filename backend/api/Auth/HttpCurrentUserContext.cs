@@ -15,6 +15,8 @@ namespace api.Auth
         public string? Subject => User?.FindFirst("sub")?.Value;
         public string? UserName => User?.FindFirst("preferred_username")?.Value;
         public string? Email => User?.FindFirst("email")?.Value;
+        public bool EmailVerified =>
+            User?.FindFirst("email_verified")?.Value == "true";
         public string? FirstName => User?.FindFirst("given_name")?.Value;
         public string? LastName => User?.FindFirst("family_name")?.Value;
         public string? SessionId => User?.FindFirst("sid")?.Value;

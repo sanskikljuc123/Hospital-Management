@@ -1,0 +1,15 @@
+{
+  "id": "B-0018",
+  "control": "A failed link at sign-in is forgotten, so no later save of the request stores it (Q-105 F)",
+  "risks": [
+    "R-093"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "private void ForgetFailedAutoLink() => _context.ChangeTracker.Clear();",
+  "replace": "private void ForgetFailedAutoLink() => _context.ChangeTracker.DetectChanges();",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_AutoLinkSaveFails_StaysUnlinkedWithoutAudit"
+  ],
+  "expect_message": "Value is not null"
+}

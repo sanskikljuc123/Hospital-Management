@@ -1,0 +1,15 @@
+{
+  "id": "B-0017",
+  "control": "A link request without an earlier patient link blocks nothing (Q-105 A)",
+  "risks": [
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var hadPatientLink = false;",
+  "replace": "var hadPatientLink = true;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_NoPreviousPatientLink_NoPatientId_LeavesFlagFalse"
+  ],
+  "expect_message": "nothing was removed"
+}

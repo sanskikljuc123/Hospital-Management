@@ -11,6 +11,8 @@ namespace Services.Common
         string? Subject { get; }
         string? UserName { get; }
         string? Email { get; }
+        /// <summary>True only when the token says Keycloak has verified the email ("email_verified": true).</summary>
+        bool EmailVerified { get; }
         string? FirstName { get; }
         string? LastName { get; }
         /// <summary>Keycloak session id ("sid"); changes on every interactive login.</summary>

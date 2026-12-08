@@ -96,11 +96,11 @@ moment, with the same detail.
 ```jsonc
 // PatientCreationDto (every field is required)
 { "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
-  "email": "patient1@hospital.local", "serviceId": 1 }
+  "email": "patient@hospital.local", "serviceId": 1 }
 
 // PatientDto — archivedAt is null for an active patient
 { "id": 1, "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
-  "email": "patient1@hospital.local", "serviceId": 1, "serviceName": "Cardiac consultation", "archivedAt": null }
+  "email": "patient@hospital.local", "serviceId": 1, "serviceName": "Cardiac consultation", "archivedAt": null }
 ```
 
 ## Services — `/api/Service`
@@ -256,11 +256,11 @@ Passwords and role assignments are managed in the Keycloak admin console, not he
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/User/me` | The caller's own profile | Any | – | `UserDto` |
+| GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link | Any | – | `UserDto` |
 | GET | `/api/User` | List users | Admin | – | `UserDto[]` |
 | GET | `/api/User/{id}` | Get one user | Admin | – | `UserDto` |
 | PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself | Admin | `{ "isActive": false }` | `UserDto` |
-| PUT | `/api/User/{id}/link` | Link the account to a doctor and/or patient record; `null` clears a link. 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065) | Admin | `{ "doctorId": null, "patientId": 1 }` | `UserDto` |
+| PUT | `/api/User/{id}/link` | Link the account to a doctor and/or patient record; `null` clears a link. Clearing a patient link stops the link at sign-in until a patient is linked here again (Q-105). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065) | Admin | `{ "doctorId": null, "patientId": 1 }` | `UserDto` |
 
 Status changes and links are audited.
 
@@ -287,7 +287,7 @@ Status changes and links are audited.
   "success": true }
 ```
 
-Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`, `User.Linked`,
+Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`, `User.Linked`, `User.AutoLinked`,
 `Appointment.Created`, `Appointment.Updated`, `Appointment.StatusCorrected`, `Appointment.Deleted`,
 `MedicalRecord.Created`, `MedicalRecord.Updated`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`,
 `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted`, `Service.Created`, `Service.Updated`, `Service.Deleted`,

@@ -1,0 +1,18 @@
+{
+  "id": "B-0020",
+  "control": "A token without email_verified does not count as verified (Q-105 D)",
+  "risks": [
+    "R-094"
+  ],
+  "file": "backend/api/Auth/HttpCurrentUserContext.cs",
+  "find": "User?.FindFirst(\"email_verified\")?.Value == \"true\";",
+  "replace": "User?.FindFirst(\"email_verified\")?.Value != \"false\";",
+  "level": "api",
+  "tests": [
+    {
+      "test": "UserAutoLinkTests.GetUserMe_EmailVerifiedFalseOrMissing_DoesNotLink",
+      "row": "emailVerified: null"
+    }
+  ],
+  "expect_message": "Number"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0024",
+  "control": "A token with a staff role besides Patient is not linked at sign-in (Q-105 C)",
+  "risks": [
+    "R-092"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| Roles.All.Any(role => role != Roles.Patient && _currentUser.IsInRole(role))) return;",
+  "replace": ") return;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Sync_NotEligible_DoesNotLink",
+      "row": "Patient and Doctor"
+    }
+  ],
+  "expect_message": "User.AutoLinked"
+}

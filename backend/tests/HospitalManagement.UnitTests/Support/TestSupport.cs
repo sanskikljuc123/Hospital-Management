@@ -94,6 +94,7 @@ public sealed class FakeCaller : ICurrentUserContext
     public string? Subject { get; set; } = "sub-caller";
     public string? UserName { get; set; } = "caller.user";
     public string? Email { get; set; }
+    public bool EmailVerified { get; set; }
     public string? FirstName { get; set; }
     public string? LastName { get; set; }
     public string? SessionId { get; set; } = "session-1";
