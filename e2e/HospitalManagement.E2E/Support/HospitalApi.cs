@@ -14,19 +14,8 @@ public sealed class HospitalApi : IDisposable
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
     private readonly HttpClient _http;
 
-    /// <summary>
-    /// Only the token's email_verified and realm roles, for a failure message that shows what the API was given. Never
-    /// the token or other claims: CI logs are readable by others.
-    /// </summary>
-    public string TokenClaims { get; }
-
     public HospitalApi(string accessToken)
     {
-        var payload = accessToken.Split('.')[1].Replace('-', '+').Replace('_', '/');
-        using var claims = JsonDocument.Parse(Convert.FromBase64String(payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=')));
-        var root = claims.RootElement;
-        TokenClaims = "email_verified=" + (root.TryGetProperty("email_verified", out var verified) ? verified.GetRawText() : "(missing)")
-            + " realm_access=" + (root.TryGetProperty("realm_access", out var realm) ? realm.GetRawText() : "(missing)");
         _http = new HttpClient { BaseAddress = new Uri(E2EConfig.ApiUrl) };
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
     }

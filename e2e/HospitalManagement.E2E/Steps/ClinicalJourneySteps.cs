@@ -41,6 +41,10 @@ public sealed class ClinicalJourneySteps : IDisposable
         _patientId = await CreatePatientAsync(admin, email);
         await _accounts.CreatePatientAccountAsync(email);
         await SignedIn(ScenarioAccounts.Patient); // the first sign-in links the account
+        // The web application's first request of the session links the account and answers only after the link is
+        // saved; a request sent while it runs is not a new sign-in and answers at once. Wait until the browser's
+        // requests have been answered (rule 9).
+        await _browser.Page.WaitForLoadStateAsync(Microsoft.Playwright.LoadState.NetworkIdle);
 
         var userName = _accounts.CredentialsFor(ScenarioAccounts.Patient).UserName;
         var (usersStatus, users) = await admin.GetAsync("/api/User");
@@ -48,10 +52,6 @@ public sealed class ClinicalJourneySteps : IDisposable
         var user = users.EnumerateArray().Single(u => u.GetProperty("userName").GetString() == userName);
         var (auditStatus, audit) = await admin.GetAsync($"/api/AuditLog?entityType=User&entityId={user.GetProperty("id").GetInt32()}");
         Assert.Equal(HttpStatusCode.OK, auditStatus);
-        Assert.True(user.GetProperty("patientId").ValueKind == JsonValueKind.Number,
-            $"the account was not linked at sign-in. Role: {user.GetProperty("role").GetString()}. " +
-            $"Audit: {string.Join(", ", audit.EnumerateArray().Select(a => a.GetProperty("action").GetString()))}. " +
-            $"Token claims: {_apis[ScenarioAccounts.Patient].TokenClaims}");
         Assert.Equal(_patientId, user.GetProperty("patientId").GetInt32());
         Assert.Equal("User.AutoLinked", audit.EnumerateArray().First().GetProperty("action").GetString()); // newest first
     }
