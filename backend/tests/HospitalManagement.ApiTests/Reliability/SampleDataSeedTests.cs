@@ -193,6 +193,7 @@ public class SampleDataSeedTests : IAsyncLifetime
     [Fact]
     [Trait("Risk", "R-098")]
     [Trait("Risk", "R-013")]
+    [Trait("Risk", "R-100")]
     public async Task Seed_FreshDatabase_MedicalRecordsLookAsIfWrittenAndAmendedThroughTheApi()
     {
         var cs = await MigratedDatabaseAsync();
