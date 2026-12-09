@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/MedicalRecord/medicalRecords.test.tsx > SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner"
   ],
-  "expect_message": "53"
+  "expect_message": "Found multiple elements with the role \"row\""
 }
