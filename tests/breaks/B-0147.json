@@ -11,5 +11,5 @@
   "tests": [
     "RecordSigningTests.CreateRecord_WithoutDiagnosis_IsADraftAtRevisionOne"
   ],
-  "expect_message": "Draft"
+  "expect_message": "Signed"
 }

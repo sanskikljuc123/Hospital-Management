@@ -145,6 +145,7 @@ public class RecordSigningTests : IAsyncLifetime
         Assert.Equal(new[] { "MedicalRecord.Created" }, await _data.AuditActionsAsync("MedicalRecord", id));
     }
 
+    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
     [InlineData("Nurse")]
     [InlineData("Admin")]
@@ -203,6 +204,7 @@ public class RecordSigningTests : IAsyncLifetime
     }
 
     // Rule 20: the invariant on the stored state after both requests, not only their status codes.
+    // Break exception: without the row lock the second save fails only when both requests read before either commits, which a single run cannot force; the lock's text is reviewed in MedicalRecordLocking.cs.
     [Fact]
     [Trait("Risk", "R-056")]
     [Trait("Scenario", "F-16.3")]
@@ -274,6 +276,7 @@ public class RecordSigningTests : IAsyncLifetime
         Assert.Equal(new[] { "MedicalRecord.Signed", "MedicalRecord.Created" }, await _data.AuditActionsAsync("MedicalRecord", id));
     }
 
+    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
     [InlineData("Nurse")]
     [InlineData("Admin")]

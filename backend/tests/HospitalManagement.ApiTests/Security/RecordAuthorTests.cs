@@ -34,6 +34,7 @@ public class RecordAuthorTests : IAsyncLifetime
     // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
     public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-010")]
     [Trait("Scenario", "F-08.2")]
@@ -88,6 +89,7 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-021")]
     [Trait("Scenario", "F-01.2")]
@@ -106,6 +108,7 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     [Trait("Scenario", "F-09.1")]
@@ -134,6 +137,7 @@ public class RecordAuthorTests : IAsyncLifetime
             revisions[1].GetProperty("changedFields").EnumerateArray().Select(f => f.GetString()).ToArray());
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     [Trait("Scenario", "F-09.2")]
@@ -150,6 +154,7 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(1, history.GetArrayLength());
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-020")]
     [Trait("Scenario", "F-09.5")]
@@ -182,6 +187,7 @@ public class RecordAuthorTests : IAsyncLifetime
 
     // Only a linked doctor may amend a record (R-010, R-020). The authorization matrix shows the role refusal; this test
     // shows that nothing was stored: no new version, no editor, no audit entry.
+    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
     [InlineData("Nurse")]
     [InlineData("Admin")]
@@ -211,6 +217,7 @@ public class RecordAuthorTests : IAsyncLifetime
 
     // Q-063: the administrator's row is R-020 (Admin is not in the class roles), the nurse's and the patient's R-010
     // (only a linked doctor may author a record).
+    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
     [InlineData("Nurse")]
     [InlineData("Admin")]

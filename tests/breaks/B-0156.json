@@ -11,5 +11,5 @@
   "tests": [
     "SampleDataSeedTests.Seed_FreshDatabase_EachPatientHasOneSignedRecordAndOneDraft"
   ],
-  "expect_message": "Draft"
+  "expect_message": "Fletcher"
 }

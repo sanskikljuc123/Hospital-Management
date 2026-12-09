@@ -57,6 +57,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         PatientId = patientId ?? _patientId, AppointmentId = StartedVisit(patientId, doctorId), Diagnosis = diagnosis
     };
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-010")]
     [Trait("Risk", "R-011")]
@@ -73,6 +74,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
             (revision.Revision, revision.Diagnosis, revision.EditedByDoctorId, revision.EditedByUserName, revision.EditedAt, revision.ChangedFields));
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-013")]
     [Trait("Risk", "R-042")]
@@ -87,6 +89,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.DoesNotContain("Secret", entry.Details);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Scenario", "F-08.6")]
     [Trait("Risk", "R-076")]
@@ -122,6 +125,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Empty(_db.MedicalRecords);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     [Trait("Scenario", "F-09.1")]
@@ -142,6 +146,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal("Flu", (await _db.MedicalRecordRevisions.SingleAsync(r => r.Revision == 1)).Diagnosis);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     [Trait("Risk", "R-013")]
@@ -159,6 +164,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Null(result.Value!.LastEditedByDoctorId);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-013")]
     [Trait("Risk", "R-042")]
@@ -176,6 +182,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.DoesNotContain("Rest", entry.Details);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-076")]
     public async Task Update_UnknownRecord_IsNotFound()
@@ -187,6 +194,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Empty(_audit.Entries);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     [Trait("Scenario", "F-09.4")]
@@ -282,6 +290,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
     // ---------- Added after mutation testing (phase 5) ----------
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-001")]
     public async Task List_FiltersByPatient_NewestFirst()
@@ -315,6 +324,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal(existing.Id, valid.Value!.AppointmentId);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     public async Task Update_AuditCarriesTheNewRevisionNumberAndEditor()
@@ -328,6 +338,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Contains($"\"EditedByDoctorId\":{_doctorB}", details);
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     public async Task LastEditor_IsEmptyBeforeTheFirstEdit_AndNamedAfter()
@@ -342,6 +353,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
     // ---------- Archived patients (RISK_REGISTER Q-095 J) ----------
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-085")]
     public async Task Create_ForAnArchivedPatient_IsConflict_AndStoresNothing()
@@ -359,6 +371,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal(new[] { "MedicalRecord.Created" }, _audit.Actions.ToArray());
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-085")]
     public async Task Update_ARecordOfAnArchivedPatient_IsStillApplied()

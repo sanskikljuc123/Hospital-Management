@@ -11,5 +11,5 @@
   "tests": [
     "MedicalRecordServiceTests.Create_WithoutDiagnosis_IsDraftWithRevisionOne"
   ],
-  "expect_message": "Draft"
+  "expect_message": "Signed"
 }
