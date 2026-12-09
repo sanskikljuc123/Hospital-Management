@@ -273,7 +273,7 @@ public class SampleDataSeedTests : IAsyncLifetime
         Assert.Equal(new[]
         {
             ((int?)null, (DateTime?)null, (DateTime?)null, (string?)null, "Exercise test booked; results to be added", 1),
-            ((int?)null, (DateTime?)null, (DateTime?)null, (string?)"Type 2 diabetes", "HbA1c result to be added", 1)
+            ((int?)null, (DateTime?)null, (DateTime?)null, "Type 2 diabetes", "HbA1c result to be added", 1)
         }, drafts.Select(r => (r.SignedByDoctorId, r.SignedAt, r.DeletedAt, r.Diagnosis, r.Notes!, r.Revisions)).ToArray());
         // Written by the visit's doctor after the visit started and before the seed, as the API allows (F-08.4).
         Assert.Equal(drafts.Select(_ => (true, true, true)).ToArray(),

@@ -5,6 +5,7 @@ namespace Services.MedicalRecordService
 {
     public interface IMedicalRecordService
     {
+        /// <summary>The records that are not deleted, newest first, of one patient or of all.</summary>
         /// <param name="includeDrafts">False for a patient: only signed records (R-101).</param>
         Task<IReadOnlyList<MedicalRecordDto>> GetAllAsync(int? patientId = null, bool includeDrafts = true,
             CancellationToken cancellationToken = default);
@@ -14,6 +15,7 @@ namespace Services.MedicalRecordService
         Task<ServiceResult<MedicalRecordDto>> CreateAsync(MedicalRecordCreateDto dto, int doctorId, CancellationToken cancellationToken = default);
         /// <param name="doctorId">The editor: the doctor linked to the caller, never a value from the request.</param>
         Task<ServiceResult<MedicalRecordDto>> UpdateAsync(int id, MedicalRecordUpdateDto dto, int doctorId, CancellationToken cancellationToken = default);
+        /// <summary>Signs a draft at the revision the doctor saw; a signed record never changes (R-100, Q-136).</summary>
         /// <param name="doctorId">The signer: the doctor linked to the caller; must be the doctor of the record's appointment.</param>
         Task<ServiceResult<MedicalRecordDto>> SignAsync(int id, MedicalRecordSignDto dto, int doctorId, CancellationToken cancellationToken = default);
         /// <summary>Hides a draft written by <paramref name="doctorId"/>; its history is kept (Q-135).</summary>
