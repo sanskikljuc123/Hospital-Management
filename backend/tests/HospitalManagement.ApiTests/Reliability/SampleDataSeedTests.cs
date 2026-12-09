@@ -238,7 +238,7 @@ public class SampleDataSeedTests : IAsyncLifetime
         Assert.Equal((henry.CreatedAt, (DateTime?)null, (string?)null), (henry.Revisions[0].EditedAt, henry.UpdatedAt, henry.LastEditor));
 
         // Signed by the doctor of the visit, after the last revision and before the seed (Q-131, R-100).
-        Assert.Equal(new[] { ("Bennett", "Bennett"), ("Holloway", "Holloway") }, records.Select(r => (r.Author, r.Signer!)).ToArray());
+        Assert.Equal(new[] { ("Bennett", "Bennett"), ("Holloway", "Holloway") }, records.Select(r => (r.Author!, r.Signer!)).ToArray());
         Assert.Equal(records.Select(_ => true).ToArray(),
             records.Select(r => r.SignedAt >= r.Revisions[^1].EditedAt && r.SignedAt < SeedTime.UtcDateTime).ToArray());
     }
