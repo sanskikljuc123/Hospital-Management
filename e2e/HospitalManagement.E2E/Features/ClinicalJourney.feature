@@ -6,15 +6,16 @@ Feature: A visit from booking to medical record
   The web application has no appointment or medical record pages yet, so after the sign-in every step is an API
   call. To repeat a scenario by hand: sign in to the web application as the user, copy the bearer token from any
   /api request in the browser's network log, and send the request the step names with that token. Setup as
-  admin.user: create a doctor profile (POST /api/Doctor) and link doctor.user to it (PUT /api/User/:id/link with its
-  doctorId). For the patient, register a patient record with a new email (POST /api/Patient) and create a Keycloak
+  amelia.hart (Admin): create a Keycloak account with the Doctor role and a password, create a doctor profile
+  (POST /api/Doctor) and link the account to it (PUT /api/User/:id/link with its doctorId); the sample doctors keep
+  their own links. For the patient, register a patient record with a new email (POST /api/Patient) and create a Keycloak
   account with that same email (verified), the Patient role and a password; its first sign-in links it to the record
   (RISK_REGISTER Q-105). A user's profile exists only after their first API call, so call GET /api/User/me with their
   token before linking the doctor.
 
   Background:
     Given a new patient's own Keycloak account is linked to their new patient record at its first sign-in
-    And the administrator has linked "doctor.user" to a new doctor profile
+    And the administrator has linked a new doctor's own Keycloak account to a new doctor profile
     And another patient has a medical record written by that doctor
     And the administrator has booked an appointment for the other patient with that doctor
 
@@ -34,7 +35,7 @@ Feature: A visit from booking to medical record
 
   @F-08.1 @F-08.2 @F-10.2
   Scenario: The doctor's diagnosis reaches the patient, another patient's record stays hidden
-    Given "doctor.user" calls the API with the token from their own Keycloak sign-in
+    Given "the doctor" calls the API with the token from their own Keycloak sign-in
     When the doctor records the diagnosis "Seasonal influenza" for the linked patient through POST /api/MedicalRecord
     Then GET /api/MedicalRecord/:id shows the linked doctor profile as the record's author
     Given "the patient" calls the API with the token from their own Keycloak sign-in
@@ -44,10 +45,10 @@ Feature: A visit from booking to medical record
 
   @F-09.1 @F-09.4 @F-09.5
   Scenario: An amendment is kept as a new version that clinical staff can read
-    Given "doctor.user" calls the API with the token from their own Keycloak sign-in
+    Given "the doctor" calls the API with the token from their own Keycloak sign-in
     And the doctor has recorded the diagnosis "Common cold" for the linked patient through POST /api/MedicalRecord
     When the doctor amends the diagnosis to "Seasonal influenza" through PUT /api/MedicalRecord/:id
-    Given "nurse.user" calls the API with the token from their own Keycloak sign-in
+    Given "emily.carter" calls the API with the token from their own Keycloak sign-in
     Then GET /api/MedicalRecord/:id/history shows "Common cold" then "Seasonal influenza"
     Given "the patient" calls the API with the token from their own Keycloak sign-in
     Then GET /api/MedicalRecord/:id/history is refused with 403

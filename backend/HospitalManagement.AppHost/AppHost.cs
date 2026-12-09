@@ -28,7 +28,7 @@ var devUsersPassword = builder.AddParameter("dev-users-password", secret: true);
 var keycloak = builder.AddKeycloak("keycloak", 8080)
     // Plain HTTP, like docker-compose: keeps the issuer and redirect URIs identical in both setups.
     .WithoutHttpsCertificate()
-    // Substituted into the realm file on first import: password of the four sample users.
+    // Substituted into the realm file on first import: password of the eight sample users.
     .WithEnvironment("DEV_USERS_PASSWORD", devUsersPassword)
     .WithRealmImport("../../keycloak/realms");
 

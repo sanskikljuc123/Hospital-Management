@@ -298,7 +298,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | Drawer animation and `destroyOnClose` | `DrawerComponent.tsx:11` | Wait until the drawer is visible and its form is enabled; never wait a fixed time |
 | A save closes the drawer only after the API answered (D-6, fixed) | `Doctor.tsx:71-82` | Assert on the network response (`RunAndWaitForResponseAsync`) and then on the table, not on the drawer closing |
 | Loading spinners on tables | `Doctors.tsx:116` | Wait for the list response, then the row |
-| One shared stack and shared sample users, scenarios run in sequence | `xunit.runner.json` | Each scenario creates its own records with a unique prefix and asserts only on them; never on totals or seed rows (`Service1`) |
+| One shared stack and shared sample users, scenarios run in sequence | `xunit.runner.json` | Each scenario creates its own records with a unique prefix and asserts only on them; never on totals or seed rows (`Blood test`) |
 | Time-zone-dependent dates | D-5 | Set `TimezoneId` on the browser context per scenario |
 | Aspire is not covered by any test | TEST_STRATEGY §7 | UI-REL-07 as a smoke check of both start-up paths |
 | Toasts remove themselves on a timer | `message.error` in `Doctor.tsx:29`, `:80` (D-23) | Assert on the toast right after the awaited response, and assert the lasting state (row kept, drawer open) separately; never wait for the toast to go |
@@ -314,8 +314,8 @@ All use Playwright route interception on API requests; the stack itself stays re
   on that data (TEST_STRATEGY §8, *Test independence*). Clean-up today: `CatalogueEditing.feature` deletes the
   records it created after each scenario (`CatalogueEditingSteps.cs:239`), and `SignIn.feature` deletes the
   role-less Keycloak account it creates (`SignInSteps.cs:96`). `ClinicalJourney.feature` deletes nothing. Its patients, doctor profiles and records stay,
-  and `doctor.user` stays linked to the profile of the last scenario; the temporary patient account of each scenario
-  is deleted at its end (`ScenarioAccounts`), its local profile stays. This is safe because every scenario links its
+  but the temporary doctor and patient accounts of each scenario are deleted at its end (`ScenarioAccounts`), their
+  local profiles stay; no sample account's link is changed (Q-128). This is safe because every scenario links its
   own accounts in its `Background` and asserts only on its own records.
 - **Retries:** none (TEST_STRATEGY §8). A flaky test follows QUALITY_GATES §3.
 - **Mocking:** only at the component level (MSW) and in the fault-injection rows (§6.9). Happy paths and

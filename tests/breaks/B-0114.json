@@ -1,0 +1,19 @@
+{
+  "id": "B-0114",
+  "control": "No open seeded appointment lies in the past, whatever the time of day the seed runs",
+  "risks": [
+    "R-098",
+    "R-050"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "At(1, 9, 30), AppointmentStatus.Confirmed",
+  "replace": "At(0, 9, 30), AppointmentStatus.Confirmed",
+  "level": "api",
+  "tests": [
+    {
+      "test": "SampleDataSeedTests.Seed_AnyTimeOfTheSeedDay_AppointmentTimesFollowTheBookingRules",
+      "row": "23:59:59"
+    }
+  ],
+  "expect_message": "Confirmed at 2027-03-10T09:30"
+}

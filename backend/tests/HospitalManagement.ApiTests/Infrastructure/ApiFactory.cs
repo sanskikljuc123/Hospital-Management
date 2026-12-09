@@ -18,12 +18,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _connectionString;
     private readonly Action<IServiceCollection>? _replaceServices;
+    private readonly IReadOnlyDictionary<string, string>? _settings;
 
     /// <param name="replaceServices">Test doubles for one test class (e.g. a failing audit service).</param>
-    public ApiFactory(string connectionString, Action<IServiceCollection>? replaceServices = null)
+    /// <param name="settings">Settings that replace the defaults below (e.g. Database:SeedOnStartup for the seed tests).</param>
+    public ApiFactory(string connectionString, Action<IServiceCollection>? replaceServices = null,
+        IReadOnlyDictionary<string, string>? settings = null)
     {
         _connectionString = connectionString;
         _replaceServices = replaceServices;
+        _settings = settings;
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -39,6 +43,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Swagger:Enabled", "false");
         // Tests drive the outbox processor themselves, so no background delivery races with assertions.
         builder.UseSetting("Outbox:Enabled", "false");
+        foreach (var (key, value) in _settings ?? new Dictionary<string, string>())
+            builder.UseSetting(key, value);
 
         builder.ConfigureTestServices(services =>
         {

@@ -1,0 +1,15 @@
+{
+  "id": "B-0113",
+  "control": "A seeded amended record names the doctor who made the latest change",
+  "risks": [
+    "R-098"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "LastEditedByDoctor = holloway",
+  "replace": "LastEditedByDoctor = bennett",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_MedicalRecordsLookAsIfWrittenAndAmendedThroughTheApi"
+  ],
+  "expect_message": "Holloway"
+}

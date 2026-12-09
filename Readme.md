@@ -39,7 +39,7 @@ The backend is an ASP.NET Core API with PostgreSQL and Keycloak. See [ARCHITECTU
 3. Open Swagger at `http://localhost:5117/swagger` and click **Authorize** to sign in.
 4. Keycloak admin console: `http://localhost:8080` (user and password from `.env`).
 
-Sample sign-ins: `admin.user`, `doctor.user`, `nurse.user`, `patient.user`, all with the password you set in `DEV_USERS_PASSWORD`.
+Sample sign-ins: eight named accounts, two per role (table below), all with the password you set in `DEV_USERS_PASSWORD`.
 
 **Option 2: .NET Aspire (API and web frontend from source, with dashboard).** Requires Docker Desktop, the .NET 10 SDK and Node.js.
 
@@ -50,30 +50,47 @@ Sample sign-ins: `admin.user`, `doctor.user`, `nurse.user`, `patient.user`, all 
 
 Both options use port 8080 for Keycloak, so run one at a time. Migrations and sample data are applied automatically on startup.
 
+The sample data goes only into an empty database. If yours already holds data (for example the older sample users
+`admin.user`, `doctor.user` …), the API starts as it is and logs "Sample data was not seeded because the database is
+not empty". Reset it to get the sample data: `docker compose down -v` (this deletes the local database and Keycloak's,
+so Keycloak imports the new sample users too); for Aspire, delete the `hospitalmanagement-aspire-postgres` volume.
+
 #### What each sample user can do
 
-The four sample users share the password set in step 1 (`DEV_USERS_PASSWORD` or `Parameters:dev-users-password`).
+The eight sample users share the password set in step 1 (`DEV_USERS_PASSWORD` or `Parameters:dev-users-password`).
+Each has exactly one role, and each sample doctor and patient is already linked to their own account:
+
+| Role | Sign in as | Linked to |
+|---|---|---|
+| Admin | `amelia.hart` (Amelia Hart), `thomas.reed` (Thomas Reed) | – |
+| Doctor | `oliver.bennett` (Dr Oliver Bennett, Cardiology), `grace.holloway` (Dr Grace Holloway, General Medicine) | their own doctor profile |
+| Nurse | `emily.carter` (Emily Carter), `james.whitfield` (James Whitfield) | – |
+| Patient | `lucy.fletcher` (Lucy Fletcher), `henry.walsh` (Henry Walsh) | their own patient record (same email) |
+
+The sample data also holds 3 services (Cardiology consultation, General check-up, Blood test; both doctors offer the
+blood test), one appointment per patient in every status (past ones completed or missed, future ones scheduled,
+confirmed or cancelled) and two medical records: Lucy Fletcher's, written by Dr Bennett and amended by Dr Holloway, so
+it has a history, and Henry Walsh's, written by Dr Holloway. Dates are relative to the day the database was created.
+Loading the sample data writes no audit entries; a sample account's first sign-in is audited as `User.Login`.
+
 The API decides what each role may do; the full list per endpoint is the role matrix at the end of
 [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md).
 
 | Sign in as | Web frontend (Doctors, Patients, Services pages) | API only (Swagger) |
 |---|---|---|
-| `admin.user` (Admin) | Everything: list, add, edit and delete doctors, patients and services | Departments, users and account links, audit log, appointment status corrections and deletes. No medical records |
-| `doctor.user` (Doctor) | List doctors, patients and services. Add and Edit on the Patients page are still shown but refused (403) until the web frontend hides them (R-067) | Appointments (also marking them `Completed`); medical records, once an admin links the account to a doctor record |
-| `nurse.user` (Nurse) | List doctors, patients and services; add and edit patients (the email of an existing patient only an admin changes) | Appointments; read medical records and their history |
-| `patient.user` (Patient) | List doctors and services. The Patients page stays empty | Own appointments and medical records, once the account is linked to a patient record (at sign-in, by email) |
+| Admin | Everything: list, add, edit and delete doctors, patients and services | Departments, users and account links, audit log, appointment status corrections and deletes. No medical records |
+| Doctor | List doctors, patients and services. Add and Edit on the Patients page are still shown but refused (403) until the web frontend hides them (R-067) | Appointments (also marking them `Completed`); medical records (the sample doctors are linked; a new doctor account needs an admin link) |
+| Nurse | List doctors, patients and services; add and edit patients (the email of an existing patient only an admin changes) | Appointments; read medical records and their history |
+| Patient | List doctors and services. The Patients page stays empty | Own appointments and medical records, once the account is linked to a patient record (at sign-in, by email) |
 
 Things to know when you try the frontend:
 
 - **The frontend shows every button to every role.** Add, edit and delete are visible even when the role may
   not use them. The API refuses the request with 403, the page shows "You are not allowed to do this.", and the list or form
-  does not change. Use `admin.user` to manage doctors and services.
-- **`patient.user` is linked at its first sign-in.** The sample data registers a patient with its email
-  (`patient@hospital.local`), and a patient account with a verified email is linked to the patient with the same
-  email when it signs in. A database created before this change has no such patient: register one with that email,
-  then sign in again.
-- **`doctor.user` is not linked to a doctor record.** Until an admin links it (`PUT /api/User/{id}/link` with its
-  `doctorId`), it cannot write medical records.
+  does not change. Use an admin account to manage doctors and services.
+- **A new account is linked differently from the sample ones.** A new patient account with a verified email is linked
+  at its first sign-in to the patient with the same email. A new doctor account is linked by an admin
+  (`PUT /api/User/{id}/link` with its `doctorId`); until then it cannot write medical records.
 - Appointments have their own page. Medical records, departments, users and the audit log have no pages yet; use
   Swagger.
 

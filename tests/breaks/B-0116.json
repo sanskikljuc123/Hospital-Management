@@ -1,0 +1,18 @@
+{
+  "id": "B-0116",
+  "control": "Any older row, even only an account from an earlier sign-in, stops the whole seed",
+  "risks": [
+    "R-097"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "            !await _context.Users.AnyAsync(cancellationToken)\n            && ",
+  "replace": "            ",
+  "level": "api",
+  "tests": [
+    {
+      "test": "SampleDataSeedTests.Seed_DatabaseWithOneOlderRow_SeedsNothing",
+      "row": "Users"
+    }
+  ],
+  "expect_message": "SkippedNotEmpty"
+}

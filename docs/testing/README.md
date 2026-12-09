@@ -11,7 +11,7 @@ New to the team? Read this section, then only what your first task needs. Everyt
 [Reference](#reference) is there for when you need it.
 
 1. **Run the platform.** [Getting Started](../../Readme.md#getting-started) in the root Readme: Docker or .NET
-   Aspire, and the four sample users.
+   Aspire, and the eight sample users.
 2. **Run the tests.** The commands are in [Test projects](#test-projects). Before every push, run
    `scripts/verify.ps1` (or `scripts/verify.sh`): it runs the gates that can run on your machine, and its summary
    says which ran and which run only on the pull request.
