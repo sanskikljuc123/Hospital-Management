@@ -2,7 +2,7 @@ namespace HospitalManagement.E2E.Support;
 
 /// <summary>
 /// The named sample users of the realm file (keycloak/realms/HospitalRealm-realm.json), two per role (product owner,
-/// 2026-12-08, RISK_REGISTER Q-120), with the name the web application shows for each.
+/// 2026-12-08, RISK_REGISTER Q-128), with the name the web application shows for each.
 /// </summary>
 public static class Accounts
 {

@@ -55,7 +55,7 @@ API ✅ · UI ❌ (accounts in the Keycloak console, admin linking only through 
 | F-01.8 | Link an account to a patient whose email differs from the account's email, or an account with no email | 409 "The account's email does not match the patient's email.", no email in the answer, nothing changed, no audit entry (Q-065 … Q-069) | R-008 |
 | F-01.9 | A patient signs in for the first time (or in a new session) and one active, unlinked patient carries the account's email | The account is linked to that patient (email compared trimmed and in lower case) and `User.AutoLinked` is audited with the patient id and no email; the person sees their own data at once. Nothing is linked when the email is not verified, the token has a role besides Patient, the account already has a patient link, or the patient is archived or linked to another account (Q-105) | R-091, R-092, R-093, R-094, R-008 |
 | F-01.10 | An admin removes an account's patient link (F-01.5 or by mistake, R-083), and the person signs in again before the wrong patient's email is corrected | No new link at sign-in: the account stays unlinked until an admin links a patient again (Q-105 A) | R-091 |
-| F-01.11 | A sample account (local development, the seed ran on an empty database) signs in for the first time | The seeded profile with the same Keycloak id is used, no second one is created; only `User.Login` is audited (no `User.Provisioned`, no `User.AutoLinked`); a sample patient sees their own appointments and a sample doctor writes records at once, with no admin link (Q-120) | R-013, R-008, R-099 |
+| F-01.11 | A sample account (local development, the seed ran on an empty database) signs in for the first time | The seeded profile with the same Keycloak id is used, no second one is created; only `User.Login` is audited (no `User.Provisioned`, no `User.AutoLinked`); a sample patient sees their own appointments and a sample doctor writes records at once, with no admin link (Q-128) | R-013, R-008, R-099 |
 
 ### F-02 Patient registration
 
@@ -235,16 +235,33 @@ Steps: the administrator reads the audit trail. API ✅ · UI ❌
 | F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content | R-013, R-041 |
 | F-14.2 | Non-admin reads the audit log | 403 | R-005 |
 
+### F-15 Catalogue administration
+
+Steps: the administrator adds, edits and deletes doctors and services and sets their department; departments themselves
+change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pages, Q-116 … Q-125)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-15.1 | Admin picks a department for a doctor or service | That department's id is sent; the column and the drawer show its name | R-059, R-065 |
+| F-15.2 | Admin clears the department | `departmentId: null` is sent; "No department" is shown (Q-116) | R-059 |
+| F-15.3 | Admin changes another field only | The stored department is sent back unchanged | R-059 |
+| F-15.4 | The department list cannot be loaded | "Department unavailable" in the column (a row without a department still says "No department"); the picker is locked with "Departments could not be loaded. The department is kept as it is."; a save sends the stored id (Q-118) | R-059, R-064 |
+| F-15.5 | The stored department no longer exists | "Unknown department"; a save sends the same id, and the API's 400 is shown with the form open (Q-120) | R-059, R-062 |
+| F-15.6 | Any role opens the Doctors or Services page | The department column is shown (Q-119); only Admin sees Add, Edit and Delete | R-067 |
+| F-15.7 | Admin deletes a department through Swagger | Its doctors and services lose it; the audit names only the department (not tested yet) | R-096 |
+| F-15.8 | A non-admin creates, changes or deletes a department | 403 | R-005 |
+| F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
+
 ## 4. Synthetic data rules
 
 | Rule | Why |
 |---|---|
 | Sample data is **deterministic**: the same seed day always gives the same data (dates are relative to the day the database is created, UTC). Automated tests do not use it: each test creates its own data with unique values (TEST_STRATEGY §6) | Bug reports against the sample data are reproducible |
-| **Small and named, every case at least twice** (product owner, 2026-12-08, Q-120): 2 departments, 3 services, 2 doctors, 2 nurses, 2 patients and 2 admins, each patient with one appointment in every status over past and future days, and 2 medical records, one with a later revision. Paging and performance need a separate, larger data set | Manual testers can tell the people apart and try every state; each case has a second one to compare with |
+| **Small and named, every case at least twice** (product owner, 2026-12-08, Q-128): 2 departments, 3 services, 2 doctors, 2 nurses, 2 patients and 2 admins, each patient with one appointment in every status over past and future days, and 2 medical records, one with a later revision. Paging and performance need a separate, larger data set | Manual testers can tell the people apart and try every state; each case has a second one to compare with |
 | **Identifiers that cannot be real**: record numbers `TEST-000123`, e-mail on the reserved `.test` domain, phone numbers from a reserved fictional range, no national ID numbers | No synthetic record can match a real person |
-| Names and addresses come from a generator, never from a real list of people. Exception: the eight named sample accounts and their profiles are a fixed, hand-picked set of common English names (Q-120) | Same |
+| Names and addresses come from a generator, never from a real list of people. Exception: the eight named sample accounts and their profiles are a fixed, hand-picked set of common English names (Q-128) | Same |
 | No value has the form of a documentation ID (R, A or Q, a hyphen and three digits; Q, a hyphen and one letter; D, F or G with a number; UI-HP and the like): use `TEST-` numbers instead | Gate G4 (e) reads every line of the tests and would take it for a reference (Q-039) |
-| The Keycloak sample users have fixed ids, one role each. Where the seed runs (local development, the E2E stack), it creates their local profiles with those ids and links each sample doctor and patient to their own account, a patient only to an account with the same email (Q-120, F-01.11). It writes only into an empty database and writes no audit entries. E2E scenarios never change a sample account's link: they create temporary accounts (TEST_STRATEGY §5) | R-008, R-097, R-098, R-099 |
+| The Keycloak sample users have fixed ids, one role each. Where the seed runs (local development, the E2E stack), it creates their local profiles with those ids and links each sample doctor and patient to their own account, a patient only to an account with the same email (Q-128, F-01.11). It writes only into an empty database and writes no audit entries. E2E scenarios never change a sample account's link: they create temporary accounts (TEST_STRATEGY §5) | R-008, R-097, R-098, R-099 |
 | Production-like configuration loads **no** sample data; the generator runs only in development and test environments | R-029 |
 
 ## 5. Leakage checklist

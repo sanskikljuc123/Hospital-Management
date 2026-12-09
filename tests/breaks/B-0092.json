@@ -1,0 +1,15 @@
+{
+  "id": "B-0092",
+  "control": "The doctor drawer shows the last name (D-8, Q-121)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Details/DoctorDetails.tsx",
+  "find": "<strong>Doctor Last Name:</strong> {doctor.lastName}",
+  "replace": "<strong>Doctor Last Name:</strong> {doctor.firstName}",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails @R-065 DoctorDetails_LastName_ShowsTheLastName"
+  ],
+  "expect_message": "Testlast"
+}

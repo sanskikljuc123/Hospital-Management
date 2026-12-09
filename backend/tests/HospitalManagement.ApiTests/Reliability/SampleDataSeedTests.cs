@@ -14,7 +14,7 @@ using Npgsql;
 namespace HospitalManagement.ApiTests.Reliability;
 
 /// <summary>
-/// The named sample data (product owner, 2026-12-08, RISK_REGISTER Q-120): 8 accounts of the realm file, two per role,
+/// The named sample data (product owner, 2026-12-08, RISK_REGISTER Q-128): 8 accounts of the realm file, two per role,
 /// already linked; 2 departments, 3 services, 2 doctors, 2 patients, one appointment per patient in every status and two
 /// records, one amended. Each test has its own database in the shared container, as PatientModelMigrationTests, so no
 /// seeded row reaches the shared API database (TEST_STRATEGY §6, R-072). Expected values are literals copied from

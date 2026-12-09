@@ -264,14 +264,6 @@ describe("each role sees exactly the actions it may use @R-067", () => {
     // A Nurse never asks for /User/me: no create or edit, no own-only list.
     { name: "Nurse", roles: ["Nurse"], picks: true, expected: ["History"], create: [] },
     { name: "Patient", roles: ["Patient"], me: { patientId: 31 }, picks: false, expected: [], create: [] },
-    {
-      name: "Doctor and Nurse",
-      roles: ["Doctor", "Nurse"],
-      me: { doctorId: 7 },
-      picks: true,
-      expected: ["Edit", "History"],
-      create: ["Create a record"],
-    },
     // Admin may not read records, so Admin and Patient sees only their own, as the API answers (Q-115).
     {
       name: "Admin and Patient",

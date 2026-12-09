@@ -7,10 +7,13 @@ import Title from "antd/es/typography/Title";
 import { HiOutlineEye, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
 import "./Services.scss";
 import { useCatalogueActions } from "../../../auth/access";
+import { departmentLabel } from "../../departmentLabel";
 
 const Services: React.FC<ServicesProps> = ({
   services,
   status,
+  departments,
+  departmentsStatus,
   handleViewService,
   handleEditService,
   handleDeleteService,
@@ -48,6 +51,12 @@ const Services: React.FC<ServicesProps> = ({
       title: "Description",
       dataIndex: "description",
       key: "description",
+    },
+    {
+      // Every role sees each row's department by name (Q-119).
+      title: "Department",
+      key: "department",
+      render: (_text, record) => departmentLabel(record.departmentId, departments, departmentsStatus),
     },
     {
       title: "Action",

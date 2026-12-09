@@ -10,8 +10,8 @@ import Service from "./Service/Service";
 
 // Actions the signed-in roles may not use are not in the page at all (RISK_REGISTER Q-015, Q-017 … Q-020); the
 // explanation a patient gets instead of the Patients page is tested in routes/patientListAccess.test.tsx. Expected
-// values follow SECURITY_TESTING §2, with POST and PUT /api/Patient refused to a doctor (Q-017). Several roles: the
-// union of what each may do (Q-020).
+// values follow SECURITY_TESTING §2, with POST and PUT /api/Patient refused to a doctor (Q-017). Every account has one
+// role (Q-115).
 // Every case answers with its own row (named after its roles), so a row left in the shared store by an earlier
 // case cannot satisfy the assertions, and no case ends with its list request still running.
 
@@ -63,27 +63,21 @@ const readOnly: Expected[] = [
   { roles: ["Doctor"], header: [], row: ["View"] },
   { roles: ["Nurse"], header: [], row: ["View"] },
   { roles: ["Patient"], header: [], row: ["View"] },
-  { roles: ["Doctor", "Nurse"], header: [], row: ["View"] },
   // No hospital role (stopped at sign-in, AuthGate): the list is not the user's either, so not even View (Q-020, Q-031).
   { roles: [], header: [], row: [] },
 ];
 const doctorsRows: Expected[] = [
   { roles: ["Admin"], header: ["Add a new Doctor"], row: ["View", "Edit", "Delete"] },
-  { roles: ["Admin", "Patient"], header: ["Add a new Doctor"], row: ["View", "Edit", "Delete"] },
   ...readOnly,
 ];
 const servicesRows: Expected[] = [
   { roles: ["Admin"], header: ["Add a new service"], row: ["View", "Edit", "Delete"] },
-  { roles: ["Admin", "Patient"], header: ["Add a new service"], row: ["View", "Edit", "Delete"] },
   ...readOnly,
 ];
 const patientsStaffRows: Expected[] = [
   { roles: ["Admin"], header: ["Add a new Patient"], row: ["View", "Edit", "Delete"] },
   { roles: ["Nurse"], header: ["Add a new Patient"], row: ["View", "Edit"] },
   { roles: ["Doctor"], header: [], row: ["View"] },
-  { roles: ["Doctor", "Nurse"], header: ["Add a new Patient"], row: ["View", "Edit"] },
-  { roles: ["Nurse", "Patient"], header: ["Add a new Patient"], row: ["View", "Edit"] },
-  { roles: ["Admin", "Patient"], header: ["Add a new Patient"], row: ["View", "Edit", "Delete"] },
 ];
 
 describe("catalogue actions follow the role matrix @R-067", () => {

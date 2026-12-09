@@ -205,7 +205,7 @@ Details** (do not save). Doing the check once before applying the change shows t
 editable. Record the date and result in A-008.
 
 Sample users: eight named accounts, two per role, each with exactly one role and a fixed `id` (product owner,
-2026-12-08, RISK_REGISTER Q-120; listed in the Readme). The realm file holds no
+2026-12-08, RISK_REGISTER Q-128; listed in the Readme). The realm file holds no
 password: it contains the placeholder `${DEV_USERS_PASSWORD}`, which Keycloak replaces with the
 environment variable of that name when it first imports the realm. docker-compose takes the value from
 `.env`; Aspire takes it from the `dev-users-password` parameter (user secrets). Where the seed runs, it creates the

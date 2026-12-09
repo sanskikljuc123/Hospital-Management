@@ -56,7 +56,7 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Equal("User.AutoLinked", audit.EnumerateArray().First().GetProperty("action").GetString()); // newest first
     }
 
-    // A temporary Doctor account of its own, so the scenario never moves the link of a sample doctor (Q-120, R-072).
+    // A temporary Doctor account of its own, so the scenario never moves the link of a sample doctor (Q-128, R-072).
     [Given("the administrator has linked a new doctor's own Keycloak account to a new doctor profile")]
     public async Task LinkDoctor()
     {

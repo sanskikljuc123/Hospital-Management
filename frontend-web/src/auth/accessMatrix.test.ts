@@ -7,6 +7,7 @@ import { ENDPOINT_ROLES, OWN_ONLY, type Operation } from "./access";
 // Add = POST, Edit = PUT, Delete = DELETE, View = the list GET (View opens the loaded row, no by-id call).
 // The Appointments page uses every appointment operation except DELETE, which it never offers (RISK_REGISTER Q-102).
 // The Medical records page uses every medical record operation (Q-106 … Q-111).
+// The doctor and service pages read the department list for their column and picker (Q-126).
 const OPERATIONS = [
   "GET /api/Doctor",
   "POST /api/Doctor",
@@ -34,6 +35,7 @@ const OPERATIONS = [
   "POST /api/MedicalRecord",
   "PUT /api/MedicalRecord/{id}",
   "GET /api/MedicalRecord/{id}/history",
+  "GET /api/Department",
 ];
 const ROLE_COLUMNS = ["Admin", "Doctor", "Nurse", "Patient"];
 // Exactly these cell texts are read (RISK_REGISTER Q-098, Q-102 4); any other text fails the test. "Linked" allows the
@@ -90,7 +92,7 @@ describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => 
 
   it("SecurityMatrix_CatalogueAppointmentAndMedicalRecordOperations_AreEachFoundExactlyOnce", () => {
     expect(OPERATIONS.map((op) => operations.filter(([key]) => key === op).length)).toEqual([
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ]);
   });
 

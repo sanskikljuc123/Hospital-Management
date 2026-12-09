@@ -1,0 +1,19 @@
+{
+  "id": "B-0085",
+  "control": "A cleared department is sent as null (doctor, Q-116)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "      departmentId: values.departmentId ?? null,",
+  "replace": "      departmentId: values.departmentId,",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueDepartments.test.tsx > department picker @R-059 @R-064 DoctorEdit_ClearsTheDepartment_SendsNull",
+      "expect_message": "expected [ undefined ] to deeply equal [ null ]"
+    },
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm @R-059 @R-060 @R-061 sends a new doctor's picked birthday as that day, not as a UTC timestamp"
+  ],
+  "expect_message": "expected undefined to be null"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "B-0087",
+  "control": "A cleared department is sent as null (service, Q-116)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "onSubmit({ ...values, departmentId: values.departmentId ?? null });",
+  "replace": "onSubmit({ ...values });",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueDepartments.test.tsx > department picker @R-059 @R-064 ServiceEdit_ClearsTheDepartment_SendsNull",
+      "expect_message": "expected [ undefined ] to deeply equal [ null ]"
+    },
+    "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm @R-059 ServiceCreate_NoDepartmentPicked_SendsNull"
+  ],
+  "expect_message": "expected undefined to be null"
+}

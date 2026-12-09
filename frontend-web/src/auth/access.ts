@@ -18,6 +18,8 @@ export const ENDPOINT_ROLES = {
   "GET /api/Patient?archived=true": ["Admin"],
   "POST /api/Patient/{id}/restore": ["Admin"],
   "GET /api/Service": ["Admin", "Doctor", "Nurse", "Patient"],
+  // The department column and picker read the list; only Swagger changes departments (Q-117, Q-126).
+  "GET /api/Department": ["Admin", "Doctor", "Nurse", "Patient"],
   "POST /api/Service": ["Admin"],
   "PUT /api/Service/{id}": ["Admin"],
   "DELETE /api/Service/{id}": ["Admin"],

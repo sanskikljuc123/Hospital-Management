@@ -1,0 +1,16 @@
+{
+  "id": "B-0088",
+  "control": "The picker is locked when the list failed (Q-118)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/DepartmentField.tsx",
+  "find": "disabled={status !== \"loaded\"}",
+  "replace": "disabled={false}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueDepartments.test.tsx > department picker @R-059 @R-064 DoctorEdit_DepartmentListFailed_LocksThePickerAndSendsTheStoredId",
+    "src/pages/catalogueDepartments.test.tsx > department picker @R-059 @R-064 ServiceEdit_DepartmentListFailed_LocksThePickerAndSendsTheStoredId"
+  ],
+  "expect_message": "toBeDisabled"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0074",
+  "control": "The picker offers each department once",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/departmentLabel.ts",
+  "find": "storedId != null && !departments.some(",
+  "replace": "storedId != null && departments.some(",
+  "level": "component",
+  "tests": [
+    "src/pages/departmentLabel.test.ts > departmentOptions @R-059 DepartmentOptions_StoredDepartmentListed_OffersEachDepartmentOnce"
+  ],
+  "expect_message": "expected [ 1, 2, 2 ]"
+}

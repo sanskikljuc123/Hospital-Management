@@ -1,0 +1,15 @@
+{
+  "id": "B-0095",
+  "control": "The doctors table keeps the whole record for Edit and View (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "doctors.map((doctor) => ({ ...doctor }))",
+  "replace": "doctors.map((doctor) => ({ ...doctor, departmentId: undefined }))",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > catalogue tables @R-059 passes the whole doctor record to Edit, including fields not shown"
+  ],
+  "expect_message": "to be called with arguments"
+}

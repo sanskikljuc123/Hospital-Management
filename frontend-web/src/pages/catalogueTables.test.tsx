@@ -32,6 +32,8 @@ describe("catalogue tables @R-059", () => {
       <Doctors
         doctors={[doctor]}
         status='idle'
+        departments={[]}
+        departmentsStatus='idle'
         handleEditDoctor={handleEditDoctor}
         handleFilterChange={noop}
         handleDeleteDoctor={noop}
@@ -81,6 +83,8 @@ describe("catalogue tables @R-059", () => {
       <Services
         services={[service]}
         status='idle'
+        departments={[]}
+        departmentsStatus='idle'
         handleEditService={handleEditService}
         handleFilterChange={noop}
         handleDeleteService={noop}
@@ -122,6 +126,8 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
       <Doctors
         doctors={[first, second]}
         status='idle'
+        departments={[]}
+        departmentsStatus='idle'
         handleEditDoctor={noop}
         handleFilterChange={noop}
         handleDeleteDoctor={noop}
@@ -184,6 +190,8 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
       <Services
         services={[first, second]}
         status='idle'
+        departments={[]}
+        departmentsStatus='idle'
         handleEditService={noop}
         handleFilterChange={noop}
         handleDeleteService={noop}

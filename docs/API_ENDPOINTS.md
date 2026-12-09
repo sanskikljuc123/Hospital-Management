@@ -136,6 +136,10 @@ Create, update and delete are audited (`Service.*`).
 { "id": 1, "name": "Cardiology", "description": "Heart and vascular care" }
 ```
 
+The web application has no Departments page: it reads the list for the department column and picker of the Doctors
+and Services pages. **New departments are added through Swagger** (`POST /api/Department`, Admin). `Seed.cs` adds
+departments only to an empty database, so a department added there does not reach an existing one (RISK_REGISTER Q-117).
+
 ## Appointments — `/api/Appointment`
 
 | Method | Path | Purpose | Roles | Input | Output |

@@ -1,0 +1,18 @@
+{
+  "id": "B-0081",
+  "control": "Every role sees the services' department column (Q-119)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "      title: \"Department\",",
+  "replace": "      title: \"Dept\",",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueDepartments.test.tsx > department column @R-059 @R-064 @R-065 @R-067 ServicesPage_EveryRole_SeesTheDepartment (%s)",
+      "row": "Patient"
+    }
+  ],
+  "expect_message": "Unable to find"
+}
