@@ -1,0 +1,15 @@
+{
+  "id": "B-0123",
+  "control": "A signed record cannot be saved, end to end (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(SignedCannotChange);",
+  "replace": "// if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(SignedCannotChange);",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.UpdateRecord_Signed_Returns409_AndChangesNothing"
+  ],
+  "expect_message": "Conflict"
+}

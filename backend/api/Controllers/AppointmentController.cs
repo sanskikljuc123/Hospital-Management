@@ -105,9 +105,11 @@ namespace api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [Authorize(Policy = Policies.AdminOnly)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-        public async Task<IActionResult> DeleteAppointment([FromRoute] int id, CancellationToken cancellationToken) =>
-            await _appointments.DeleteAsync(id, cancellationToken)
-                ? NoContent()
-                : NotFoundProblem($"Appointment with ID {id} not found");
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> DeleteAppointment([FromRoute] int id, CancellationToken cancellationToken)
+        {
+            var result = await _appointments.DeleteAsync(id, cancellationToken);
+            return result.Success ? NoContent() : FromResult(result);
+        }
     }
 }

@@ -40,6 +40,8 @@ public static class AuthorizationMatrix
         new("GET", "/api/MedicalRecord/{id}", "DN", PatientOwnOnly: true),
         new("POST", "/api/MedicalRecord", "D"),
         new("PUT", "/api/MedicalRecord/{id}", "D"),
+        new("DELETE", "/api/MedicalRecord/{id}", "D"),
+        new("POST", "/api/MedicalRecord/{id}/sign", "D"),
         new("GET", "/api/MedicalRecord/{id}/history", "DN"),
 
         new("GET", "/api/Patient", "ADN"),

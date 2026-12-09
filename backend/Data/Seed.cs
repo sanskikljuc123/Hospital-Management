@@ -159,10 +159,13 @@ namespace Data
                     null, "Palpitations"));
 
             // ---------- Medical records, written on the completed visits ----------
-            // Lucy's record was written by Dr Bennett and later amended by Dr Holloway: revision 1 is the record as
-            // created, revision 2 the amendment, and the record holds the latest content.
+            // Each patient has one signed record and one draft (RISK_REGISTER Q-131 … Q-136). Lucy's signed record was
+            // written by Dr Bennett and amended by Dr Holloway while it was a draft: revision 1 is the record as created,
+            // revision 2 the amendment, and the record holds the latest content. Dr Bennett, the doctor of the visit,
+            // signed it afterwards.
             var lucyRecordWritten = At(-14, 9, 45);
             var lucyRecordAmended = At(-12, 10);
+            var lucyRecordSigned = At(-12, 11);
             var lucyRecord = new MedicalRecord
             {
                 Patient = lucy,
@@ -171,6 +174,9 @@ namespace Data
                 Diagnosis = "Stable angina",
                 Treatment = "Aspirin 75 mg daily; atorvastatin 20 mg at night",
                 Notes = "Blood test shows raised cholesterol",
+                Status = MedicalRecordStatus.Signed,
+                SignedByDoctor = bennett,
+                SignedAt = lucyRecordSigned,
                 CreatedAt = lucyRecordWritten,
                 UpdatedAt = lucyRecordAmended,
                 LastEditedByDoctor = holloway
@@ -196,6 +202,9 @@ namespace Data
                 Diagnosis = "Type 2 diabetes, newly diagnosed",
                 Treatment = "Metformin 500 mg twice daily",
                 Notes = "Review in three months",
+                Status = MedicalRecordStatus.Signed,
+                SignedByDoctor = holloway,
+                SignedAt = henryRecordWritten,
                 CreatedAt = henryRecordWritten
             };
             henryRecord.Revisions.Add(new MedicalRecordRevision
@@ -203,7 +212,29 @@ namespace Data
                 Revision = 1, Diagnosis = henryRecord.Diagnosis, Treatment = henryRecord.Treatment, Notes = henryRecord.Notes,
                 ChangedFields = "", EditedByDoctor = holloway, EditedByUserName = graceHolloway.UserName, EditedAt = henryRecordWritten
             });
-            _context.MedicalRecords.AddRange(lucyRecord, henryRecord);
+
+            // The drafts: a follow-up note on the same visit by its doctor, not signed yet, so patients do not see it.
+            // Lucy's has no diagnosis yet, which a draft allows.
+            MedicalRecord Draft(Patient patient, Doctor doctor, Appointment visit, User author, string? diagnosis, string notes,
+                DateTime writtenAt)
+            {
+                var draft = new MedicalRecord
+                {
+                    Patient = patient, Doctor = doctor, Appointment = visit, Diagnosis = diagnosis, Notes = notes,
+                    Status = MedicalRecordStatus.Draft, CreatedAt = writtenAt
+                };
+                draft.Revisions.Add(new MedicalRecordRevision
+                {
+                    Revision = 1, Diagnosis = diagnosis, Notes = notes, ChangedFields = "", EditedByDoctor = doctor,
+                    EditedByUserName = author.UserName, EditedAt = writtenAt
+                });
+                return draft;
+            }
+            var lucyDraft = Draft(lucy, bennett, lucyCompleted, oliverBennett, null,
+                "Exercise test booked; results to be added", At(-2, 16));
+            var henryDraft = Draft(henry, holloway, henryCompleted, graceHolloway, "Type 2 diabetes",
+                "HbA1c result to be added", At(-1, 15));
+            _context.MedicalRecords.AddRange(lucyRecord, henryRecord, lucyDraft, henryDraft);
 
             // One save: EF Core runs it in one transaction, so a failing row leaves the database empty.
             await _context.SaveChangesAsync(cancellationToken);

@@ -16,7 +16,7 @@ Feature: A visit from booking to medical record
   Background:
     Given a new patient's own Keycloak account is linked to their new patient record at its first sign-in
     And the administrator has linked a new doctor's own Keycloak account to a new doctor profile
-    And another patient has a medical record written by that doctor
+    And another patient has a medical record written by another linked doctor
     And the administrator has booked an appointment for the other patient with that doctor
 
   @F-03.1 @F-10.1
@@ -31,13 +31,14 @@ Feature: A visit from booking to medical record
     Given "the patient" calls the API with the token from their own Keycloak sign-in
     When the patient tries to book an appointment for the other patient through POST /api/Appointment
     Then the API refuses it with 403
-    And GET /api/Appointment?patientId= as the administrator still lists only the other patient's own appointment
+    And GET /api/Appointment?patientId= as the administrator still lists only the other patient's own appointments
 
-  @F-08.1 @F-08.2 @F-10.2
+  @F-08.1 @F-08.2 @F-10.2 @F-16.4
   Scenario: The doctor's diagnosis reaches the patient, another patient's record stays hidden
     Given "the doctor" calls the API with the token from their own Keycloak sign-in
     When the doctor records the diagnosis "Seasonal influenza" for the linked patient through POST /api/MedicalRecord
     Then GET /api/MedicalRecord/:id shows the linked doctor profile as the record's author
+    When the doctor signs the record through POST /api/MedicalRecord/:id/sign
     Given "the patient" calls the API with the token from their own Keycloak sign-in
     Then GET /api/MedicalRecord lists the diagnosis "Seasonal influenza" and only the patient's own records
     And GET /api/MedicalRecord/:id for the other patient's record is refused with 403

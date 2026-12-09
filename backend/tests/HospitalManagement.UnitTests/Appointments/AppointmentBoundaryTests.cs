@@ -187,17 +187,46 @@ public sealed class AppointmentBoundaryTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-013")]
-    public async Task Delete_RemovesAndAudits_UnknownReturnsFalse()
+    public async Task Delete_RemovesAndAudits_UnknownIsNotFound()
     {
         var a = await _bed.BookAsync(At(1, 9));
 
-        Assert.True(await _bed.Service.DeleteAsync(a.Id), "deleting an existing appointment must report success");
+        var result = await _bed.Service.DeleteAsync(a.Id);
+        Assert.Equal((ResultStatus.Ok, true), (result.Status, result.Value));
         Assert.Empty(_bed.Db.Appointments);
-        Assert.False(await _bed.Service.DeleteAsync(a.Id), "deleting it a second time must report that it is not found");
+        var again = await _bed.Service.DeleteAsync(a.Id);
+        Assert.Equal(ResultStatus.NotFound, again.Status);
+        Assert.Equal($"Appointment with ID {a.Id} not found", again.Error);
         // Exactly one deletion entry, for this appointment, also after the refused second delete (assertion rules 5, 10).
         var deleted = Assert.Single(_bed.Audit.Entries, e => e.Action == AuditActions.AppointmentDeleted);
         Assert.Equal((object?)a.Id, deleted.EntityId);
         Assert.Contains($"\"PatientId\":{_bed.PatientId}", System.Text.Json.JsonSerializer.Serialize(deleted.Details));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-058")]
+    [Trait("Scenario", "F-16.9")]
+    public async Task Delete_OnlyTheAppointmentARecordDocumentsIsKept()
+    {
+        var documented = await _bed.BookAsync(At(1, 9));
+        var other = await _bed.BookAsync(At(2, 9));
+        _bed.Db.MedicalRecords.Add(new MedicalRecord
+        {
+            PatientId = _bed.PatientId, DoctorId = _bed.DoctorId, AppointmentId = documented.Id, Notes = "Synthetic draft",
+            CreatedAt = At(1, 10)
+        });
+        await _bed.Db.SaveChangesAsync();
+        _bed.Audit.Entries.Clear();
+
+        var refused = await _bed.Service.DeleteAsync(documented.Id);
+        var deleted = await _bed.Service.DeleteAsync(other.Id);
+
+        Assert.Equal((ResultStatus.Conflict, "This appointment has medical records and cannot be deleted; cancel it instead if it has not started"),
+            (refused.Status, refused.Error!));
+        Assert.Equal((ResultStatus.Ok, true), (deleted.Status, deleted.Value));
+        Assert.Equal(new[] { documented.Id }, _bed.Db.Appointments.Select(a => a.Id).ToArray());
+        var entry = Assert.Single(_bed.Audit.Entries);
+        Assert.Equal<(string, object?)>((AuditActions.AppointmentDeleted, other.Id), (entry.Action, entry.EntityId));
     }
 
     // ---------- Notifications (ARCHITECTURE D-8: recorded with the change) ----------

@@ -1,0 +1,15 @@
+{
+  "id": "B-0138",
+  "control": "An appointment a record points to is not deleted, with the reason (Q-134)",
+  "risks": [
+    "R-058"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))",
+  "replace": "if (false && await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.DeleteAppointment_WithAMedicalRecord_Returns409_AndBothStay"
+  ],
+  "expect_message": "This appointment has medical records"
+}

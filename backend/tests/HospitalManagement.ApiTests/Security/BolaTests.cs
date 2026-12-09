@@ -35,8 +35,8 @@ public class BolaTests : IAsyncLifetime
         _doctorId = doctorId;
         _appointmentA = await _data.CreateAppointmentAsync(_patientAId, doctorId, daysAhead: 7);
         _appointmentB = await _data.CreateAppointmentAsync(_patientBId, doctorId, daysAhead: 8);
-        _recordA = await _data.CreateRecordAsync(doctor, _patientAId);
-        _recordB = await _data.CreateRecordAsync(doctor, _patientBId);
+        _recordA = await _data.CreateSignedRecordAsync(doctor, _patientAId);
+        _recordB = await _data.CreateSignedRecordAsync(doctor, _patientBId);
     }
 
     // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
@@ -187,6 +187,7 @@ public class BolaTests : IAsyncLifetime
         Assert.Empty(await response.Content.ReadAsStringAsync());
     }
 
+    // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-002")]
     [Trait("Scenario", "F-01.3")]
@@ -202,8 +203,9 @@ public class BolaTests : IAsyncLifetime
         var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentA}", TestData.Json);
         Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
         Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentA));
-        // Rule 5: no "appointment updated" notification was queued; the 1 is patient A's booking (positive control).
-        Assert.Equal(1, await _data.NotificationCountAsync(_patientAId));
+        // Rule 5: no "appointment updated" notification was queued; the 2 are patient A's bookings, the appointment and
+        // the visit of the record (positive control).
+        Assert.Equal(2, await _data.NotificationCountAsync(_patientAId));
     }
 
     [Fact]
@@ -228,6 +230,7 @@ public class BolaTests : IAsyncLifetime
         Assert.Equal(before, await CountAppointmentsAsync(staff, _patientBId));
     }
 
+    // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-002")]
     [Trait("Risk", "R-017")]
@@ -243,10 +246,10 @@ public class BolaTests : IAsyncLifetime
         Assert.Empty(await response.Content.ReadAsStringAsync()); // an ownership 403 reveals nothing (R-017)
         var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentB}", TestData.Json);
         Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
-        // Rule 5: nothing audited and no "appointment cancelled" notification queued for patient B; the entry and the 1 are
-        // patient B's booking (positive control for both queries).
+        // Rule 5: nothing audited and no "appointment cancelled" notification queued for patient B; the entry is patient
+        // B's booking and the 2 are B's bookings, the appointment and the visit of the record (positive control for both).
         Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentB));
-        Assert.Equal(1, await _data.NotificationCountAsync(_patientBId));
+        Assert.Equal(2, await _data.NotificationCountAsync(_patientBId));
     }
 
     private int OwnId(string pathFormat) => pathFormat.Contains("Patient/") ? _patientAId

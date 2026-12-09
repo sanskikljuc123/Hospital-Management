@@ -1,18 +1,15 @@
 {
   "id": "B-0058",
-  "control": "A diagnosis of spaces only is refused, as the API's Required",
+  "control": "A new record needs an appointment, as the API's Required (Q-131)",
   "risks": [
     "R-062"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
-  "find": "{ required: true, whitespace: true, message: \"Please enter the diagnosis\" },",
-  "replace": "{ required: true, message: \"Please enter the diagnosis\" },",
+  "find": "rules={[{ required: true, message: \"Please choose the appointment the record documents\" }]}",
+  "replace": "rules={[]}",
   "level": "component",
   "tests": [
-    {
-      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > a refused or failed action shows the API's reason and keeps the input @R-062 CreateRecord_DiagnosisBlank_ShowsRuleSendsNothing ($name)",
-      "row": "SpacesOnly"
-    }
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_WithoutAppointment_ShowsRuleSendsNothing"
   ],
   "expect_message": "Unable to find"
 }

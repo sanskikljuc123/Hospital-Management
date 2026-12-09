@@ -1,0 +1,15 @@
+{
+  "id": "B-0133",
+  "control": "A patient's list holds signed records only (R-101)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "return Ok(await _records.GetAllAsync(patientId, includeDrafts: scope.AllPatients, cancellationToken));",
+  "replace": "return Ok(await _records.GetAllAsync(patientId, includeDrafts: true, cancellationToken));",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.Patient_ListsOwnRecords_SeesOnlySigned"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0146",
+  "control": "A new record is always a draft, whatever the body claims (Q-131, R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "Status = MedicalRecordStatus.Draft,",
+  "replace": "Status = MedicalRecordStatus.Signed,",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Create_WithoutDiagnosis_IsDraftWithRevisionOne"
+  ],
+  "expect_message": "Signed"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "B-0162",
+  "control": "An unlinked doctor is refused deleting a draft with the reason (R-021)",
+  "risks": [
+    "R-021",
+    "R-105"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": ": ForbiddenProblem(\"This account is not linked to a doctor profile\");",
+  "replace": ": NoContent();",
+  "level": "api",
+  "tests": [
+    {
+      "test": "RecordSigningTests.UnlinkedDoctor_SignsOrDeletesADraft_Returns403WithReason_AndTheDraftStays",
+      "row": "delete"
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

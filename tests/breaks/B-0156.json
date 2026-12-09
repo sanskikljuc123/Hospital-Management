@@ -1,0 +1,15 @@
+{
+  "id": "B-0156",
+  "control": "The sample data has a draft for every patient (phase A answer 4)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "_context.MedicalRecords.AddRange(lucyRecord, henryRecord, lucyDraft, henryDraft);",
+  "replace": "_context.MedicalRecords.AddRange(lucyRecord, henryRecord, henryDraft);",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_EachPatientHasOneSignedRecordAndOneDraft"
+  ],
+  "expect_message": "Fletcher"
+}

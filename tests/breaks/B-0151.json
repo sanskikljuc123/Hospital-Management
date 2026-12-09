@@ -1,0 +1,15 @@
+{
+  "id": "B-0151",
+  "control": "A saved draft takes the diagnosis as sent, also an empty one (R-056)",
+  "risks": [
+    "R-056"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "record.Diagnosis = dto.Diagnosis;",
+  "replace": "record.Diagnosis = dto.Diagnosis ?? record.Diagnosis;",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Update_DraftWithDiagnosisCleared_IsSaved"
+  ],
+  "expect_message": "Flu"
+}

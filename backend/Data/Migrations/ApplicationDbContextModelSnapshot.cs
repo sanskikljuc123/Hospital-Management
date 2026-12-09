@@ -228,8 +228,10 @@ namespace Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Diagnosis")
-                        .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
@@ -245,6 +247,17 @@ namespace Data.Migrations
 
                     b.Property<int>("PatientId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("SignedByDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Treatment")
                         .HasMaxLength(4000)
@@ -263,6 +276,8 @@ namespace Data.Migrations
 
                     b.HasIndex("PatientId");
 
+                    b.HasIndex("SignedByDoctorId");
+
                     b.ToTable("MedicalRecords");
                 });
 
@@ -280,7 +295,6 @@ namespace Data.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<string>("Diagnosis")
-                        .IsRequired()
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
@@ -564,7 +578,7 @@ namespace Data.Migrations
                     b.HasOne("Domain.Entities.Appointment", "Appointment")
                         .WithMany()
                         .HasForeignKey("AppointmentId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Domain.Entities.Doctor", "Doctor")
                         .WithMany()
@@ -583,6 +597,11 @@ namespace Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Domain.Entities.Doctor", "SignedByDoctor")
+                        .WithMany()
+                        .HasForeignKey("SignedByDoctorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Appointment");
 
                     b.Navigation("Doctor");
@@ -590,6 +609,8 @@ namespace Data.Migrations
                     b.Navigation("LastEditedByDoctor");
 
                     b.Navigation("Patient");
+
+                    b.Navigation("SignedByDoctor");
                 });
 
             modelBuilder.Entity("Domain.Entities.MedicalRecordRevision", b =>

@@ -11,9 +11,13 @@ export type RecordDto = {
   doctorId: number;
   doctorName: string;
   appointmentId: number | null;
-  diagnosis: string;
+  diagnosis: string | null;
   treatment: string | null;
   notes: string | null;
+  status: "Draft" | "Signed";
+  signedByDoctorId: number | null;
+  signedByDoctorName: string | null;
+  signedAt: string | null;
   createdAt: string;
   updatedAt: string | null;
   lastEditedByDoctorId: number | null;
@@ -21,16 +25,30 @@ export type RecordDto = {
   revision: number;
 };
 
+/** A record the doctor of its visit (doctor 7) signed (RISK_REGISTER Q-131). */
+export const signed = (id: number, over: Partial<RecordDto> = {}): RecordDto =>
+  record(id, {
+    status: "Signed",
+    signedByDoctorId: 7,
+    signedByDoctorName: "Test Doctor",
+    signedAt: "2027-02-20T10:00:00Z",
+    ...over,
+  });
+
 export const record = (id: number, over: Partial<RecordDto> = {}): RecordDto => ({
   id,
   patientId: 31,
   patientName: "Test Patient 31",
   doctorId: 7,
   doctorName: "Test Doctor",
-  appointmentId: null,
+  appointmentId: 500 + id,
   diagnosis: `Synthetic diagnosis ${id}`,
   treatment: "Synthetic treatment",
   notes: "Synthetic notes",
+  status: "Draft",
+  signedByDoctorId: null,
+  signedByDoctorName: null,
+  signedAt: null,
   createdAt: "2027-02-20T09:00:00Z",
   updatedAt: null,
   lastEditedByDoctorId: null,

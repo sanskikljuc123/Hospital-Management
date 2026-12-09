@@ -9,8 +9,9 @@ using Services.Integrations;
 namespace HospitalManagement.ApiTests.Infrastructure;
 
 /// <summary>
-/// Builds synthetic data through the public API, as an administrator or staff member would. Nothing is
-/// inserted behind the API's back, so every helper also exercises the real endpoints.
+/// Builds synthetic data through the public API, as an administrator or staff member would, so every helper also
+/// exercises the real endpoints. One exception: <see cref="StartedAppointmentAsync"/> moves a booked appointment into
+/// the past in the database, because the API books only future visits and a medical record needs a started one.
 /// Values follow the synthetic data rules (docs/testing/BUSINESS_FLOWS.md §4).
 /// </summary>
 public sealed class TestData
@@ -30,6 +31,7 @@ public sealed class TestData
     private readonly TestUser _admin = TestUser.Admin();
     private int? _serviceId;
     private readonly HashSet<int> _patients = new();
+    private int _startedVisits;
     private readonly object _patientsLock = new();
 
     public TestData(ApiFactory factory) => _factory = factory;
@@ -267,11 +269,65 @@ public sealed class TestData
             .EnumerateArray().ToArray();
     }
 
-    public async Task<int> CreateRecordAsync(TestUser doctor, int patientId, string diagnosis = "Synthetic diagnosis")
+    /// <summary>
+    /// A visit of the patient with the doctor that has started: booked through the API (as staff), then moved 60 days
+    /// back in the database, as if the clock had run on. The API refuses bookings in the past (R-018), and a medical
+    /// record needs a started visit (R-053, Q-131). Each call books another day, so one doctor's visits never overlap.
+    /// </summary>
+    public async Task<int> StartedAppointmentAsync(int patientId, int doctorId)
+    {
+        var id = await CreateAppointmentAsync(patientId, doctorId, daysAhead: 30 + Interlocked.Increment(ref _startedVisits));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        var moved = await db.Database.ExecuteSqlAsync($"""
+            UPDATE "Appointments" SET "ScheduledAt" = "ScheduledAt" - interval '60 days', "EndsAt" = "EndsAt" - interval '60 days'
+            WHERE "Id" = {id}
+            """);
+        Assert.Equal(1, moved);
+        return id;
+    }
+
+    /// <summary>The doctor profile linked to the account, as the account itself reads it.</summary>
+    public async Task<int> DoctorIdOfAsync(TestUser doctor)
     {
         using var client = _factory.ClientFor(doctor);
-        var response = await client.PostAsJsonAsync("/api/MedicalRecord", new { patientId, diagnosis }, Json);
+        var me = await client.GetFromJsonAsync<JsonElement>("/api/User/me", Json);
+        return me.GetProperty("doctorId").GetInt32();
+    }
+
+    /// <summary>
+    /// A draft written by the doctor on a started visit of theirs with the patient (Q-131). Returns its id; the visit is
+    /// <see cref="StartedAppointmentAsync"/>.
+    /// </summary>
+    public async Task<int> CreateRecordAsync(TestUser doctor, int patientId, string diagnosis = "Synthetic diagnosis")
+        => (await CreateRecordWithVisitAsync(doctor, patientId, diagnosis)).RecordId;
+
+    /// <summary>As <see cref="CreateRecordAsync"/>, also returning the visit the record documents.</summary>
+    public async Task<(int RecordId, int AppointmentId)> CreateRecordWithVisitAsync(TestUser doctor, int patientId,
+        string? diagnosis = "Synthetic diagnosis")
+    {
+        var appointmentId = await StartedAppointmentAsync(patientId, await DoctorIdOfAsync(doctor));
+        using var client = _factory.ClientFor(doctor);
+        var response = await client.PostAsJsonAsync("/api/MedicalRecord", new { patientId, appointmentId, diagnosis }, Json);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+        return ((await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32(), appointmentId);
+    }
+
+    /// <summary>Signs the record as the doctor, at its current revision; the doctor must be the doctor of its visit.</summary>
+    public async Task SignRecordAsync(TestUser doctor, int recordId)
+    {
+        using var client = _factory.ClientFor(doctor);
+        var record = await client.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", Json);
+        var response = await client.PostAsJsonAsync($"/api/MedicalRecord/{recordId}/sign",
+            new { revision = record.GetProperty("revision").GetInt32() }, Json);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    /// <summary>A record the doctor wrote and signed: what a patient can see (R-101).</summary>
+    public async Task<int> CreateSignedRecordAsync(TestUser doctor, int patientId, string diagnosis = "Synthetic diagnosis")
+    {
+        var id = await CreateRecordAsync(doctor, patientId, diagnosis);
+        await SignRecordAsync(doctor, id);
+        return id;
     }
 }

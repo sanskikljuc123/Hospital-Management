@@ -1,0 +1,15 @@
+{
+  "id": "B-0153",
+  "control": "A deleted draft is hidden from every reader (R-105)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "var query = _context.MedicalRecords.AsNoTracking().Where(m => m.DeletedAt == null);",
+  "replace": "var query = _context.MedicalRecords.AsNoTracking();",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.DeleteRecord_DraftByAuthor_VanishesForEveryone_HistoryKept"
+  ],
+  "expect_message": "NotFound"
+}

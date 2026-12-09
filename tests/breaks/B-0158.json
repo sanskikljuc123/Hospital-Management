@@ -1,0 +1,15 @@
+{
+  "id": "B-0158",
+  "control": "A refused draft deletion shows the API's reason (R-105)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".then(() => message.success(\"Draft deleted\"))\n      .catch((reason: string) => message.error(reason));",
+  "replace": ".then(() => message.success(\"Draft deleted\"))\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > DeleteDraft_Refused409_ShowsTheReasonAndKeepsTheRow"
+  ],
+  "expect_message": "A signed medical record cannot be deleted"
+}

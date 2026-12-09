@@ -244,16 +244,23 @@ namespace Services.AppointmentService
             return await SaveUpdateAsync(appointment, before, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public const string HasMedicalRecords =
+            "This appointment has medical records and cannot be deleted; cancel it instead if it has not started";
+
+        public async Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var appointment = await _context.Appointments.FindAsync(new object[] { id }, cancellationToken);
-            if (appointment == null) return false;
+            // Locked like record creation, so a record written at the same moment is either seen here or waits.
+            var appointment = await _context.FindAppointmentForUpdateAsync(id, cancellationToken);
+            if (appointment == null) return ServiceResult<bool>.NotFound($"Appointment with ID {id} not found");
+            // A record keeps the visit it documents, a deleted draft included (Q-134, R-058).
+            if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))
+                return ServiceResult<bool>.Conflict(HasMedicalRecords);
 
             _context.Appointments.Remove(appointment);
             await _context.SaveChangesAsync(cancellationToken);
             await _audit.LogAsync(AuditActions.AppointmentDeleted, nameof(Appointment), id,
                 new { appointment.PatientId, appointment.DoctorId, appointment.ScheduledAt }, cancellationToken: cancellationToken);
-            return true;
+            return ServiceResult<bool>.Ok(true);
         }
 
         private async Task<ServiceResult<AppointmentDto>> SaveUpdateAsync(Appointment appointment, object before, CancellationToken cancellationToken)

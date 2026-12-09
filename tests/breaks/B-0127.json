@@ -1,0 +1,15 @@
+{
+  "id": "B-0127",
+  "control": "A record without a diagnosis is not signed, also blank (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (string.IsNullOrWhiteSpace(record.Diagnosis))",
+  "replace": "if (record.Diagnosis == null)",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Sign_WithoutDiagnosis_IsInvalid_AndStaysDraft"
+  ],
+  "expect_message": "A diagnosis is required"
+}

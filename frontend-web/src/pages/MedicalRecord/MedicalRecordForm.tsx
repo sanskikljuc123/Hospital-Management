@@ -5,7 +5,7 @@ import type { MedicalRecord, MedicalRecordCreate, MedicalRecordUpdate } from "..
 import { formatLocal } from "../Appointment/localTime";
 import { orNull } from "./medicalRecordRules";
 
-type Values = { appointmentId?: number | null; diagnosis: string; treatment?: string | null; notes?: string | null };
+type Values = { appointmentId?: number; diagnosis?: string | null; treatment?: string | null; notes?: string | null };
 
 type CreateProps = {
   mode: "create";
@@ -25,13 +25,17 @@ type EditProps = {
 const DIAGNOSIS_MAX = 2000;
 const TEXT_MAX = 4000;
 
-/** Creates a record, or edits one. An edit always sends all three texts, as the API's PUT replaces them (R-059). */
+/**
+ * Creates a draft, or edits one. An edit always sends all three texts, as the API's PUT replaces them (R-059), and the
+ * revision it was loaded at, so a save over someone else's newer one is refused (R-056). The diagnosis may stay empty
+ * on a draft; signing needs it (Q-131).
+ */
 const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
   const [form] = Form.useForm<Values>();
   // Untouched texts go back as loaded: a null stays null, never "" (Q-112).
   const initialValues: Partial<Values> =
     props.mode === "edit"
-      ? { diagnosis: props.record.diagnosis!, treatment: props.record.treatment, notes: props.record.notes }
+      ? { diagnosis: props.record.diagnosis, treatment: props.record.treatment, notes: props.record.notes }
       : {};
   // One save at a time: a double click must not create two records (as Q-103 1).
   const [isSaving, setIsSaving] = useState(false);
@@ -39,10 +43,15 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
   const handleFinish = async (values: Values) => {
     setIsSaving(true);
     try {
-      const texts = { diagnosis: values.diagnosis, treatment: orNull(values.treatment), notes: orNull(values.notes) };
+      const texts = {
+        diagnosis: orNull(values.diagnosis),
+        treatment: orNull(values.treatment),
+        notes: orNull(values.notes),
+      };
+      // The form's required rule guarantees the appointment before onFinish runs.
       if (props.mode === "create")
-        await props.onSubmit({ patientId: props.patientId, appointmentId: values.appointmentId ?? null, ...texts });
-      else await props.onSubmit(texts);
+        await props.onSubmit({ patientId: props.patientId, appointmentId: values.appointmentId!, ...texts });
+      else await props.onSubmit({ revision: props.record.revision, ...texts });
     } finally {
       setIsSaving(false);
     }
@@ -51,7 +60,11 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
   return (
     <Form form={form} name='medicalRecord' initialValues={initialValues} onFinish={handleFinish} layout='vertical'>
       {props.mode === "create" && (
-        <Form.Item label='Appointment' name='appointmentId'>
+        <Form.Item
+          label='Appointment'
+          name='appointmentId'
+          rules={[{ required: true, message: "Please choose the appointment the record documents" }]}
+        >
           <Select
             allowClear
             options={props.appointments.map((appointment) => ({
@@ -64,10 +77,8 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
       <Form.Item
         label='Diagnosis'
         name='diagnosis'
-        rules={[
-          { required: true, whitespace: true, message: "Please enter the diagnosis" },
-          { max: DIAGNOSIS_MAX, message: "The diagnosis can have at most 2000 characters" },
-        ]}
+        extra='Required to sign the record'
+        rules={[{ max: DIAGNOSIS_MAX, message: "The diagnosis can have at most 2000 characters" }]}
       >
         <Input.TextArea />
       </Form.Item>

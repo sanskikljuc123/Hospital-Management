@@ -112,10 +112,13 @@ public class ErrorContractTests : IAsyncLifetime
     public async Task UnlinkedDoctorWritesRecord_Returns403ProblemDetails_WithReason()
     {
         var patientId = await _data.CreatePatientAsync();
+        // A complete body (a started visit), so model validation passes and the refusal is the missing link.
+        var (_, linkedDoctorId) = await _data.LinkedDoctorAsync();
+        var visit = await _data.StartedAppointmentAsync(patientId, linkedDoctorId);
         using var doctor = _factory.ClientFor(TestUser.Doctor());
 
         var response = await doctor.PostAsJsonAsync("/api/MedicalRecord",
-            new { patientId, diagnosis = "Synthetic" }, TestData.Json);
+            new { patientId, appointmentId = visit, diagnosis = "Synthetic" }, TestData.Json);
 
         // Assertion rule 5 exception: this test is about the error contract; RecordAuthorTests.UnlinkedDoctor_CreatesRecord_Returns403 asserts that nothing is stored.
         var problem = await AssertProblemAsync(response, HttpStatusCode.Forbidden);
