@@ -4,7 +4,7 @@ Feature: A patient sees no other patient on the Patients page
   explanation instead of the registry (R-067; RISK_REGISTER Q-015, Q-018, Q-019, Q-030). The browser signs in on
   the real Keycloak page; data is synthetic and created for each scenario (BUSINESS_FLOWS §4).
 
-  To repeat a scenario by hand: as admin.user, create a service if none exists (POST /api/Service; a patient needs
+  To repeat a scenario by hand: as amelia.hart (Admin), create a service if none exists (POST /api/Service; a patient needs
   one) and register a patient record with a new email (POST /api/Patient); create a Keycloak account with that same
   email (verified), the Patient role and a password, and sign in as it once: the first sign-in links it to the record
   (RISK_REGISTER Q-105).
@@ -27,7 +27,7 @@ Feature: A patient sees no other patient on the Patients page
 
   @R-003 @F-02.1
   Scenario: A nurse on the Patients page receives the other patient
-    Given "nurse.user" has signed in to the web application through the Keycloak login page
+    Given "emily.carter" has signed in to the web application through the Keycloak login page
     When they open the Patients page by typing its address
     Then the browser's network log has one GET /api/Patient whose response contains the other patient's name and email address
     And the page lists the other patient

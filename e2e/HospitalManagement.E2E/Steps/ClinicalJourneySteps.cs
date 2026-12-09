@@ -36,7 +36,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     [Given("a new patient's own Keycloak account is linked to their new patient record at its first sign-in")]
     public async Task LinkPatientAtSignIn()
     {
-        var admin = await ApiFor("admin.user");
+        var admin = await ApiFor(Accounts.Admin);
         var email = $"e2e.patient.{Tag()}@hospital.test";
         _patientId = await CreatePatientAsync(admin, email);
         await _accounts.CreatePatientAccountAsync(email);
@@ -56,24 +56,26 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Equal("User.AutoLinked", audit.EnumerateArray().First().GetProperty("action").GetString()); // newest first
     }
 
-    [Given("the administrator has linked {string} to a new doctor profile")]
-    public async Task LinkDoctor(string user)
+    // A temporary Doctor account of its own, so the scenario never moves the link of a sample doctor (Q-120, R-072).
+    [Given("the administrator has linked a new doctor's own Keycloak account to a new doctor profile")]
+    public async Task LinkDoctor()
     {
-        await SignedIn(user);
-        var admin = await ApiFor("admin.user");
+        await _accounts.CreateDoctorAccountAsync();
+        await SignedIn(ScenarioAccounts.Doctor); // the first API call creates the profile that is linked
+        var admin = await ApiFor(Accounts.Admin);
         var (status, doctor) = await admin.PostAsync("/api/Doctor",
             new { firstName = "E2E", lastName = "Doctor " + Tag(), serviceIds = Array.Empty<int>() });
         Assert.Equal(HttpStatusCode.Created, status);
         _doctorId = doctor.GetProperty("id").GetInt32();
-        await LinkAsync(admin, user, new { doctorId = _doctorId });
+        await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.Doctor).UserName, new { doctorId = _doctorId });
     }
 
     [Given("another patient has a medical record written by that doctor")]
     public async Task OtherPatientRecord()
     {
-        var admin = await ApiFor("admin.user");
+        var admin = await ApiFor(Accounts.Admin);
         _otherPatientId = await CreatePatientAsync(admin);
-        var doctor = await ApiFor("doctor.user");
+        var doctor = await ApiFor(ScenarioAccounts.Doctor);
         var (status, record) = await doctor.PostAsync("/api/MedicalRecord",
             new { patientId = _otherPatientId, diagnosis = "Another patient's diagnosis" });
         Assert.Equal(HttpStatusCode.Created, status);
@@ -86,7 +88,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     [Given("the administrator has booked an appointment for the other patient with that doctor")]
     public async Task OtherPatientAppointment()
     {
-        var admin = await ApiFor("admin.user");
+        var admin = await ApiFor(Accounts.Admin);
         var (status, appointment) = await admin.PostAsync("/api/Appointment", new
         {
             patientId = _otherPatientId, doctorId = _doctorId, scheduledAt = FutureSlot(daysAhead: 21), durationMinutes = 30,
@@ -193,7 +195,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     {
         // Precondition (rule 18): a record that does not exist is refused the same way (MissingRecordRefused), so
         // without this a wrong id would pass too. The doctor who wrote it reads it: it exists and is the other patient's.
-        var doctor = await ApiFor("doctor.user");
+        var doctor = await ApiFor(ScenarioAccounts.Doctor);
         var (status, record) = await doctor.GetAsync($"/api/MedicalRecord/{_otherRecordId}");
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal((_otherRecordId, _otherPatientId),
@@ -291,7 +293,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     /// <summary>The ids of one patient's appointments, read by the administrator (an independent channel, rule 2).</summary>
     private async Task<int[]> AppointmentIdsAsAdminAsync(int patientId)
     {
-        var (status, list) = await (await ApiFor("admin.user")).GetAsync($"/api/Appointment?patientId={patientId}");
+        var (status, list) = await (await ApiFor(Accounts.Admin)).GetAsync($"/api/Appointment?patientId={patientId}");
         Assert.Equal(HttpStatusCode.OK, status);
         return list.EnumerateArray().Select(a => a.GetProperty("id").GetInt32()).ToArray();
     }

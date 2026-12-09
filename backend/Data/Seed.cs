@@ -1,70 +1,226 @@
 using Domain.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Data
 {
+    /// <summary>What <see cref="Seed.SeedSampleDataAsync"/> did.</summary>
+    public enum SeedOutcome
+    {
+        /// <summary>The database was empty and now holds the sample data.</summary>
+        Seeded,
+        /// <summary>The database already held data, so nothing was written (product owner, 2026-12-08: reset it instead).</summary>
+        SkippedNotEmpty
+    }
+
+    /// <summary>
+    /// Named sample data for local development and the E2E stack (product owner, 2026-12-08; BUSINESS_FLOWS §4): the eight
+    /// sample accounts of keycloak/realms/HospitalRealm-realm.json, two of each role, with their local profiles created and
+    /// each sample doctor and patient already linked to their own account; 2 departments, 3 services, 2 doctors, 2 patients,
+    /// one appointment per patient in every status and 2 medical records, one of them amended.
+    /// <para>
+    /// Written only into an empty database, in one save, so a failure leaves nothing behind. The rows follow the rules the
+    /// API applies when it writes them (time order, no overlap, record on a completed visit of the same patient and doctor,
+    /// revision 1 by the author, a patient linked only to an account with the same email), but no audit entry is written:
+    /// loading sample data is not a user action. Times are relative to the day the seed runs (UTC).
+    /// </para>
+    /// </summary>
     public class Seed
     {
         private readonly ApplicationDbContext _context;
+        private readonly TimeProvider _time;
 
-        public Seed(ApplicationDbContext context)
+        public Seed(ApplicationDbContext context, TimeProvider time)
         {
             _context = context;
+            _time = time;
         }
 
-        public void SeedDataContext()
+        public async Task<SeedOutcome> SeedSampleDataAsync(CancellationToken cancellationToken = default)
         {
-            if (!_context.Departments.Any())
+            if (!await DatabaseIsEmptyAsync(cancellationToken)) return SeedOutcome.SkippedNotEmpty;
+
+            var now = _time.GetUtcNow().UtcDateTime;
+            var day = now.Date;
+            DateTime At(int days, int hours, int minutes = 0) => day.AddDays(days).AddHours(hours).AddMinutes(minutes);
+
+            // ---------- Accounts: ids, names and emails equal the realm file's users ----------
+            User Account(string keycloakId, string userName, string firstName, string lastName, string role) => new()
             {
-                _context.Departments.AddRange(
-                    new Department { Name = "Cardiology", Description = "Heart and vascular care" },
-                    new Department { Name = "General Medicine", Description = "Primary and internal medicine" });
-                _context.SaveChanges();
-            }
+                KeycloakId = keycloakId,
+                UserName = userName,
+                Email = userName + "@hospital.test",
+                FirstName = firstName,
+                LastName = lastName,
+                Role = role,
+                IsActive = true,
+                CreatedAt = now
+            };
+            var ameliaHart = Account("6f1c0a10-0000-4000-8000-000000000001", "amelia.hart", "Amelia", "Hart", "Admin");
+            var thomasReed = Account("6f1c0a10-0000-4000-8000-000000000002", "thomas.reed", "Thomas", "Reed", "Admin");
+            var oliverBennett = Account("6f1c0a10-0000-4000-8000-000000000003", "oliver.bennett", "Oliver", "Bennett", "Doctor");
+            var graceHolloway = Account("6f1c0a10-0000-4000-8000-000000000004", "grace.holloway", "Grace", "Holloway", "Doctor");
+            var emilyCarter = Account("6f1c0a10-0000-4000-8000-000000000005", "emily.carter", "Emily", "Carter", "Nurse");
+            var jamesWhitfield = Account("6f1c0a10-0000-4000-8000-000000000006", "james.whitfield", "James", "Whitfield", "Nurse");
+            var lucyFletcher = Account("6f1c0a10-0000-4000-8000-000000000007", "lucy.fletcher", "Lucy", "Fletcher", "Patient");
+            var henryWalsh = Account("6f1c0a10-0000-4000-8000-000000000008", "henry.walsh", "Henry", "Walsh", "Patient");
+            _context.Users.AddRange(ameliaHart, thomasReed, oliverBennett, graceHolloway, emilyCarter, jamesWhitfield,
+                lucyFletcher, henryWalsh);
 
-            var departments = _context.Departments.OrderBy(d => d.Id).ToList();
-
-            if (!_context.Services.Any())
+            // ---------- Catalogue ----------
+            var cardiology = new Department { Name = "Cardiology", Description = "Heart and vascular care" };
+            var generalMedicine = new Department { Name = "General Medicine", Description = "Primary and internal medicine" };
+            var cardiologyConsultation = new Service
             {
-                _context.Services.AddRange(
-                    new Service { Name = "Service1", Description = "Description1", DepartmentId = departments[0].Id },
-                    new Service { Name = "Service2", Description = "Description2", DepartmentId = departments[1].Id });
-                _context.SaveChanges();
-            }
-
-            if (!_context.Doctors.Any())
+                Name = "Cardiology consultation", Description = "Assessment of heart symptoms by a cardiologist", Department = cardiology
+            };
+            var generalCheckUp = new Service
             {
-                _context.Doctors.AddRange(
-                    new Doctor { FirstName = "John", LastName = "Doe", Birthday = new DateTime(1980, 1, 1), Address = "123 Main St", DepartmentId = departments[0].Id },
-                    new Doctor { FirstName = "Jane", LastName = "Smith", Birthday = new DateTime(1975, 5, 5), Address = "456 Elm St", DepartmentId = departments[1].Id });
-                _context.SaveChanges();
-            }
-
-            var services = _context.Services.OrderBy(s => s.Id).ToList();
-            var doctors = _context.Doctors.OrderBy(d => d.Id).ToList();
-
-            if (!_context.Patients.Any())
+                Name = "General check-up", Description = "Routine health assessment", Department = generalMedicine
+            };
+            var bloodTest = new Service
             {
-                _context.Patients.AddRange(
-                    new Patient
-                    {
-                        FirstName = "Patient", LastName = "One", DateOfBirth = new DateOnly(1980, 1, 1),
-                        Phone = "+447700900001", Email = "patient@hospital.local", ServiceId = services[0].Id
-                    },
-                    new Patient
-                    {
-                        FirstName = "Patient", LastName = "Two", DateOfBirth = new DateOnly(1990, 6, 15),
-                        Phone = "+447700900002", Email = "patient2@hospital.local", ServiceId = services[1].Id
-                    });
-                _context.SaveChanges();
-            }
+                Name = "Blood test", Description = "Blood sample taken and sent to the laboratory", Department = generalMedicine
+            };
+            _context.Departments.AddRange(cardiology, generalMedicine);
+            _context.Services.AddRange(cardiologyConsultation, generalCheckUp, bloodTest);
 
-            if (!_context.DoctorServices.Any())
+            var bennett = new Doctor
             {
-                _context.DoctorServices.AddRange(
-                    new DoctorService { DoctorId = doctors[0].Id, ServiceId = services[0].Id },
-                    new DoctorService { DoctorId = doctors[1].Id, ServiceId = services[1].Id });
-                _context.SaveChanges();
-            }
+                FirstName = "Oliver", LastName = "Bennett", Birthday = new DateTime(1978, 2, 14, 0, 0, 0, DateTimeKind.Utc),
+                Address = "12 Harbour Road", Department = cardiology, User = oliverBennett
+            };
+            var holloway = new Doctor
+            {
+                FirstName = "Grace", LastName = "Holloway", Birthday = new DateTime(1983, 9, 21, 0, 0, 0, DateTimeKind.Utc),
+                Address = "48 Mill Lane", Department = generalMedicine, User = graceHolloway
+            };
+            _context.Doctors.AddRange(bennett, holloway);
+            // The blood test is offered by both doctors.
+            _context.DoctorServices.AddRange(
+                new DoctorService { Doctor = bennett, Service = cardiologyConsultation },
+                new DoctorService { Doctor = bennett, Service = bloodTest },
+                new DoctorService { Doctor = holloway, Service = generalCheckUp },
+                new DoctorService { Doctor = holloway, Service = bloodTest });
+
+            // A patient is linked only to an account with the same email, as an admin link requires (R-008, Q-065).
+            var lucy = new Patient
+            {
+                FirstName = "Lucy", LastName = "Fletcher", DateOfBirth = new DateOnly(1988, 4, 12), Phone = "+447700900101",
+                Email = lucyFletcher.Email, Service = cardiologyConsultation, User = lucyFletcher
+            };
+            var henry = new Patient
+            {
+                FirstName = "Henry", LastName = "Walsh", DateOfBirth = new DateOnly(1959, 11, 3), Phone = "+447700900102",
+                Email = henryWalsh.Email, Service = generalCheckUp, User = henryWalsh
+            };
+            _context.Patients.AddRange(lucy, henry);
+
+            // ---------- Appointments: one per patient in every status ----------
+            // Booked before they start, by a nurse or by the patient. Open ones (Scheduled, Confirmed) lie in the future,
+            // finished ones (Completed, NoShow) in the past, whatever the time of day the seed runs; no doctor has two
+            // appointments on the same day.
+            Appointment Visit(Patient patient, Doctor doctor, Service service, DateTime startsAt, AppointmentStatus status,
+                DateTime bookedAt, User bookedBy, DateTime? changedAt, string reason) => new()
+                {
+                    Patient = patient,
+                    Doctor = doctor,
+                    Service = service,
+                    ScheduledAt = startsAt,
+                    DurationMinutes = 30,
+                    EndsAt = startsAt.AddMinutes(30),
+                    Status = status,
+                    Reason = reason,
+                    CreatedAt = bookedAt,
+                    CreatedBy = bookedBy.KeycloakId,
+                    UpdatedAt = changedAt
+                };
+            var lucyCompleted = Visit(lucy, bennett, cardiologyConsultation, At(-14, 9), AppointmentStatus.Completed,
+                At(-20, 10), emilyCarter, At(-14, 9, 40), "Chest pain on exertion");
+            var henryCompleted = Visit(henry, holloway, generalCheckUp, At(-10, 11), AppointmentStatus.Completed,
+                At(-15, 14), jamesWhitfield, At(-10, 11, 35), "Tiredness and thirst");
+            _context.Appointments.AddRange(
+                lucyCompleted,
+                Visit(lucy, holloway, bloodTest, At(-7, 10), AppointmentStatus.NoShow, At(-10, 8), lucyFletcher, At(-7, 11),
+                    "Cholesterol check"),
+                Visit(lucy, bennett, bloodTest, At(3, 11), AppointmentStatus.Cancelled, At(-5, 9), lucyFletcher, At(-4, 9),
+                    "Follow-up blood test"),
+                Visit(lucy, bennett, cardiologyConsultation, At(2, 14), AppointmentStatus.Confirmed, At(-6, 15), jamesWhitfield,
+                    At(-6, 16), "Exercise test results"),
+                Visit(lucy, holloway, generalCheckUp, At(7, 9), AppointmentStatus.Scheduled, At(-2, 10), emilyCarter, null,
+                    "Annual check-up"),
+                henryCompleted,
+                Visit(henry, bennett, bloodTest, At(-5, 15), AppointmentStatus.NoShow, At(-8, 12), henryWalsh, At(-5, 16),
+                    "Fasting blood test"),
+                Visit(henry, holloway, bloodTest, At(4, 10), AppointmentStatus.Cancelled, At(-4, 11), henryWalsh, At(-3, 8),
+                    "HbA1c test"),
+                Visit(henry, holloway, generalCheckUp, At(1, 9, 30), AppointmentStatus.Confirmed, At(-3, 13), emilyCarter,
+                    At(-3, 14), "Diabetes review"),
+                Visit(henry, bennett, cardiologyConsultation, At(5, 13), AppointmentStatus.Scheduled, At(-1, 16), jamesWhitfield,
+                    null, "Palpitations"));
+
+            // ---------- Medical records, written on the completed visits ----------
+            // Lucy's record was written by Dr Bennett and later amended by Dr Holloway: revision 1 is the record as
+            // created, revision 2 the amendment, and the record holds the latest content.
+            var lucyRecordWritten = At(-14, 9, 45);
+            var lucyRecordAmended = At(-12, 10);
+            var lucyRecord = new MedicalRecord
+            {
+                Patient = lucy,
+                Doctor = bennett,
+                Appointment = lucyCompleted,
+                Diagnosis = "Stable angina",
+                Treatment = "Aspirin 75 mg daily; atorvastatin 20 mg at night",
+                Notes = "Blood test shows raised cholesterol",
+                CreatedAt = lucyRecordWritten,
+                UpdatedAt = lucyRecordAmended,
+                LastEditedByDoctor = holloway
+            };
+            lucyRecord.Revisions.Add(new MedicalRecordRevision
+            {
+                Revision = 1, Diagnosis = "Stable angina", Treatment = "Aspirin 75 mg daily", Notes = "Exercise test requested",
+                ChangedFields = "", EditedByDoctor = bennett, EditedByUserName = oliverBennett.UserName, EditedAt = lucyRecordWritten
+            });
+            lucyRecord.Revisions.Add(new MedicalRecordRevision
+            {
+                Revision = 2, Diagnosis = lucyRecord.Diagnosis, Treatment = lucyRecord.Treatment, Notes = lucyRecord.Notes,
+                ChangedFields = "Treatment,Notes", EditedByDoctor = holloway, EditedByUserName = graceHolloway.UserName,
+                EditedAt = lucyRecordAmended
+            });
+
+            var henryRecordWritten = At(-10, 11, 40);
+            var henryRecord = new MedicalRecord
+            {
+                Patient = henry,
+                Doctor = holloway,
+                Appointment = henryCompleted,
+                Diagnosis = "Type 2 diabetes, newly diagnosed",
+                Treatment = "Metformin 500 mg twice daily",
+                Notes = "Review in three months",
+                CreatedAt = henryRecordWritten
+            };
+            henryRecord.Revisions.Add(new MedicalRecordRevision
+            {
+                Revision = 1, Diagnosis = henryRecord.Diagnosis, Treatment = henryRecord.Treatment, Notes = henryRecord.Notes,
+                ChangedFields = "", EditedByDoctor = holloway, EditedByUserName = graceHolloway.UserName, EditedAt = henryRecordWritten
+            });
+            _context.MedicalRecords.AddRange(lucyRecord, henryRecord);
+
+            // One save: EF Core runs it in one transaction, so a failing row leaves the database empty.
+            await _context.SaveChangesAsync(cancellationToken);
+            return SeedOutcome.Seeded;
         }
+
+        /// <summary>
+        /// Any row in a table the seed writes, including an account created by an earlier sign-in, counts: the seed is all
+        /// or nothing, so it never mixes with older data or collides with it on a unique index.
+        /// </summary>
+        private async Task<bool> DatabaseIsEmptyAsync(CancellationToken cancellationToken) =>
+            !await _context.Users.AnyAsync(cancellationToken)
+            && !await _context.Departments.AnyAsync(cancellationToken)
+            && !await _context.Services.AnyAsync(cancellationToken)
+            && !await _context.Doctors.AnyAsync(cancellationToken)
+            && !await _context.Patients.AnyAsync(cancellationToken)
+            && !await _context.Appointments.AnyAsync(cancellationToken)
+            && !await _context.MedicalRecords.AnyAsync(cancellationToken);
     }
 }

@@ -95,12 +95,12 @@ moment, with the same detail.
 
 ```jsonc
 // PatientCreationDto (every field is required)
-{ "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
-  "email": "patient@hospital.local", "serviceId": 1 }
+{ "firstName": "Lucy", "lastName": "Fletcher", "dateOfBirth": "1988-04-12", "phone": "+447700900101",
+  "email": "lucy.fletcher@hospital.test", "serviceId": 1 }
 
 // PatientDto — archivedAt is null for an active patient
-{ "id": 1, "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
-  "email": "patient@hospital.local", "serviceId": 1, "serviceName": "Cardiac consultation", "archivedAt": null }
+{ "id": 1, "firstName": "Lucy", "lastName": "Fletcher", "dateOfBirth": "1988-04-12", "phone": "+447700900101",
+  "email": "lucy.fletcher@hospital.test", "serviceId": 1, "serviceName": "Cardiology consultation", "archivedAt": null }
 ```
 
 ## Services — `/api/Service`
@@ -199,8 +199,8 @@ patient is notified.
   "status": "Confirmed", "reason": "Checkup", "notes": "Bring previous results" }
 
 // AppointmentDto — status: Scheduled | Confirmed | Completed | Cancelled | NoShow
-{ "id": 1, "patientId": 1, "patientName": "Patient One", "doctorId": 1, "doctorName": "John Doe",
-  "serviceId": 1, "serviceName": "Service1", "scheduledAt": "2027-03-01T09:00:00Z",
+{ "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "doctorId": 1, "doctorName": "Oliver Bennett",
+  "serviceId": 1, "serviceName": "Cardiology consultation", "scheduledAt": "2027-03-01T09:00:00Z",
   "durationMinutes": 30, "status": "Scheduled", "reason": "Checkup", "notes": null,
   "createdAt": "2026-11-12T12:45:43Z", "updatedAt": null }
 ```
@@ -238,7 +238,7 @@ Admins have no access to clinical content.
 { "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg", "notes": "Dose increased" }
 
 // MedicalRecordDto — revision is the current version number (1 = never edited)
-{ "id": 1, "patientId": 1, "patientName": "Patient One", "doctorId": 1, "doctorName": "John Doe",
+{ "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "doctorId": 1, "doctorName": "Oliver Bennett",
   "appointmentId": 1, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg",
   "notes": "Dose increased", "createdAt": "2026-11-12T12:45:44Z", "updatedAt": "2026-11-14T09:10:00Z",
   "lastEditedByDoctorId": 2, "lastEditedByDoctorName": "Jane Smith", "revision": 2 }
@@ -266,8 +266,8 @@ Status changes and links are audited.
 
 ```jsonc
 // UserDto
-{ "id": 1, "keycloakId": "695843e9-...", "userName": "patient.user", "email": "patient@hospital.local",
-  "firstName": "Pat", "lastName": "Patient", "role": "Patient", "isActive": true,
+{ "id": 1, "keycloakId": "6f1c0a10-...", "userName": "lucy.fletcher", "email": "lucy.fletcher@hospital.test",
+  "firstName": "Lucy", "lastName": "Fletcher", "role": "Patient", "isActive": true,
   "createdAt": "2026-11-12T12:45:19Z", "lastLoginAt": "2026-11-12T12:45:43Z",
   "doctorId": null, "patientId": 1 }
 ```
@@ -281,7 +281,7 @@ Status changes and links are audited.
 ```jsonc
 // AuditLogDto — details is a JSON string
 { "id": 12, "timestamp": "2026-11-12T12:45:45Z", "action": "MedicalRecord.Updated",
-  "entityType": "MedicalRecord", "entityId": "1", "userId": "f3a1...", "userName": "doctor.user",
+  "entityType": "MedicalRecord", "entityId": "1", "userId": "6f1c0a10-...", "userName": "oliver.bennett",
   "ipAddress": "172.18.0.1",
   "details": "{\"PatientId\":1,\"Revision\":2,\"ChangedFields\":[\"Treatment\"],\"EditedByDoctorId\":1}",
   "success": true }

@@ -1,0 +1,15 @@
+{
+  "id": "B-0118",
+  "control": "On a database that is not empty, the API logs a warning with the reset command",
+  "risks": [
+    "R-097"
+  ],
+  "file": "backend/api/Infrastructure/DatabaseInitializer.cs",
+  "find": "logger.LogWarning(SampleDataNotSeeded);",
+  "replace": "logger.LogInformation(SampleDataNotSeeded);",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.ApiStart_SeedOnAndDatabaseNotEmpty_StartsAndLogsTheResetHint"
+  ],
+  "expect_message": "Sample data was not seeded"
+}

@@ -54,7 +54,7 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
-      # Substituted into the realm file on first import: password of the four sample users.
+      # Substituted into the realm file on first import: password of the eight sample users.
       DEV_USERS_PASSWORD: ${DEV_USERS_PASSWORD:?Set DEV_USERS_PASSWORD in .env (see .env.example)}
     volumes:
       - ./keycloak/realms:/opt/keycloak/data/import:ro

@@ -1,0 +1,19 @@
+{
+  "id": "B-0111",
+  "control": "The seed links each sample patient to their own account, with the same email (R-008)",
+  "risks": [
+    "R-008"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "Email = lucyFletcher.Email, Service = cardiologyConsultation, User = lucyFletcher",
+  "replace": "Email = lucyFletcher.Email, Service = cardiologyConsultation",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_LinksEachDoctorAndPatientToTheirOwnAccount",
+    {
+      "test": "SampleDataSeedTests.GetUserMe_SeededPatientFirstSignIn_LogsLoginOnlyAndSeesOwnAppointments",
+      "expect_message": "User.AutoLinked"
+    }
+  ],
+  "expect_message": "lucy.fletcher"
+}

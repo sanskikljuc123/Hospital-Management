@@ -198,17 +198,19 @@ leave only **Admin** (Who can view keeps **User** and **Admin**); save. Aspire h
 file on every run.
 
 **Checking A-008 (product owner, Q-077).** After the change above, open `http://localhost:8080/realms/HospitalRealm/account`
-in a private window, sign in as `patient.user`, open **Personal info**: the Email field shows `patient@hospital.local`
+in a private window, sign in as `lucy.fletcher`, open **Personal info**: the Email field shows `lucy.fletcher@hospital.test`
 and cannot be edited, while First name and Last name still can; saving the page leaves the email as it was (reload to
-see). As a control, the same field of `patient.user` is editable for the administrator under **Users → patient.user →
+see). As a control, the same field of `lucy.fletcher` is editable for the administrator under **Users → lucy.fletcher →
 Details** (do not save). Doing the check once before applying the change shows that it can fail: the field is then
 editable. Record the date and result in A-008.
 
-Sample users: `admin.user`, `doctor.user`, `nurse.user`, `patient.user`. The realm file holds no
+Sample users: eight named accounts, two per role, each with exactly one role and a fixed `id` (product owner,
+2026-12-08, RISK_REGISTER Q-120; listed in the Readme). The realm file holds no
 password: it contains the placeholder `${DEV_USERS_PASSWORD}`, which Keycloak replaces with the
 environment variable of that name when it first imports the realm. docker-compose takes the value from
-`.env`; Aspire takes it from the `dev-users-password` parameter (user secrets). Where the seed runs, the first
-sample patient carries `patient@hospital.local`, so `patient.user` is linked to it at its first sign-in (Q-105).
+`.env`; Aspire takes it from the `dev-users-password` parameter (user secrets). Where the seed runs, it creates the
+local profiles of these accounts with the same ids (`Users.KeycloakId`) and links each sample doctor and patient to
+their own account; it writes only into an empty database (`backend/Data/Seed.cs`).
 These users exist for local use only; remove them from the realm file for any shared environment.
 
 API configuration (`Keycloak` section, overridable with `Keycloak__*` environment variables):

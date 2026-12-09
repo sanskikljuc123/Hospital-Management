@@ -198,8 +198,9 @@ after it. A deviation without that comment is a finding.
 | Unlinked patient | API | `Patient` role, no patient record linked |
 | Deactivated user | API | Valid token for a user whose account status is inactive |
 | Tampered tokens | API | Wrong issuer, wrong audience, expired, bad signature, `alg: none` |
-| `admin.user`, `doctor.user`, `nurse.user`, `patient.user` | E2E | Real Keycloak sample users; password from `DEV_USERS_PASSWORD` in `.env` |
+| Named sample users (`amelia.hart` Admin, `emily.carter` Nurse, and the other six of the realm file) | E2E | Real Keycloak sample users, one role each; password from `DEV_USERS_PASSWORD` in `.env`. Scenarios never change their links (Q-120) |
 | A temporary patient account per scenario | E2E | Created through the Keycloak admin API with the Patient role and the email of the scenario's new patient record, because a patient link needs matching emails (R-008, Q-070); deleted at the end of the scenario (`ScenarioAccounts`) |
+| A temporary doctor account per scenario | E2E | Created through the Keycloak admin API with the Doctor role and linked by the administrator to the scenario's new doctor profile, so no scenario moves a sample doctor's link (Q-120, R-072); deleted at the end of the scenario (`ScenarioAccounts`) |
 
 The API validates issuer, audience, lifetime (30 s clock skew) and signature, and reads roles from
 `realm_access` (`backend/api/Auth/AuthenticationExtensions.cs:31-38`, `:56-74`). The test token issuer
@@ -215,7 +216,7 @@ must produce the same shape, and the test host must trust only the test key.
   Frontend component tests carry no scenario ID, only their risk tag: with a mocked API they cannot prove a scenario,
   and `scripts/check_test_gates.py` would count the ID as the scenario being named (RISK_REGISTER Q-032).
 - **Created by the test** through the API as an authorized identity (`TestData` in the API tests) or
-  directly in an in-memory database (unit tests). The seed data (`Database:SeedOnStartup`) is not relied on.
+  directly in an in-memory database (unit tests). The seed data (`Database:SeedOnStartup`) is not relied on; only `SampleDataSeedTests` checks it, each test on a database of its own (R-097 … R-099).
 - **Isolation by data:** one PostgreSQL container and one API host per test run; every test creates its own
   users, patients, doctors and appointments with unique values and asserts only on what it created. Tests
   never depend on IDs or rows created by another test. A "not found" or unknown reference uses `TestData.MissingId`
@@ -264,7 +265,7 @@ Every test:
    - `src/test/isolation.test.tsx` runs its test pairs in file order (`shuffle: false`). The first test of each pair
      leaves state behind on purpose, and the second checks that the setup removed it.
    - The E2E scenarios share one stack and the Keycloak sample users, so they run one at a time
-     (`xunit.runner.json`). Each scenario links `doctor.user` and its own temporary patient account to new profiles
+     (`xunit.runner.json`). Each scenario links its own temporary doctor and patient accounts to new profiles
      in its own `Background`, so no scenario depends on what an earlier one linked.
 
 **How the tests run today:**
@@ -398,8 +399,8 @@ How they run:
   server — faster, and what users get.
 - **Sequentially** (`xunit.runner.json`): all scenarios share one stack.
 - **Fresh synthetic data per scenario:** the administrator creates a new patient and a new doctor profile
-  and links `doctor.user` and a temporary Keycloak patient account, created with the new patient's email (R-008,
-  Q-070), to them; that account and a temporary role-less one are created and deleted by the scenario that needs
+  and links a temporary Keycloak doctor account and a temporary patient account, created with the new patient's
+  email (R-008, Q-070), to them; that account and a temporary role-less one are created and deleted by the scenario that needs
   them.
 - **No fixed waits, no retries:** Playwright waits on URLs, elements and requests; a failed scenario saves a
   Playwright trace (`TestResults/traces`).
