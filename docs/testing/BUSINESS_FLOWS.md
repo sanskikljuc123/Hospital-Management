@@ -80,6 +80,7 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.12 | An archived patient: staff list patients, read the patient, edit them, book them, add a new medical record, link a new account | Left out of the list (an Admin lists them with `?archived=true`, others get 403); read with `archivedAt`; edit, booking, new record, new link and reopening a cancelled appointment get 409 "The patient is archived."; an existing link stays (Q-095 C–E, J, Q-096) | R-085, R-084 |
 | F-02.13 | An Admin restores an archived patient | 200 with the patient, listed and bookable again, `Patient.Restored` audited; 409 "The patient is not archived." for an active one; 404 for a missing one (Q-095 A) | R-044 |
 | F-02.14 | An archive and a booking of the same patient at the same moment | Never both: either archived with no future appointment, or booked and still active (Q-096) | R-084 |
+| F-02.15 | Staff enter a date of birth after today, or more than 130 years before it, in the patient form; today is the UTC date, not the browser's | Refused at the field with "The date of birth cannot be in the future" or "…more than 130 years ago", before any request; today and exactly 130 years back are saved (Q-137, Q-095 F) | R-044, R-060, R-061 |
 
 ### F-03 Booking an appointment
 
@@ -251,6 +252,8 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.7 | Admin deletes a department through Swagger | Its doctors and services lose it; the audit names only the department (not tested yet) | R-096 |
 | F-15.8 | A non-admin creates, changes or deletes a department | 403 | R-005 |
 | F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
+| F-15.10 | Admin saves a doctor with only first and last name, or a service with only a name; or clears a doctor's address or a service's description, or leaves only spaces in it | Saved: address, birthday and description sent as `null`, services as none; every other field unchanged (Q-137) | R-059, R-106 |
+| F-15.11 | Admin types a doctor name over 100 characters or only spaces, an address over 300, a service name over 200 or only spaces, or a description over 1000 | Refused at that field with its message, before any request; at exactly the limit the save goes through (Q-137) | R-061 |
 
 ### F-16 Signing a medical record
 

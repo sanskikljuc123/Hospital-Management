@@ -2,8 +2,8 @@ export type Doctor = {
   id: number;
   firstName: string;
   lastName: string;
-  birthday: string;
-  address: string;
+  birthday: string | null;
+  address: string | null;
   departmentId?: number | null;
   serviceIds?: number[];
   // speciality: string;
