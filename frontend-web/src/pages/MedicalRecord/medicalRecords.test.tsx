@@ -887,7 +887,7 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
   const rows = [
     { name: "a signed record", row: signed(51), expected: ["History"] },
     // Another doctor may edit the draft (phase A), but only its own doctor signs or deletes it (Q-131, Q-135).
-    { name: "another doctor's draft", row: record(51, { doctorId: 8 }), expected: ["Edit", "History"] },
+    { name: "a draft by another doctor", row: record(51, { doctorId: 8 }), expected: ["Edit", "History"] },
   ];
   it.each(rows)("MedicalRecordsPage_LinkedDoctor_ActionsFor ($name)", async ({ row, expected }) => {
     answerRecords({ list: [row, record(53)], me: { doctorId: 7 } });

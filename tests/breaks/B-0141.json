@@ -11,7 +11,7 @@
   "tests": [
     {
       "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_LinkedDoctor_ActionsFor ($name)",
-      "row": "another doctor's draft"
+      "row": "a draft by another doctor"
     }
   ],
   "expect_message": "to deeply equal"

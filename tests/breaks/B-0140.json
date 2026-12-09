@@ -13,7 +13,10 @@
       "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_LinkedDoctor_ActionsFor ($name)",
       "row": "a signed record"
     },
-    "src/pages/MedicalRecord/medicalRecords.test.tsx > SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner"
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner",
+      "expect_message": "Signed by"
+    }
   ],
   "expect_message": "to deeply equal"
 }
