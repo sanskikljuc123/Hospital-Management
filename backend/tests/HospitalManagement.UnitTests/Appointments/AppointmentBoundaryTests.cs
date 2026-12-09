@@ -226,7 +226,7 @@ public sealed class AppointmentBoundaryTests : IDisposable
         Assert.Equal((ResultStatus.Ok, true), (deleted.Status, deleted.Value));
         Assert.Equal(new[] { documented.Id }, _bed.Db.Appointments.Select(a => a.Id).ToArray());
         var entry = Assert.Single(_bed.Audit.Entries);
-        Assert.Equal((AuditActions.AppointmentDeleted, (object?)other.Id), (entry.Action, entry.EntityId));
+        Assert.Equal<(string, object?)>((AuditActions.AppointmentDeleted, other.Id), (entry.Action, entry.EntityId));
     }
 
     // ---------- Notifications (ARCHITECTURE D-8: recorded with the change) ----------

@@ -402,7 +402,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         var result = await _service.CreateAsync(NewRecord(null), _doctorA);
 
         Assert.True(result.Success, result.Error);
-        Assert.Equal((MedicalRecordStatus.Draft, (string?)null, 1, (int?)null, (DateTime?)null, (string?)null),
+        Assert.Equal<(MedicalRecordStatus, string?, int, int?, DateTime?, string?)>((MedicalRecordStatus.Draft, null, 1, null, null, null),
             (result.Value!.Status, result.Value.Diagnosis, result.Value.Revision, result.Value.SignedByDoctorId, result.Value.SignedAt,
                 result.Value.SignedByDoctorName));
         Assert.Equal(new[] { MedicalRecordStatus.Draft }, _db.MedicalRecords.Select(m => m.Status).ToArray());
@@ -420,7 +420,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
         Assert.True(result.Success, result.Error);
         var stored = _db.MedicalRecords.AsNoTracking().Single();
-        Assert.Equal((MedicalRecordStatus.Signed, (int?)_doctorA, (DateTime?)new DateTime(2027, 3, 1, 10, 30, 0, DateTimeKind.Utc)),
+        Assert.Equal<(MedicalRecordStatus, int?, DateTime?)>((MedicalRecordStatus.Signed, _doctorA, new DateTime(2027, 3, 1, 10, 30, 0, DateTimeKind.Utc)),
             (stored.Status, stored.SignedByDoctorId, stored.SignedAt));
         Assert.Equal(DateTimeKind.Utc, stored.SignedAt!.Value.Kind); // rule 17
         Assert.Equal(("Test A", MedicalRecordStatus.Signed), (result.Value!.SignedByDoctorName!, result.Value.Status));
@@ -461,7 +461,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
         Assert.Equal((ResultStatus.Forbidden, "Only the doctor of the record's appointment can sign it"), (refused.Status, refused.Error));
         var stored = _db.MedicalRecords.AsNoTracking().Single();
-        Assert.Equal((MedicalRecordStatus.Draft, (int?)null), (stored.Status, stored.SignedByDoctorId));
+        Assert.Equal<(MedicalRecordStatus, int?)>((MedicalRecordStatus.Draft, null), (stored.Status, stored.SignedByDoctorId));
         Assert.Empty(_audit.Entries);
     }
 
@@ -478,7 +478,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         var again = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
 
         Assert.Equal((ResultStatus.Conflict, "This medical record is already signed"), (again.Status, again.Error));
-        Assert.Equal((DateTime?)new DateTime(2027, 3, 1, 10, 0, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().SignedAt);
+        Assert.Equal<DateTime?>(new DateTime(2027, 3, 1, 10, 0, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().SignedAt);
         Assert.Empty(_audit.Entries);
     }
 
@@ -576,7 +576,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         var stored = _db.MedicalRecords.AsNoTracking().Single();
-        Assert.Equal(((string?)null, "Waiting for tests"), (stored.Diagnosis, stored.Notes!));
+        Assert.Equal<(string?, string)>((null, "Waiting for tests"), (stored.Diagnosis, stored.Notes!));
     }
 
     [Fact]
@@ -593,7 +593,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         var result = await _service.DeleteDraftAsync(id, _doctorA);
 
         Assert.Equal((ResultStatus.Ok, true), (result.Status, result.Value));
-        Assert.Equal((DateTime?)new DateTime(2027, 3, 1, 10, 5, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().DeletedAt);
+        Assert.Equal<DateTime?>(new DateTime(2027, 3, 1, 10, 5, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().DeletedAt);
         Assert.Null(await _service.GetByIdAsync(id));
         Assert.Empty(await _service.GetAllAsync());
         Assert.Equal(new[] { "Secret diagnosis" }, (await _service.GetHistoryAsync(id))!.Select(r => r.Diagnosis).ToArray());
