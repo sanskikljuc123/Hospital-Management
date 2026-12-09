@@ -1,0 +1,18 @@
+{
+  "id": "B-0170",
+  "control": "A 300-character doctor address is accepted",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "{ max: 300, message:",
+  "replace": "{ max: 299, message:",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorSave_TextAtTheApiLimit_IsSent: $label",
+      "row": "'Doctor Address'"
+    }
+  ],
+  "expect_message": "The address can have at most 300 characters"
+}
