@@ -1,0 +1,15 @@
+{
+  "id": "B-0160",
+  "control": "Only the appointment a record documents is kept from deletion (Q-134)",
+  "risks": [
+    "R-058"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))",
+  "replace": "if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId != id, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    "AppointmentBoundaryTests.Delete_OnlyTheAppointmentARecordDocumentsIsKept"
+  ],
+  "expect_message": "This appointment has medical records"
+}

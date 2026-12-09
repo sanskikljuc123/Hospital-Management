@@ -1,0 +1,15 @@
+{
+  "id": "B-0159",
+  "control": "Signing replaces only the signed row (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "frontend-web/src/features/medicalRecord/medicalRecordSlice.ts",
+  "find": "addCase(signMedicalRecord.fulfilled, (state, action) => {\n        state.records = state.records.map((record) => (record.id === action.payload.id ? action.payload : record));",
+  "replace": "addCase(signMedicalRecord.fulfilled, (state, action) => {\n        state.records = state.records.map(() => action.payload);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner"
+  ],
+  "expect_message": "53"
+}

@@ -89,7 +89,7 @@ const MedicalRecordPage: React.FC = () => {
   const mayEdit = actions.edit && doctorId !== null;
   // Only a draft changes (R-100). Its doctor (the author, always the doctor of its visit) signs or deletes it.
   const isDraft = (row: MedicalRecord) => row.status === "Draft";
-  const ownDraft = (row: MedicalRecord) => isDraft(row) && doctorId !== null && row.doctorId === doctorId;
+  const ownDraft = (row: MedicalRecord) => isDraft(row) && row.doctorId === doctorId;
   const mayCreate = mayEdit && patientId !== undefined;
   const choosing = !actions.listOwnOnly && patientId === undefined;
 

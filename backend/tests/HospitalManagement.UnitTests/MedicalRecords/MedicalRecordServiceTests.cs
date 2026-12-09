@@ -402,8 +402,9 @@ public sealed class MedicalRecordServiceTests : IDisposable
         var result = await _service.CreateAsync(NewRecord(null), _doctorA);
 
         Assert.True(result.Success, result.Error);
-        Assert.Equal((MedicalRecordStatus.Draft, (string?)null, 1, (int?)null, (DateTime?)null),
-            (result.Value!.Status, result.Value.Diagnosis, result.Value.Revision, result.Value.SignedByDoctorId, result.Value.SignedAt));
+        Assert.Equal((MedicalRecordStatus.Draft, (string?)null, 1, (int?)null, (DateTime?)null, (string?)null),
+            (result.Value!.Status, result.Value.Diagnosis, result.Value.Revision, result.Value.SignedByDoctorId, result.Value.SignedAt,
+                result.Value.SignedByDoctorName));
         Assert.Equal(new[] { MedicalRecordStatus.Draft }, _db.MedicalRecords.Select(m => m.Status).ToArray());
     }
 
@@ -591,7 +592,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
         var result = await _service.DeleteDraftAsync(id, _doctorA);
 
-        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Equal((ResultStatus.Ok, true), (result.Status, result.Value));
         Assert.Equal((DateTime?)new DateTime(2027, 3, 1, 10, 5, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().DeletedAt);
         Assert.Null(await _service.GetByIdAsync(id));
         Assert.Empty(await _service.GetAllAsync());

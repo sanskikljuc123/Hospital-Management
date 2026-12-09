@@ -191,7 +191,8 @@ public sealed class AppointmentBoundaryTests : IDisposable
     {
         var a = await _bed.BookAsync(At(1, 9));
 
-        Assert.Equal(ResultStatus.Ok, (await _bed.Service.DeleteAsync(a.Id)).Status);
+        var result = await _bed.Service.DeleteAsync(a.Id);
+        Assert.Equal((ResultStatus.Ok, true), (result.Status, result.Value));
         Assert.Empty(_bed.Db.Appointments);
         var again = await _bed.Service.DeleteAsync(a.Id);
         Assert.Equal(ResultStatus.NotFound, again.Status);
@@ -200,6 +201,32 @@ public sealed class AppointmentBoundaryTests : IDisposable
         var deleted = Assert.Single(_bed.Audit.Entries, e => e.Action == AuditActions.AppointmentDeleted);
         Assert.Equal((object?)a.Id, deleted.EntityId);
         Assert.Contains($"\"PatientId\":{_bed.PatientId}", System.Text.Json.JsonSerializer.Serialize(deleted.Details));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-058")]
+    [Trait("Scenario", "F-16.9")]
+    public async Task Delete_OnlyTheAppointmentARecordDocumentsIsKept()
+    {
+        var documented = await _bed.BookAsync(At(1, 9));
+        var other = await _bed.BookAsync(At(2, 9));
+        _bed.Db.MedicalRecords.Add(new MedicalRecord
+        {
+            PatientId = _bed.PatientId, DoctorId = _bed.DoctorId, AppointmentId = documented.Id, Notes = "Synthetic draft",
+            CreatedAt = At(1, 10)
+        });
+        await _bed.Db.SaveChangesAsync();
+        _bed.Audit.Entries.Clear();
+
+        var refused = await _bed.Service.DeleteAsync(documented.Id);
+        var deleted = await _bed.Service.DeleteAsync(other.Id);
+
+        Assert.Equal((ResultStatus.Conflict, "This appointment has medical records and cannot be deleted; cancel it instead if it has not started"),
+            (refused.Status, refused.Error!));
+        Assert.Equal((ResultStatus.Ok, true), (deleted.Status, deleted.Value));
+        Assert.Equal(new[] { documented.Id }, _bed.Db.Appointments.Select(a => a.Id).ToArray());
+        var entry = Assert.Single(_bed.Audit.Entries);
+        Assert.Equal((AuditActions.AppointmentDeleted, (object?)other.Id), (entry.Action, entry.EntityId));
     }
 
     // ---------- Notifications (ARCHITECTURE D-8: recorded with the change) ----------

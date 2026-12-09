@@ -800,7 +800,10 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
   };
 
   /** Answers POST sign and DELETE, keeping each request the page sent. */
-  function signAndDelete(signAnswer: () => Response) {
+  function signAndDelete(
+    signAnswer: () => Response,
+    deleteAnswer: () => Response = () => new HttpResponse(null, { status: 204 }),
+  ) {
     const sent: string[] = [];
     server.use(
       http.post(`${API}/MedicalRecord/:id/sign`, async ({ request, params }) => {
@@ -809,7 +812,7 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
       }),
       http.delete(`${API}/MedicalRecord/:id`, ({ params }) => {
         sent.push(`DELETE ${params.id}`);
-        return new HttpResponse(null, { status: 204 });
+        return deleteAnswer();
       }),
     );
     return sent;
@@ -835,7 +838,7 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
 
   it("SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner", async () => {
     await inBrowserTimeZone("Europe/Sarajevo", async () => {
-      answerRecords({ list: [record(51, { revision: 3 })], me: { doctorId: 7 } });
+      answerRecords({ list: [record(51, { revision: 3 }), record(53)], me: { doctorId: 7 } });
       const sent = signAndDelete(() => HttpResponse.json(signed(51, { revision: 3 })));
       const { user } = await openAs(["Doctor"]);
       await choosePatient(user);
@@ -852,6 +855,8 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
       expect(within(row).getByText("Signed by Test Doctor 2027-02-20 11:00")).toBeInTheDocument();
       // A signed record is never edited, signed again or deleted (R-100); History stays.
       expect(actionNames(row)).toEqual(["History"]);
+      // Only the signed row takes the answer: the other draft in the list is unchanged.
+      expect(actionNames(await findRecordRow(53))).toEqual(["Edit", "Sign", "Delete draft", "History"]);
     });
   });
 
@@ -882,6 +887,24 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
     expect(screen.getAllByRole("row", { name: /Synthetic diagnosis/ }).map((row) => row.textContent)).toEqual([
       expect.stringContaining("Synthetic diagnosis 53"),
     ]);
+  });
+
+  it("DeleteDraft_Refused409_ShowsTheReasonAndKeepsTheRow", async () => {
+    answerRecords({ list: [record(51)], me: { doctorId: 7 } });
+    const sent = signAndDelete(
+      () => HttpResponse.json(signed(51)),
+      () => problem(409, "Conflict", "A signed medical record cannot be deleted"),
+    );
+    const { user } = await openAs(["Doctor"]);
+    await choosePatient(user);
+
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Delete draft" }));
+    await confirm(user, "Delete");
+
+    expect(await screen.findByText("A signed medical record cannot be deleted")).toBeInTheDocument();
+    expect(sent).toEqual(["DELETE 51"]);
+    expect(screen.queryByText("Draft deleted")).not.toBeInTheDocument();
+    expect(within(await findRecordRow(51)).getByText("Draft")).toBeInTheDocument();
   });
 
   const rows = [
