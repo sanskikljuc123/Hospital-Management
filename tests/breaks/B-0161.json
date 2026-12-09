@@ -1,0 +1,19 @@
+{
+  "id": "B-0161",
+  "control": "An unlinked doctor is refused signing with the reason (R-021)",
+  "risks": [
+    "R-021",
+    "R-105"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (doctorId == null)\n                return ForbiddenProblem(\"This account is not linked to a doctor profile\");\n\n            return FromResult(await _records.SignAsync(id, dto, doctorId.Value, cancellationToken));",
+  "replace": "return FromResult(await _records.SignAsync(id, dto, doctorId ?? 0, cancellationToken));",
+  "level": "api",
+  "tests": [
+    {
+      "test": "RecordSigningTests.UnlinkedDoctor_SignsOrDeletesADraft_Returns403WithReason_AndTheDraftStays",
+      "row": "sign"
+    }
+  ],
+  "expect_message": "not linked to a doctor profile"
+}

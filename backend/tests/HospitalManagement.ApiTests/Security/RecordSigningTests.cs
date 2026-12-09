@@ -188,6 +188,7 @@ public class RecordSigningTests : IAsyncLifetime
     [Fact]
     [Trait("Risk", "R-056")]
     [Trait("Scenario", "F-16.3")]
+    [Trait("Scenario", "F-09.3")]
     public async Task UpdateRecord_StaleRevision_Returns409_AndTheFirstSaveStays()
     {
         var id = await _data.CreateRecordAsync(_d1, _patientId, "Original");
@@ -224,6 +225,50 @@ public class RecordSigningTests : IAsyncLifetime
         var history = (await HistoryAsync(id)).EnumerateArray().Select(r => r.GetProperty("diagnosis").GetString()).ToArray();
         Assert.Equal(2, history.Length);
         Assert.Equal(history[1], (await ReadAsNurseAsync(id)).GetProperty("diagnosis").GetString());
+    }
+
+    // Rule 20: the invariant on the stored state after both requests. With the row lock one of them waits and then
+    // sees the other: a signature first refuses the save (409), a save first makes the signature's revision stale (409).
+    // Without it both can succeed, and the record is signed with content its doctor never saw (R-100).
+    // Break exception: without the row lock both requests succeed only when both read before either commits, which a single run cannot force; the lock's text is reviewed in MedicalRecordLocking.cs.
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Scenario", "F-16.4")]
+    public async Task SaveAndSignOfTheSameRevisionAtOnce_ASignedRecordKeepsTheContentItsDoctorSaw()
+    {
+        var id = await _data.CreateRecordAsync(_d1, _patientId, "Original");
+        using var d1 = _factory.ClientFor(_d1);
+        using var d2 = _factory.ClientFor(_d2);
+
+        var responses = await Task.WhenAll(
+            d2.PutAsJsonAsync($"/api/MedicalRecord/{id}", new { revision = 1, diagnosis = "Saved at the same moment" }, TestData.Json),
+            d1.PostAsJsonAsync($"/api/MedicalRecord/{id}/sign", new { revision = 1 }, TestData.Json));
+
+        Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, responses.Select(r => r.StatusCode).Order().ToArray());
+        var stored = await ReadAsNurseAsync(id);
+        var state = (stored.GetProperty("status").GetString(), (await HistoryAsync(id)).GetArrayLength(), stored.GetProperty("diagnosis").GetString());
+        Assert.Contains(state, new[] { ("Signed", 1, "Original"), ("Draft", 2, "Saved at the same moment") });
+    }
+
+    [Theory]
+    [InlineData("sign")]
+    [InlineData("delete")]
+    [Trait("Risk", "R-021")]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-16.5")]
+    public async Task UnlinkedDoctor_SignsOrDeletesADraft_Returns403WithReason_AndTheDraftStays(string action)
+    {
+        var id = await _data.CreateRecordAsync(_d1, _patientId, "Unlinked target");
+        var before = (await ReadAsNurseAsync(id)).GetRawText();
+        using var unlinked = _factory.ClientFor(TestUser.Doctor());
+
+        using var response = action == "sign"
+            ? await unlinked.PostAsJsonAsync($"/api/MedicalRecord/{id}/sign", new { revision = 1 }, TestData.Json)
+            : await unlinked.DeleteAsync($"/api/MedicalRecord/{id}");
+
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden, "This account is not linked to a doctor profile");
+        Assert.Equal(before, (await ReadAsNurseAsync(id)).GetRawText());
+        Assert.Equal(new[] { "MedicalRecord.Created" }, await _data.AuditActionsAsync("MedicalRecord", id));
     }
 
     [Fact]
