@@ -187,6 +187,7 @@ public class BolaTests : IAsyncLifetime
         Assert.Empty(await response.Content.ReadAsStringAsync());
     }
 
+    // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-002")]
     [Trait("Scenario", "F-01.3")]
@@ -229,6 +230,7 @@ public class BolaTests : IAsyncLifetime
         Assert.Equal(before, await CountAppointmentsAsync(staff, _patientBId));
     }
 
+    // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-002")]
     [Trait("Risk", "R-017")]

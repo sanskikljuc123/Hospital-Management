@@ -197,6 +197,7 @@ public class DataExposureTests : IAsyncLifetime
 
     // ---- Responses of a patient (F-10.4) -------------------------------------------------------------------------
 
+    // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-002")]
