@@ -33,6 +33,8 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
       birthday: values.birthday ? values.birthday.format("YYYY-MM-DD") : null,
       // Empty or only spaces is no address (Q-129).
       address: blankToNull(values.address),
+      // No services picked: an empty list, never null (the API reads the list, Q-129).
+      serviceIds: values.serviceIds ?? [],
       // A cleared picker sends null, never leaves the field out (Q-116).
       departmentId: values.departmentId ?? null,
     } as unknown as Doctor);

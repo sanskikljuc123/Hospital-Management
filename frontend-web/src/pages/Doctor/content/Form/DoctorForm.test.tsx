@@ -111,10 +111,15 @@ describe("DoctorForm optional fields and limits @R-059 @R-061", () => {
     await user.click(screen.getByRole("button", { name: "Create Doctor" }));
 
     await waitFor(() => expect(onSubmit, `field errors: ${fieldErrors()}`).toHaveBeenCalledTimes(1));
-    const { serviceIds, ...sent } = onSubmit.mock.calls[0][0];
-    expect(sent).toEqual({ firstName: "New", lastName: "Doctor", address: null, birthday: null, departmentId: null });
-    // No services: an empty list or left out; the API stores both as none.
-    expect(serviceIds ?? []).toEqual([]);
+    expect(onSubmit.mock.calls[0][0]).toEqual({
+      firstName: "New",
+      lastName: "Doctor",
+      address: null,
+      birthday: null,
+      // No services: an empty list, never null (the API reads the list).
+      serviceIds: [],
+      departmentId: null,
+    });
   });
 
   it("DoctorEdit_AllServicesRemoved_SendsAnEmptyList", async () => {
