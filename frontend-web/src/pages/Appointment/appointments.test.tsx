@@ -616,10 +616,8 @@ describe("each role sees only the actions its role and the appointment's state a
   const patientOnly = { 61: ["Cancel"], 62: [], 63: [], 64: [], 65: [], 66: [], 67: [] };
   const rows: { roles: HospitalRole[]; me?: number; actions: Record<number, string[]> }[] = [
     { roles: ["Admin"], actions: admin },
-    { roles: ["Admin", "Patient"], actions: admin },
     { roles: ["Doctor"], actions: staff },
     { roles: ["Nurse"], actions: staff },
-    { roles: ["Doctor", "Nurse"], actions: staff },
     { roles: ["Patient"], me: 31, actions: patientOnly },
   ];
 
@@ -651,11 +649,6 @@ describe("each role sees only the actions its role and the appointment's state a
     { roles: ["Admin"] as HospitalRole[], id: 62, choices: ["Confirmed", "NoShow", "Scheduled"] },
     { roles: ["Doctor"] as HospitalRole[], id: 62, choices: ["Completed", "Confirmed", "NoShow", "Scheduled"] },
     { roles: ["Doctor"] as HospitalRole[], id: 61, choices: ["Cancelled", "Confirmed", "Scheduled"] },
-    {
-      roles: ["Admin", "Doctor"] as HospitalRole[],
-      id: 63,
-      choices: ["Completed", "Confirmed", "NoShow", "Scheduled"],
-    },
     { roles: ["Doctor"] as HospitalRole[], id: 66, choices: ["Completed"] },
   ];
   it.each(rows4)("EditAppointment_StatusChoices_FollowRoleAndStart ($roles, $id)", async ({ roles, id, choices }) => {

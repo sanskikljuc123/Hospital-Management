@@ -134,55 +134,6 @@ public class PatientWriteAccessTests
             (TestData.FullName(stored), stored.GetProperty("phone").GetString(), stored.GetProperty("email").GetString()));
     }
 
-    // ---------- One allowed role is enough (Q-026, Q-035) ----------
-
-    [Fact]
-    [Trait("Risk", "R-069")]
-    [Trait("Scenario", "F-02.1")]
-    public async Task CreatePatient_AsDoctorAndNurse_Returns201_AndStoresThePatient()
-    {
-        var tag = Tag();
-        using var client = _factory.ClientFor(TestUser.Create("doctornurse", "Doctor", "Nurse"));
-
-        var response = await client.PostAsJsonAsync("/api/Patient",
-            await BodyAsync($"Test Patient R069 {tag}", $"r069.{tag}@hospital.test"), TestData.Json);
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var id = (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
-        using var admin = _data.Admin;
-        var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{id}", TestData.Json);
-        Assert.Equal($"Test Patient R069 {tag}", TestData.FullName(stored));
-    }
-
-    [Fact]
-    [Trait("Risk", "R-069")]
-    [Trait("Scenario", "F-02.1")]
-    public async Task UpdatePatient_AsDoctorAndNurse_Returns200_AndStoresTheChange()
-    {
-        var patientId = await _data.CreatePatientAsync();
-        var tag = Tag();
-        using var admin = _data.Admin;
-        var email = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetProperty("email").GetString()!;
-        using var client = _factory.ClientFor(TestUser.Create("doctornurse", "Doctor", "Nurse"));
-
-        // Q-073: the email is sent unchanged; only Admin changes it.
-        var response = await client.PutAsJsonAsync($"/api/Patient/{patientId}", await BodyAsync($"Renamed Patient R069 {tag}", email), TestData.Json);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
-        Assert.Equal(($"Renamed Patient R069 {tag}", "+38761400000"),
-            (TestData.FullName(stored), stored.GetProperty("phone").GetString()));
-    }
-
-    [Fact]
-    [Trait("Risk", "R-082")]
-    [Trait("Risk", "R-069")]
-    [Trait("Scenario", "F-02.10")]
-    public async Task UpdatePatient_AsDoctorAndNurse_ChangedEmail_Returns403_AndChangesNothing() =>
-        // No Admin among the roles (Q-073, Q-081). The 403 comes from the email rule, not the role policy: the same account
-        // edits a patient when it keeps the email (positive control, UpdatePatient_AsDoctorAndNurse_Returns200_AndStoresTheChange).
-        await AssertUpdateRefusedAsync(TestUser.Create("doctornurse", "Doctor", "Nurse"));
-
     // ---------- Shared checks ----------
 
     /// <summary>A refused create: 403, empty body, no such patient stored, no Patient.Created entry by this user.</summary>

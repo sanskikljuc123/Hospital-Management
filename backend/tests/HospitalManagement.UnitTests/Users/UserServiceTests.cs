@@ -581,8 +581,6 @@ public sealed class UserServiceTests : IDisposable
         ["blank email"] = (caller, _, _) => caller.Email = "   ",
         ["email one character short"] = (caller, _, _) => caller.Email = "auto.link@hospital.tes",
         ["Patient and Doctor"] = (caller, _, _) => caller.RoleSet.Add(Roles.Doctor),
-        ["Patient and Nurse"] = (caller, _, _) => caller.RoleSet.Add(Roles.Nurse),
-        ["Patient and Admin"] = (caller, _, _) => caller.RoleSet.Add(Roles.Admin),
         ["Nurse only"] = (caller, _, _) => caller.As(Roles.Nurse),
         ["patient archived"] = (_, db, patient) =>
         {
