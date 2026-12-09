@@ -18,7 +18,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     private readonly Dictionary<string, HospitalApi> _apis = new();
     private HospitalApi? _current;
 
-    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherAppointmentId, _recordId, _appointmentId;
+    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherVisitId, _otherAppointmentId, _recordId, _appointmentId;
     private HttpStatusCode _lastStatus;
     private string _lastBody = "";
 
@@ -85,9 +85,9 @@ public sealed class ClinicalJourneySteps : IDisposable
         var otherDoctorId = profile.GetProperty("id").GetInt32();
         await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.OtherDoctor).UserName, new { doctorId = otherDoctorId });
 
-        var visit = await VisitStartingNowAsync(admin, _otherPatientId, otherDoctorId);
+        _otherVisitId = await VisitStartingNowAsync(admin, _otherPatientId, otherDoctorId);
         _otherRecordId = (await WriteRecordOnceStartedAsync(otherDoctor,
-            new { patientId = _otherPatientId, appointmentId = visit, diagnosis = "Another patient's diagnosis" }))
+            new { patientId = _otherPatientId, appointmentId = _otherVisitId, diagnosis = "Another patient's diagnosis" }))
             .GetProperty("id").GetInt32();
     }
 
@@ -144,9 +144,11 @@ public sealed class ClinicalJourneySteps : IDisposable
         // appointment (Background) must not: an API that answered with every appointment fails here.
         Assert.Contains(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _appointmentId);
         Assert.DoesNotContain(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _otherAppointmentId);
+        Assert.DoesNotContain(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _otherVisitId);
         Assert.All(list.EnumerateArray(), a => Assert.Equal(_patientId, a.GetProperty("patientId").GetInt32()));
-        // Positive control (rule 4): the same query as the administrator finds the other patient's appointment.
-        Assert.Equal(new[] { _otherAppointmentId }, await AppointmentIdsAsAdminAsync(_otherPatientId));
+        // Positive control (rule 4): the same query as the administrator finds the other patient's two appointments, the
+        // visit of their record and the booking.
+        Assert.Equal(OtherPatientsAppointments(), (await AppointmentIdsAsAdminAsync(_otherPatientId)).Order().ToArray());
     }
 
     [When("the patient tries to book an appointment for the other patient through POST \\/api\\/Appointment")]
@@ -165,11 +167,14 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Empty(_lastBody);
     }
 
-    // Rule 5: the refused booking stored nothing. The one appointment is the Background's, which shows that the query
-    // finds the other patient's appointments (positive control).
-    [Then("GET \\/api\\/Appointment?patientId= as the administrator still lists only the other patient's own appointment")]
+    // Rule 5: the refused booking stored nothing. The two appointments are the Background's (the visit of the other
+    // patient's record and their booking), which shows that the query finds the other patient's appointments (positive
+    // control).
+    [Then("GET \\/api\\/Appointment?patientId= as the administrator still lists only the other patient's own appointments")]
     public async Task NothingBookedForOther() =>
-        Assert.Equal(new[] { _otherAppointmentId }, await AppointmentIdsAsAdminAsync(_otherPatientId));
+        Assert.Equal(OtherPatientsAppointments(), (await AppointmentIdsAsAdminAsync(_otherPatientId)).Order().ToArray());
+
+    private int[] OtherPatientsAppointments() => new[] { _otherVisitId, _otherAppointmentId }.Order().ToArray();
 
     // ---------- Medical records (F-08, F-09) ----------
 

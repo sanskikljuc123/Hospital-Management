@@ -31,7 +31,7 @@ Feature: A visit from booking to medical record
     Given "the patient" calls the API with the token from their own Keycloak sign-in
     When the patient tries to book an appointment for the other patient through POST /api/Appointment
     Then the API refuses it with 403
-    And GET /api/Appointment?patientId= as the administrator still lists only the other patient's own appointment
+    And GET /api/Appointment?patientId= as the administrator still lists only the other patient's own appointments
 
   @F-08.1 @F-08.2 @F-10.2 @F-16.4
   Scenario: The doctor's diagnosis reaches the patient, another patient's record stays hidden
