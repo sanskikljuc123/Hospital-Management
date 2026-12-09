@@ -13,7 +13,7 @@ public class RecordAuthorTests : IAsyncLifetime
     private readonly ApiFactory _factory;
     private readonly TestData _data;
 
-    private TestUser _d1 = null!, _d2 = null!;
+    private TestUser _d1 = null!, _d2 = null!, _nurse = null!;
     private int _d1Id, _d2Id, _patientId;
     private string _patientEmail = "";
 
@@ -25,8 +25,11 @@ public class RecordAuthorTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        (_d1, _d1Id) = await _data.LinkedDoctorAsync();
-        (_d2, _d2Id) = await _data.LinkedDoctorAsync();
+        // One department for both doctors and the nurse: the care team of every patient _d1 sees (Q-140).
+        var department = await _data.CreateDepartmentAsync();
+        (_d1, _d1Id) = await _data.LinkedDoctorAsync(department);
+        (_d2, _d2Id) = await _data.LinkedDoctorAsync(department);
+        (_nurse, _) = await _data.LinkedNurseAsync(department);
         _patientEmail = $"writer.{Guid.NewGuid():N}@hospital.test";
         _patientId = await _data.CreatePatientAsync(_patientEmail);
     }
@@ -51,6 +54,7 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(_d1Id, record.GetProperty("doctorId").GetInt32());
     }
 
+    // Break exception: only the count of stored records changed, read from the database instead of a nurse's list, which the care team now limits (Q-140); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-010")]
     [Trait("Scenario", "F-08.3")]
@@ -58,8 +62,7 @@ public class RecordAuthorTests : IAsyncLifetime
     {
         var appointmentOfD2 = await _data.CreateAppointmentAsync(_patientId, _d2Id, daysAhead: 9);
         using var client = _factory.ClientFor(_d1);
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
-        var before = await CountRecordsAsync(nurse);
+        var before = await CountRecordsAsync();
 
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId = _patientId, appointmentId = appointmentOfD2, diagnosis = "Synthetic" }, TestData.Json);
@@ -67,9 +70,10 @@ public class RecordAuthorTests : IAsyncLifetime
         // The reason, not only the code: a 400 from model validation would also pass a status check (rule 18).
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
         Assert.Equal($"Appointment with ID {appointmentOfD2} not found for this patient and doctor", problem.GetProperty("detail").GetString());
-        Assert.Equal(before, await CountRecordsAsync(nurse));
+        Assert.Equal(before, await CountRecordsAsync());
     }
 
+    // Break exception: only the count of stored records changed, read from the database instead of a nurse's list, which the care team now limits (Q-140); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-053")]
     [Trait("Scenario", "F-08.4")]
@@ -77,8 +81,7 @@ public class RecordAuthorTests : IAsyncLifetime
     {
         var futureAppointment = await _data.CreateAppointmentAsync(_patientId, _d1Id, daysAhead: 10);
         using var client = _factory.ClientFor(_d1);
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
-        var before = await CountRecordsAsync(nurse);
+        var before = await CountRecordsAsync();
 
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId = _patientId, appointmentId = futureAppointment, diagnosis = "Synthetic" }, TestData.Json);
@@ -86,7 +89,7 @@ public class RecordAuthorTests : IAsyncLifetime
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict, []);
         Assert.Equal("A medical record can only be attached to an appointment that has started and was not cancelled or missed",
             problem.GetProperty("detail").GetString());
-        Assert.Equal(before, await CountRecordsAsync(nurse));
+        Assert.Equal(before, await CountRecordsAsync());
     }
 
     // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
@@ -98,14 +101,13 @@ public class RecordAuthorTests : IAsyncLifetime
         // A complete body, so model validation passes and the refusal is the missing link (rule 21).
         var visit = await _data.StartedAppointmentAsync(_patientId, _d1Id);
         using var client = _factory.ClientFor(TestUser.Doctor());
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
-        var before = await CountRecordsAsync(nurse);
+        var before = await CountRecordsAsync();
 
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
             new { patientId = _patientId, appointmentId = visit, diagnosis = "Synthetic" }, TestData.Json);
 
         await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden, "This account is not linked to a doctor profile");
-        Assert.Equal(before, await CountRecordsAsync(nurse));
+        Assert.Equal(before, await CountRecordsAsync());
     }
 
     // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
@@ -199,7 +201,7 @@ public class RecordAuthorTests : IAsyncLifetime
     {
         var recordId = await _data.CreateRecordAsync(_d1, _patientId, "Original diagnosis");
         using var client = _factory.ClientFor(await NonDoctorAsync(role));
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         var before = (await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json)).GetRawText();
 
         var response = await client.PutAsJsonAsync($"/api/MedicalRecord/{recordId}",
@@ -236,7 +238,7 @@ public class RecordAuthorTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         var records = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord?patientId={_patientId}", TestData.Json);
         Assert.Equal(new[] { existing }, records.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToArray());
         using var admin = _data.Admin;
@@ -255,7 +257,7 @@ public class RecordAuthorTests : IAsyncLifetime
     {
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         var history = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}/history", TestData.Json);
         Assert.Equal(1, history.GetArrayLength());
     }
@@ -263,13 +265,16 @@ public class RecordAuthorTests : IAsyncLifetime
     /// <summary>A caller who is not a doctor; the patient is linked to this test's patient, so it is refused even for its own record.</summary>
     private async Task<TestUser> NonDoctorAsync(string role)
     {
+        // A nurse of the care team, so her refusal is the role check, not the team check (Q-140 4).
+        if (role == "Nurse") return _nurse;
         var user = TestUser.Create("writer", role) with { Email = _patientEmail }; // a patient link needs the patient's email (Q-065)
         if (role == "Patient") await _data.LinkAsync(user, patientId: _patientId); // arrange only, no assertion (rule 15)
         return user;
     }
 
-    /// <summary>The records of this test's own patient only, so another test's records cannot change the count.</summary>
-    private async Task<int> CountRecordsAsync(HttpClient clinicalStaff) =>
-        (await clinicalStaff.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord?patientId={_patientId}", TestData.Json))
-        .GetArrayLength();
+    /// <summary>
+    /// The records of this test's own patient in the database, so another test's records cannot change the count and no
+    /// reader's access rule can hide a record that was stored (Q-140).
+    /// </summary>
+    private Task<int> CountRecordsAsync() => _data.RecordCountInDbAsync(_patientId);
 }

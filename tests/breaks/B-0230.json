@@ -1,0 +1,15 @@
+{
+  "id": "B-0230",
+  "control": "A cancelled appointment no longer puts its patient in the booker's care team (Q-140 1)",
+  "risks": [
+    "R-108"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "            return a => (a.Status == AppointmentStatus.Scheduled\n                    || a.Status == AppointmentStatus.Confirmed\n                    || a.Status == AppointmentStatus.Completed)\n                && (",
+  "replace": "            return a => (",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.Booking_OpensThePatientsRecords_TheAuditNamesTheBooker_AndCancellingEndsIt"
+  ],
+  "expect_message": "Forbidden"
+}

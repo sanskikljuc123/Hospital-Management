@@ -1,0 +1,23 @@
+{
+  "id": "B-0226",
+  "control": "A doctor or nurse without a care team reaches no record, with an empty 403 (Q-140 4)",
+  "risks": [
+    "R-107",
+    "R-112"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return team is not null && await _careTeams.IncludesPatientAsync(",
+  "replace": "return team is null || await _careTeams.IncludesPatientAsync(",
+  "level": "api",
+  "tests": [
+    {
+      "test": "RecordSigningTests.UnlinkedDoctor_SignsOrDeletesADraft_Returns403Empty_AndTheDraftStays",
+      "expect_message": "This account is not linked"
+    },
+    {
+      "test": "CareTeamAccessTests.WithoutAProfileOfTheirRoleOrADepartment_StaffReachNoRecord",
+      "row": "a nurse account without a profile"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

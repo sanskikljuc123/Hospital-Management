@@ -1,0 +1,15 @@
+{
+  "id": "B-0211",
+  "control": "The nurse shows her assignment only while it is active",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "AssignedDepartmentId = n.Assignments.Where(a => a.StartsAt <= now && now < a.EndsAt)",
+  "replace": "AssignedDepartmentId = n.Assignments.Where(a => a.StartsAt <= now)",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Nurse_ShowsTheActiveAssignment_OnlyWhileItIsActive"
+  ],
+  "expect_message": "Values differ"
+}

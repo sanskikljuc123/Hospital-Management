@@ -1,0 +1,15 @@
+{
+  "id": "B-0233",
+  "control": "A nurse's active assignment adds its department to her care team (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "new[] { nurse.DepartmentId, nurse.AssignedDepartmentId }",
+  "replace": "new[] { nurse.DepartmentId }",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.Assignment_GivesTheOtherDepartmentsRecords_AndEndingItEarlyCutsThemAtOnce"
+  ],
+  "expect_message": "Forbidden"
+}

@@ -131,17 +131,21 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    | `AdminOnly` | Admin | Master data writes, user management, audit log, hard deletes |
    | `Staff` | Admin, Doctor, Nurse | Reading patients, appointment updates |
    | `PatientRegistration` | Admin, Nurse | Registering and editing patients (BUSINESS_FLOWS F-02; a doctor may not, RISK_REGISTER Q-017) |
-   | `ClinicalStaff` | Doctor, Nurse | Medical record history |
+   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history (each only in their care team, below) |
    | `DoctorOnly` | Doctor | Writing medical records |
 
 3. **Ownership: `IPatientAccessPolicy`** (`api/Auth/PatientAccessPolicy.cs`). The only place that decides
-   *which patient's data* a caller may reach. Staff in the resource's scope (`Staff` = Admin, Doctor, Nurse;
-   `ClinicalStaff` = Doctor, Nurse) reach every patient; anyone else reaches only the patient record linked to
-   their account, and gets 403 both for someone else's id and for an id that does not exist.
+   *which patient's data* a caller may reach. For the patient registry and appointments (`Staff` = Admin, Doctor,
+   Nurse) staff reach every patient. For clinical content (`ClinicalStaff` = Doctor, Nurse) a doctor or nurse reaches
+   only the patients of their care team (`ICareTeamService`, RISK_REGISTER Q-139, Q-140): the doctor of each
+   counting appointment (`Scheduled`, `Confirmed`, `Completed`) and the doctors and nurses of the department stored on
+   it, a nurse's department including an active temporary assignment; outside the team, and for an unknown id, they
+   get 403 with an empty body. Anyone else reaches only the patient record linked to their account, and gets 403
+   both for someone else's id and for an id that does not exist.
 
    | Controller asks | Policy answers | Controller returns |
    |---|---|---|
-   | `ListScopeAsync(scope)` | all patients / only patient *n* / nobody | the list filtered accordingly (empty for nobody) |
+   | `ListScopeAsync(scope)` | all patients / the patients of care team *t* / only patient *n* / nobody | the list filtered accordingly (empty for nobody) |
    | `CheckAsync(patientIdOfResource or null, scope)` | `Allow` / `NotFound` / `Forbidden` | the resource / 404 / 403 (`HospitalControllerBase.Denied`) |
 
    Controllers never resolve ownership themselves: an architecture test (`ArchitectureRulesTests`) fails the

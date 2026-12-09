@@ -20,6 +20,8 @@ namespace Data
         public DbSet<Department> Departments { get; set; }
         public DbSet<User> Users { get; set; }
         public DbSet<Appointment> Appointments { get; set; }
+        public DbSet<Nurse> Nurses { get; set; }
+        public DbSet<NurseAssignment> NurseAssignments { get; set; }
         public DbSet<MedicalRecord> MedicalRecords { get; set; }
         public DbSet<MedicalRecordRevision> MedicalRecordRevisions { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
@@ -102,6 +104,29 @@ namespace Data
                 e.HasIndex(u => u.KeycloakId).IsUnique();
             });
 
+            modelBuilder.Entity<Nurse>(e =>
+            {
+                e.Property(n => n.FirstName).HasMaxLength(100);
+                e.Property(n => n.LastName).HasMaxLength(100);
+                // As for doctors: a deleted department leaves the nurse without one, so she reaches no record (Q-140 4).
+                e.HasOne(n => n.Department).WithMany()
+                    .HasForeignKey(n => n.DepartmentId).OnDelete(DeleteBehavior.SetNull);
+                e.HasOne(n => n.User).WithMany()
+                    .HasForeignKey(n => n.UserId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(n => n.UserId).IsUnique();
+            });
+
+            modelBuilder.Entity<NurseAssignment>(e =>
+            {
+                e.Property(a => a.CreatedBy).HasMaxLength(64);
+                e.HasOne(a => a.Nurse).WithMany(n => n.Assignments)
+                    .HasForeignKey(a => a.NurseId).OnDelete(DeleteBehavior.Restrict);
+                // A deleted department ends what the assignment gives at once; the row stays as history.
+                e.HasOne(a => a.Department).WithMany()
+                    .HasForeignKey(a => a.DepartmentId).OnDelete(DeleteBehavior.SetNull);
+                e.HasIndex(a => new { a.NurseId, a.EndsAt });
+            });
+
             modelBuilder.Entity<Appointment>(e =>
             {
                 e.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
@@ -117,6 +142,8 @@ namespace Data
                     .HasForeignKey(a => a.ServiceId).OnDelete(DeleteBehavior.SetNull);
                 e.HasIndex(a => new { a.DoctorId, a.ScheduledAt });
                 e.HasIndex(a => a.PatientId);
+                // The care team looks appointments up by department (Q-140). No foreign key on purpose (Q-140 3).
+                e.HasIndex(a => a.DepartmentId);
                 // EndsAt is derived; the database keeps it honest. The exclusion constraint that uses it
                 // (no overlapping appointments of one doctor, R-048) is created in migration
                 // AppointmentNoOverlap, because EF Core has no model API for exclusion constraints.

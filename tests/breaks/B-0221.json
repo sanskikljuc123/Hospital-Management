@@ -1,0 +1,18 @@
+{
+  "id": "B-0221",
+  "control": "The seed stores each visit's department in the same transaction (R-097)",
+  "risks": [
+    "R-097"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "? await _context.Database.BeginTransactionAsync(cancellationToken)\n                : null;",
+  "replace": "? (Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?)null\n                : null;",
+  "level": "api",
+  "tests": [
+    {
+      "test": "SampleDataSeedTests.Seed_FailureOnTheLastInsertOrTheDepartmentUpdate_StoresNothing",
+      "row": "UPDATE"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

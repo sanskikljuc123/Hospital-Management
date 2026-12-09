@@ -5,6 +5,7 @@ using Domain.Entities;
 using HospitalManagement.UnitTests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
+using Services.CareTeamService;
 using Services.Common;
 using Services.MedicalRecordService;
 
@@ -37,6 +38,9 @@ public sealed class MedicalRecordServiceTests : IDisposable
     }
 
     public void Dispose() => _db.Dispose();
+
+    /// <summary>Doctor A's care team: the patients of A's own appointments (Q-140), here both test patients' visits.</summary>
+    private CareTeam TeamOfDoctorA => new(_doctorA, Array.Empty<int>());
 
     /// <summary>A visit of the patient with the doctor that started an hour ago, so a record may be written (F-08.4).</summary>
     private int StartedVisit(int? patientId = null, int? doctorId = null)
@@ -301,8 +305,8 @@ public sealed class MedicalRecordServiceTests : IDisposable
         _clock.Advance(TimeSpan.FromHours(1));
         var other = (await _service.CreateAsync(NewRecord("other", _otherPatientId), _doctorA)).Value!.Id;
 
-        Assert.Equal(new[] { second, first }, (await _service.GetAllAsync(_patientId)).Select(r => r.Id).ToArray());
-        Assert.Equal(new[] { other, second, first }, (await _service.GetAllAsync()).Select(r => r.Id).ToArray());
+        Assert.Equal(new[] { second, first }, (await _service.GetForCareTeamAsync(TeamOfDoctorA, _patientId)).Select(r => r.Id).ToArray());
+        Assert.Equal(new[] { other, second, first }, (await _service.GetForCareTeamAsync(TeamOfDoctorA)).Select(r => r.Id).ToArray());
     }
 
     [Fact]
@@ -595,7 +599,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal((ResultStatus.Ok, true), (result.Status, result.Value));
         Assert.Equal<DateTime?>(new DateTime(2027, 3, 1, 10, 5, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().DeletedAt);
         Assert.Null(await _service.GetByIdAsync(id));
-        Assert.Empty(await _service.GetAllAsync());
+        Assert.Empty(await _service.GetForCareTeamAsync(TeamOfDoctorA));
         Assert.Equal(new[] { "Secret diagnosis" }, (await _service.GetHistoryAsync(id))!.Select(r => r.Diagnosis).ToArray());
         var entry = Assert.Single(_audit.Entries);
         Assert.Equal("MedicalRecord.DraftDeleted", entry.Action);
@@ -666,11 +670,11 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.True((await _service.SignAsync(signed, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Success, "signing must be accepted");
         var draft = await DraftAsync();
 
-        Assert.Equal(new[] { signed }, (await _service.GetAllAsync(_patientId, includeDrafts: false)).Select(r => r.Id).ToArray());
+        Assert.Equal(new[] { signed }, (await _service.GetSignedOfPatientAsync(_patientId)).Select(r => r.Id).ToArray());
         Assert.Null(await _service.GetByIdAsync(draft, includeDrafts: false));
         Assert.Equal(signed, (await _service.GetByIdAsync(signed, includeDrafts: false))!.Id);
         // Positive control (rule 4): with drafts, both are listed, newest first.
-        Assert.Equal(new[] { signed, draft }, (await _service.GetAllAsync(_patientId)).Select(r => r.Id).Order().ToArray());
+        Assert.Equal(new[] { signed, draft }, (await _service.GetForCareTeamAsync(TeamOfDoctorA, _patientId)).Select(r => r.Id).Order().ToArray());
     }
 
     [Fact]
@@ -683,5 +687,61 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal((ResultStatus.Invalid, "An appointment is required for a new medical record"), (refused.Status, refused.Error));
         Assert.Empty(_db.MedicalRecords);
         Assert.Empty(_audit.Entries);
+    }
+
+    // ---------- Care team (phase B, Q-139, Q-140) ----------
+
+    [Fact]
+    [Trait("Risk", "R-107")]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-17.4")]
+    [Trait("Scenario", "F-17.6")]
+    public async Task CareTeamList_HoldsOnlyTheTeamsPatients_DraftsIncluded_DeletedLeftOut()
+    {
+        var signed = await DraftAsync("Signed one");
+        Assert.True((await _service.SignAsync(signed, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Success, "signing must be accepted");
+        _clock.Advance(TimeSpan.FromHours(1));
+        var deleted = await DraftAsync("Deleted one");
+        Assert.Equal(ResultStatus.Ok, (await _service.DeleteDraftAsync(deleted, _doctorA)).Status);
+        _clock.Advance(TimeSpan.FromHours(1));
+        var draft = await DraftAsync("Draft one");
+        _clock.Advance(TimeSpan.FromHours(1));
+        // The other patient was seen only by doctor B, so doctor A's team does not hold them.
+        var outside = (await _service.CreateAsync(NewRecord("Outside one", _otherPatientId, _doctorB), _doctorB)).Value!.Id;
+
+        Assert.Equal(new[] { draft, signed }, (await _service.GetForCareTeamAsync(TeamOfDoctorA)).Select(r => r.Id).ToArray());
+        // A filter only narrows the team's list: another patient's records stay out.
+        Assert.Empty(await _service.GetForCareTeamAsync(TeamOfDoctorA, _otherPatientId));
+        Assert.Equal(new[] { draft, signed }, (await _service.GetForCareTeamAsync(TeamOfDoctorA, _patientId)).Select(r => r.Id).ToArray());
+        // Positive control (rule 4): doctor B's team holds exactly the other patient's record.
+        Assert.Equal(new[] { outside }, (await _service.GetForCareTeamAsync(new CareTeam(_doctorB, Array.Empty<int>()))).Select(r => r.Id).ToArray());
+    }
+
+    [Theory]
+    [InlineData("signed", true, true)]
+    [InlineData("signed", false, true)]
+    [InlineData("draft", true, true)]
+    [InlineData("draft", false, false)]
+    [InlineData("deleted draft", true, true)]
+    [InlineData("deleted draft", false, false)]
+    [InlineData("unknown id", true, false)]
+    [Trait("Risk", "R-111")]
+    [Trait("Risk", "R-101")]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-16.2")]
+    [Trait("Scenario", "F-17.12")]
+    public async Task PatientOfARecord_StaffSeeDraftsAndDeletedDrafts_PatientsOnlySignedRecords(string kind, bool staffView, bool found)
+    {
+        var id = await DraftAsync();
+        var setup = kind switch
+        {
+            "signed" => (await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Status,
+            "deleted draft" => (await _service.DeleteDraftAsync(id, _doctorA)).Status,
+            _ => ResultStatus.Ok
+        };
+        Assert.Equal(ResultStatus.Ok, setup); // rule 18: signing or deleting was accepted
+        if (kind == "unknown id") id = 999;
+
+        Assert.Equal(found ? (int?)_patientId : null, await _service.GetPatientIdAsync(id, staffView));
     }
 }

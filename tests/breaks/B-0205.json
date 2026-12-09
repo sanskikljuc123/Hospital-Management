@@ -1,0 +1,15 @@
+{
+  "id": "B-0205",
+  "control": "An assignment starts when it is created (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "                StartsAt = now,",
+  "replace": "                StartsAt = now.AddDays(-1),",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Assign_StartsNow_StoresTheEndInUtc_AndAuditsOnlyIds"
+  ],
+  "expect_message": "Values differ"
+}

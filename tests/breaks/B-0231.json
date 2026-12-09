@@ -1,0 +1,15 @@
+{
+  "id": "B-0231",
+  "control": "The care team follows the department stored on the appointment, not the doctor's department of today (Q-140 3)",
+  "risks": [
+    "R-110"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "|| (a.DepartmentId != null && departmentIds.Contains(a.DepartmentId.Value)));",
+  "replace": "|| (a.Doctor != null && a.Doctor.DepartmentId != null && departmentIds.Contains(a.Doctor.DepartmentId.Value)));",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.DoctorMovedToAnotherDepartment_TheVisitsKeepTheirDepartment"
+  ],
+  "expect_message": "Forbidden"
+}

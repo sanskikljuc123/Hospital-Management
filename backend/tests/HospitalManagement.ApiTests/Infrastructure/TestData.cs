@@ -109,7 +109,8 @@ public sealed class TestData
             """);
     }
 
-    public async Task<int> CreateDoctorAsync()
+    /// <summary>A new doctor profile, in <paramref name="departmentId"/> when one is given.</summary>
+    public async Task<int> CreateDoctorAsync(int? departmentId = null)
     {
         using var admin = Admin;
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -119,18 +120,56 @@ public sealed class TestData
             lastName = $"Doctor {tag}",
             birthday = "1980-01-01",
             address = "1 Test Street",
+            departmentId,
             serviceIds = Array.Empty<int>()
         }, Json);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
     }
 
-    public async Task LinkAsync(TestUser user, int? doctorId = null, int? patientId = null)
+    public async Task LinkAsync(TestUser user, int? doctorId = null, int? patientId = null, int? nurseId = null)
     {
         var userId = await ProvisionAsync(user);
         using var admin = Admin;
-        var response = await admin.PutAsJsonAsync($"/api/User/{userId}/link", new { doctorId, patientId }, Json);
+        var response = await admin.PutAsJsonAsync($"/api/User/{userId}/link", new { doctorId, patientId, nurseId }, Json);
         response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>A new department with a unique name, so no other test's staff or patients are in it.</summary>
+    public async Task<int> CreateDepartmentAsync()
+    {
+        using var admin = Admin;
+        var response = await admin.PostAsJsonAsync("/api/Department",
+            new { name = "Test department " + Guid.NewGuid().ToString("N")[..8] }, Json);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+    }
+
+    /// <summary>A new nurse profile, in <paramref name="departmentId"/> when one is given (Q-139 1).</summary>
+    public async Task<int> CreateNurseAsync(int? departmentId)
+    {
+        using var admin = Admin;
+        var response = await admin.PostAsJsonAsync("/api/Nurse",
+            new { firstName = "Test", lastName = "Nurse " + Guid.NewGuid().ToString("N")[..8], departmentId }, Json);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
+    }
+
+    /// <summary>A nurse account linked to a new nurse profile in <paramref name="departmentId"/>.</summary>
+    public async Task<(TestUser User, int NurseId)> LinkedNurseAsync(int? departmentId)
+    {
+        var user = TestUser.Nurse();
+        var nurseId = await CreateNurseAsync(departmentId);
+        await LinkAsync(user, nurseId: nurseId);
+        return (user, nurseId);
+    }
+
+    /// <summary>The patient's medical records in the database, deleted drafts included: a count no API reader filters.</summary>
+    public async Task<int> RecordCountInDbAsync(int patientId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        return await db.MedicalRecords.CountAsync(m => m.PatientId == patientId);
     }
 
     /// <summary>A patient account linked to a new patient record registered with the account's email (R-008, Q-065).</summary>
@@ -142,11 +181,11 @@ public sealed class TestData
         return (user, patientId);
     }
 
-    /// <summary>A doctor account linked to a new doctor profile.</summary>
-    public async Task<(TestUser User, int DoctorId)> LinkedDoctorAsync()
+    /// <summary>A doctor account linked to a new doctor profile, in <paramref name="departmentId"/> when one is given.</summary>
+    public async Task<(TestUser User, int DoctorId)> LinkedDoctorAsync(int? departmentId = null)
     {
         var user = TestUser.Doctor();
-        var doctorId = await CreateDoctorAsync();
+        var doctorId = await CreateDoctorAsync(departmentId);
         await LinkAsync(user, doctorId: doctorId);
         return (user, doctorId);
     }

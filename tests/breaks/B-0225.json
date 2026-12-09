@@ -1,0 +1,18 @@
+{
+  "id": "B-0225",
+  "control": "A nurse's name has at most 100 characters (the DTO attribute)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Domain/Dtos/NurseDtos.cs",
+  "find": "[Required, MaxLength(100)]\n        public string? FirstName",
+  "replace": "[Required]\n        public string? FirstName",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseAdministrationTests.CreateNurse_NameBlankOrOver100Characters_Returns400NamingTheField",
+      "row": "101"
+    }
+  ],
+  "expect_message": "BadRequest"
+}

@@ -4,6 +4,7 @@ using Domain.Dtos;
 using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Services.AuditService;
+using Services.CareTeamService;
 using Services.Common;
 
 namespace Services.MedicalRecordService
@@ -32,12 +33,29 @@ namespace Services.MedicalRecordService
             _time = time;
         }
 
-        public async Task<IReadOnlyList<MedicalRecordDto>> GetAllAsync(int? patientId = null, bool includeDrafts = true,
+        public async Task<IReadOnlyList<MedicalRecordDto>> GetForCareTeamAsync(CareTeam team, int? patientId = null,
             CancellationToken cancellationToken = default)
         {
-            var query = Visible(includeDrafts);
+            // Records of the team's patients only, drafts included (Q-140); a filter only narrows that set.
+            var teamAppointments = _context.Appointments.Where(team.CountingAppointments());
+            var query = Visible(includeDrafts: true)
+                .Where(m => teamAppointments.Any(a => a.PatientId == m.PatientId));
             if (patientId.HasValue) query = query.Where(m => m.PatientId == patientId.Value);
             return await Project(query.OrderByDescending(m => m.CreatedAt)).ToListAsync(cancellationToken);
+        }
+
+        public async Task<IReadOnlyList<MedicalRecordDto>> GetSignedOfPatientAsync(int patientId,
+            CancellationToken cancellationToken = default) =>
+            await Project(Visible(includeDrafts: false).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt))
+                .ToListAsync(cancellationToken);
+
+        public async Task<int?> GetPatientIdAsync(int id, bool staffView, CancellationToken cancellationToken = default)
+        {
+            // Staff see drafts and the history of deleted drafts (Q-135); a patient only their signed records (R-101).
+            var records = staffView
+                ? _context.MedicalRecords.AsNoTracking()
+                : Visible(includeDrafts: false);
+            return await records.Where(m => m.Id == id).Select(m => (int?)m.PatientId).FirstOrDefaultAsync(cancellationToken);
         }
 
         public async Task<MedicalRecordDto?> GetByIdAsync(int id, bool includeDrafts = true, CancellationToken cancellationToken = default) =>

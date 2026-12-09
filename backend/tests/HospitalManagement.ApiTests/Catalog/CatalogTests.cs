@@ -198,6 +198,7 @@ public class CatalogTests : IAsyncLifetime
 
     // Q-094 4 reversed the old expectation (409 for any record): a record no longer blocks, it stays with the archived
     // patient. Rule 5 still holds for the record: it is unchanged.
+    // Break exception: only the reader of the record changed, to a member of the patient's care team (Q-140); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-019")]
     [Trait("Risk", "R-044")]
@@ -211,8 +212,10 @@ public class CatalogTests : IAsyncLifetime
         var recordId = await _data.CreateRecordAsync(doctor, patientId, diagnosis);
         using var admin = _data.Admin;
         using var nurse = _factory.ClientFor(TestUser.Nurse());
+        // The record is read by its author, who is in the patient's care team (Q-140); the patient registry by a nurse.
+        using var author = _factory.ClientFor(doctor);
         var patientBefore = await nurse.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
-        var recordBefore = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json);
+        var recordBefore = await author.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json);
         Assert.Equal(patientId, recordBefore.GetProperty("patientId").GetInt32()); // rule 18: the record is this patient's
         Assert.Contains(await IdsAsync(nurse, "/api/Patient"), id => id == patientId); // rule 4: the list finds the patient
         var before = DateTime.UtcNow;
@@ -231,7 +234,7 @@ public class CatalogTests : IAsyncLifetime
         Assert.DoesNotContain(await IdsAsync(nurse, "/api/Patient"), id => id == patientId);
         Assert.Contains(await IdsAsync(admin, "/api/Patient?archived=true"), id => id == patientId);
         // The record is still there, unchanged, with the diagnosis the doctor wrote.
-        var recordAfter = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json);
+        var recordAfter = await author.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json);
         Assert.Equal(diagnosis, recordAfter.GetProperty("diagnosis").GetString());
         Assert.True(JsonElement.DeepEquals(recordBefore, recordAfter),
             $"Medical record {recordId} changed: before {recordBefore.GetRawText()}, after {recordAfter.GetRawText()}");

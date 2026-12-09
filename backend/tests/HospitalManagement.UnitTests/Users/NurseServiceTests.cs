@@ -1,0 +1,244 @@
+using Data;
+using Domain.Dtos;
+using Domain.Entities;
+using HospitalManagement.UnitTests.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
+using Services.Common;
+using Services.NurseService;
+
+namespace HospitalManagement.UnitTests.Users;
+
+/// <summary>
+/// Nurse profiles and temporary assignments to another department (Q-139 1, 4; Q-140 5; BUSINESS_FLOWS F-17.1, F-17.8 …
+/// F-17.10; R-109, R-112).
+/// </summary>
+public sealed class NurseServiceTests : IDisposable
+{
+    private static readonly DateTimeOffset Now = new(2027, 3, 1, 8, 0, 0, TimeSpan.Zero);
+
+    private readonly ApplicationDbContext _db = TestDb.Create();
+    private readonly AuditSpy _audit = new();
+    private readonly FakeCaller _caller = new() { Subject = "sub-admin" };
+    private readonly FakeTimeProvider _clock = new(Now);
+    private readonly NurseService _service;
+    private readonly int _ownDepartment, _otherDepartment, _nurseId;
+
+    public NurseServiceTests()
+    {
+        _ownDepartment = AddDepartment("Cardiology");
+        _otherDepartment = AddDepartment("Surgery");
+        var nurse = new Nurse { FirstName = "Emily", LastName = "Carter", DepartmentId = _ownDepartment };
+        _db.Nurses.Add(nurse);
+        _db.SaveChanges();
+        _nurseId = nurse.Id;
+        _service = new NurseService(_db, _audit, _caller, _clock);
+    }
+
+    public void Dispose() => _db.Dispose();
+
+    private int AddDepartment(string name)
+    {
+        var department = new Department { Name = name };
+        _db.Departments.Add(department);
+        _db.SaveChanges();
+        return department.Id;
+    }
+
+    private Task<ServiceResult<NurseAssignmentDto>> AssignAsync(DateTime endsAt, int? departmentId = null, int? nurseId = null) =>
+        _service.AssignAsync(nurseId ?? _nurseId, new NurseAssignmentCreateDto { DepartmentId = departmentId ?? _otherDepartment, EndsAt = endsAt });
+
+    private List<NurseAssignment> StoredAssignments() => _db.NurseAssignments.AsNoTracking().OrderBy(a => a.Id).ToList();
+
+    [Theory]
+    [InlineData("a minute ago", "An assignment must end in the future")]
+    [InlineData("now", "An assignment must end in the future")]
+    [InlineData("a second from now", null)]
+    [InlineData("exactly 14 days from now", null)]
+    [InlineData("14 days and a second from now", "An assignment ends at most 14 days after it starts")]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.9")]
+    public async Task Assign_TheEndIsInTheFuture_AndAtMostExactly14DaysAway(string end, string? refusal)
+    {
+        var endsAt = end switch
+        {
+            "a minute ago" => Now.UtcDateTime.AddMinutes(-1),
+            "now" => Now.UtcDateTime,
+            "a second from now" => Now.UtcDateTime.AddSeconds(1),
+            "exactly 14 days from now" => Now.UtcDateTime.AddDays(14),
+            _ => Now.UtcDateTime.AddDays(14).AddSeconds(1)
+        };
+
+        var result = await AssignAsync(endsAt);
+
+        Assert.Equal<(ResultStatus, string?)>((refusal == null ? ResultStatus.Ok : ResultStatus.Invalid, refusal), (result.Status, result.Error));
+        Assert.Equal(refusal == null ? 1 : 0, StoredAssignments().Count);
+        Assert.Equal(refusal == null ? new[] { "Nurse.Assigned" } : Array.Empty<string>(), _audit.Actions.ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-109")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-17.8")]
+    [Trait("Scenario", "F-17.10")]
+    public async Task Assign_StartsNow_StoresTheEndInUtc_AndAuditsOnlyIds()
+    {
+        // 10:00 at +02:00 is 08:00 UTC, four days later.
+        var endsAt = new DateTimeOffset(2027, 3, 5, 10, 0, 0, TimeSpan.FromHours(2)).LocalDateTime;
+
+        var result = await AssignAsync(endsAt);
+
+        Assert.True(result.Success, result.Error);
+        var stored = Assert.Single(StoredAssignments());
+        var expectedEnd = new DateTime(2027, 3, 5, 8, 0, 0, DateTimeKind.Utc);
+        Assert.Equal<(int, int?, DateTime, DateTime, string?)>((_nurseId, _otherDepartment, Now.UtcDateTime, expectedEnd, "sub-admin"),
+            (stored.NurseId, stored.DepartmentId, stored.StartsAt, stored.EndsAt, stored.CreatedBy));
+        Assert.Equal<(int, DateTime, DateTime)>((stored.Id, Now.UtcDateTime, expectedEnd), (result.Value!.Id, result.Value.StartsAt, result.Value.EndsAt));
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(("Nurse.Assigned", _nurseId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                $"{{\"NurseId\":{_nurseId},\"DepartmentId\":{_otherDepartment},\"EndsAt\":\"2027-03-05T08:00:00Z\"}}"),
+            (entry.Action, entry.EntityId!, entry.Details));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.9")]
+    public async Task Assign_WhileOneIsActive_IsConflict_ButFromItsEndAnotherIsAllowed()
+    {
+        var firstEnd = Now.UtcDateTime.AddDays(2);
+        Assert.True((await AssignAsync(firstEnd)).Success, "the first assignment must be accepted");
+        _audit.Entries.Clear();
+
+        var second = await AssignAsync(Now.UtcDateTime.AddDays(10));
+
+        Assert.Equal<(ResultStatus, string?)>(
+            (ResultStatus.Conflict, "The nurse already has an active assignment; end it before making a new one"), (second.Status, second.Error));
+        Assert.Equal(new[] { firstEnd }, StoredAssignments().Select(a => a.EndsAt).ToArray());
+        Assert.Empty(_audit.Entries);
+
+        // From the instant the first one ends, a new one may be made (a new decision, Q-140 5).
+        _clock.SetUtcNow(firstEnd);
+        var next = await AssignAsync(firstEnd.AddDays(3));
+        Assert.True(next.Success, next.Error);
+        Assert.Equal(2, StoredAssignments().Count);
+    }
+
+    [Theory]
+    [InlineData("unknown nurse", ResultStatus.NotFound, "Nurse with ID 999 not found")]
+    [InlineData("unknown department", ResultStatus.Invalid, "Department with ID 999 not found")]
+    [InlineData("the nurse's own department", ResultStatus.Invalid, "The nurse already works in this department")]
+    [InlineData("an end without a time zone", ResultStatus.Invalid, "endsAt must include a time zone: end it with Z (UTC) or an offset such as +01:00")]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.9")]
+    public async Task Assign_Refusals_StoreNothing(string request, ResultStatus status, string error)
+    {
+        var endsAt = Now.UtcDateTime.AddDays(1);
+        var result = request switch
+        {
+            "unknown nurse" => await AssignAsync(endsAt, nurseId: 999),
+            "unknown department" => await AssignAsync(endsAt, departmentId: 999),
+            "the nurse's own department" => await AssignAsync(endsAt, departmentId: _ownDepartment),
+            _ => await AssignAsync(DateTime.SpecifyKind(endsAt, DateTimeKind.Unspecified))
+        };
+
+        Assert.Equal<(ResultStatus, string?)>((status, error), (result.Status, result.Error));
+        Assert.Empty(StoredAssignments());
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.10")]
+    public async Task EndAssignment_EndsTheActiveOneNow_AndIsAudited()
+    {
+        Assert.True((await AssignAsync(Now.UtcDateTime.AddDays(5))).Success, "the assignment must be accepted");
+        _clock.Advance(TimeSpan.FromHours(3));
+        _audit.Entries.Clear();
+        var endedAt = Now.UtcDateTime.AddHours(3);
+
+        var result = await _service.EndAssignmentAsync(_nurseId);
+
+        Assert.Equal((ResultStatus.Ok, true), (result.Status, result.Value));
+        var stored = Assert.Single(StoredAssignments());
+        Assert.Equal<(DateTime, DateTime?)>((endedAt, endedAt), (stored.EndsAt, stored.EndedEarlyAt));
+        Assert.Null((await _service.GetByIdAsync(_nurseId))!.AssignedDepartmentId);
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(("Nurse.AssignmentEnded", $"{{\"NurseId\":{_nurseId},\"DepartmentId\":{_otherDepartment}}}"), (entry.Action, entry.Details));
+    }
+
+    [Theory]
+    [InlineData("never assigned")]
+    [InlineData("an assignment that has ended")]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.10")]
+    public async Task EndAssignment_WithoutAnActiveOne_IsNotFound_AndChangesNothing(string history)
+    {
+        var endedAt = Now.UtcDateTime.AddHours(1);
+        var hadOne = history == "an assignment that has ended";
+        var setup = hadOne ? await AssignAsync(endedAt) : null;
+        Assert.Equal(hadOne, setup?.Success == true); // rule 18: the earlier assignment was accepted
+        _clock.SetUtcNow(endedAt.AddMinutes(1));
+        _audit.Entries.Clear();
+
+        var result = await _service.EndAssignmentAsync(_nurseId);
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.NotFound, "The nurse has no active assignment"), (result.Status, result.Error));
+        Assert.Equal(hadOne ? new[] { (endedAt, (DateTime?)null) } : Array.Empty<(DateTime, DateTime?)>(),
+            StoredAssignments().Select(a => (a.EndsAt, a.EndedEarlyAt)).ToArray());
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.8")]
+    public async Task Nurse_ShowsTheActiveAssignment_OnlyWhileItIsActive()
+    {
+        var endsAt = Now.UtcDateTime.AddDays(1);
+        Assert.True((await AssignAsync(endsAt)).Success, "the assignment must be accepted");
+
+        var during = (await _service.GetByIdAsync(_nurseId))!;
+        _clock.SetUtcNow(endsAt);
+        var after = (await _service.GetByIdAsync(_nurseId))!;
+
+        Assert.Equal<(int?, DateTime?)>((_otherDepartment, endsAt), (during.AssignedDepartmentId, during.AssignmentEndsAt));
+        Assert.Equal<(int?, DateTime?)>((null, null), (after.AssignedDepartmentId, after.AssignmentEndsAt));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-17.1")]
+    public async Task CreateAndUpdate_StoreTheProfile_AndAuditOnlyTheDepartment()
+    {
+        var created = await _service.CreateAsync(new NurseSaveDto { FirstName = "  James ", LastName = " Whitfield", DepartmentId = _ownDepartment });
+        Assert.True(created.Success, created.Error);
+        var id = created.Value!.Id;
+        Assert.Equal(("James", "Whitfield"), (created.Value.FirstName, created.Value.LastName)); // stored trimmed
+
+        var updated = await _service.UpdateAsync(id, new NurseSaveDto { FirstName = "James", LastName = "Whitfield", DepartmentId = null });
+
+        Assert.True(updated.Success, updated.Error);
+        var stored = _db.Nurses.AsNoTracking().Single(n => n.Id == id);
+        Assert.Equal<(string, string, int?)>(("James", "Whitfield", null), (stored.FirstName, stored.LastName, stored.DepartmentId));
+        Assert.Equal(new[] { ("Nurse.Created", $"{{\"DepartmentId\":{_ownDepartment}}}"), ("Nurse.Updated", "{\"DepartmentId\":null}") },
+            _audit.Entries.Select(e => (e.Action, e.Details)).ToArray());
+    }
+
+    [Theory]
+    [InlineData("create")]
+    [InlineData("update")]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.1")]
+    public async Task CreateOrUpdate_WithAnUnknownDepartment_IsInvalid_AndStoresNothing(string action)
+    {
+        var dto = new NurseSaveDto { FirstName = "James", LastName = "Whitfield", DepartmentId = 999 };
+
+        var result = action == "create" ? await _service.CreateAsync(dto) : await _service.UpdateAsync(_nurseId, dto);
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Invalid, "Department with ID 999 not found"), (result.Status, result.Error));
+        Assert.Equal(new[] { ("Emily", "Carter", (int?)_ownDepartment) },
+            _db.Nurses.AsNoTracking().Select(n => new { n.FirstName, n.LastName, n.DepartmentId }).AsEnumerable()
+                .Select(n => (n.FirstName, n.LastName, n.DepartmentId)).ToArray());
+        Assert.Empty(_audit.Entries);
+    }
+}

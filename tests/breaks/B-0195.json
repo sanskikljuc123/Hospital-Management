@@ -1,0 +1,18 @@
+{
+  "id": "B-0195",
+  "control": "Two care teams are equal only with the same departments (the list policy compares them)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "DoctorId == other.DoctorId && DepartmentIds.SequenceEqual(other.DepartmentIds);",
+  "replace": "DoctorId == other.DoctorId;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.CareTeams_AreEqual_OnlyWithTheSameDoctorAndDepartments",
+      "row": "other departments"
+    }
+  ],
+  "expect_message": "Expected: False"
+}

@@ -15,10 +15,12 @@ namespace Data
     /// <summary>
     /// Named sample data for local development and the E2E stack (product owner, 2026-12-08; BUSINESS_FLOWS §4): the eight
     /// sample accounts of keycloak/realms/HospitalRealm-realm.json, two of each role, with their local profiles created and
-    /// each sample doctor and patient already linked to their own account; 2 departments, 3 services, 2 doctors, 2 patients,
-    /// one appointment per patient in every status and 2 medical records, one of them amended.
+    /// each sample doctor, nurse and patient already linked to their own account; 2 departments, 3 services, 2 doctors,
+    /// 2 nurses (one per department), 2 patients, one appointment per patient in every status and 2 medical records, one of
+    /// them amended. Each patient's care team (Q-139, Q-140) holds one doctor and one nurse, so each sample doctor and nurse
+    /// reads one patient's records and is refused the other's.
     /// <para>
-    /// Written only into an empty database, in one save, so a failure leaves nothing behind. The rows follow the rules the
+    /// Written only into an empty database, in one transaction, so a failure leaves nothing behind. The rows follow the rules the
     /// API applies when it writes them (time order, no overlap, record on a completed visit of the same patient and doctor,
     /// revision 1 by the author, a patient linked only to an account with the same email), but no audit entry is written:
     /// loading sample data is not a user action. Times are relative to the day the seed runs (UTC).
@@ -95,6 +97,10 @@ namespace Data
                 Address = "48 Mill Lane", Department = generalMedicine, User = graceHolloway
             };
             _context.Doctors.AddRange(bennett, holloway);
+            // One nurse per department, each linked to her own account by the administrator's link (Q-139 1).
+            _context.Nurses.AddRange(
+                new Nurse { FirstName = "Emily", LastName = "Carter", Department = cardiology, User = emilyCarter },
+                new Nurse { FirstName = "James", LastName = "Whitfield", Department = generalMedicine, User = jamesWhitfield });
             // The blood test is offered by both doctors.
             _context.DoctorServices.AddRange(
                 new DoctorService { Doctor = bennett, Service = cardiologyConsultation },
@@ -118,7 +124,9 @@ namespace Data
             // ---------- Appointments: one per patient in every status ----------
             // Booked before they start, by a nurse or by the patient. Open ones (Scheduled, Confirmed) lie in the future,
             // finished ones (Completed, NoShow) in the past, whatever the time of day the seed runs; no doctor has two
-            // appointments on the same day.
+            // appointments on the same day. Each patient's counting appointments (Scheduled, Confirmed, Completed) are
+            // with one doctor; with the other they only missed or cancelled one, which does not count (Q-140 1). So Lucy's
+            // care team is Cardiology (Dr Bennett, Emily Carter) and Henry's General Medicine (Dr Holloway, James Whitfield).
             Appointment Visit(Patient patient, Doctor doctor, Service service, DateTime startsAt, AppointmentStatus status,
                 DateTime bookedAt, User bookedBy, DateTime? changedAt, string reason) => new()
                 {
@@ -142,27 +150,27 @@ namespace Data
                 lucyCompleted,
                 Visit(lucy, holloway, bloodTest, At(-7, 10), AppointmentStatus.NoShow, At(-10, 8), lucyFletcher, At(-7, 11),
                     "Cholesterol check"),
-                Visit(lucy, bennett, bloodTest, At(3, 11), AppointmentStatus.Cancelled, At(-5, 9), lucyFletcher, At(-4, 9),
+                Visit(lucy, holloway, bloodTest, At(3, 11), AppointmentStatus.Cancelled, At(-5, 9), lucyFletcher, At(-4, 9),
                     "Follow-up blood test"),
                 Visit(lucy, bennett, cardiologyConsultation, At(2, 14), AppointmentStatus.Confirmed, At(-6, 15), jamesWhitfield,
                     At(-6, 16), "Exercise test results"),
-                Visit(lucy, holloway, generalCheckUp, At(7, 9), AppointmentStatus.Scheduled, At(-2, 10), emilyCarter, null,
-                    "Annual check-up"),
+                Visit(lucy, bennett, cardiologyConsultation, At(7, 9), AppointmentStatus.Scheduled, At(-2, 10), emilyCarter, null,
+                    "Heart rhythm review"),
                 henryCompleted,
                 Visit(henry, bennett, bloodTest, At(-5, 15), AppointmentStatus.NoShow, At(-8, 12), henryWalsh, At(-5, 16),
                     "Fasting blood test"),
-                Visit(henry, holloway, bloodTest, At(4, 10), AppointmentStatus.Cancelled, At(-4, 11), henryWalsh, At(-3, 8),
+                Visit(henry, bennett, bloodTest, At(4, 10), AppointmentStatus.Cancelled, At(-4, 11), henryWalsh, At(-3, 8),
                     "HbA1c test"),
                 Visit(henry, holloway, generalCheckUp, At(1, 9, 30), AppointmentStatus.Confirmed, At(-3, 13), emilyCarter,
                     At(-3, 14), "Diabetes review"),
-                Visit(henry, bennett, cardiologyConsultation, At(5, 13), AppointmentStatus.Scheduled, At(-1, 16), jamesWhitfield,
-                    null, "Palpitations"));
+                Visit(henry, holloway, generalCheckUp, At(5, 13), AppointmentStatus.Scheduled, At(-1, 16), jamesWhitfield,
+                    null, "Blood pressure review"));
 
             // ---------- Medical records, written on the completed visits ----------
             // Each patient has one signed record and one draft (RISK_REGISTER Q-131 … Q-136). Lucy's signed record was
-            // written by Dr Bennett and amended by Dr Holloway while it was a draft: revision 1 is the record as created,
-            // revision 2 the amendment, and the record holds the latest content. Dr Bennett, the doctor of the visit,
-            // signed it afterwards.
+            // written by Dr Bennett and amended by him while it was a draft: revision 1 is the record as created, revision 2
+            // the amendment, and the record holds the latest content. He signed it afterwards. Only her care team may amend
+            // it (Q-140), and Dr Bennett is the one doctor in it.
             var lucyRecordWritten = At(-14, 9, 45);
             var lucyRecordAmended = At(-12, 10);
             var lucyRecordSigned = At(-12, 11);
@@ -179,7 +187,7 @@ namespace Data
                 SignedAt = lucyRecordSigned,
                 CreatedAt = lucyRecordWritten,
                 UpdatedAt = lucyRecordAmended,
-                LastEditedByDoctor = holloway
+                LastEditedByDoctor = bennett
             };
             lucyRecord.Revisions.Add(new MedicalRecordRevision
             {
@@ -189,7 +197,7 @@ namespace Data
             lucyRecord.Revisions.Add(new MedicalRecordRevision
             {
                 Revision = 2, Diagnosis = lucyRecord.Diagnosis, Treatment = lucyRecord.Treatment, Notes = lucyRecord.Notes,
-                ChangedFields = "Treatment,Notes", EditedByDoctor = holloway, EditedByUserName = graceHolloway.UserName,
+                ChangedFields = "Treatment,Notes", EditedByDoctor = bennett, EditedByUserName = oliverBennett.UserName,
                 EditedAt = lucyRecordAmended
             });
 
@@ -236,8 +244,16 @@ namespace Data
                 "HbA1c result to be added", At(-1, 15));
             _context.MedicalRecords.AddRange(lucyRecord, henryRecord, lucyDraft, henryDraft);
 
-            // One save: EF Core runs it in one transaction, so a failing row leaves the database empty.
+            // One transaction, so a failing row leaves the database empty. The first save gives the departments their
+            // ids; each appointment then stores the department its doctor works in, as a booking does (Q-140 3).
+            await using var transaction = _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
             await _context.SaveChangesAsync(cancellationToken);
+            foreach (var appointment in _context.Appointments.Local)
+                appointment.DepartmentId = appointment.Doctor!.DepartmentId;
+            await _context.SaveChangesAsync(cancellationToken);
+            if (transaction != null) await transaction.CommitAsync(cancellationToken);
             return SeedOutcome.Seeded;
         }
 
@@ -250,6 +266,7 @@ namespace Data
             && !await _context.Departments.AnyAsync(cancellationToken)
             && !await _context.Services.AnyAsync(cancellationToken)
             && !await _context.Doctors.AnyAsync(cancellationToken)
+            && !await _context.Nurses.AnyAsync(cancellationToken)
             && !await _context.Patients.AnyAsync(cancellationToken)
             && !await _context.Appointments.AnyAsync(cancellationToken)
             && !await _context.MedicalRecords.AnyAsync(cancellationToken);

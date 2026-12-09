@@ -1,0 +1,19 @@
+{
+  "id": "B-0219",
+  "control": "An outsider's save is refused before the draft is read or changed (Q-140 4, R-111)",
+  "risks": [
+    "R-107",
+    "R-111"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "            // Before anything else, so an outsider learns nothing from the answer and changes nothing (R-111).\n            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);\n            if (refused != null) return refused;\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CareTeamAccessTests.OutsiderWrites_GetOneEmpty403ForEveryRecordState_AndChangeNothing",
+      "row": "save unchanged"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

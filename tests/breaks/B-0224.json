@@ -1,0 +1,18 @@
+{
+  "id": "B-0224",
+  "control": "An assignment needs a department and an end (the DTO attributes)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Domain/Dtos/NurseDtos.cs",
+  "find": "[Required]\n        public DateTime? EndsAt",
+  "replace": "public DateTime? EndsAt",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseAdministrationTests.Assign_WithoutDepartmentOrEnd_Returns400NamingTheField_AndAssignsNothing",
+      "row": "endsAt"
+    }
+  ],
+  "expect_message": "Assert."
+}
