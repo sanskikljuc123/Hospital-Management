@@ -221,8 +221,9 @@ public class DataExposureTests : IAsyncLifetime
         // Rule 5: the refused booking and cancellation changed nothing of B's.
         using var staff = Client(TestUser.Nurse());
         var bAppointments = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment?patientId={sweep.B.Id}", TestData.Json);
-        var only = Assert.Single(bAppointments.EnumerateArray());
-        Assert.Equal(sweep.B.AppointmentId, only.GetProperty("id").GetInt32());
+        // B has two: the booking and the visit of the record; the refused booking added none.
+        Assert.Equal(2, bAppointments.GetArrayLength());
+        var only = Assert.Single(bAppointments.EnumerateArray(), x => x.GetProperty("id").GetInt32() == sweep.B.AppointmentId);
         Assert.Equal("Scheduled", only.GetProperty("status").GetString());
     }
 

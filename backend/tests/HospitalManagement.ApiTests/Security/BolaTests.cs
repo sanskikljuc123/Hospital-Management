@@ -202,8 +202,9 @@ public class BolaTests : IAsyncLifetime
         var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentA}", TestData.Json);
         Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
         Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentA));
-        // Rule 5: no "appointment updated" notification was queued; the 1 is patient A's booking (positive control).
-        Assert.Equal(1, await _data.NotificationCountAsync(_patientAId));
+        // Rule 5: no "appointment updated" notification was queued; the 2 are patient A's bookings, the appointment and
+        // the visit of the record (positive control).
+        Assert.Equal(2, await _data.NotificationCountAsync(_patientAId));
     }
 
     [Fact]
@@ -243,10 +244,10 @@ public class BolaTests : IAsyncLifetime
         Assert.Empty(await response.Content.ReadAsStringAsync()); // an ownership 403 reveals nothing (R-017)
         var appointment = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentB}", TestData.Json);
         Assert.Equal("Scheduled", appointment.GetProperty("status").GetString());
-        // Rule 5: nothing audited and no "appointment cancelled" notification queued for patient B; the entry and the 1 are
-        // patient B's booking (positive control for both queries).
+        // Rule 5: nothing audited and no "appointment cancelled" notification queued for patient B; the entry is patient
+        // B's booking and the 2 are B's bookings, the appointment and the visit of the record (positive control for both).
         Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentB));
-        Assert.Equal(1, await _data.NotificationCountAsync(_patientBId));
+        Assert.Equal(2, await _data.NotificationCountAsync(_patientBId));
     }
 
     private int OwnId(string pathFormat) => pathFormat.Contains("Patient/") ? _patientAId
