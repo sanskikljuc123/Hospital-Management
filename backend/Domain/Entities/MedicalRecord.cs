@@ -7,6 +7,7 @@ namespace Domain.Entities
     public enum MedicalRecordStatus
     {
         Draft,
+        [System.Diagnostics.CodeAnalysis.SuppressMessage("Naming", "CA1720", Justification = "Signed means signed by a doctor, not a signed number; it is the status the API, the UI and the stored rows use")]
         Signed
     }
 
