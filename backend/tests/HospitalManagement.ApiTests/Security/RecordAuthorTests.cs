@@ -34,15 +34,17 @@ public class RecordAuthorTests : IAsyncLifetime
     // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
     public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-010")]
     [Trait("Scenario", "F-08.2")]
     public async Task CreateRecord_BodyNamesAnotherDoctor_AuthorIsTheCaller()
     {
+        var visit = await _data.StartedAppointmentAsync(_patientId, _d1Id);
         using var client = _factory.ClientFor(_d1);
 
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
-            new { patientId = _patientId, doctorId = _d2Id, diagnosis = "Synthetic diagnosis" }, TestData.Json);
+            new { patientId = _patientId, appointmentId = visit, doctorId = _d2Id, diagnosis = "Synthetic diagnosis" }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var record = await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
@@ -87,22 +89,26 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-021")]
     [Trait("Scenario", "F-01.2")]
     public async Task UnlinkedDoctor_CreatesRecord_Returns403()
     {
+        // A complete body, so model validation passes and the refusal is the missing link (rule 21).
+        var visit = await _data.StartedAppointmentAsync(_patientId, _d1Id);
         using var client = _factory.ClientFor(TestUser.Doctor());
         using var nurse = _factory.ClientFor(TestUser.Nurse());
         var before = await CountRecordsAsync(nurse);
 
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
-            new { patientId = _patientId, diagnosis = "Synthetic" }, TestData.Json);
+            new { patientId = _patientId, appointmentId = visit, diagnosis = "Synthetic" }, TestData.Json);
 
         await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden, "This account is not linked to a doctor profile");
         Assert.Equal(before, await CountRecordsAsync(nurse));
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     [Trait("Scenario", "F-09.1")]
@@ -112,7 +118,7 @@ public class RecordAuthorTests : IAsyncLifetime
         using var d2 = _factory.ClientFor(_d2);
 
         var response = await d2.PutAsJsonAsync($"/api/MedicalRecord/{recordId}",
-            new { diagnosis = "Amended diagnosis", treatment = "Rest" }, TestData.Json);
+            new { revision = 1, diagnosis = "Amended diagnosis", treatment = "Rest" }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var record = await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
@@ -131,6 +137,7 @@ public class RecordAuthorTests : IAsyncLifetime
             revisions[1].GetProperty("changedFields").EnumerateArray().Select(f => f.GetString()).ToArray());
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-011")]
     [Trait("Scenario", "F-09.2")]
@@ -140,19 +147,21 @@ public class RecordAuthorTests : IAsyncLifetime
         using var d1 = _factory.ClientFor(_d1);
 
         var response = await d1.PutAsJsonAsync($"/api/MedicalRecord/{recordId}",
-            new { diagnosis = "Unchanged diagnosis" }, TestData.Json);
+            new { revision = 1, diagnosis = "Unchanged diagnosis" }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var history = await d1.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}/history", TestData.Json);
         Assert.Equal(1, history.GetArrayLength());
     }
 
+    // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-020")]
     [Trait("Scenario", "F-09.5")]
     public async Task Patient_ReadsHistoryOfOwnRecord_Returns403()
     {
-        var recordId = await _data.CreateRecordAsync(_d1, _patientId);
+        // Signed, so the patient may read the record itself (R-101).
+        var recordId = await _data.CreateSignedRecordAsync(_d1, _patientId);
         // The record's own patient, so the refusal is the history rule (clinical staff only), not the ownership check
         // that refuses anyone else's record. Precondition (rule 18): the same account reads the record itself.
         using var client = _factory.ClientFor(await NonDoctorAsync("Patient"));
@@ -178,6 +187,7 @@ public class RecordAuthorTests : IAsyncLifetime
 
     // Only a linked doctor may amend a record (R-010, R-020). The authorization matrix shows the role refusal; this test
     // shows that nothing was stored: no new version, no editor, no audit entry.
+    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
     [InlineData("Nurse")]
     [InlineData("Admin")]
@@ -193,7 +203,7 @@ public class RecordAuthorTests : IAsyncLifetime
         var before = (await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{recordId}", TestData.Json)).GetRawText();
 
         var response = await client.PutAsJsonAsync($"/api/MedicalRecord/{recordId}",
-            new { diagnosis = "Amended by " + role }, TestData.Json);
+            new { revision = 1, diagnosis = "Amended by " + role }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());
@@ -207,6 +217,7 @@ public class RecordAuthorTests : IAsyncLifetime
 
     // Q-063: the administrator's row is R-020 (Admin is not in the class roles), the nurse's and the patient's R-010
     // (only a linked doctor may author a record).
+    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
     [InlineData("Nurse")]
     [InlineData("Admin")]
@@ -216,12 +227,12 @@ public class RecordAuthorTests : IAsyncLifetime
     [Trait("Scenario", "F-08.5")]
     public async Task CreateRecord_AsNurseAdminOrPatient_Returns403_AndCreatesNothing(string role)
     {
-        var existing = await _data.CreateRecordAsync(_d1, _patientId); // the list below is not empty (rule 4)
+        var (existing, visit) = await _data.CreateRecordWithVisitAsync(_d1, _patientId); // the list below is not empty (rule 4)
         var writer = await NonDoctorAsync(role);
         using var client = _factory.ClientFor(writer);
 
         var response = await client.PostAsJsonAsync("/api/MedicalRecord",
-            new { patientId = _patientId, diagnosis = "Synthetic diagnosis TEST-000851" }, TestData.Json);
+            new { patientId = _patientId, appointmentId = visit, diagnosis = "Synthetic diagnosis TEST-000851" }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());

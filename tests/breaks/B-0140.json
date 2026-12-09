@@ -1,0 +1,22 @@
+{
+  "id": "B-0140",
+  "control": "A record is offered actions only while it is a draft (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const isDraft = (row: MedicalRecord) => row.status === \"Draft\";",
+  "replace": "const isDraft = (row: MedicalRecord) => row.status !== undefined;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_LinkedDoctor_ActionsFor ($name)",
+      "row": "a signed record"
+    },
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner",
+      "expect_message": "Signed by"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

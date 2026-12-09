@@ -1,18 +1,15 @@
 {
   "id": "B-0059",
-  "control": "A missing diagnosis is refused",
+  "control": "An empty diagnosis is sent as null on a draft, never \"\" (Q-112, Q-131)",
   "risks": [
-    "R-062"
+    "R-059"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
-  "find": "{ required: true, whitespace: true, message: \"Please enter the diagnosis\" },",
-  "replace": "{ message: \"Please enter the diagnosis\" },",
+  "find": "diagnosis: orNull(values.diagnosis),",
+  "replace": "diagnosis: values.diagnosis ?? \"\",",
   "level": "component",
   "tests": [
-    {
-      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > a refused or failed action shows the API's reason and keeps the input @R-062 CreateRecord_DiagnosisBlank_ShowsRuleSendsNothing ($name)",
-      "row": "Empty"
-    }
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_DiagnosisEmpty_SendsNullForADraft"
   ],
-  "expect_message": "Unable to find"
+  "expect_message": "to deeply equal"
 }

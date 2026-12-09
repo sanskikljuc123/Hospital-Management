@@ -1,0 +1,15 @@
+{
+  "id": "B-0142",
+  "control": "Signing sends the revision shown in the row (Q-136)",
+  "risks": [
+    "R-056"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "body: { revision: record.revision }",
+  "replace": "body: { revision: 1 }",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -50,31 +50,50 @@ describe("who may use the patient archive @R-067", () => {
   });
 });
 
-// The Medical records page (RISK_REGISTER Q-106 … Q-111): reading for Doctor, Nurse and Patient (own only); create and
-// edit for Doctor; history for Doctor and Nurse; an Admin gets nothing.
+// The Medical records page (RISK_REGISTER Q-106 … Q-111, Q-131): reading for Doctor, Nurse and Patient (own only); create,
+// edit, sign and delete a draft for Doctor; history for Doctor and Nurse; an Admin gets nothing.
 const recordCases: {
   name: string;
   roles: HospitalRole[];
-  expected: { listOwnOnly: boolean; create: boolean; edit: boolean; history: boolean };
+  expected: {
+    listOwnOnly: boolean;
+    create: boolean;
+    edit: boolean;
+    sign: boolean;
+    deleteDraft: boolean;
+    history: boolean;
+  };
 }[] = [
   {
     name: "no recognised role",
     roles: [],
-    expected: { listOwnOnly: false, create: false, edit: false, history: false },
+    expected: { listOwnOnly: false, create: false, edit: false, sign: false, deleteDraft: false, history: false },
   },
-  { name: "Admin", roles: ["Admin"], expected: { listOwnOnly: false, create: false, edit: false, history: false } },
+  {
+    name: "Admin",
+    roles: ["Admin"],
+    expected: { listOwnOnly: false, create: false, edit: false, sign: false, deleteDraft: false, history: false },
+  },
   {
     name: "Patient only",
     roles: ["Patient"],
-    expected: { listOwnOnly: true, create: false, edit: false, history: false },
+    expected: { listOwnOnly: true, create: false, edit: false, sign: false, deleteDraft: false, history: false },
   },
-  { name: "Nurse", roles: ["Nurse"], expected: { listOwnOnly: false, create: false, edit: false, history: true } },
-  { name: "Doctor", roles: ["Doctor"], expected: { listOwnOnly: false, create: true, edit: true, history: true } },
+  {
+    name: "Nurse",
+    roles: ["Nurse"],
+    expected: { listOwnOnly: false, create: false, edit: false, sign: false, deleteDraft: false, history: true },
+  },
+  {
+    name: "Doctor",
+    roles: ["Doctor"],
+    expected: { listOwnOnly: false, create: true, edit: true, sign: true, deleteDraft: true, history: true },
+  },
   // Admin may not read records, so only the Patient role counts: own records only (Q-115).
   {
     name: "Admin and Patient",
     roles: ["Admin", "Patient"],
-    expected: { listOwnOnly: true, create: false, edit: false, history: false },
+    expected: { listOwnOnly: true, create: false, edit: false, sign: false, deleteDraft: false, history: false },
   },
 ];
 

@@ -18,7 +18,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     private readonly Dictionary<string, HospitalApi> _apis = new();
     private HospitalApi? _current;
 
-    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherAppointmentId, _recordId, _appointmentId;
+    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherVisitId, _otherAppointmentId, _recordId, _appointmentId;
     private HttpStatusCode _lastStatus;
     private string _lastBody = "";
 
@@ -70,16 +70,25 @@ public sealed class ClinicalJourneySteps : IDisposable
         await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.Doctor).UserName, new { doctorId = _doctorId });
     }
 
-    [Given("another patient has a medical record written by that doctor")]
+    // Written by a second temporary doctor on a visit of their own that has just started (RISK_REGISTER Q-131), so the
+    // scenario's doctor keeps the present moment free for the linked patient's visit.
+    [Given("another patient has a medical record written by another linked doctor")]
     public async Task OtherPatientRecord()
     {
         var admin = await ApiFor(Accounts.Admin);
         _otherPatientId = await CreatePatientAsync(admin);
-        var doctor = await ApiFor(ScenarioAccounts.Doctor);
-        var (status, record) = await doctor.PostAsync("/api/MedicalRecord",
-            new { patientId = _otherPatientId, diagnosis = "Another patient's diagnosis" });
-        Assert.Equal(HttpStatusCode.Created, status);
-        _otherRecordId = record.GetProperty("id").GetInt32();
+        await _accounts.CreateOtherDoctorAccountAsync();
+        var otherDoctor = await ApiFor(ScenarioAccounts.OtherDoctor); // the first API call creates the profile that is linked
+        var (doctorStatus, profile) = await admin.PostAsync("/api/Doctor",
+            new { firstName = "E2E", lastName = "Doctor " + Tag(), serviceIds = Array.Empty<int>() });
+        Assert.Equal(HttpStatusCode.Created, doctorStatus);
+        var otherDoctorId = profile.GetProperty("id").GetInt32();
+        await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.OtherDoctor).UserName, new { doctorId = otherDoctorId });
+
+        _otherVisitId = await VisitStartingNowAsync(admin, _otherPatientId, otherDoctorId);
+        _otherRecordId = (await WriteRecordOnceStartedAsync(otherDoctor,
+            new { patientId = _otherPatientId, appointmentId = _otherVisitId, diagnosis = "Another patient's diagnosis" }))
+            .GetProperty("id").GetInt32();
     }
 
     // The other patient owns an appointment, so "only the patient's own appointments" has something to leave out: with
@@ -135,9 +144,11 @@ public sealed class ClinicalJourneySteps : IDisposable
         // appointment (Background) must not: an API that answered with every appointment fails here.
         Assert.Contains(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _appointmentId);
         Assert.DoesNotContain(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _otherAppointmentId);
+        Assert.DoesNotContain(list.EnumerateArray(), a => a.GetProperty("id").GetInt32() == _otherVisitId);
         Assert.All(list.EnumerateArray(), a => Assert.Equal(_patientId, a.GetProperty("patientId").GetInt32()));
-        // Positive control (rule 4): the same query as the administrator finds the other patient's appointment.
-        Assert.Equal(new[] { _otherAppointmentId }, await AppointmentIdsAsAdminAsync(_otherPatientId));
+        // Positive control (rule 4): the same query as the administrator finds the other patient's two appointments, the
+        // visit of their record and the booking.
+        Assert.Equal(OtherPatientsAppointments(), (await AppointmentIdsAsAdminAsync(_otherPatientId)).Order().ToArray());
     }
 
     [When("the patient tries to book an appointment for the other patient through POST \\/api\\/Appointment")]
@@ -156,11 +167,14 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Empty(_lastBody);
     }
 
-    // Rule 5: the refused booking stored nothing. The one appointment is the Background's, which shows that the query
-    // finds the other patient's appointments (positive control).
-    [Then("GET \\/api\\/Appointment?patientId= as the administrator still lists only the other patient's own appointment")]
+    // Rule 5: the refused booking stored nothing. The two appointments are the Background's (the visit of the other
+    // patient's record and their booking), which shows that the query finds the other patient's appointments (positive
+    // control).
+    [Then("GET \\/api\\/Appointment?patientId= as the administrator still lists only the other patient's own appointments")]
     public async Task NothingBookedForOther() =>
-        Assert.Equal(new[] { _otherAppointmentId }, await AppointmentIdsAsAdminAsync(_otherPatientId));
+        Assert.Equal(OtherPatientsAppointments(), (await AppointmentIdsAsAdminAsync(_otherPatientId)).Order().ToArray());
+
+    private int[] OtherPatientsAppointments() => new[] { _otherVisitId, _otherAppointmentId }.Order().ToArray();
 
     // ---------- Medical records (F-08, F-09) ----------
 
@@ -168,9 +182,20 @@ public sealed class ClinicalJourneySteps : IDisposable
     [Given("the doctor has recorded the diagnosis {string} for the linked patient through POST \\/api\\/MedicalRecord")]
     public async Task RecordDiagnosis(string diagnosis)
     {
-        var (status, record) = await _current!.PostAsync("/api/MedicalRecord", new { patientId = _patientId, diagnosis });
-        Assert.Equal(HttpStatusCode.Created, status);
+        // Every record documents a visit that has started (Q-131, F-08.4): the administrator books one that starts now.
+        var visit = await VisitStartingNowAsync(await ApiFor(Accounts.Admin), _patientId, _doctorId);
+        var record = await WriteRecordOnceStartedAsync(_current!, new { patientId = _patientId, appointmentId = visit, diagnosis });
+        Assert.Equal("Draft", record.GetProperty("status").GetString());
         _recordId = record.GetProperty("id").GetInt32();
+    }
+
+    // A patient sees only signed records (R-101): the doctor of the visit signs the revision they wrote (Q-136).
+    [When("the doctor signs the record through POST \\/api\\/MedicalRecord\\/:id\\/sign")]
+    public async Task Sign()
+    {
+        var (status, record) = await _current!.PostAsync($"/api/MedicalRecord/{_recordId}/sign", new { revision = 1 });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(("Signed", _doctorId), (record.GetProperty("status").GetString(), record.GetProperty("signedByDoctorId").GetInt32()));
     }
 
     [Then("GET \\/api\\/MedicalRecord\\/:id shows the linked doctor profile as the record's author")]
@@ -194,7 +219,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     public async Task OtherRecordRefused()
     {
         // Precondition (rule 18): a record that does not exist is refused the same way (MissingRecordRefused), so
-        // without this a wrong id would pass too. The doctor who wrote it reads it: it exists and is the other patient's.
+        // without this a wrong id would pass too. A doctor reads it: it exists and is the other patient's.
         var doctor = await ApiFor(ScenarioAccounts.Doctor);
         var (status, record) = await doctor.GetAsync($"/api/MedicalRecord/{_otherRecordId}");
         Assert.Equal(HttpStatusCode.OK, status);
@@ -212,7 +237,8 @@ public sealed class ClinicalJourneySteps : IDisposable
     [When("the doctor amends the diagnosis to {string} through PUT \\/api\\/MedicalRecord\\/:id")]
     public async Task Amend(string diagnosis)
     {
-        var (status, _) = await _current!.PutAsync($"/api/MedicalRecord/{_recordId}", new { diagnosis });
+        // The draft as written, revision 1: the save names the revision it replaces (R-056).
+        var (status, _) = await _current!.PutAsync($"/api/MedicalRecord/{_recordId}", new { revision = 1, diagnosis });
         Assert.Equal(HttpStatusCode.OK, status);
     }
 
@@ -229,6 +255,38 @@ public sealed class ClinicalJourneySteps : IDisposable
     public Task HistoryRefused() => RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{_recordId}/history");
 
     // ---------- Helpers ----------
+
+    /// <summary>
+    /// A visit of the patient with the doctor, booked by the administrator to start three seconds from now: the API
+    /// books only future visits (R-018), and a record needs one that has started (R-053, Q-131).
+    /// </summary>
+    private static async Task<int> VisitStartingNowAsync(HospitalApi admin, int patientId, int doctorId)
+    {
+        var (status, appointment) = await admin.PostAsync("/api/Appointment", new
+        {
+            patientId, doctorId, scheduledAt = DateTime.UtcNow.AddSeconds(3), durationMinutes = 30, reason = "Synthetic visit"
+        });
+        Assert.Equal(HttpStatusCode.Created, status);
+        return appointment.GetProperty("id").GetInt32();
+    }
+
+    /// <summary>
+    /// Writes the record as soon as its visit has started. Until then the API answers 409 (F-08.4); the step asks again
+    /// every half second, for at most 30 seconds (assertion rule 9), and then expects 201.
+    /// </summary>
+    private static async Task<JsonElement> WriteRecordOnceStartedAsync(HospitalApi doctor, object body)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        var (status, record) = await doctor.PostAsync("/api/MedicalRecord", body);
+        while (status == HttpStatusCode.Conflict && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(500);
+            (status, record) = await doctor.PostAsync("/api/MedicalRecord", body);
+        }
+        Assert.True(status == HttpStatusCode.Created,
+            $"the record must be written once its visit has started (within 30 s); the API answered {(int)status}: {record}");
+        return record;
+    }
 
     /// <summary>
     /// A 403 from the ownership or role check, which says nothing (R-017, Q-073): a 403 with a reason, or a 404, comes

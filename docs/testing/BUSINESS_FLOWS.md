@@ -152,28 +152,28 @@ Steps: at or after the start, the doctor marks `Completed`, or staff mark `NoSho
 
 ### F-08 Writing a medical record
 
-Steps: the doctor writes diagnosis, treatment and notes, optionally for an appointment. API ✅ · UI ✅ (Medical records page, Q-106 … Q-113)
+Steps: the doctor writes diagnosis, treatment and notes for one of their appointments (required since Q-131); the record starts as a draft (F-16). API ✅ · UI ✅ (Medical records page, Q-106 … Q-113)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-08.1 | Linked doctor writes a record | 201, author = that doctor, revision 1, audited without clinical content | R-010, R-011 |
+| F-08.1 | Linked doctor writes a record | 201, author = that doctor, status `Draft`, revision 1, audited without clinical content | R-010, R-011, R-100 |
 | F-08.2 | Request names another doctor as author | Ignored; author = caller | R-010 |
 | F-08.3 | Attach to another doctor's or another patient's appointment | 400, nothing written | R-010 |
 | F-08.4 | Attach to an own appointment that cannot have taken place (not started yet, `Cancelled`, `NoShow`) | 409, nothing written. Allowed: started and `Scheduled`, `Confirmed` or `Completed` (the doctor may write during the visit) | R-053 |
 | F-08.5 | Nurse, admin or patient tries to write | 403 | R-010, R-020 (Q-063) |
-| F-08.6 | Diagnosis missing or over the length limit | 400 | – |
+| F-08.6 | Diagnosis, treatment or notes over the length limit; no appointment (Q-131) | 400. A missing diagnosis is allowed on a draft (F-16.1) | – |
 | F-08.7 | Web page: a doctor whose account is not linked to a doctor profile opens Medical records | Reads the chosen patient's records; "Your account is not linked to a doctor profile. Ask an administrator to link it."; no Create or Edit (Q-108); component tests, no scenario test (as Q-103 5) | R-067 |
 | F-08.8 | Web page: the doctor picks the appointment of a new record | Only this doctor's appointments with this patient that have started and are not `Cancelled` or `NoShow` are offered (Q-111, Q-114 1); component tests | R-053 |
 
 ### F-09 Amending a record
 
-Steps: any linked doctor edits; every change becomes a revision. API ✅ · UI ✅ (Medical records page, Q-109, Q-110, Q-112)
+Steps: any linked doctor edits a draft (a signed record never changes, F-16.6); every change becomes a revision. API ✅ · UI ✅ (Medical records page, Q-109, Q-110, Q-112)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-09.1 | Another doctor amends the record | 200, `lastEditedBy` = editor, new revision with changed fields | R-011 |
 | F-09.2 | Edit that changes nothing | 200, no revision, no audit entry | R-011 |
-| F-09.3 | Two doctors edit the same record; the second saves after the first | **Gap:** the second save overwrites the first without warning (no version check); the history keeps both, but the second doctor never saw the first change. Saves at the very same moment: one gets 409 (unique revision number) | R-056 |
+| F-09.3 | Two doctors edit the same draft; the second saves after the first | 409 "Someone else saved this medical record in the meantime. Reload it and try again." (Q-136); the first save stays. Saves at the very same moment: one is stored, the other gets 409 (F-16.3) | R-056 |
 | F-09.4 | Doctor or nurse reads the history | All revisions in order with editors | R-011 |
 | F-09.5 | Patient or admin reads the history | 403 | R-020 |
 | F-09.6 | Web page: a doctor or nurse opens Medical records | No record request until a patient is chosen; then one request with that patient's id, never an unfiltered list (Q-107); component tests | R-095 |
@@ -254,6 +254,24 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
 | F-15.10 | Admin saves a doctor with only first and last name, or a service with only a name; or clears a doctor's address or a service's description, or leaves only spaces in it | Saved: address, birthday and description sent as `null`, services as none; every other field unchanged (Q-137) | R-059, R-106 |
 | F-15.11 | Admin types a doctor name over 100 characters or only spaces, an address over 300, a service name over 200 or only spaces, or a description over 1000 | Refused at that field with its message, before any request; at exactly the limit the save goes through (Q-137) | R-061 |
+
+### F-16 Signing a medical record
+
+Steps: a doctor writes a draft on a visit of theirs; doctors edit it, naming the revision they saw; the doctor of the visit
+signs it; from then on it never changes, and only then does the patient see it (RISK_REGISTER Q-129 … Q-136). API ✅ ·
+UI ✅ (Medical records page: status column, Sign and Delete draft for the draft's own doctor)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-16.1 | A linked doctor writes a record on a started visit of theirs, with or without a diagnosis; without an appointment | Draft, revision 1, no signer; without an appointment 400 and nothing stored | R-100, R-053 |
+| F-16.2 | The patient lists their records and reads their own draft by id | Only signed records are listed; the draft gets the same empty 403 as an unknown id | R-101 |
+| F-16.3 | A doctor saves a draft with the revision they saw; with an older or newer one; two saves at once | 200 and the next revision; otherwise 409 "Someone else saved this medical record in the meantime. Reload it and try again." and nothing changes; at once: exactly one stored | R-056 |
+| F-16.4 | The doctor of the visit signs at the current revision | 200, `Signed`, signer and time stored, `MedicalRecord.Signed` audited without clinical content; no new revision | R-100 |
+| F-16.5 | Another linked doctor signs; a nurse, admin or patient signs; signing twice, at a stale revision or without a diagnosis | 403 with "Only the doctor of the record's appointment can sign it"; empty 403; 409 "This medical record is already signed"; 409 (stale); 400 "A diagnosis is required to sign the medical record". Still a draft | R-100 |
+| F-16.6 | Anyone saves a signed record | 409 "A signed medical record cannot be changed; corrections are added as an addendum"; content, history and audit unchanged | R-100 |
+| F-16.7 | The author deletes their draft | 204; gone from lists and reads (404), history still readable for doctors and nurses, `MedicalRecord.DraftDeleted` audited (Q-135) | R-105 |
+| F-16.8 | Another doctor deletes the draft; a nurse, admin or patient deletes; anyone deletes a signed record; a deleted draft is saved, signed or deleted again | 403 "Only the doctor who wrote the draft can delete it"; empty 403; 409 "A signed medical record cannot be deleted"; 404. Nothing changes | R-105, R-100 |
+| F-16.9 | The administrator deletes an appointment a record points to (signed or deleted draft) | 409 "This appointment has medical records and cannot be deleted; cancel it instead if it has not started"; both stay (Q-134) | R-058, R-100 |
 
 ## 4. Synthetic data rules
 

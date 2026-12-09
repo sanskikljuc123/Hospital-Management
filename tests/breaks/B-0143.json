@@ -1,0 +1,15 @@
+{
+  "id": "B-0143",
+  "control": "A refused signature shows the API's reason (R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".then(() => message.success(\"Medical record signed\"))",
+  "replace": ".then(() => message.success(\"Medical record signed\"), () => undefined)",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > SignRecord_Refused409Stale_ShowsTheReasonAndKeepsTheDraft"
+  ],
+  "expect_message": "Unable to find"
+}

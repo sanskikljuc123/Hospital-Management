@@ -34,6 +34,8 @@ const OPERATIONS = [
   "GET /api/MedicalRecord/{id}",
   "POST /api/MedicalRecord",
   "PUT /api/MedicalRecord/{id}",
+  "POST /api/MedicalRecord/{id}/sign",
+  "DELETE /api/MedicalRecord/{id}",
   "GET /api/MedicalRecord/{id}/history",
   "GET /api/Department",
 ];
@@ -41,7 +43,13 @@ const ROLE_COLUMNS = ["Admin", "Doctor", "Nurse", "Patient"];
 // Exactly these cell texts are read (RISK_REGISTER Q-098, Q-102 4); any other text fails the test. "Linked" allows the
 // role; whether the account is linked to a doctor profile is checked at run time from /User/me (Q-108).
 const ALLOWED = ["Yes", "Yes (once started)", "Linked"];
-const OWN = ["Own", "Own (filtered list)", "Own (`patientId` must be theirs)"];
+const OWN = [
+  "Own",
+  "Own (filtered list)",
+  "Own (`patientId` must be theirs)",
+  "Own, signed only (filtered list)",
+  "Own, signed only",
+];
 const REFUSED = ["403", "403 (empty)"];
 // A refinement read as a rule of its own: "`PUT /api/Appointment/{id}` with `status: Completed`" (Q-102 4).
 const STATUS_REFINEMENT = /^`([A-Z]+) (\/api\/[^`\s]+)` with `status: (\w+)`$/;
@@ -92,7 +100,7 @@ describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => 
 
   it("SecurityMatrix_CatalogueAppointmentAndMedicalRecordOperations_AreEachFoundExactlyOnce", () => {
     expect(OPERATIONS.map((op) => operations.filter(([key]) => key === op).length)).toEqual([
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ]);
   });
 

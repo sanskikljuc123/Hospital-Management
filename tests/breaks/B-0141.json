@@ -1,0 +1,18 @@
+{
+  "id": "B-0141",
+  "control": "Only the draft's own doctor is offered Sign and Delete draft (R-105)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "isDraft(row) && row.doctorId === doctorId;",
+  "replace": "isDraft(row) && doctorId !== null;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_LinkedDoctor_ActionsFor ($name)",
+      "row": "a draft by another doctor"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

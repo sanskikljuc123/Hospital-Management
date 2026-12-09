@@ -197,6 +197,7 @@ public class DataExposureTests : IAsyncLifetime
 
     // ---- Responses of a patient (F-10.4) -------------------------------------------------------------------------
 
+    // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-002")]
@@ -221,8 +222,9 @@ public class DataExposureTests : IAsyncLifetime
         // Rule 5: the refused booking and cancellation changed nothing of B's.
         using var staff = Client(TestUser.Nurse());
         var bAppointments = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment?patientId={sweep.B.Id}", TestData.Json);
-        var only = Assert.Single(bAppointments.EnumerateArray());
-        Assert.Equal(sweep.B.AppointmentId, only.GetProperty("id").GetInt32());
+        // B has two: the booking and the visit of the record; the refused booking added none.
+        Assert.Equal(2, bAppointments.GetArrayLength());
+        var only = Assert.Single(bAppointments.EnumerateArray(), x => x.GetProperty("id").GetInt32() == sweep.B.AppointmentId);
         Assert.Equal("Scheduled", only.GetProperty("status").GetString());
     }
 
@@ -360,8 +362,8 @@ public class DataExposureTests : IAsyncLifetime
         var bDiagnosis = "Synthetic diagnosis " + Guid.NewGuid().ToString("N");
         var aAppointment = await data.CreateAppointmentAsync(aId, doctorId, daysAhead: 7);
         var bAppointment = await data.CreateAppointmentAsync(bId, doctorId, daysAhead: 8);
-        var aRecord = await data.CreateRecordAsync(doctor, aId, aDiagnosis);
-        var bRecord = await data.CreateRecordAsync(doctor, bId, bDiagnosis);
+        var aRecord = await data.CreateSignedRecordAsync(doctor, aId, aDiagnosis);
+        var bRecord = await data.CreateSignedRecordAsync(doctor, bId, bDiagnosis);
         using var staff = Client(TestUser.Nurse());
         var a = await staff.GetFromJsonAsync<JsonElement>($"/api/Patient/{aId}", TestData.Json); // independent oracle (rule 2)
         var b = await staff.GetFromJsonAsync<JsonElement>($"/api/Patient/{bId}", TestData.Json);

@@ -5,8 +5,8 @@
     "R-013"
   ],
   "file": "backend/Data/Seed.cs",
-  "find": "            _context.MedicalRecords.AddRange(lucyRecord, henryRecord);",
-  "replace": "            _context.MedicalRecords.AddRange(lucyRecord, henryRecord);\n            _context.AuditLogs.Add(new AuditLog { Action = \"Seed.Loaded\", EntityType = \"Seed\", EntityId = \"0\", Timestamp = now });",
+  "find": "            _context.MedicalRecords.AddRange(lucyRecord, henryRecord, lucyDraft, henryDraft);",
+  "replace": "            _context.MedicalRecords.AddRange(lucyRecord, henryRecord, lucyDraft, henryDraft);\n            _context.AuditLogs.Add(new AuditLog { Action = \"Seed.Loaded\", EntityType = \"Seed\", EntityId = \"0\", Timestamp = now });",
   "level": "api",
   "tests": [
     "SampleDataSeedTests.Seed_FreshDatabase_WritesNoAuditEntriesAndNoNotifications"

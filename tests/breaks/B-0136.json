@@ -1,0 +1,16 @@
+{
+  "id": "B-0136",
+  "control": "A signed record is never deleted (R-100, R-105)",
+  "risks": [
+    "R-100",
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<bool>.Conflict(SignedCannotBeDeleted);",
+  "replace": "// signed: not checked",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.DeleteDraft_SignedRecord_IsConflict_AndNotDeleted"
+  ],
+  "expect_message": "A signed medical record cannot be deleted"
+}

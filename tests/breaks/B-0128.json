@@ -1,0 +1,15 @@
+{
+  "id": "B-0128",
+  "control": "A draft is saved only over the revision the editor saw (R-056)",
+  "risks": [
+    "R-056"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (dto.Revision != lastRevision) return ServiceResult<MedicalRecordDto>.Conflict(StaleRevision);",
+  "replace": "if (dto.Revision > lastRevision) return ServiceResult<MedicalRecordDto>.Conflict(StaleRevision);",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Update_Draft_OnlyTheCurrentRevisionIsAccepted"
+  ],
+  "expect_message": "Someone else saved"
+}
