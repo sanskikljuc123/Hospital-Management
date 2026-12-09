@@ -26,7 +26,7 @@ public class SampleDataSeedTests : IAsyncLifetime
 {
     private static readonly DateTimeOffset SeedTime = new(2027, 3, 10, 10, 30, 0, TimeSpan.Zero);
 
-    private static readonly (string Id, string UserName, string Email, string First, string Last, string Role)[] Accounts =
+    private static readonly (string Id, string UserName, string? Email, string? First, string? Last, string? Role)[] Accounts =
     [
         ("6f1c0a10-0000-4000-8000-000000000001", "amelia.hart", "amelia.hart@hospital.test", "Amelia", "Hart", "Admin"),
         ("6f1c0a10-0000-4000-8000-000000000002", "thomas.reed", "thomas.reed@hospital.test", "Thomas", "Reed", "Admin"),
@@ -85,9 +85,10 @@ public class SampleDataSeedTests : IAsyncLifetime
         var users = (await db.Users.AsNoTracking().ToListAsync()).OrderBy(u => u.UserName, StringComparer.Ordinal)
             .Select(u => (u.KeycloakId, u.UserName, u.Email, u.FirstName, u.LastName, u.Role, u.IsActive, u.LastSessionId, u.LastLoginAt))
             .ToArray();
-        Assert.Equal(Accounts.OrderBy(a => a.UserName, StringComparer.Ordinal)
-            .Select(a => (a.Id, a.UserName, (string?)a.Email, (string?)a.First, (string?)a.Last, (string?)a.Role, true, (string?)null, (DateTime?)null))
-            .ToArray(), users);
+        // Active and never signed in: no session and no login time yet.
+        Assert.Equal<(string, string, string?, string?, string?, string?, bool, string?, DateTime?)>(Accounts
+            .OrderBy(a => a.UserName, StringComparer.Ordinal)
+            .Select(a => (a.Id, a.UserName, a.Email, a.First, a.Last, a.Role, true, null as string, null as DateTime?)), users);
     }
 
     [Fact]
@@ -107,10 +108,10 @@ public class SampleDataSeedTests : IAsyncLifetime
         var patients = await db.Patients.AsNoTracking().OrderBy(p => p.LastName)
             .Select(p => new { p.FirstName, p.LastName, p.Email, AccountEmail = p.User!.Email, p.User.UserName, p.User.Role, p.ArchivedAt })
             .ToListAsync();
-        Assert.Equal(new[]
+        Assert.Equal(new (string, string, string, string, string, string, DateTime?)[]
         {
-            ("Lucy", "Fletcher", "lucy.fletcher@hospital.test", "lucy.fletcher@hospital.test", "lucy.fletcher", "Patient", (DateTime?)null),
-            ("Henry", "Walsh", "henry.walsh@hospital.test", "henry.walsh@hospital.test", "henry.walsh", "Patient", (DateTime?)null),
+            ("Lucy", "Fletcher", "lucy.fletcher@hospital.test", "lucy.fletcher@hospital.test", "lucy.fletcher", "Patient", null),
+            ("Henry", "Walsh", "henry.walsh@hospital.test", "henry.walsh@hospital.test", "henry.walsh", "Patient", null),
         }, patients.Select(p => (p.FirstName, p.LastName, p.Email!, p.AccountEmail!, p.UserName, p.Role!, p.ArchivedAt)).ToArray());
     }
 
@@ -227,7 +228,7 @@ public class SampleDataSeedTests : IAsyncLifetime
             (2, "Stable angina", "Aspirin 75 mg daily; atorvastatin 20 mg at night", "Blood test shows raised cholesterol", "Treatment,Notes", "Holloway", "grace.holloway"),
         }, lucy.Revisions.Select(v => (v.Revision, v.Diagnosis!, v.Treatment!, v.Notes!, v.ChangedFields, v.Editor!, v.EditedByUserName!)).ToArray());
         Assert.Equal((lucy.Revisions[1].Diagnosis, lucy.Revisions[1].Treatment, lucy.Revisions[1].Notes), (lucy.Diagnosis, lucy.Treatment, lucy.Notes));
-        Assert.Equal((lucy.CreatedAt, (DateTime?)lucy.Revisions[1].EditedAt, "Holloway"), (lucy.Revisions[0].EditedAt, lucy.UpdatedAt, lucy.LastEditor!));
+        Assert.Equal<(DateTime, DateTime?, string)>((lucy.CreatedAt, lucy.Revisions[1].EditedAt, "Holloway"), (lucy.Revisions[0].EditedAt, lucy.UpdatedAt, lucy.LastEditor!));
         Assert.True(lucy.Revisions[0].EditedAt < lucy.Revisions[1].EditedAt && lucy.Revisions[1].EditedAt < SeedTime.UtcDateTime,
             $"the amendment must follow the record and precede the seed: {lucy.Revisions[0].EditedAt:O}, {lucy.Revisions[1].EditedAt:O}");
 
@@ -235,7 +236,7 @@ public class SampleDataSeedTests : IAsyncLifetime
         Assert.Equal(new[] { (1, "Type 2 diabetes, newly diagnosed", "Metformin 500 mg twice daily", "Review in three months", "", "Holloway", "grace.holloway") },
             henry.Revisions.Select(v => (v.Revision, v.Diagnosis!, v.Treatment!, v.Notes!, v.ChangedFields, v.Editor!, v.EditedByUserName!)).ToArray());
         // Never edited: no editor and no update time (rule 8).
-        Assert.Equal((henry.CreatedAt, (DateTime?)null, (string?)null), (henry.Revisions[0].EditedAt, henry.UpdatedAt, henry.LastEditor));
+        Assert.Equal<(DateTime, DateTime?, string?)>((henry.CreatedAt, null, null), (henry.Revisions[0].EditedAt, henry.UpdatedAt, henry.LastEditor));
 
         // Signed by the doctor of the visit, after the last revision and before the seed (Q-131, R-100).
         Assert.Equal(new[] { ("Bennett", "Bennett"), ("Holloway", "Holloway") }, records.Select(r => (r.Author!, r.Signer!)).ToArray());
@@ -417,7 +418,7 @@ public class SampleDataSeedTests : IAsyncLifetime
     [Trait("Risk", "R-026")]
     public async Task RealmFile_SampleUsers_MatchTheSeededAccounts()
     {
-        using var realm = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(RepositoryRoot(), "keycloak", "realms", "HospitalRealm-realm.json")));
+        using var realm = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Join(RepositoryRoot(), "keycloak", "realms", "HospitalRealm-realm.json")));
         var fromRealm = realm.RootElement.GetProperty("users").EnumerateArray().Select(u => (
                 u.GetProperty("id").GetString()!, u.GetProperty("username").GetString()!, u.GetProperty("email").GetString(),
                 u.GetProperty("firstName").GetString(), u.GetProperty("lastName").GetString(),
@@ -534,7 +535,7 @@ public class SampleDataSeedTests : IAsyncLifetime
     private static string RepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-            if (File.Exists(Path.Combine(directory.FullName, "global.json")))
+            if (File.Exists(Path.Join(directory.FullName, "global.json")))
                 return directory.FullName;
         throw new InvalidOperationException("Repository root (global.json) not found above " + AppContext.BaseDirectory);
     }

@@ -20,6 +20,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     private readonly Action<IServiceCollection>? _replaceServices;
     private readonly IReadOnlyDictionary<string, string>? _settings;
 
+    /// <summary>A host on the given database, with the test settings below.</summary>
+    /// <param name="connectionString">The PostgreSQL database the host migrates and uses.</param>
     /// <param name="replaceServices">Test doubles for one test class (e.g. a failing audit service).</param>
     /// <param name="settings">Settings that replace the defaults below (e.g. Database:SeedOnStartup for the seed tests).</param>
     public ApiFactory(string connectionString, Action<IServiceCollection>? replaceServices = null,
