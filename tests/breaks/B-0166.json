@@ -1,6 +1,6 @@
 {
-  "id": "B-0125",
-  "control": "Blank optional text is sent as null (Q-129)",
+  "id": "B-0166",
+  "control": "Blank optional text is sent as null (Q-137)",
   "risks": [
     "R-059"
   ],

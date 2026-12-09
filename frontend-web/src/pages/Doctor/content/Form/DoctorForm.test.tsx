@@ -59,7 +59,7 @@ describe("DoctorForm @R-059 @R-060 @R-061", () => {
       await user.type(screen.getByLabelText("Doctor First Name"), "New");
       await user.type(screen.getByLabelText("Doctor Last Name"), "Doctor");
       await user.type(screen.getByLabelText("Doctor Address"), "2 Test Street");
-      // No {Enter}: with no other required field left empty (Q-129), Enter in the picker would submit the form.
+      // No {Enter}: with no other required field left empty (Q-137), Enter in the picker would submit the form.
       await user.type(screen.getByLabelText("Doctor Birthday"), "1980-01-02");
       await user.click(screen.getByLabelText("Select Service"));
       await user.click(await screen.findByTitle("Test Service A"));
@@ -99,7 +99,7 @@ async function replaceText(user: ReturnType<typeof renderWithStore>["user"], lab
   if (text) await user.paste(text);
 }
 
-// RISK_REGISTER Q-129 (2026-12-09): only the two names are required; address, birthday and services are optional; an
+// RISK_REGISTER Q-137 (2026-12-09): only the two names are required; address, birthday and services are optional; an
 // empty or spaces-only address is sent as null. The limits are the API's (DoctorCreationDto.cs).
 describe("DoctorForm optional fields and limits @R-059 @R-061", () => {
   it("DoctorCreate_OnlyNames_SendsNoAddressBirthdayOrServices", async () => {

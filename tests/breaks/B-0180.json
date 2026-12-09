@@ -1,6 +1,6 @@
 {
-  "id": "B-0139",
-  "control": "Today is the UTC date, not the browser's (Q-129)",
+  "id": "B-0180",
+  "control": "Today is the UTC date, not the browser's (Q-137)",
   "risks": [
     "R-060",
     "R-061"

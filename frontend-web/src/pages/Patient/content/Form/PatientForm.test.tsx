@@ -209,7 +209,7 @@ describe("PatientForm @R-059", () => {
     await user.clear(screen.getByLabelText("Date of birth"));
     await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
-    // The whole message at the field: an empty date is not also checked against the limits (Q-129).
+    // The whole message at the field: an empty date is not also checked against the limits (Q-137).
     await waitFor(() =>
       expect(screen.getByLabelText("Date of birth")).toHaveAccessibleDescription("Please enter the date of birth"),
     );
@@ -344,7 +344,7 @@ async function saveDateOfBirth(dateOfBirth: string) {
   return onSubmit;
 }
 
-// RISK_REGISTER Q-129 (2026-12-09), as the API (PatientServiceImp.cs, Q-095 F): today is the UTC date; today and exactly
+// RISK_REGISTER Q-137 (2026-12-09), as the API (PatientServiceImp.cs, Q-095 F): today is the UTC date; today and exactly
 // 130 years back are valid; on 29 February the limit is 28 February (PatientModelTests.cs).
 describe("PatientForm date of birth limits @R-044 @R-060 @R-061", () => {
   const datesWithinTheLimits = [
@@ -384,7 +384,7 @@ describe("PatientForm date of birth limits @R-044 @R-060 @R-061", () => {
   );
 
   // Assertion rule 21 exception: the zone is not checked inside the test, because StrykerJS runs in a worker thread
-  // where TZ does not change (render.tsx), and such a check would fail there. Break B-0139 shows in G11 that the zone
+  // where TZ does not change (render.tsx), and such a check would fail there. Break B-0180 shows in G11 that the zone
   // takes effect: with the local date as today, this test and the next fail.
   it("PatientSave_LocalDateAheadOfUtc_LocalTodayIsRefused", async () => {
     await inTimeZone("Europe/Sarajevo", async () => {
@@ -397,7 +397,7 @@ describe("PatientForm date of birth limits @R-044 @R-060 @R-061", () => {
   });
 
   // Assertion rule 21 exception: the zone is not checked inside the test, for the reason above (StrykerJS worker
-  // thread); break B-0139 shows in G11 that the zone takes effect.
+  // thread); break B-0180 shows in G11 that the zone takes effect.
   it("PatientSave_UtcDateAheadOfLocal_UtcTodayIsSent", async () => {
     await inTimeZone("America/New_York", async () => {
       fixClockAt("2026-12-10T01:00:00Z"); // 20:00 on 9 December in New York (UTC-5 in winter)

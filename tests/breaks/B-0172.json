@@ -1,6 +1,6 @@
 {
-  "id": "B-0131",
-  "control": "A missing service description is sent as null, not \"\" (Q-129)",
+  "id": "B-0172",
+  "control": "A missing service description is sent as null, not \"\" (Q-137)",
   "risks": [
     "R-059"
   ],

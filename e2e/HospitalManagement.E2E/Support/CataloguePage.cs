@@ -46,7 +46,7 @@ public sealed class CataloguePage
 
     /// <summary>
     /// Types a date into an antd date picker and confirms it by leaving the field. Not with Enter: when no other
-    /// required field is empty (the doctor form since RISK_REGISTER Q-129), Enter submits the form.
+    /// required field is empty (the doctor form since RISK_REGISTER Q-137), Enter submits the form.
     /// </summary>
     public async Task PickDateAsync(string label, string isoDate)
     {

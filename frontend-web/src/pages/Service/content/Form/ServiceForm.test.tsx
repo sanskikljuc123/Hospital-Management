@@ -43,7 +43,7 @@ async function replaceText(user: ReturnType<typeof renderWithStore>["user"], lab
   if (text) await user.paste(text);
 }
 
-// RISK_REGISTER Q-129 (2026-12-09): the description is optional, and empty or only spaces is sent as null. The limits
+// RISK_REGISTER Q-137 (2026-12-09): the description is optional, and empty or only spaces is sent as null. The limits
 // are the API's (ServiceDto.cs).
 describe("ServiceForm optional description and limits @R-059 @R-061", () => {
   it("ServiceCreate_NoDescription_SendsDescriptionNull", async () => {

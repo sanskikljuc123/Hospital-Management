@@ -82,7 +82,7 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
         rules={[
           { required: true, message: "Please enter the date of birth" },
           {
-            // The API's limits (Q-095 F, Q-129), today as the UTC date (R-060).
+            // The API's limits (Q-095 F, Q-137), today as the UTC date (R-060).
             validator: (_, value?: string) => {
               const problem = value ? dateOfBirthProblem(value, new Date()) : undefined;
               return problem ? Promise.reject(new Error(problem)) : Promise.resolve();

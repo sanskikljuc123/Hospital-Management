@@ -31,9 +31,9 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
     onSubmit({
       ...values,
       birthday: values.birthday ? values.birthday.format("YYYY-MM-DD") : null,
-      // Empty or only spaces is no address (Q-129).
+      // Empty or only spaces is no address (Q-137).
       address: blankToNull(values.address),
-      // No services picked: an empty list, never null (the API reads the list, Q-129).
+      // No services picked: an empty list, never null (the API reads the list, Q-137).
       serviceIds: values.serviceIds ?? [],
       // A cleared picker sends null, never leaves the field out (Q-116).
       departmentId: values.departmentId ?? null,
@@ -49,7 +49,7 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
         </Form.Item>
       )}
       {/* The API's rules (DoctorCreationDto.cs): only the two names are required; address, birthday and services are
-          optional (RISK_REGISTER Q-129). */}
+          optional (RISK_REGISTER Q-137). */}
       <Form.Item
         label='Doctor First Name'
         name='firstName'

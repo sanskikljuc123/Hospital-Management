@@ -17,7 +17,7 @@ const ServiceForm: React.FC<ServiceFormProps> = ({ service, onSubmit }) => {
 
   // Handle form submission
   const handleSubmit = async (submitted: service) => {
-    // Empty or only spaces is no description: sent as null (Q-129).
+    // Empty or only spaces is no description: sent as null (Q-137).
     const values = { ...submitted, description: blankToNull(submitted.description) };
     // A cleared picker sends null, never leaves the field out (Q-116).
     onSubmit({ ...values, departmentId: values.departmentId ?? null });
@@ -31,7 +31,7 @@ const ServiceForm: React.FC<ServiceFormProps> = ({ service, onSubmit }) => {
           <Input type='hidden' />
         </Form.Item>
       )}
-      {/* The API's rules (ServiceDto.cs): the name is required, the description optional (RISK_REGISTER Q-129). */}
+      {/* The API's rules (ServiceDto.cs): the name is required, the description optional (RISK_REGISTER Q-137). */}
       <Form.Item
         label='Name'
         name='name'

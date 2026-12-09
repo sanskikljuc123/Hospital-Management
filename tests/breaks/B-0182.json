@@ -1,6 +1,6 @@
 {
-  "id": "B-0141",
-  "control": "A new doctor with no services sends an empty list, never null (Q-129)",
+  "id": "B-0182",
+  "control": "A new doctor with no services sends an empty list, never null (Q-137)",
   "risks": [
     "R-059",
     "R-061"
