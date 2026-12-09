@@ -247,7 +247,7 @@ public class RecordSigningTests : IAsyncLifetime
         Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, responses.Select(r => r.StatusCode).Order().ToArray());
         var stored = await ReadAsNurseAsync(id);
         var state = (stored.GetProperty("status").GetString(), (await HistoryAsync(id)).GetArrayLength(), stored.GetProperty("diagnosis").GetString());
-        Assert.Contains(state, new[] { ("Signed", 1, "Original"), ("Draft", 2, "Saved at the same moment") });
+        Assert.Contains(state, new (string?, int, string?)[] { ("Signed", 1, "Original"), ("Draft", 2, "Saved at the same moment") });
     }
 
     [Theory]
