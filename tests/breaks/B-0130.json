@@ -1,0 +1,15 @@
+{
+  "id": "B-0130",
+  "control": "A doctor signs only the revision they saw (Q-136)",
+  "risks": [
+    "R-056"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (dto.Revision != await CurrentRevisionAsync(id, cancellationToken))",
+  "replace": "if (dto.Revision > await CurrentRevisionAsync(id, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Sign_ARevisionOtherThanTheCurrent_IsConflict_AndStaysDraft"
+  ],
+  "expect_message": "Someone else saved"
+}

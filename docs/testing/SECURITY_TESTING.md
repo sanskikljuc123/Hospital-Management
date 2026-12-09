@@ -18,8 +18,10 @@ Security tests are API-level tests tagged `[Trait("Category", "Security")]`.
 ## 2. Role-by-endpoint matrix
 
 Legend: **Yes** — allowed. **Own** — allowed only for the patient record linked to the caller; 403 for any
-other ID, existing or not. **Linked** — allowed only for a Doctor account linked to a doctor profile; 403
-otherwise. **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
+other ID, existing or not. **Own, signed only** — as Own, and a draft medical record does not exist for the
+patient: their own draft gets the same 403 as any other id (R-101, Q-131). **Linked** — allowed only for a Doctor
+account linked to a doctor profile; 403 otherwise. Signing also needs the doctor of the record's appointment, and
+deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
 deactivated accounts and for tokens without a hospital role (R-015: `DefaultPolicy` and `FallbackPolicy` in
 `backend/api/Auth/Policies.cs`). Source: the `[Authorize]` attributes in `backend/api/Controllers/` and
 `backend/api/Auth/Policies.cs`.
@@ -39,10 +41,12 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `POST/PUT/DELETE /api/Department…` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/Doctor`, `GET /api/Doctor/{id}` | Yes | Yes | Yes | Yes | 403 | R-015 |
 | `POST/PUT/DELETE /api/Doctor…` | Yes | 403 | 403 | 403 | 403 | R-005 |
-| `GET /api/MedicalRecord` | 403 | Yes | Yes | Own (filtered list) | 403 | R-001, R-020 |
-| `GET /api/MedicalRecord/{id}` | 403 | Yes | Yes | Own | 403 | R-001, R-004, R-020 |
+| `GET /api/MedicalRecord` | 403 | Yes | Yes | Own, signed only (filtered list) | 403 | R-001, R-020, R-101 |
+| `GET /api/MedicalRecord/{id}` | 403 | Yes | Yes | Own, signed only | 403 | R-001, R-004, R-020, R-101 |
 | `POST /api/MedicalRecord` | 403 | Linked | 403 | 403 | 403 | R-010, R-021 |
-| `PUT /api/MedicalRecord/{id}` | 403 | Linked | 403 | 403 | 403 | R-011, R-021 |
+| `PUT /api/MedicalRecord/{id}` | 403 | Linked | 403 | 403 | 403 | R-011, R-021, R-100 |
+| `POST /api/MedicalRecord/{id}/sign` | 403 | Linked | 403 | 403 | 403 | R-100 |
+| `DELETE /api/MedicalRecord/{id}` | 403 | Linked | 403 | 403 | 403 | R-105 |
 | `GET /api/MedicalRecord/{id}/history` | 403 | Yes | Yes | 403 | 403 | R-011, R-020 |
 | `GET /api/Patient` | Yes | Yes | Yes | 403 | 403 | R-003 |
 | `GET /api/Patient/{id}` | Yes | Yes | Yes | Own | 403 | R-003 |
@@ -98,10 +102,27 @@ Use two doctors D1 and D2, each linked to a doctor profile, and one unlinked doc
 | D1 creates a record and sends `doctorId` = D2 in the body | 201, record `doctorId` = D1 |
 | D1 attaches a record to D2's appointment for the same patient | 400, no record created |
 | Unlinked doctor creates or edits a record | 403, nothing created or changed |
-| D2 edits D1's record | 200; `lastEditedByDoctorId` = D2; a new revision with editor D2 and the changed fields |
+| D2 edits D1's draft | 200; `lastEditedByDoctorId` = D2; a new revision with editor D2 and the changed fields |
 | Edit that changes nothing | 200; no new revision; no audit entry |
 | History after one edit | 2 revisions: revision 1 = original content by the author, revision 2 = new content by the editor |
 | Patient or Admin reads history | 403 |
+
+### Drafts and signed records (R-100, R-101, R-105; RISK_REGISTER Q-131 … Q-136)
+
+D1 writes the record on D1's own started visit; D2 is another linked doctor (`RecordSigningTests`):
+
+| Case | Expected |
+|---|---|
+| D1 creates a record without `appointmentId` | 400, nothing created |
+| The patient reads their own draft, by id | 403 with an empty body, as for an unknown id; their list holds only signed records |
+| D1 signs at the current revision | 200; `status` Signed, signer D1; `MedicalRecord.Signed` audited without clinical content |
+| D2 signs D1's draft | 403 "Only the doctor of the record's appointment can sign it"; still a draft |
+| Nurse, admin or patient signs or deletes | 403 with an empty body; nothing changes |
+| Anyone edits or deletes a signed record | 409; content, history and audit unchanged |
+| D1 saves with a revision someone else has replaced | 409 "Someone else saved this medical record in the meantime. Reload it and try again." |
+| D2 deletes D1's draft | 403 "Only the doctor who wrote the draft can delete it" |
+| D1 deletes D1's draft | 204; gone from list and by id (404), history kept, `MedicalRecord.DraftDeleted` audited |
+| Admin deletes an appointment a record points to (signed or deleted draft) | 409; appointment and record stay |
 
 ## 4. Token validation (R-006)
 

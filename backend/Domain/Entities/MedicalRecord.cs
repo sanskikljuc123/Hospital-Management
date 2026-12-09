@@ -1,5 +1,15 @@
 namespace Domain.Entities
 {
+    /// <summary>
+    /// A record is written as a draft and signed by the doctor of its appointment. A signed record never changes
+    /// and is never deleted (RISK_REGISTER R-100, Q-131).
+    /// </summary>
+    public enum MedicalRecordStatus
+    {
+        Draft,
+        Signed
+    }
+
     public class MedicalRecord
     {
         public int Id { get; set; }
@@ -7,11 +17,23 @@ namespace Domain.Entities
         public Patient? Patient { get; set; }
         public int DoctorId { get; set; }
         public Doctor? Doctor { get; set; }
+        /// <summary>Required for every new record (Q-131); null only on records written before that rule.</summary>
         public int? AppointmentId { get; set; }
         public Appointment? Appointment { get; set; }
-        public string Diagnosis { get; set; } = string.Empty;
+        /// <summary>Required to sign; a draft may have none yet.</summary>
+        public string? Diagnosis { get; set; }
         public string? Treatment { get; set; }
         public string? Notes { get; set; }
+        public MedicalRecordStatus Status { get; set; } = MedicalRecordStatus.Draft;
+        /// <summary>The doctor who signed the record; null while it is a draft.</summary>
+        public int? SignedByDoctorId { get; set; }
+        public Doctor? SignedByDoctor { get; set; }
+        public DateTime? SignedAt { get; set; }
+        /// <summary>
+        /// Set when the author deletes the draft. The record is then hidden everywhere, but kept with its history
+        /// for staff (Q-135, R-105). A signed record is never deleted.
+        /// </summary>
+        public DateTime? DeletedAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         /// <summary>The doctor who made the latest change; null until the record is first edited.</summary>
@@ -30,7 +52,7 @@ namespace Domain.Entities
         public int MedicalRecordId { get; set; }
         public MedicalRecord? MedicalRecord { get; set; }
         public int Revision { get; set; }
-        public string Diagnosis { get; set; } = string.Empty;
+        public string? Diagnosis { get; set; }
         public string? Treatment { get; set; }
         public string? Notes { get; set; }
         /// <summary>Comma-separated field names changed from the previous revision; empty for revision 1.</summary>

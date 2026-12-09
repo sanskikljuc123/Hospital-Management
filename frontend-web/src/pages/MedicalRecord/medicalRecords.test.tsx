@@ -23,8 +23,10 @@ import {
   findRecordRow,
   record,
   recordListQueries,
+  signed,
   type RecordDto,
 } from "../../test/medicalRecordTestKit";
+import { formatLocal } from "../Appointment/localTime";
 
 // The Medical records page (RISK_REGISTER Q-106 … Q-113; design: qe-test-designer, 2026-12-08). Expected values are
 // literals (assertion rule 2): the texts from Q-108, the API's messages from MedicalRecordController.cs. The clock is
@@ -34,6 +36,13 @@ const UNLINKED_PATIENT = "Your account is not linked to a patient record yet. As
 const UNLINKED_DOCTOR = "Your account is not linked to a doctor profile. Ask an administrator to link it.";
 const CREATED = "Medical record created";
 const SAVED = "Medical record saved";
+const SIGNED = "Medical record signed";
+const STALE = "Someone else saved this medical record in the meantime. Reload it and try again.";
+
+/** A completed visit in the past of every run, so the picker offers it (Q-111); every new record needs one (Q-131). */
+const VISIT = appointment(81, "2026-01-05T08:00:00Z", "Completed");
+// Only to find the option; the offered labels are asserted with literals in the R-053 test.
+const pickVisit = (user: User) => choose(user, "Appointment", `${formatLocal(VISIT.scheduledAt)} Completed`);
 
 /** Answers POST and PUT, keeping each body the page sent. */
 function recordWrites(saved: RecordDto) {
@@ -219,7 +228,7 @@ describe("a patient sees only their own records @R-067", () => {
 describe("a patient reads the whole record @R-065", () => {
   it("MedicalRecordsPage_Patient_SeesDiagnosisTreatmentAndNotes", async () => {
     await inBrowserTimeZone("Europe/Sarajevo", async () => {
-      answerRecords({ list: [record(51)], me: { patientId: 31 } });
+      answerRecords({ list: [signed(51)], me: { patientId: 31 } });
       await openAs(["Patient"]);
 
       const row = await findRecordRow(51);
@@ -230,10 +239,11 @@ describe("a patient reads the whole record @R-065", () => {
         within(row)
           .getAllByRole("cell")
           .map((cell) => cell.textContent)
-          .slice(0, 5),
+          .slice(0, 6),
       ).toEqual([
         "2027-02-20 10:00",
         "Test Doctor",
+        "Signed by Test Doctor 2027-02-20 11:00",
         "Synthetic diagnosis 51",
         "Synthetic treatment",
         "Synthetic notes",
@@ -258,7 +268,8 @@ describe("each role sees exactly the actions it may use @R-067", () => {
       roles: ["Doctor"],
       me: { doctorId: 7 },
       picks: true,
-      expected: ["Edit", "History"],
+      // The row is this doctor's own draft (record() is doctor 7's), so it may also be signed or deleted (Q-131, Q-135).
+      expected: ["Edit", "Sign", "Delete draft", "History"],
       create: ["Create a record"],
     },
     // A Nurse never asks for /User/me: no create or edit, no own-only list.
@@ -362,11 +373,12 @@ describe("a new record carries the patient, the appointment and the texts @R-061
 
 describe("empty and untouched texts are sent as null, never erased or changed @R-059", () => {
   it("CreateRecord_EmptyOptionalFields_SendNull", async () => {
-    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [] });
+    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
     const bodies = recordWrites(record(52, { treatment: null, notes: null }));
     const { user } = await openAs(["Doctor"]);
     await choosePatient(user);
     await user.click(await screen.findByRole("button", { name: "Create a record" }));
+    await pickVisit(user);
     await user.type(screen.getByLabelText("Diagnosis"), "Synthetic diagnosis new");
     await user.type(screen.getByLabelText("Notes"), "x");
     await user.clear(screen.getByLabelText("Notes"));
@@ -376,7 +388,7 @@ describe("empty and untouched texts are sent as null, never erased or changed @R
     expect(await screen.findByText(CREATED)).toBeInTheDocument();
     expect(bodies.map((body) => (body as { notes: unknown }).notes)).toEqual([null]);
     expect(bodies).toEqual([
-      { patientId: 31, appointmentId: null, diagnosis: "Synthetic diagnosis new", treatment: null, notes: null },
+      { patientId: 31, appointmentId: 81, diagnosis: "Synthetic diagnosis new", treatment: null, notes: null },
     ]);
   });
 
@@ -402,7 +414,12 @@ describe("empty and untouched texts are sent as null, never erased or changed @R
     ]);
     expect(bodies.map((body) => (body as { treatment: unknown }).treatment)).toEqual(["Synthetic treatment"]);
     expect(bodies).toEqual([
-      { diagnosis: "Synthetic diagnosis changed", treatment: "Synthetic treatment", notes: "Synthetic notes" },
+      {
+        revision: 1,
+        diagnosis: "Synthetic diagnosis changed",
+        treatment: "Synthetic treatment",
+        notes: "Synthetic notes",
+      },
     ]);
   });
 
@@ -420,7 +437,7 @@ describe("empty and untouched texts are sent as null, never erased or changed @R
     expect(await screen.findByText(SAVED)).toBeInTheDocument();
     // The null treatment stays null, not "": the API would count "" as a change and keep a false version.
     expect(bodies.map((body) => (body as { notes: unknown }).notes)).toEqual([null]);
-    expect(bodies).toEqual([{ diagnosis: "Synthetic diagnosis 51", treatment: null, notes: null }]);
+    expect(bodies).toEqual([{ revision: 1, diagnosis: "Synthetic diagnosis 51", treatment: null, notes: null }]);
   });
 });
 
@@ -474,11 +491,12 @@ describe("the form refuses exactly what the API refuses @R-062", () => {
   ];
   it.each(cases)("CreateRecord_OverTheLimit_ShowsRuleSendsNothing ($field)", async ({ field, length, rule }) => {
     const requests = recordRequests();
-    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [] });
+    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
     recordWrites(record(52));
     const { user } = await openAs(["Doctor"]);
     await choosePatient(user);
     await user.click(await screen.findByRole("button", { name: "Create a record" }));
+    await pickVisit(user);
     if (field !== "Diagnosis") await user.type(screen.getByLabelText("Diagnosis"), "Synthetic diagnosis new");
     await user.click(screen.getByLabelText(field));
     await user.paste("x".repeat(length));
@@ -490,11 +508,12 @@ describe("the form refuses exactly what the API refuses @R-062", () => {
   });
 
   it("CreateRecord_AtTheLimits_Sends", async () => {
-    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [] });
+    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
     const bodies = recordWrites(record(52));
     const { user } = await openAs(["Doctor"]);
     await choosePatient(user);
     await user.click(await screen.findByRole("button", { name: "Create a record" }));
+    await pickVisit(user);
     await user.click(screen.getByLabelText("Diagnosis"));
     await user.paste("d".repeat(2000));
     await user.click(screen.getByLabelText("Treatment"));
@@ -508,7 +527,7 @@ describe("the form refuses exactly what the API refuses @R-062", () => {
     expect(bodies).toEqual([
       {
         patientId: 31,
-        appointmentId: null,
+        appointmentId: 81,
         diagnosis: "d".repeat(2000),
         treatment: "t".repeat(4000),
         notes: "n".repeat(4000),
@@ -629,11 +648,12 @@ describe("clinical text stays inside the page @R-090", () => {
 describe("a refused or failed action shows the API's reason and keeps the input @R-062", () => {
   it("CreateRecord_Refused409_ShowsReasonKeepsFormAndAllowsARetry", async () => {
     const requests = recordRequests();
-    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [] });
+    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
     server.use(http.post(`${API}/MedicalRecord`, () => problem(409, "Conflict", "Synthetic conflict from the API")));
     const { user } = await openAs(["Doctor"]);
     await choosePatient(user);
     await user.click(await screen.findByRole("button", { name: "Create a record" }));
+    await pickVisit(user);
     await user.type(await screen.findByLabelText("Diagnosis"), "Synthetic diagnosis new");
 
     await user.click(screen.getByRole("button", { name: "Create" }));
@@ -696,21 +716,18 @@ describe("a refused or failed action shows the API's reason and keeps the input 
     expect(screen.queryByRole("list", { name: "Versions" })).toBeNull();
   });
 
-  const blankDiagnoses = [
-    { name: "Empty", typed: "" },
-    { name: "SpacesOnly", typed: "   " },
-  ];
-  it.each(blankDiagnoses)("CreateRecord_DiagnosisBlank_ShowsRuleSendsNothing ($name)", async ({ typed }) => {
+  // Every new record documents a visit (Q-131): without one, nothing is sent.
+  it("CreateRecord_WithoutAppointment_ShowsRuleSendsNothing", async () => {
     const requests = recordRequests();
-    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [] });
+    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
     const { user } = await openAs(["Doctor"]);
     await choosePatient(user);
     await user.click(await screen.findByRole("button", { name: "Create a record" }));
-    if (typed) await user.type(await screen.findByLabelText("Diagnosis"), typed);
+    await user.type(await screen.findByLabelText("Diagnosis"), "Synthetic diagnosis new");
 
     await user.click(await screen.findByRole("button", { name: "Create" }));
 
-    expect(await screen.findByText("Please enter the diagnosis")).toBeInTheDocument();
+    expect(await screen.findByText("Please choose the appointment the record documents")).toBeInTheDocument();
     expect(writes(requests)).toEqual([]);
   });
 
@@ -720,7 +737,7 @@ describe("a refused or failed action shows the API's reason and keeps the input 
       release = resolve;
     });
     const requests = recordRequests();
-    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [] });
+    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
     server.use(
       http.post(`${API}/MedicalRecord`, async () => {
         await answered;
@@ -730,6 +747,7 @@ describe("a refused or failed action shows the API's reason and keeps the input 
     const { user } = await openAs(["Doctor"]);
     await choosePatient(user);
     await user.click(await screen.findByRole("button", { name: "Create a record" }));
+    await pickVisit(user);
     await user.type(await screen.findByLabelText("Diagnosis"), "Synthetic diagnosis new");
 
     await user.dblClick(screen.getByRole("button", { name: "Create" }));
@@ -767,5 +785,117 @@ describe("the drawer and the history close without saving @R-062", () => {
     await user.click(screen.getByRole("button", { name: "Close" }));
 
     expect(screen.queryByRole("list", { name: "Versions" })).toBeNull();
+  });
+});
+
+describe("a draft is signed or deleted by its doctor, and a signed record no longer changes @R-100", () => {
+  /** Presses the button of the open confirmation (antd Popconfirm). */
+  const confirm = async (user: User, button: string) => {
+    const open = await waitFor(() => {
+      const popconfirm = document.querySelector<HTMLElement>(".ant-popconfirm");
+      expect(popconfirm).not.toBeNull();
+      return popconfirm!;
+    });
+    await user.click(within(open).getByRole("button", { name: button }));
+  };
+
+  /** Answers POST sign and DELETE, keeping each request the page sent. */
+  function signAndDelete(signAnswer: () => Response) {
+    const sent: string[] = [];
+    server.use(
+      http.post(`${API}/MedicalRecord/:id/sign`, async ({ request, params }) => {
+        sent.push(`POST ${params.id} ${JSON.stringify(await request.json())}`);
+        return signAnswer();
+      }),
+      http.delete(`${API}/MedicalRecord/:id`, ({ params }) => {
+        sent.push(`DELETE ${params.id}`);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    return sent;
+  }
+
+  it("CreateRecord_DiagnosisEmpty_SendsNullForADraft", async () => {
+    answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
+    const bodies = recordWrites(record(52, { diagnosis: null }));
+    const { user } = await openAs(["Doctor"]);
+    await choosePatient(user);
+    await user.click(await screen.findByRole("button", { name: "Create a record" }));
+    await pickVisit(user);
+    await user.type(screen.getByLabelText("Notes"), "Synthetic follow-up");
+
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(await screen.findByText(CREATED)).toBeInTheDocument();
+    // A draft may have no diagnosis yet; signing needs it (Q-131).
+    expect(bodies).toEqual([
+      { patientId: 31, appointmentId: 81, diagnosis: null, treatment: null, notes: "Synthetic follow-up" },
+    ]);
+  });
+
+  it("SignRecord_OwnDraft_SendsTheRevisionShownAndShowsTheSigner", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      answerRecords({ list: [record(51, { revision: 3 })], me: { doctorId: 7 } });
+      const sent = signAndDelete(() => HttpResponse.json(signed(51, { revision: 3 })));
+      const { user } = await openAs(["Doctor"]);
+      await choosePatient(user);
+
+      await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Sign" }));
+      expect(
+        await screen.findByText("Sign this record? A signed record can no longer be changed."),
+      ).toBeInTheDocument();
+      await confirm(user, "Sign");
+
+      expect(await screen.findByText(SIGNED)).toBeInTheDocument();
+      expect(sent).toEqual(['POST 51 {"revision":3}']);
+      const row = await findRecordRow(51);
+      expect(within(row).getByText("Signed by Test Doctor 2027-02-20 11:00")).toBeInTheDocument();
+      // A signed record is never edited, signed again or deleted (R-100); History stays.
+      expect(actionNames(row)).toEqual(["History"]);
+    });
+  });
+
+  it("SignRecord_Refused409Stale_ShowsTheReasonAndKeepsTheDraft", async () => {
+    answerRecords({ list: [record(51)], me: { doctorId: 7 } });
+    signAndDelete(() => problem(409, "Conflict", STALE));
+    const { user } = await openAs(["Doctor"]);
+    await choosePatient(user);
+
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Sign" }));
+    await confirm(user, "Sign");
+
+    expect(await screen.findByText(STALE)).toBeInTheDocument();
+    expect(within(await findRecordRow(51)).getByText("Draft")).toBeInTheDocument();
+  });
+
+  it("DeleteDraft_OwnDraft_RemovesTheRowAfterTheApiDeletedIt", async () => {
+    answerRecords({ list: [record(51), record(53)], me: { doctorId: 7 } });
+    const sent = signAndDelete(() => HttpResponse.json(signed(51)));
+    const { user } = await openAs(["Doctor"]);
+    await choosePatient(user);
+
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Delete draft" }));
+    await confirm(user, "Delete");
+
+    expect(await screen.findByText("Draft deleted")).toBeInTheDocument();
+    expect(sent).toEqual(["DELETE 51"]);
+    expect(screen.getAllByRole("row", { name: /Synthetic diagnosis/ }).map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Synthetic diagnosis 53"),
+    ]);
+  });
+
+  const rows = [
+    { name: "a signed record", row: signed(51), expected: ["History"] },
+    // Another doctor may edit the draft (phase A), but only its own doctor signs or deletes it (Q-131, Q-135).
+    { name: "another doctor's draft", row: record(51, { doctorId: 8 }), expected: ["Edit", "History"] },
+  ];
+  it.each(rows)("MedicalRecordsPage_LinkedDoctor_ActionsFor ($name)", async ({ row, expected }) => {
+    answerRecords({ list: [row, record(53)], me: { doctorId: 7 } });
+    const { user } = await openAs(["Doctor"]);
+    await choosePatient(user);
+
+    expect(actionNames(await findRecordRow(51))).toEqual(expected);
+    // Positive control (rule 4): the doctor's own draft in the same list offers every action.
+    expect(actionNames(await findRecordRow(53))).toEqual(["Edit", "Sign", "Delete draft", "History"]);
   });
 });

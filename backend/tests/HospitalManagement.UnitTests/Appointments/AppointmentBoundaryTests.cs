@@ -187,13 +187,15 @@ public sealed class AppointmentBoundaryTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-013")]
-    public async Task Delete_RemovesAndAudits_UnknownReturnsFalse()
+    public async Task Delete_RemovesAndAudits_UnknownIsNotFound()
     {
         var a = await _bed.BookAsync(At(1, 9));
 
-        Assert.True(await _bed.Service.DeleteAsync(a.Id), "deleting an existing appointment must report success");
+        Assert.Equal(ResultStatus.Ok, (await _bed.Service.DeleteAsync(a.Id)).Status);
         Assert.Empty(_bed.Db.Appointments);
-        Assert.False(await _bed.Service.DeleteAsync(a.Id), "deleting it a second time must report that it is not found");
+        var again = await _bed.Service.DeleteAsync(a.Id);
+        Assert.Equal(ResultStatus.NotFound, again.Status);
+        Assert.Equal($"Appointment with ID {a.Id} not found", again.Error);
         // Exactly one deletion entry, for this appointment, also after the refused second delete (assertion rules 5, 10).
         var deleted = Assert.Single(_bed.Audit.Entries, e => e.Action == AuditActions.AppointmentDeleted);
         Assert.Equal((object?)a.Id, deleted.EntityId);

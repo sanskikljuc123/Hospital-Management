@@ -35,8 +35,8 @@ public class BolaTests : IAsyncLifetime
         _doctorId = doctorId;
         _appointmentA = await _data.CreateAppointmentAsync(_patientAId, doctorId, daysAhead: 7);
         _appointmentB = await _data.CreateAppointmentAsync(_patientBId, doctorId, daysAhead: 8);
-        _recordA = await _data.CreateRecordAsync(doctor, _patientAId);
-        _recordB = await _data.CreateRecordAsync(doctor, _patientBId);
+        _recordA = await _data.CreateSignedRecordAsync(doctor, _patientAId);
+        _recordB = await _data.CreateSignedRecordAsync(doctor, _patientBId);
     }
 
     // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.

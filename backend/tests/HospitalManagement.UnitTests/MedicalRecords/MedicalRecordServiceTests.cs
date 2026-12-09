@@ -10,7 +10,10 @@ using Services.MedicalRecordService;
 
 namespace HospitalManagement.UnitTests.MedicalRecords;
 
-/// <summary>Record author, revisions and audit (BUSINESS_FLOWS F-08, F-09; R-010, R-011, R-013).</summary>
+/// <summary>
+/// Record author, revisions and audit (BUSINESS_FLOWS F-08, F-09; R-010, R-011, R-013); drafts, signing and deleting a
+/// draft (F-16; R-056, R-100, R-101, R-105).
+/// </summary>
 public sealed class MedicalRecordServiceTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2027, 3, 1, 10, 0, 0, TimeSpan.Zero);
@@ -35,13 +38,32 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    /// <summary>A visit of the patient with the doctor that started an hour ago, so a record may be written (F-08.4).</summary>
+    private int StartedVisit(int? patientId = null, int? doctorId = null)
+    {
+        var appointment = new Appointment
+        {
+            PatientId = patientId ?? _patientId, DoctorId = doctorId ?? _doctorA,
+            ScheduledAt = Now.UtcDateTime.AddHours(-1), Status = AppointmentStatus.Confirmed
+        };
+        _db.Appointments.Add(appointment);
+        _db.SaveChanges();
+        return appointment.Id;
+    }
+
+    /// <summary>The create request for a started visit of the patient with the doctor (Q-131: a visit is required).</summary>
+    private MedicalRecordCreateDto NewRecord(string? diagnosis, int? patientId = null, int? doctorId = null) => new()
+    {
+        PatientId = patientId ?? _patientId, AppointmentId = StartedVisit(patientId, doctorId), Diagnosis = diagnosis
+    };
+
     [Fact]
     [Trait("Risk", "R-010")]
     [Trait("Risk", "R-011")]
     [Trait("Scenario", "F-08.1")]
     public async Task Create_AuthorIsTheGivenDoctor_AndRevisionOneIsStored()
     {
-        var result = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA);
+        var result = await _service.CreateAsync(NewRecord("Flu"), _doctorA);
 
         Assert.True(result.Success, result.Error);
         Assert.Equal(_doctorA, result.Value!.DoctorId);
@@ -56,7 +78,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Risk", "R-042")]
     public async Task Create_IsAudited_WithoutClinicalContent()
     {
-        await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Secret diagnosis" }, _doctorA);
+        await _service.CreateAsync(NewRecord("Secret diagnosis"), _doctorA);
 
         var entry = Assert.Single(_audit.Entries);
         Assert.Equal(AuditActions.MedicalRecordCreated, entry.Action);
@@ -70,7 +92,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Risk", "R-076")]
     public async Task Create_UnknownPatient_IsInvalid_AndStoresNothing()
     {
-        var result = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = 999, Diagnosis = "Flu" }, _doctorA);
+        var result = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = 999, AppointmentId = StartedVisit(), Diagnosis = "Flu" }, _doctorA);
 
         Assert.Equal(ResultStatus.Invalid, result.Status);
         Assert.Empty(_db.MedicalRecords);
@@ -105,11 +127,11 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Scenario", "F-09.1")]
     public async Task Update_ByAnotherDoctor_AddsRevisionWithEditorAndChangedFields()
     {
-        var id = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA)).Value!.Id;
+        var id = (await _service.CreateAsync(NewRecord("Flu"), _doctorA)).Value!.Id;
         _clock.Advance(TimeSpan.FromHours(2));
         _caller.UserName = "doctor.two";
 
-        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "Pneumonia", Notes = "X-ray" }, _doctorB);
+        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Pneumonia", Notes = "X-ray" }, _doctorB);
 
         Assert.Equal((_doctorA, _doctorB, 2), (result.Value!.DoctorId, result.Value.LastEditedByDoctorId!.Value, result.Value.Revision));
         var latest = await _db.MedicalRecordRevisions.OrderBy(r => r.Revision).LastAsync();
@@ -126,10 +148,10 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Scenario", "F-09.2")]
     public async Task Update_WithoutChanges_AddsNoRevisionAndNoAuditEntry()
     {
-        var id = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA)).Value!.Id;
+        var id = (await _service.CreateAsync(NewRecord("Flu"), _doctorA)).Value!.Id;
         _audit.Entries.Clear();
 
-        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "Flu" }, _doctorB);
+        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Flu" }, _doctorB);
 
         Assert.True(result.Success, result.Error);
         Assert.Equal(1, await _db.MedicalRecordRevisions.CountAsync());
@@ -142,9 +164,9 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Risk", "R-042")]
     public async Task Update_IsAudited_WithFieldNamesOnly()
     {
-        var id = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA)).Value!.Id;
+        var id = (await _service.CreateAsync(NewRecord("Flu"), _doctorA)).Value!.Id;
 
-        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "Confidential", Treatment = "Rest" }, _doctorB);
+        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Confidential", Treatment = "Rest" }, _doctorB);
 
         var entry = _audit.Entries.Last();
         Assert.Equal(AuditActions.MedicalRecordUpdated, entry.Action);
@@ -159,7 +181,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
     public async Task Update_UnknownRecord_IsNotFound()
     {
         Assert.Equal(ResultStatus.NotFound,
-            (await _service.UpdateAsync(999, new MedicalRecordUpdateDto { Diagnosis = "Flu" }, _doctorA)).Status);
+            (await _service.UpdateAsync(999, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Flu" }, _doctorA)).Status);
         Assert.Empty(_db.MedicalRecords);
         Assert.Empty(_db.MedicalRecordRevisions);
         Assert.Empty(_audit.Entries);
@@ -170,9 +192,9 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Scenario", "F-09.4")]
     public async Task History_ListsEveryVersionOldestFirst_AndIsNullForUnknownRecord()
     {
-        var id = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "v1" }, _doctorA)).Value!.Id;
-        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "v2" }, _doctorB);
-        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "v3" }, _doctorA);
+        var id = (await _service.CreateAsync(NewRecord("v1"), _doctorA)).Value!.Id;
+        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "v2" }, _doctorB);
+        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 2, Diagnosis = "v3" }, _doctorA);
 
         var history = await _service.GetHistoryAsync(id);
 
@@ -264,11 +286,11 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Risk", "R-001")]
     public async Task List_FiltersByPatient_NewestFirst()
     {
-        var first = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "first" }, _doctorA)).Value!.Id;
+        var first = (await _service.CreateAsync(NewRecord("first"), _doctorA)).Value!.Id;
         _clock.Advance(TimeSpan.FromHours(1));
-        var second = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "second" }, _doctorA)).Value!.Id;
+        var second = (await _service.CreateAsync(NewRecord("second"), _doctorA)).Value!.Id;
         _clock.Advance(TimeSpan.FromHours(1));
-        var other = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _otherPatientId, Diagnosis = "other" }, _doctorA)).Value!.Id;
+        var other = (await _service.CreateAsync(NewRecord("other", _otherPatientId), _doctorA)).Value!.Id;
 
         Assert.Equal(new[] { second, first }, (await _service.GetAllAsync(_patientId)).Select(r => r.Id).ToArray());
         Assert.Equal(new[] { other, second, first }, (await _service.GetAllAsync()).Select(r => r.Id).ToArray());
@@ -297,9 +319,9 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Risk", "R-011")]
     public async Task Update_AuditCarriesTheNewRevisionNumberAndEditor()
     {
-        var id = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA)).Value!.Id;
+        var id = (await _service.CreateAsync(NewRecord("Flu"), _doctorA)).Value!.Id;
 
-        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "Cold" }, _doctorB);
+        await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Cold" }, _doctorB);
 
         var details = _audit.Entries.Last().Details;
         Assert.Contains("\"Revision\":2", details);
@@ -310,10 +332,10 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Risk", "R-011")]
     public async Task LastEditor_IsEmptyBeforeTheFirstEdit_AndNamedAfter()
     {
-        var created = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA)).Value!;
+        var created = (await _service.CreateAsync(NewRecord("Flu"), _doctorA)).Value!;
         Assert.Null(created.LastEditedByDoctorName);
 
-        var edited = (await _service.UpdateAsync(created.Id, new MedicalRecordUpdateDto { Diagnosis = "Cold" }, _doctorB)).Value!;
+        var edited = (await _service.UpdateAsync(created.Id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Cold" }, _doctorB)).Value!;
 
         Assert.Equal("Test B", edited.LastEditedByDoctorName);
     }
@@ -327,9 +349,9 @@ public sealed class MedicalRecordServiceTests : IDisposable
         _db.Patients.Single(p => p.Id == _patientId).ArchivedAt = Now.UtcDateTime.AddDays(-1);
         await _db.SaveChangesAsync();
 
-        var refused = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA);
+        var refused = await _service.CreateAsync(NewRecord("Flu"), _doctorA);
         // Positive control: the same record for an active patient is stored (rule 4).
-        var stored = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _otherPatientId, Diagnosis = "Flu" }, _doctorA);
+        var stored = await _service.CreateAsync(NewRecord("Flu", _otherPatientId), _doctorA);
 
         Assert.Equal((ResultStatus.Conflict, "The patient is archived."), (refused.Status, refused.Error));
         Assert.Equal(new[] { _otherPatientId }, _db.MedicalRecords.Select(m => m.PatientId).ToArray());
@@ -341,12 +363,311 @@ public sealed class MedicalRecordServiceTests : IDisposable
     [Trait("Risk", "R-085")]
     public async Task Update_ARecordOfAnArchivedPatient_IsStillApplied()
     {
-        var id = (await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA)).Value!.Id;
+        var id = (await _service.CreateAsync(NewRecord("Flu"), _doctorA)).Value!.Id;
         _db.Patients.Single(p => p.Id == _patientId).ArchivedAt = Now.UtcDateTime;
         await _db.SaveChangesAsync();
 
-        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Diagnosis = "Pneumonia" }, _doctorB);
+        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Pneumonia" }, _doctorB);
 
         Assert.Equal((ResultStatus.Ok, "Pneumonia"), (result.Status, _db.MedicalRecords.AsNoTracking().Single().Diagnosis));
+    }
+
+    // ---------- Drafts and signing (RISK_REGISTER Q-131 … Q-136; designed by qe-test-designer) ----------
+
+    private async Task<int> DraftAsync(string? diagnosis = "Flu")
+    {
+        var created = await _service.CreateAsync(NewRecord(diagnosis), _doctorA);
+        Assert.True(created.Success, created.Error); // rule 18: the draft exists
+        return created.Value!.Id;
+    }
+
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Scenario", "F-16.1")]
+    public async Task Create_WithoutDiagnosis_IsDraftWithRevisionOne()
+    {
+        var result = await _service.CreateAsync(NewRecord(null), _doctorA);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal((MedicalRecordStatus.Draft, (string?)null, 1, (int?)null, (DateTime?)null),
+            (result.Value!.Status, result.Value.Diagnosis, result.Value.Revision, result.Value.SignedByDoctorId, result.Value.SignedAt));
+        Assert.Equal(new[] { MedicalRecordStatus.Draft }, _db.MedicalRecords.Select(m => m.Status).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Scenario", "F-16.4")]
+    public async Task Sign_DraftByAppointmentDoctor_IsSigned_SignerAndClockTime()
+    {
+        var id = await DraftAsync();
+        _clock.Advance(TimeSpan.FromMinutes(30));
+
+        var result = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
+
+        Assert.True(result.Success, result.Error);
+        var stored = _db.MedicalRecords.AsNoTracking().Single();
+        Assert.Equal((MedicalRecordStatus.Signed, (int?)_doctorA, (DateTime?)new DateTime(2027, 3, 1, 10, 30, 0, DateTimeKind.Utc)),
+            (stored.Status, stored.SignedByDoctorId, stored.SignedAt));
+        Assert.Equal(DateTimeKind.Utc, stored.SignedAt!.Value.Kind); // rule 17
+        Assert.Equal(("Test A", MedicalRecordStatus.Signed), (result.Value!.SignedByDoctorName!, result.Value.Status));
+        // Signing adds no revision: the signed content is revision 1.
+        Assert.Equal(1, await _db.MedicalRecordRevisions.CountAsync());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Risk", "R-042")]
+    public async Task Sign_IsAudited_WithoutClinicalContent()
+    {
+        var id = (await _service.CreateAsync(new MedicalRecordCreateDto
+        {
+            PatientId = _patientId, AppointmentId = StartedVisit(), Diagnosis = "Secret diagnosis", Treatment = "Hidden", Notes = "Private"
+        }, _doctorA)).Value!.Id;
+        _audit.Entries.Clear();
+
+        await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
+
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(("MedicalRecord.Signed", id.ToString(System.Globalization.CultureInfo.InvariantCulture)), (entry.Action, entry.EntityId));
+        Assert.Contains($"\"SignedByDoctorId\":{_doctorA}", entry.Details);
+        Assert.DoesNotContain("Secret", entry.Details);
+        Assert.DoesNotContain("Hidden", entry.Details);
+        Assert.DoesNotContain("Private", entry.Details);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Scenario", "F-16.5")]
+    public async Task Sign_ByAnotherDoctor_IsForbidden_AndStaysDraft()
+    {
+        var id = await DraftAsync();
+        _audit.Entries.Clear();
+
+        var refused = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorB);
+
+        Assert.Equal((ResultStatus.Forbidden, "Only the doctor of the record's appointment can sign it"), (refused.Status, refused.Error));
+        var stored = _db.MedicalRecords.AsNoTracking().Single();
+        Assert.Equal((MedicalRecordStatus.Draft, (int?)null), (stored.Status, stored.SignedByDoctorId));
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Scenario", "F-16.5")]
+    public async Task Sign_AlreadySigned_IsConflict_SignerAndTimeUnchanged()
+    {
+        var id = await DraftAsync();
+        Assert.True((await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Success, "the first signature must be accepted");
+        _clock.Advance(TimeSpan.FromHours(1));
+        _audit.Entries.Clear();
+
+        var again = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
+
+        Assert.Equal((ResultStatus.Conflict, "This medical record is already signed"), (again.Status, again.Error));
+        Assert.Equal((DateTime?)new DateTime(2027, 3, 1, 10, 0, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().SignedAt);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [Trait("Risk", "R-056")]
+    [Trait("Scenario", "F-16.5")]
+    public async Task Sign_ARevisionOtherThanTheCurrent_IsConflict_AndStaysDraft(int revision)
+    {
+        var id = await DraftAsync();
+        Assert.True((await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Cold" }, _doctorB)).Success,
+            "the edit that makes revision 2 must be accepted");
+        _audit.Entries.Clear();
+
+        var stale = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = revision }, _doctorA);
+        // Positive control (rule 4): the current revision is accepted.
+        var current = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 2 }, _doctorA);
+
+        Assert.Equal((ResultStatus.Conflict, "Someone else saved this medical record in the meantime. Reload it and try again."),
+            (stale.Status, stale.Error));
+        Assert.Equal(ResultStatus.Ok, current.Status);
+        Assert.Equal(new[] { "MedicalRecord.Signed" }, _audit.Actions.ToArray());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [Trait("Risk", "R-100")]
+    [Trait("Scenario", "F-16.5")]
+    public async Task Sign_WithoutDiagnosis_IsInvalid_AndStaysDraft(string? diagnosis)
+    {
+        var id = await DraftAsync(diagnosis);
+        _audit.Entries.Clear();
+
+        var refused = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
+
+        Assert.Equal((ResultStatus.Invalid, "A diagnosis is required to sign the medical record"), (refused.Status, refused.Error));
+        Assert.Equal(MedicalRecordStatus.Draft, _db.MedicalRecords.AsNoTracking().Single().Status);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Scenario", "F-16.6")]
+    public async Task Update_SignedRecord_IsConflict_AndAddsNoRevisionOrAudit()
+    {
+        var id = await DraftAsync();
+        Assert.True((await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Success, "signing must be accepted");
+        _audit.Entries.Clear();
+
+        var refused = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Changed" }, _doctorA);
+
+        Assert.Equal((ResultStatus.Conflict, "A signed medical record cannot be changed; corrections are added as an addendum"),
+            (refused.Status, refused.Error));
+        Assert.Equal("Flu", _db.MedicalRecords.AsNoTracking().Single().Diagnosis);
+        Assert.Equal(1, await _db.MedicalRecordRevisions.CountAsync());
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [Trait("Risk", "R-056")]
+    [Trait("Scenario", "F-16.3")]
+    public async Task Update_Draft_OnlyTheCurrentRevisionIsAccepted(int sent)
+    {
+        var id = await DraftAsync();
+        Assert.True((await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Cold" }, _doctorB)).Success,
+            "the edit that makes revision 2 must be accepted");
+        _audit.Entries.Clear();
+
+        var stale = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = sent, Diagnosis = "Overwrite" }, _doctorA);
+
+        Assert.Equal((ResultStatus.Conflict, "Someone else saved this medical record in the meantime. Reload it and try again."),
+            (stale.Status, stale.Error));
+        Assert.Equal("Cold", _db.MedicalRecords.AsNoTracking().Single().Diagnosis);
+        Assert.Equal(2, await _db.MedicalRecordRevisions.CountAsync());
+        Assert.Empty(_audit.Entries);
+        // Positive control (rule 4): revision 2, the current one, is accepted.
+        var current = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 2, Diagnosis = "Overwrite" }, _doctorA);
+        Assert.Equal((ResultStatus.Ok, 3), (current.Status, current.Value!.Revision));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-056")]
+    [Trait("Scenario", "F-16.3")]
+    public async Task Update_DraftWithDiagnosisCleared_IsSaved()
+    {
+        var id = await DraftAsync();
+
+        var result = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = null, Notes = "Waiting for tests" }, _doctorA);
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        var stored = _db.MedicalRecords.AsNoTracking().Single();
+        Assert.Equal(((string?)null, "Waiting for tests"), (stored.Diagnosis, stored.Notes!));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-16.7")]
+    public async Task DeleteDraft_ByAuthor_HidesIt_KeepsHistory_AndIsAudited()
+    {
+        var id = await DraftAsync("Secret diagnosis");
+        // Positive control (rule 4): before the delete the draft is found by id and in the list.
+        Assert.Equal(id, (await _service.GetByIdAsync(id))!.Id);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+        _audit.Entries.Clear();
+
+        var result = await _service.DeleteDraftAsync(id, _doctorA);
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Equal((DateTime?)new DateTime(2027, 3, 1, 10, 5, 0, DateTimeKind.Utc), _db.MedicalRecords.AsNoTracking().Single().DeletedAt);
+        Assert.Null(await _service.GetByIdAsync(id));
+        Assert.Empty(await _service.GetAllAsync());
+        Assert.Equal(new[] { "Secret diagnosis" }, (await _service.GetHistoryAsync(id))!.Select(r => r.Diagnosis).ToArray());
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal("MedicalRecord.DraftDeleted", entry.Action);
+        Assert.Contains($"\"DeletedByDoctorId\":{_doctorA}", entry.Details);
+        Assert.DoesNotContain("Secret", entry.Details);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-16.8")]
+    public async Task DeleteDraft_ByAnotherDoctor_IsForbidden_AndNothingChanges()
+    {
+        var id = await DraftAsync();
+        _audit.Entries.Clear();
+
+        var refused = await _service.DeleteDraftAsync(id, _doctorB);
+
+        Assert.Equal((ResultStatus.Forbidden, "Only the doctor who wrote the draft can delete it"), (refused.Status, refused.Error));
+        Assert.Null(_db.MedicalRecords.AsNoTracking().Single().DeletedAt);
+        Assert.Equal(id, (await _service.GetByIdAsync(id))!.Id);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-100")]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-16.8")]
+    public async Task DeleteDraft_SignedRecord_IsConflict_AndNotDeleted()
+    {
+        var id = await DraftAsync();
+        Assert.True((await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Success, "signing must be accepted");
+        _audit.Entries.Clear();
+
+        var refused = await _service.DeleteDraftAsync(id, _doctorA);
+
+        Assert.Equal((ResultStatus.Conflict, "A signed medical record cannot be deleted"), (refused.Status, refused.Error));
+        Assert.Null(_db.MedicalRecords.AsNoTracking().Single().DeletedAt);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-16.8")]
+    public async Task DeletedDraft_CannotBeEditedSignedOrDeletedAgain()
+    {
+        var id = await DraftAsync();
+        Assert.Equal(ResultStatus.Ok, (await _service.DeleteDraftAsync(id, _doctorA)).Status);
+        _audit.Entries.Clear();
+
+        var edit = await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Cold" }, _doctorA);
+        var sign = await _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
+        var delete = await _service.DeleteDraftAsync(id, _doctorA);
+
+        var notFound = $"Medical record with ID {id} not found";
+        Assert.Equal(new[] { (ResultStatus.NotFound, notFound), (ResultStatus.NotFound, notFound), (ResultStatus.NotFound, notFound) },
+            new[] { (edit.Status, edit.Error!), (sign.Status, sign.Error!), (delete.Status, delete.Error!) });
+        var stored = _db.MedicalRecords.AsNoTracking().Single();
+        Assert.Equal(("Flu", MedicalRecordStatus.Draft), (stored.Diagnosis!, stored.Status));
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-101")]
+    [Trait("Scenario", "F-16.2")]
+    public async Task WithoutDrafts_ListAndGetById_ReturnOnlySignedRecords()
+    {
+        var signed = await DraftAsync();
+        Assert.True((await _service.SignAsync(signed, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Success, "signing must be accepted");
+        var draft = await DraftAsync();
+
+        Assert.Equal(new[] { signed }, (await _service.GetAllAsync(_patientId, includeDrafts: false)).Select(r => r.Id).ToArray());
+        Assert.Null(await _service.GetByIdAsync(draft, includeDrafts: false));
+        Assert.Equal(signed, (await _service.GetByIdAsync(signed, includeDrafts: false))!.Id);
+        // Positive control (rule 4): with drafts, both are listed, newest first.
+        Assert.Equal(new[] { signed, draft }, (await _service.GetAllAsync(_patientId)).Select(r => r.Id).Order().ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-053")]
+    [Trait("Scenario", "F-16.1")]
+    public async Task Create_WithoutAppointment_IsInvalid_AndStoresNothing()
+    {
+        var refused = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA);
+
+        Assert.Equal((ResultStatus.Invalid, "An appointment is required for a new medical record"), (refused.Status, refused.Error));
+        Assert.Empty(_db.MedicalRecords);
+        Assert.Empty(_audit.Entries);
     }
 }

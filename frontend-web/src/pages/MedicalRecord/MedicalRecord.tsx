@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { Alert, Button, Form, Modal, Select, Space, Table, Tooltip, message } from "antd";
+import { Alert, Button, Form, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip, message } from "antd";
 import type { TableProps } from "antd";
 import Title from "antd/es/typography/Title";
-import { HiOutlineClock, HiOutlinePencilAlt, HiOutlinePlus } from "react-icons/hi";
+import { HiOutlineBadgeCheck, HiOutlineClock, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
 import api from "../../api/AxiosConfig";
 import { apiErrorMessage } from "../../api/apiError";
 import { medicalRecordActions } from "../../auth/access";
@@ -11,12 +11,14 @@ import { getHospitalRoles } from "../../auth/keycloak";
 import DrawerComponent from "../../components/atoms/drawer/DrawerComponent";
 import {
   addMedicalRecord,
+  deleteMedicalRecord,
   fetchMedicalRecord,
   fetchMedicalRecordHistory,
   fetchMedicalRecords,
   selectMedicalRecordError,
   selectMedicalRecords,
   selectMedicalRecordStatus,
+  signMedicalRecord,
   updateMedicalRecord,
 } from "../../features/medicalRecord/medicalRecordSlice";
 import { fetchPatients, selectPatients } from "../../features/patient/patientSlice";
@@ -33,6 +35,8 @@ import "./MedicalRecord.scss";
 /** What a doctor whose account has no doctor profile sees; they can still read (RISK_REGISTER Q-108). */
 export const UNLINKED_DOCTOR = "Your account is not linked to a doctor profile. Ask an administrator to link it.";
 export const CHOOSE_PATIENT = "Choose a patient to see their medical records.";
+export const SIGN_CONFIRM = "Sign this record? A signed record can no longer be changed.";
+export const DELETE_DRAFT_CONFIRM = "Delete this draft?";
 
 /** The caller's links from /User/me, needed by a patient (own records) and by a doctor (create and edit). */
 type Me = { patientId: number | null; doctorId: number | null };
@@ -83,6 +87,9 @@ const MedicalRecordPage: React.FC = () => {
   // Create and edit need the account linked to a doctor profile ("Linked", SECURITY_TESTING §2, Q-108).
   const doctorId = me?.doctorId ?? null;
   const mayEdit = actions.edit && doctorId !== null;
+  // Only a draft changes (R-100). Its doctor (the author, always the doctor of its visit) signs or deletes it.
+  const isDraft = (row: MedicalRecord) => row.status === "Draft";
+  const ownDraft = (row: MedicalRecord) => isDraft(row) && doctorId !== null && row.doctorId === doctorId;
   const mayCreate = mayEdit && patientId !== undefined;
   const choosing = !actions.listOwnOnly && patientId === undefined;
 
@@ -102,6 +109,21 @@ const MedicalRecordPage: React.FC = () => {
       .then((current) => setDrawer({ mode: "edit", record: current }))
       .catch((reason: string) => message.error(reason));
 
+  // The doctor signs the revision shown in the row; if someone saved since, the API refuses it (Q-136, 409).
+  const sign = (record: MedicalRecord) =>
+    store
+      .dispatch(signMedicalRecord({ id: record.id, body: { revision: record.revision } }))
+      .unwrap()
+      .then(() => message.success("Medical record signed"))
+      .catch((reason: string) => message.error(reason));
+
+  const deleteDraft = (record: MedicalRecord) =>
+    store
+      .dispatch(deleteMedicalRecord(record.id))
+      .unwrap()
+      .then(() => message.success("Draft deleted"))
+      .catch((reason: string) => message.error(reason));
+
   const openHistory = (record: MedicalRecord) =>
     store
       .dispatch(fetchMedicalRecordHistory(record.id))
@@ -112,6 +134,16 @@ const MedicalRecordPage: React.FC = () => {
   const columns: TableProps<MedicalRecord>["columns"] = [
     { title: "Created", key: "createdAt", render: (_, row) => formatLocal(row.createdAt) },
     { title: "Doctor", dataIndex: "doctorName", key: "doctorName" },
+    {
+      title: "Status",
+      key: "status",
+      render: (_, row) =>
+        isDraft(row) ? (
+          <Tag>Draft</Tag>
+        ) : (
+          <Tag color='green'>{`Signed by ${row.signedByDoctorName} ${formatLocal(row.signedAt!)}`}</Tag>
+        ),
+    },
     { title: "Diagnosis", dataIndex: "diagnosis", key: "diagnosis" },
     { title: "Treatment", dataIndex: "treatment", key: "treatment" },
     { title: "Notes", dataIndex: "notes", key: "notes" },
@@ -120,10 +152,24 @@ const MedicalRecordPage: React.FC = () => {
       key: "action",
       render: (_, row) => (
         <Space size='middle'>
-          {mayEdit && (
+          {mayEdit && isDraft(row) && (
             <Tooltip title='Edit'>
               <Button aria-label='Edit' onClick={() => openEdit(row)} icon={<HiOutlinePencilAlt />} />
             </Tooltip>
+          )}
+          {actions.sign && ownDraft(row) && (
+            <Popconfirm title={SIGN_CONFIRM} okText='Sign' onConfirm={() => sign(row)}>
+              <Tooltip title='Sign'>
+                <Button aria-label='Sign' icon={<HiOutlineBadgeCheck />} />
+              </Tooltip>
+            </Popconfirm>
+          )}
+          {actions.deleteDraft && ownDraft(row) && (
+            <Popconfirm title={DELETE_DRAFT_CONFIRM} okText='Delete' onConfirm={() => deleteDraft(row)}>
+              <Tooltip title='Delete draft'>
+                <Button aria-label='Delete draft' danger icon={<HiOutlineTrash />} />
+              </Tooltip>
+            </Popconfirm>
           )}
           {actions.history && (
             <Tooltip title='History'>

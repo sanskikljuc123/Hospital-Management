@@ -16,6 +16,7 @@ namespace Services.AppointmentService
         /// appointment has not started and the doctor is still free. The reason is audited.
         /// </summary>
         Task<ServiceResult<AppointmentDto>> CorrectStatusAsync(int id, AppointmentStatusCorrectionDto dto, CancellationToken cancellationToken = default);
-        Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+        /// <summary>Deletes an appointment no medical record refers to; 409 otherwise (Q-134, R-058).</summary>
+        Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default);
     }
 }

@@ -198,10 +198,12 @@ public class SampleDataSeedTests : IAsyncLifetime
         Assert.Equal(SeedOutcome.Seeded, await SeedAsync(cs, SeedTime));
 
         await using var db = Context(cs);
-        var records = await db.MedicalRecords.AsNoTracking().OrderBy(r => r.Patient!.LastName)
+        var records = await db.MedicalRecords.AsNoTracking().Where(r => r.Status == MedicalRecordStatus.Signed)
+            .OrderBy(r => r.Patient!.LastName)
             .Select(r => new
             {
-                Patient = r.Patient!.LastName, Author = r.Doctor!.LastName, r.Diagnosis, r.Treatment, r.Notes, r.CreatedAt, r.UpdatedAt,
+                Patient = r.Patient!.LastName, Author = r.Doctor!.LastName, r.Diagnosis,
+                Signer = r.SignedByDoctor == null ? null : r.SignedByDoctor.LastName, r.SignedAt, r.Treatment, r.Notes, r.CreatedAt, r.UpdatedAt,
                 LastEditor = r.LastEditedByDoctor == null ? null : r.LastEditedByDoctor.LastName,
                 VisitPatient = r.Appointment!.PatientId == r.PatientId, VisitDoctor = r.Appointment.DoctorId == r.DoctorId,
                 VisitStatus = r.Appointment.Status, VisitStart = r.Appointment.ScheduledAt,
@@ -223,7 +225,7 @@ public class SampleDataSeedTests : IAsyncLifetime
         {
             (1, "Stable angina", "Aspirin 75 mg daily", "Exercise test requested", "", "Bennett", "oliver.bennett"),
             (2, "Stable angina", "Aspirin 75 mg daily; atorvastatin 20 mg at night", "Blood test shows raised cholesterol", "Treatment,Notes", "Holloway", "grace.holloway"),
-        }, lucy.Revisions.Select(v => (v.Revision, v.Diagnosis, v.Treatment!, v.Notes!, v.ChangedFields, v.Editor!, v.EditedByUserName!)).ToArray());
+        }, lucy.Revisions.Select(v => (v.Revision, v.Diagnosis!, v.Treatment!, v.Notes!, v.ChangedFields, v.Editor!, v.EditedByUserName!)).ToArray());
         Assert.Equal((lucy.Revisions[1].Diagnosis, lucy.Revisions[1].Treatment, lucy.Revisions[1].Notes), (lucy.Diagnosis, lucy.Treatment, lucy.Notes));
         Assert.Equal((lucy.CreatedAt, (DateTime?)lucy.Revisions[1].EditedAt, "Holloway"), (lucy.Revisions[0].EditedAt, lucy.UpdatedAt, lucy.LastEditor!));
         Assert.True(lucy.Revisions[0].EditedAt < lucy.Revisions[1].EditedAt && lucy.Revisions[1].EditedAt < SeedTime.UtcDateTime,
@@ -231,9 +233,51 @@ public class SampleDataSeedTests : IAsyncLifetime
 
         var henry = records[1];
         Assert.Equal(new[] { (1, "Type 2 diabetes, newly diagnosed", "Metformin 500 mg twice daily", "Review in three months", "", "Holloway", "grace.holloway") },
-            henry.Revisions.Select(v => (v.Revision, v.Diagnosis, v.Treatment!, v.Notes!, v.ChangedFields, v.Editor!, v.EditedByUserName!)).ToArray());
+            henry.Revisions.Select(v => (v.Revision, v.Diagnosis!, v.Treatment!, v.Notes!, v.ChangedFields, v.Editor!, v.EditedByUserName!)).ToArray());
         // Never edited: no editor and no update time (rule 8).
         Assert.Equal((henry.CreatedAt, (DateTime?)null, (string?)null), (henry.Revisions[0].EditedAt, henry.UpdatedAt, henry.LastEditor));
+
+        // Signed by the doctor of the visit, after the last revision and before the seed (Q-131, R-100).
+        Assert.Equal(new[] { ("Bennett", "Bennett"), ("Holloway", "Holloway") }, records.Select(r => (r.Author, r.Signer!)).ToArray());
+        Assert.Equal(records.Select(_ => true).ToArray(),
+            records.Select(r => r.SignedAt >= r.Revisions[^1].EditedAt && r.SignedAt < SeedTime.UtcDateTime).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-098")]
+    [Trait("Risk", "R-101")]
+    public async Task Seed_FreshDatabase_EachPatientHasOneSignedRecordAndOneDraft()
+    {
+        var cs = await MigratedDatabaseAsync();
+        Assert.Equal(SeedOutcome.Seeded, await SeedAsync(cs, SeedTime));
+
+        await using var db = Context(cs);
+        var rows = (await db.MedicalRecords.AsNoTracking()
+            .Select(r => new
+            {
+                Patient = r.Patient!.LastName, r.Status, r.SignedByDoctorId, r.SignedAt, r.DeletedAt, r.Diagnosis, r.Notes,
+                r.CreatedAt, VisitDoctor = r.Appointment!.DoctorId == r.DoctorId, VisitStart = r.Appointment.ScheduledAt,
+                Revisions = r.Revisions.Count
+            })
+            .ToListAsync())
+            .OrderBy(r => r.Patient, StringComparer.Ordinal).ThenBy(r => r.Status).ToList();
+
+        Assert.Equal(new[]
+        {
+            ("Fletcher", MedicalRecordStatus.Draft), ("Fletcher", MedicalRecordStatus.Signed),
+            ("Walsh", MedicalRecordStatus.Draft), ("Walsh", MedicalRecordStatus.Signed)
+        }, rows.Select(r => (r.Patient, r.Status)).ToArray());
+
+        var drafts = rows.Where(r => r.Status == MedicalRecordStatus.Draft).ToList();
+        // A draft has no signer and is not deleted; Lucy's has no diagnosis yet, which only a draft allows (Q-131).
+        Assert.Equal(new[]
+        {
+            ((int?)null, (DateTime?)null, (DateTime?)null, (string?)null, "Exercise test booked; results to be added", 1),
+            ((int?)null, (DateTime?)null, (DateTime?)null, (string?)"Type 2 diabetes", "HbA1c result to be added", 1)
+        }, drafts.Select(r => (r.SignedByDoctorId, r.SignedAt, r.DeletedAt, r.Diagnosis, r.Notes!, r.Revisions)).ToArray());
+        // Written by the visit's doctor after the visit started and before the seed, as the API allows (F-08.4).
+        Assert.Equal(drafts.Select(_ => (true, true, true)).ToArray(),
+            drafts.Select(r => (r.VisitDoctor, r.VisitStart < r.CreatedAt, r.CreatedAt < SeedTime.UtcDateTime)).ToArray());
     }
 
     // Positive control for the empty audit log (rule 4): GetUserMe_SeededPatientFirstSignIn_… finds a User.Login entry

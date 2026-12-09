@@ -129,14 +129,18 @@ namespace Data
                 e.Property(m => m.Diagnosis).HasMaxLength(2000);
                 e.Property(m => m.Treatment).HasMaxLength(4000);
                 e.Property(m => m.Notes).HasMaxLength(4000);
+                e.Property(m => m.Status).HasConversion<string>().HasMaxLength(20);
                 e.HasOne(m => m.Patient).WithMany()
                     .HasForeignKey(m => m.PatientId).OnDelete(DeleteBehavior.Restrict);
                 e.HasOne(m => m.Doctor).WithMany()
                     .HasForeignKey(m => m.DoctorId).OnDelete(DeleteBehavior.Restrict);
+                // A record keeps the visit it documents: an appointment with records cannot be deleted (Q-134, R-058).
                 e.HasOne(m => m.Appointment).WithMany()
-                    .HasForeignKey(m => m.AppointmentId).OnDelete(DeleteBehavior.SetNull);
+                    .HasForeignKey(m => m.AppointmentId).OnDelete(DeleteBehavior.Restrict);
                 e.HasOne(m => m.LastEditedByDoctor).WithMany()
                     .HasForeignKey(m => m.LastEditedByDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(m => m.SignedByDoctor).WithMany()
+                    .HasForeignKey(m => m.SignedByDoctorId).OnDelete(DeleteBehavior.Restrict);
                 e.HasIndex(m => m.PatientId);
             });
 

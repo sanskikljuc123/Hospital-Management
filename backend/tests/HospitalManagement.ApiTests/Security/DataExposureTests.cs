@@ -360,8 +360,8 @@ public class DataExposureTests : IAsyncLifetime
         var bDiagnosis = "Synthetic diagnosis " + Guid.NewGuid().ToString("N");
         var aAppointment = await data.CreateAppointmentAsync(aId, doctorId, daysAhead: 7);
         var bAppointment = await data.CreateAppointmentAsync(bId, doctorId, daysAhead: 8);
-        var aRecord = await data.CreateRecordAsync(doctor, aId, aDiagnosis);
-        var bRecord = await data.CreateRecordAsync(doctor, bId, bDiagnosis);
+        var aRecord = await data.CreateSignedRecordAsync(doctor, aId, aDiagnosis);
+        var bRecord = await data.CreateSignedRecordAsync(doctor, bId, bDiagnosis);
         using var staff = Client(TestUser.Nurse());
         var a = await staff.GetFromJsonAsync<JsonElement>($"/api/Patient/{aId}", TestData.Json); // independent oracle (rule 2)
         var b = await staff.GetFromJsonAsync<JsonElement>($"/api/Patient/{bId}", TestData.Json);

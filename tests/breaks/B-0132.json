@@ -1,0 +1,15 @@
+{
+  "id": "B-0132",
+  "control": "A patient's own draft by id is not found (R-101)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "var record = await _records.GetByIdAsync(id, includeDrafts: scope.AllPatients, cancellationToken);",
+  "replace": "var record = await _records.GetByIdAsync(id, includeDrafts: true, cancellationToken);",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.Patient_ReadsOwnDraft_GetsTheSameAnswerAsAnUnknownId"
+  ],
+  "expect_message": "Forbidden"
+}

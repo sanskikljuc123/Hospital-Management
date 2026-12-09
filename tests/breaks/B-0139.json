@@ -1,0 +1,15 @@
+{
+  "id": "B-0139",
+  "control": "A new record without an appointment is refused by model validation (Q-131)",
+  "risks": [
+    "R-053"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "        [Required]\n        public int? AppointmentId { get; set; }",
+  "replace": "        public int? AppointmentId { get; set; }",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.CreateRecord_WithoutAppointment_Returns400_AndCreatesNothing"
+  ],
+  "expect_message": "errors"
+}

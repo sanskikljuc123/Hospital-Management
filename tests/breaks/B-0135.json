@@ -1,0 +1,15 @@
+{
+  "id": "B-0135",
+  "control": "Only the author deletes a draft, end to end (R-105)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.DoctorId != doctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
+  "replace": "// if (record.DoctorId != doctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.DeleteRecord_ByAnotherDoctor_Returns403_AndTheDraftStays"
+  ],
+  "expect_message": "Forbidden"
+}
