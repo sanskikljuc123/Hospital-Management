@@ -1,0 +1,18 @@
+{
+  "id": "B-0127",
+  "control": "A doctor's first name of only spaces is refused",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "{ required: true, whitespace: true, message: \"Please enter the doctor's first name\" }",
+  "replace": "{ required: true, message: \"Please enter the doctor's first name\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorSave_FieldOutsideTheApiRule_IsRefusedAtTheField: $label $what",
+      "row": "'Doctor First Name' 'only spaces'"
+    }
+  ],
+  "expect_message": "to have accessible description"
+}

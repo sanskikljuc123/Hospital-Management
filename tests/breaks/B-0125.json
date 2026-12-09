@@ -1,0 +1,22 @@
+{
+  "id": "B-0125",
+  "control": "Blank optional text is sent as null (Q-129)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/optionalText.ts",
+  "find": "(text?.trim() ? text : null)",
+  "replace": "(text ?? null)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorEdit_AddressBlank_SendsNull: $what",
+      "row": "cleared"
+    },
+    {
+      "test": "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceEdit_DescriptionBlank_SendsNull: $what",
+      "row": "cleared"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

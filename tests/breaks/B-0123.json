@@ -1,0 +1,15 @@
+{
+  "id": "B-0123",
+  "control": "A doctor needs no birthday, also on create (Q-129)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "<Form.Item label='Doctor Birthday' name='birthday'>",
+  "replace": "<Form.Item label='Doctor Birthday' name='birthday' rules={[{ required: !doctor, message: \"Please enter the doctor birthday\" }]}>",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorCreate_OnlyNames_SendsNoAddressBirthdayOrServices"
+  ],
+  "expect_message": "Please enter the doctor birthday"
+}

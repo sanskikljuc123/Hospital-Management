@@ -54,3 +54,7 @@ export async function inBrowserTimeZone(timeZone: string, body: () => Promise<vo
     spy.mockRestore();
   }
 }
+
+/** The field errors on screen, joined, for a failure message only: which rule refused the save (rule 21). antd ErrorList. */
+export const fieldErrors = () =>
+  Array.from(document.querySelectorAll(".ant-form-item-explain-error"), (error) => error.textContent).join(" | ");

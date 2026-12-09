@@ -2,6 +2,7 @@ import React from "react";
 import { Form, Input, Button } from "antd";
 import { service } from "../../../../types/Service";
 import DepartmentField from "../../../DepartmentField";
+import { blankToNull } from "../../../optionalText";
 
 interface ServiceFormProps {
   service?: service;
@@ -15,7 +16,9 @@ const ServiceForm: React.FC<ServiceFormProps> = ({ service, onSubmit }) => {
   const initialValues = service ? { ...service } : {};
 
   // Handle form submission
-  const handleSubmit = async (values: service) => {
+  const handleSubmit = async (submitted: service) => {
+    // Empty or only spaces is no description: sent as null (Q-129).
+    const values = { ...submitted, description: blankToNull(submitted.description) };
     // A cleared picker sends null, never leaves the field out (Q-116).
     onSubmit({ ...values, departmentId: values.departmentId ?? null });
   };
@@ -28,14 +31,22 @@ const ServiceForm: React.FC<ServiceFormProps> = ({ service, onSubmit }) => {
           <Input type='hidden' />
         </Form.Item>
       )}
-      <Form.Item label='Name' name='name' rules={[{ required: true, message: "Please enter the service name" }]}>
+      {/* The API's rules (ServiceDto.cs): the name is required, the description optional (RISK_REGISTER Q-129). */}
+      <Form.Item
+        label='Name'
+        name='name'
+        rules={[
+          { required: true, whitespace: true, message: "Please enter the service name" },
+          { max: 200, message: "The service name can have at most 200 characters" },
+        ]}
+      >
         <Input />
       </Form.Item>
 
       <Form.Item
         label='Description'
         name='description'
-        rules={[{ required: true, message: "Please enter the description" }]}
+        rules={[{ max: 1000, message: "The description can have at most 1000 characters" }]}
       >
         <Input.TextArea />
       </Form.Item>

@@ -1,0 +1,19 @@
+{
+  "id": "B-0137",
+  "control": "A future date of birth is refused in the form",
+  "risks": [
+    "R-044",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/dateOfBirth.ts",
+  "find": "if (value > today)",
+  "replace": "if (value > dayjs(today).add(1, \"day\").format(\"YYYY-MM-DD\"))",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm date of birth limits @R-044 @R-060 @R-061 PatientSave_DateOfBirthOutsideTheLimits_IsRefusedAtTheField: $dateOfBirth on $now",
+      "row": "'2026-12-10'"
+    }
+  ],
+  "expect_message": "to have accessible description"
+}

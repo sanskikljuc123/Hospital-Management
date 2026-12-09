@@ -194,7 +194,8 @@ async function fillNewDoctor(user: ReturnType<typeof renderWithStore>["user"]) {
   await user.type(screen.getByLabelText("Doctor First Name"), "New");
   await user.type(screen.getByLabelText("Doctor Last Name"), "Doctor");
   await user.type(screen.getByLabelText("Doctor Address"), "2 Test Street");
-  await user.type(screen.getByLabelText("Doctor Birthday"), "1980-01-02{Enter}");
+  // No {Enter}: with only the names required (RISK_REGISTER Q-129), Enter in the picker would submit the form.
+  await user.type(screen.getByLabelText("Doctor Birthday"), "1980-01-02");
   await user.click(screen.getByLabelText("Select Service"));
   await user.click(await screen.findByTitle(services[0].name));
 }

@@ -1,0 +1,15 @@
+{
+  "id": "B-0130",
+  "control": "A service needs no description (Q-129)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "rules={[{ max: 1000, message: \"The description can have at most 1000 characters\" }]}",
+  "replace": "rules={[{ required: true, message: \"Please enter the description\" }, { max: 1000, message: \"The description can have at most 1000 characters\" }]}",
+  "level": "component",
+  "tests": [
+    "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceCreate_NoDescription_SendsDescriptionNull"
+  ],
+  "expect_message": "Please enter the description"
+}

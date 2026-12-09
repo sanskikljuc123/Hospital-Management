@@ -1,8 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import PatientForm from "./PatientForm";
 import { Patient } from "../../../../types/Patient";
-import { renderWithStore } from "../../../../test/render";
+import { fieldErrors, inTimeZone, renderWithStore } from "../../../../test/render";
 import { getHospitalRoles, type HospitalRole } from "../../../../auth/keycloak";
 import { services } from "../../../../test/server";
 
@@ -209,7 +209,10 @@ describe("PatientForm @R-059", () => {
     await user.clear(screen.getByLabelText("Date of birth"));
     await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
-    expect(await screen.findByText("Please enter the date of birth")).toBeInTheDocument();
+    // The whole message at the field: an empty date is not also checked against the limits (Q-129).
+    await waitFor(() =>
+      expect(screen.getByLabelText("Date of birth")).toHaveAccessibleDescription("Please enter the date of birth"),
+    );
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
@@ -307,6 +310,101 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
       phone: "+38761123456",
       email: "test.new@hospital.test",
       serviceId: 1,
+    });
+  });
+});
+
+const patientSentUnchanged = {
+  id: 4,
+  firstName: "Test",
+  lastName: "Patient",
+  dateOfBirth: "1985-05-20",
+  phone: "+447700900100",
+  email: "test.patient@hospital.test",
+  serviceId: 1,
+};
+const FUTURE = "The date of birth cannot be in the future";
+const TOO_OLD = "The date of birth cannot be more than 130 years ago";
+
+/** A fixed "now" (assertion rule 3); only Date is faked, so user-event runs normally (as appointmentTestKit). */
+const fixClockAt = (iso: string) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(iso));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+};
+
+async function saveDateOfBirth(dateOfBirth: string) {
+  const onSubmit = vi.fn();
+  const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+  await user.clear(screen.getByLabelText("Date of birth"));
+  await user.type(screen.getByLabelText("Date of birth"), dateOfBirth);
+  await user.click(screen.getByRole("button", { name: "Update Patient" }));
+  return onSubmit;
+}
+
+// RISK_REGISTER Q-129 (2026-12-09), as the API (PatientServiceImp.cs, Q-095 F): today is the UTC date; today and exactly
+// 130 years back are valid; on 29 February the limit is 28 February (PatientModelTests.cs).
+describe("PatientForm date of birth limits @R-044 @R-060 @R-061", () => {
+  const datesWithinTheLimits = [
+    { now: "2026-12-09T12:00:00Z", dateOfBirth: "2026-12-09" },
+    { now: "2026-12-09T12:00:00Z", dateOfBirth: "1896-12-09" },
+    { now: "2028-02-29T12:00:00Z", dateOfBirth: "1898-02-28" },
+  ];
+  it.each(datesWithinTheLimits)(
+    "PatientSave_DateOfBirthWithinTheLimits_IsSent: $dateOfBirth on $now",
+    async ({ now, dateOfBirth }) => {
+      await inTimeZone("UTC", async () => {
+        fixClockAt(now);
+        const onSubmit = await saveDateOfBirth(dateOfBirth);
+
+        await waitFor(() => expect(onSubmit, `field errors: ${fieldErrors()}`).toHaveBeenCalledTimes(1));
+        expect(onSubmit.mock.calls[0][0]).toEqual({ ...patientSentUnchanged, dateOfBirth });
+      });
+    },
+  );
+
+  const datesOutsideTheLimits = [
+    { now: "2026-12-09T12:00:00Z", dateOfBirth: "2026-12-10", message: FUTURE },
+    { now: "2026-12-09T12:00:00Z", dateOfBirth: "1896-12-08", message: TOO_OLD },
+    { now: "2028-02-29T12:00:00Z", dateOfBirth: "1898-02-27", message: TOO_OLD },
+  ];
+  it.each(datesOutsideTheLimits)(
+    "PatientSave_DateOfBirthOutsideTheLimits_IsRefusedAtTheField: $dateOfBirth on $now",
+    async ({ now, dateOfBirth, message }) => {
+      await inTimeZone("UTC", async () => {
+        fixClockAt(now);
+        const onSubmit = await saveDateOfBirth(dateOfBirth);
+
+        await waitFor(() => expect(screen.getByLabelText("Date of birth")).toHaveAccessibleDescription(message));
+        expect(onSubmit).not.toHaveBeenCalled(); // positive control: PatientSave_DateOfBirthWithinTheLimits_IsSent
+      });
+    },
+  );
+
+  // Assertion rule 21 exception: the zone is not checked inside the test, because StrykerJS runs in a worker thread
+  // where TZ does not change (render.tsx), and such a check would fail there. Break B-0139 shows in G11 that the zone
+  // takes effect: with the local date as today, this test and the next fail.
+  it("PatientSave_LocalDateAheadOfUtc_LocalTodayIsRefused", async () => {
+    await inTimeZone("Europe/Sarajevo", async () => {
+      fixClockAt("2026-12-09T23:30:00Z"); // 00:30 on 10 December in Sarajevo (UTC+1 in winter)
+      const onSubmit = await saveDateOfBirth("2026-12-10");
+
+      await waitFor(() => expect(screen.getByLabelText("Date of birth")).toHaveAccessibleDescription(FUTURE));
+      expect(onSubmit).not.toHaveBeenCalled(); // positive control: the next test
+    });
+  });
+
+  // Assertion rule 21 exception: the zone is not checked inside the test, for the reason above (StrykerJS worker
+  // thread); break B-0139 shows in G11 that the zone takes effect.
+  it("PatientSave_UtcDateAheadOfLocal_UtcTodayIsSent", async () => {
+    await inTimeZone("America/New_York", async () => {
+      fixClockAt("2026-12-10T01:00:00Z"); // 20:00 on 9 December in New York (UTC-5 in winter)
+      const onSubmit = await saveDateOfBirth("2026-12-10");
+
+      await waitFor(() => expect(onSubmit, `field errors: ${fieldErrors()}`).toHaveBeenCalledTimes(1));
+      expect(onSubmit.mock.calls[0][0]).toEqual({ ...patientSentUnchanged, dateOfBirth: "2026-12-10" });
     });
   });
 });

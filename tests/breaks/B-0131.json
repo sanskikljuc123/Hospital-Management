@@ -1,0 +1,16 @@
+{
+  "id": "B-0131",
+  "control": "A missing service description is sent as null, not \"\" (Q-129)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "description: blankToNull(submitted.description)",
+  "replace": "description: submitted.description ?? \"\"",
+  "level": "component",
+  "tests": [
+    "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceCreate_NoDescription_SendsDescriptionNull",
+    "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceEdit_StoredWithoutDescription_KeepsItEmpty"
+  ],
+  "expect_message": "to deeply equal"
+}

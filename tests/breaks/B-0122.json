@@ -1,0 +1,15 @@
+{
+  "id": "B-0122",
+  "control": "A doctor needs no address (Q-129)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "rules={[{ max: 300, message: \"The address can have at most 300 characters\" }]}",
+  "replace": "rules={[{ required: true, message: \"Please enter the doctor address\" }, { max: 300, message: \"The address can have at most 300 characters\" }]}",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorCreate_OnlyNames_SendsNoAddressBirthdayOrServices"
+  ],
+  "expect_message": "Please enter the doctor address"
+}

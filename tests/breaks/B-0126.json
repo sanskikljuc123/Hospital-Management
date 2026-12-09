@@ -1,0 +1,16 @@
+{
+  "id": "B-0126",
+  "control": "A missing doctor address is sent as null, not \"\" (Q-129)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "address: blankToNull(values.address),",
+  "replace": "address: values.address ?? \"\",",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorCreate_OnlyNames_SendsNoAddressBirthdayOrServices",
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorEdit_StoredWithoutOptionalFields_KeepsThemEmpty"
+  ],
+  "expect_message": "to deeply equal"
+}

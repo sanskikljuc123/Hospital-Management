@@ -1,0 +1,22 @@
+{
+  "id": "B-0139",
+  "control": "Today is the UTC date, not the browser's (Q-129)",
+  "risks": [
+    "R-060",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/dateOfBirth.ts",
+  "find": "now.toISOString().split(\"T\")[0]",
+  "replace": "dayjs(now).format(\"YYYY-MM-DD\")",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm date of birth limits @R-044 @R-060 @R-061 PatientSave_LocalDateAheadOfUtc_LocalTodayIsRefused",
+      "expect_message": "to have accessible description"
+    },
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm date of birth limits @R-044 @R-060 @R-061 PatientSave_UtcDateAheadOfLocal_UtcTodayIsSent"
+    }
+  ],
+  "expect_message": "The date of birth cannot be in the future"
+}

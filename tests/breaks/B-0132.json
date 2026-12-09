@@ -1,0 +1,18 @@
+{
+  "id": "B-0132",
+  "control": "A service name of only spaces is refused",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "{ required: true, whitespace: true, message: \"Please enter the service name\" }",
+  "replace": "{ required: true, message: \"Please enter the service name\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceSave_FieldOutsideTheApiRule_IsRefusedAtTheField: $label $what",
+      "row": "'Name' 'only spaces'"
+    }
+  ],
+  "expect_message": "to have accessible description"
+}

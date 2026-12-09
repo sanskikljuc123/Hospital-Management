@@ -6,6 +6,7 @@ import { fetchServices, selectServices } from "../../../../features/service/serv
 import { useSelector } from "react-redux";
 import { getHospitalRoles } from "../../../../auth/keycloak";
 import { canChangePatientEmail } from "../../../../auth/access";
+import { dateOfBirthProblem } from "./dateOfBirth";
 
 /** E.164: "+", a country code that does not start with 0, 8 to 15 digits in all (RISK_REGISTER Q-016). */
 const E164 = /^\+[1-9][0-9]{7,14}$/;
@@ -78,7 +79,16 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
       <Form.Item
         label='Date of birth'
         name='dateOfBirth'
-        rules={[{ required: true, message: "Please enter the date of birth" }]}
+        rules={[
+          { required: true, message: "Please enter the date of birth" },
+          {
+            // The API's limits (Q-095 F, Q-129), today as the UTC date (R-060).
+            validator: (_, value?: string) => {
+              const problem = value ? dateOfBirthProblem(value, new Date()) : undefined;
+              return problem ? Promise.reject(new Error(problem)) : Promise.resolve();
+            },
+          },
+        ]}
       >
         <Input type='date' />
       </Form.Item>

@@ -1,0 +1,19 @@
+{
+  "id": "B-0136",
+  "control": "Exactly 130 years back is a valid date of birth",
+  "risks": [
+    "R-044",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/dateOfBirth.ts",
+  "find": "if (value < oldest)",
+  "replace": "if (value <= oldest)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm date of birth limits @R-044 @R-060 @R-061 PatientSave_DateOfBirthWithinTheLimits_IsSent: $dateOfBirth on $now",
+      "row": "'1896-12-09'"
+    }
+  ],
+  "expect_message": "The date of birth cannot be more than 130 years ago"
+}
