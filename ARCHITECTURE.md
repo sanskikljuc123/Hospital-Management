@@ -52,8 +52,6 @@ accepts a `CancellationToken`, validates references instead of ignoring them, do
 and writes an audit entry for every change (ids and field names, never personal or clinical content).
 Controllers return 201 with the created DTO and 204 for deletes.
 
-The `backend/Service` folder (`Servicest.csproj`) is leftover scaffolding that is not part of the solution.
-
 ### Cross-cutting behaviour
 
 | Concern | Where | Notes |
@@ -473,9 +471,9 @@ with ratings and a fix order in [docs/testing/RISK_REGISTER.md](docs/testing/RIS
 | **Every `DbUpdateException` becomes 409** | `DbUpdateExceptionHandler` | Map only unique and foreign-key violations to 409 |
 | **No optimistic concurrency**, no database constraint against overlapping bookings | Appointments, medical records | Concurrency token; exclusion constraint |
 | **Instance-local state.** User-sync cache in memory; migrations and seed at startup | `UserService`, `DatabaseInitializer` | Decided: one instance (D-6); comes back with a second instance (R-038, R-039) |
-| **Domain model.** `Patient` requires a `Service`, has no identity fields, `Phone` is an integer; entities hold no behavior | `Domain/Entities` | Remodel `Patient`; move state transitions into the entities |
+| **Domain model.** `Patient` requires a `Service`; entities hold no behavior (the identity fields and the E.164 phone came with R-044, 2026-12-07) | `Domain/Entities` | Move state transitions into the entities |
 | **No paging** on list endpoints | All `GET` lists | One paging convention |
-| **Leftover project** `backend/Service` (`Servicest.csproj`) | – | Delete |
+| ~~Leftover scaffolding project outside the solution~~ — resolved 2026-12-09: deleted | – | – |
 | Doctors and nurses see all patients (no department or care-team restriction) | Authorization model (§3) | A product decision before it is a technical one |
 | ~~The web frontend is not role-aware~~ — resolved 2026-12-07: each catalogue page shows only the actions the user's roles may use, from the role table in `frontend-web/src/auth/access.ts`, which a component test compares with SECURITY_TESTING §2 (R-067, UI_TEST_DESIGN D-7); API errors are shown since D-6. The API stays the only enforcement | `frontend-web/src/auth/access.ts` | – |
 
