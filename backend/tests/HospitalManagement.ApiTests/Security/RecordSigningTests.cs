@@ -51,8 +51,8 @@ public class RecordSigningTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
         // The model validation names the field; the service's own refusal (a detail, no "errors") is only the backstop.
-        var fields = problem.TryGetProperty("errors", out var errors) ? errors.EnumerateObject().Select(e => e.Name).ToArray() : [];
-        Assert.Equal(new[] { "AppointmentId" }, fields);
+        Assert.True(problem.TryGetProperty("errors", out _), $"the model validation did not refuse it: {problem}");
+        Assert.Equal(new[] { "AppointmentId" }, problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).ToArray());
         Assert.Equal(new[] { existing }, await RecordIdsAsync());
     }
 

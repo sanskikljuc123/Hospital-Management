@@ -11,5 +11,5 @@
   "tests": [
     "RecordSigningTests.CreateRecord_WithoutAppointment_Returns400_AndCreatesNothing"
   ],
-  "expect_message": "AppointmentId"
+  "expect_message": "the model validation did not refuse it"
 }
