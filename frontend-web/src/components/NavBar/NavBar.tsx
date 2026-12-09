@@ -21,7 +21,6 @@ const NavBar: React.FC<NavBarProps> = ({ userImg, userName, pageName, pageIcon }
           <h4 className='header--page-label--title'>{pageName}</h4>
         </div>
       </div>
-      {/* <Link to='/profile'> */}
       <div className='header--user'>
         <h3 className='header--user-name'>{userName}</h3>
         {userImg ? (
@@ -30,7 +29,6 @@ const NavBar: React.FC<NavBarProps> = ({ userImg, userName, pageName, pageIcon }
           <Avatar icon={<FaUser />} size={34} style={{ backgroundColor: "#fde3cf", color: "#f56a00" }}></Avatar>
         )}
       </div>
-      {/* </Link> */}
     </Header>
   );
 };
