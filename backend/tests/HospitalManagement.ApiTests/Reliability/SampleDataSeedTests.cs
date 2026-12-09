@@ -271,10 +271,10 @@ public class SampleDataSeedTests : IAsyncLifetime
 
         var drafts = rows.Where(r => r.Status == MedicalRecordStatus.Draft).ToList();
         // A draft has no signer and is not deleted; Lucy's has no diagnosis yet, which only a draft allows (Q-131).
-        Assert.Equal(new[]
+        Assert.Equal(new (int?, DateTime?, DateTime?, string?, string, int)[]
         {
-            ((int?)null, (DateTime?)null, (DateTime?)null, (string?)null, "Exercise test booked; results to be added", 1),
-            ((int?)null, (DateTime?)null, (DateTime?)null, "Type 2 diabetes", "HbA1c result to be added", 1)
+            (null, null, null, null, "Exercise test booked; results to be added", 1),
+            (null, null, null, "Type 2 diabetes", "HbA1c result to be added", 1)
         }, drafts.Select(r => (r.SignedByDoctorId, r.SignedAt, r.DeletedAt, r.Diagnosis, r.Notes!, r.Revisions)).ToArray());
         // Written by the visit's doctor after the visit started and before the seed, as the API allows (F-08.4).
         Assert.Equal(drafts.Select(_ => (true, true, true)).ToArray(),
