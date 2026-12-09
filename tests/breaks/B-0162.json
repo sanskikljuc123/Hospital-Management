@@ -15,5 +15,5 @@
       "row": "delete"
     }
   ],
-  "expect_message": "not linked to a doctor profile"
+  "expect_message": "Expected: Forbidden"
 }

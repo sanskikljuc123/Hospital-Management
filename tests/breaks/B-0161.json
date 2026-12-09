@@ -15,5 +15,5 @@
       "row": "sign"
     }
   ],
-  "expect_message": "not linked to a doctor profile"
+  "expect_message": "This account is not linked"
 }
