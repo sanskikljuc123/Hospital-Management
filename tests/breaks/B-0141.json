@@ -5,7 +5,7 @@
     "R-105"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "isDraft(row) && doctorId !== null && row.doctorId === doctorId;",
+  "find": "isDraft(row) && row.doctorId === doctorId;",
   "replace": "isDraft(row) && doctorId !== null;",
   "level": "component",
   "tests": [
