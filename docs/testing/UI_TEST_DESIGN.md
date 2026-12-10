@@ -8,13 +8,9 @@ UI-BND-07, part of UI-NEG-01 and the component halves of UI-NEG-02, UI-NEG-03, U
 (`catalogueErrors.test.tsx`); the rest is design. Every rating is a
 **proposal** for the test owner ([RISK_REGISTER.md](RISK_REGISTER.md) §1).
 
-Written 2026-11-23 from the code at `frontend-web/src/` and from replaying the frontend's own requests
-against a running stack (Aspire, sample users, synthetic data). Records created for that replay were deleted
-again; their audit entries remain.
-
-**Refreshed 2026-11-24** against master at commit ea2e6f0: every open defect re-checked in the code, statuses
-updated, D-18 to D-23 added. D-8, D-18, D-20, D-21 and D-22 were confirmed with a throw-away component probe
-(Vitest, the real components, not committed); its output is quoted in §3.
+Written 2026-11-23 from the code at `frontend-web/src/` and a replay of the frontend's own requests against a
+running stack (Aspire, sample users, synthetic data); refreshed 2026-11-24 at commit ea2e6f0. Later fixes are dated
+in their rows.
 
 ## 1. Task
 
@@ -25,11 +21,9 @@ responsive, reliability and security cases.
 
 ## 2. Sources read
 
-- All of `frontend-web/src/` (pages, forms, slices, auth, layout), `frontend-web/index.html`
-- `PatientServiceImp.cs`, `DoctorServiceImp.cs`, `ServiceServiceImp.cs`, `PatientCreationDto.cs`, `DoctorCreationDto.cs`, `ServiceDto.cs`
-- `e2e/HospitalManagement.E2E/` (features, `BrowserSession.cs`, `HospitalApi.cs`, `xunit.runner.json`)
-- TEST_STRATEGY, RISK_REGISTER, BUSINESS_FLOWS (F-02, F-13), QUALITY_GATES §1, `docs/API_ENDPOINTS.md`
-- A live run: every role signed in through Keycloak, 28 endpoints per role, plus the probes in §3
+`frontend-web/src/` and `index.html`; the patient, doctor and service services and DTOs; `e2e/HospitalManagement.E2E/`;
+the testing documents and `docs/API_ENDPOINTS.md`; a live run of every role through Keycloak (28 endpoints per role)
+and the probes in §3.
 
 ## 3. Defects found while designing
 
@@ -39,31 +33,24 @@ requests to the API; D-13 by ESLint; D-17 by a Playwright trace; D-8, D-18 and D
 probe; the rest by reading the code. Each open defect has a test in §6 that fails while it is open, except
 D-10, whose expected behaviour waits for Q-h. D-13 is fixed and tested in `PatientDetails.test.tsx`, outside §6.
 
-**D-1 to D-5 are fixed** (2026-11-23, on the branch docs/ui-test-design). The fix was checked in a real browser
-(Chromium, Playwright, signed in as `admin.user` through Keycloak) in the time zones Europe/Sarajevo and
-America/New_York: edit doctor, patient and service, then compare with the API; create a doctor with a picked
-birthday. 12 of 12 checks passed. A first run caught that D-2 and D-3 had a second cause: the tables copied only
-their visible columns into each row, and Edit passed that trimmed row to the form.
-
-These checks are now E2E scenarios in `CatalogueEditing.feature` (risks R-059, R-060). Red evidence: with the
-frontend fix reverted, all five scenarios failed, each on the defect it targets — `PATCH` instead of `PUT`,
-email `null`, department `null`, birthday `1980-01-01` instead of `1980-01-02` (UTC+1), and the birthday field
-missing from the edit form (UTC−5). With the fix, three full runs in a row passed.
+**D-1 to D-5 were fixed on 2026-11-23** and are proven by the E2E scenarios in `CatalogueEditing.feature` (R-059,
+R-060), run in the time zones Europe/Sarajevo and America/New_York. Red evidence: with the frontend fix reverted, all
+five scenarios failed, each on the defect it targets; with the fix, three full runs in a row passed.
 
 | # | Label | Defect | Evidence |
 |---|---|---|---|
-| D-1 | Fact, fixed | **Editing a doctor never worked.** The frontend sent `PATCH /api/doctor/{id}`; the API only has `PUT`, so it answered 405 and the page showed nothing. Now `PUT` | `doctorSlice.ts:70`; probe before the fix: `PATCH /api/doctor/1` → 405 |
-| D-2 | Fact, fixed | **Editing a patient erased their email.** The form had no email field, the table row passed to Edit had no email either, and `PUT` replaces every field. Now the form has an email field and the row keeps the whole record | `PatientForm.tsx:53`, `Patients.tsx:27`, `PatientServiceImp.cs:75`; probe before the fix: email `probe@hospital.local` → `null` |
-| D-3 | Fact, fixed | **Editing a service erased its department.** Same two causes. Now the form sends the current department in a hidden field; replaced by the department picker on 2026-12-08 (Q-116) | `ServiceForm.tsx:20`, `:43`, `Services.tsx:26`, `ServiceServiceImp.cs:52`; probe before the fix: `departmentId` 1 → `null` |
-| D-4 | Fact, fixed | With `PUT`, **editing a doctor would have erased birthday and department**: the birthday field was hidden when editing and there was no department field. Now the birthday is shown and the department sent; the hidden field was replaced by the department picker on 2026-12-08 (Q-116) | `DoctorForm.tsx:34`, `:72`, `:91`; `Doctors.tsx:27`; `DoctorServiceImp.cs:89, 91` |
-| D-5 | Fact, fixed | **A doctor's birthday could be saved one day early.** The API keeps only the date of the UTC instant it receives (`1980-01-01T23:00:00.000Z` was stored as `1980-01-01`), and the picker sent local midnight as a UTC timestamp. Now the form sends `YYYY-MM-DD` and reads only the date part back | `DoctorForm.tsx:24`, `:29`; browser check: 1980-01-02 picked and stored in both zones |
-| D-6 | Fact, fixed | **No failed request was ever shown to the user** (fixed 2026-11-23: the API's message is shown, the drawer stays open on failure, a refused delete keeps its row; `catalogueErrors.test.tsx`, R-062). Errors are stored in the slices (`selectError`) but nothing reads them, and the drawer closes before the request finishes. 400, 403, 405, 409, 500 and network errors all look like "nothing happened" | `doctorSlice.ts:141`, `patientSlice.ts:151`, `serviceSlice.ts:170`; `Doctor.tsx:71-82` |
-| D-7 | Fact, fixed | **Every role saw every action** (fixed 2026-12-07): each catalogue page shows only the actions the token's roles may use, from the role table in `access.ts`, which `accessMatrix.test.ts` compares with SECURITY_TESTING §2 (Q-022); a patient on `/patient` gets the explanation instead of the page (Q-051) | `access.ts`, `Doctors.tsx`, `Patients.tsx`, `Services.tsx`, `PrivateRoutes.tsx` |
-| D-8 | Fact, fixed | Doctor details showed the **first name as the last name** (fixed 2026-12-08, Q-121: the last name is shown) | `DoctorDetails.tsx:21`, `DoctorDetails.test.tsx`; probe before the fix: First "First", Last "Last" → `Doctor Last Name: First` |
+| D-1 | Fact, fixed | **Editing a doctor never worked**: the frontend sent `PATCH`, the API has only `PUT` (405, nothing shown) | `doctorSlice.ts:70` |
+| D-2 | Fact, fixed | **Editing a patient erased their email**: no email field, the table row passed to Edit lacked it, and `PUT` replaces every field | `PatientForm.tsx:53`, `Patients.tsx:27`, `PatientServiceImp.cs:75` |
+| D-3 | Fact, fixed | **Editing a service erased its department** (same two causes); the department picker since 2026-12-08 (Q-116) | `ServiceForm.tsx:20`, `:43`, `Services.tsx:26`, `ServiceServiceImp.cs:52` |
+| D-4 | Fact, fixed | With `PUT`, **editing a doctor would have erased birthday and department** (hidden or missing fields); the department picker since 2026-12-08 (Q-116) | `DoctorForm.tsx:34`, `:72`, `:91`; `Doctors.tsx:27`; `DoctorServiceImp.cs:89, 91` |
+| D-5 | Fact, fixed | **A doctor's birthday could be saved one day early**: the picker sent local midnight as UTC and the API keeps the UTC date. Now the form sends `YYYY-MM-DD` | `DoctorForm.tsx:24`, `:29` |
+| D-6 | Fact, fixed | **No failed request was ever shown to the user**: 400, 403, 405, 409, 500 and network errors looked like "nothing happened". Fixed 2026-11-23: the API's message is shown, the drawer stays open, a refused delete keeps its row (R-062, `catalogueErrors.test.tsx`) | `doctorSlice.ts:141`, `patientSlice.ts:151`, `serviceSlice.ts:170`; `Doctor.tsx:71-82` |
+| D-7 | Fact, fixed | **Every role saw every action**. Fixed 2026-12-07: each catalogue page shows only the actions of the token's roles, from `access.ts`, which `accessMatrix.test.ts` compares with SECURITY_TESTING §2 (Q-022); a patient on `/patient` gets an explanation (Q-051) | `access.ts`, `Doctors.tsx`, `Patients.tsx`, `Services.tsx`, `PrivateRoutes.tsx` |
+| D-8 | Fact, fixed | Doctor details showed the **first name as the last name** (fixed 2026-12-08, Q-121) | `DoctorDetails.tsx:21`, `DoctorDetails.test.tsx` |
 | D-9 | Fact | The last-name column of the doctors table is titled "Phone Last name" | `Doctors.tsx:46` |
 | D-10 | Fact | The **search boxes do nothing** (they only log to the console) | `Doctors.tsx:19` |
-| D-11 | Fact | ~~A phone number with 10 or more digits cannot be saved (the API field was an `int`).~~ **Fixed on 2026-12-07 with R-044** (Q-094): the phone is E.164 text (Q-016), checked by the form, the API and the database (UI-BND-04) | `PhoneNumber.cs`, `PatientForm.tsx` |
-| D-12 | Fact | ~~Form rules and API rules disagree: no length limits, and a description the API does not require.~~ **Fixed on 2026-12-09** (RISK_REGISTER Q-137): the doctor and service forms take the API's required fields and limits; tested by UI-BND-01, UI-BND-02, UI-BND-10 | `DoctorForm.tsx`, `ServiceForm.tsx`, `DoctorForm.test.tsx`, `ServiceForm.test.tsx` |
+| D-11 | Fact, fixed | A phone number with 10 or more digits could not be saved (an `int`). Fixed 2026-12-07 with R-044 (Q-094): E.164 text (Q-016), checked by form, API and database (UI-BND-04) | `PhoneNumber.cs`, `PatientForm.tsx` |
+| D-12 | Fact, fixed | Form rules and API rules disagreed (no length limits, a description the API does not require). Fixed 2026-12-09 (RISK_REGISTER Q-137); UI-BND-01, UI-BND-02, UI-BND-10 | `DoctorForm.tsx`, `ServiceForm.tsx`, `DoctorForm.test.tsx`, `ServiceForm.test.tsx` |
 | D-13 | Fact | Patient details called React hooks inside an `if` and wrote into the `patient` prop, so the drawer could show the service of the patient opened before. Fixed on 2026-11-24 (R-063); ESLint now fails the build on this class of defect | `PatientDetails.tsx:9-18`, `PatientDetails.test.tsx` |
 | D-14 | Fact | An unknown URL shows an empty page instead of "not found" | `PrivateRoutes.tsx:36-42` (no catch-all route) |
 | D-15 | Fact | API calls have no timeout: a request that never answers leaves the page loading forever | `AxiosConfig.ts:4-6` |
@@ -71,29 +58,21 @@ missing from the edit form (UTC−5). With the fix, three full runs in a row pas
 | D-17 | Fact | **Typing a service name in the service selects finds nothing** ("No data"): antd filters options on their value, which is the numeric id, not the shown name. Found while writing the E2E scenarios. *Assumption:* the patient form's single select (`PatientForm.tsx:67`, no `showSearch`) cannot be typed into at all, a different problem; *would be proven by* a component test typing into its "Select Service" | Playwright trace of the first run of `CatalogueEditing.feature`; `DoctorForm.tsx:83` (`<Select mode='multiple'>` without `optionFilterProp`) |
 | D-18 | Fact | **A doctor with services 1 and 2 shows "12" in the Service ID column**, the same as a doctor with service 12: the array is rendered without a separator. The column shows ids, not names | `Doctors.tsx:60-64`; probe: `serviceIds: [1, 2]` → row text `"7AB1980-01-02Probe St12"` |
 | D-19 | Fact | The Patients table shows the service **id**, although the API sends `serviceName`; patient details show neither phone nor email, so the email that D-2 protects can only be seen by opening Edit. The delete confirmation ("Sure to delete?") does not name the record. Found by reading the code (tests: UI-HP-08, UI-DI-07) | `Patients.tsx:50-54`, `Patient.ts:9`, `PatientDto` in `PatientCreationDto.cs:25`; `PatientDetails.tsx:22-27`; `Patients.tsx:73` |
-| D-20 | Fact | ~~Clearing a patient's email does not remove it.~~ **No longer applies** (2026-12-01): the email is required since RISK_REGISTER Q-053, so clearing it is refused at the field (UI-NEG-11, `PatientForm.test.tsx`); R-066 is closed (Q-057) | `PatientForm.tsx`, `PatientCreationDto.cs` |
+| D-20 | Fact, no longer applies | Clearing a patient's email did not remove it. Since 2026-12-01 the email is required (RISK_REGISTER Q-053), so clearing is refused at the field (UI-NEG-11); R-066 is closed (Q-057) | `PatientForm.tsx`, `PatientCreationDto.cs` |
 | D-21 | Fact (form) / Assumption (requests) | **A double click on Create submits the form twice.** Submit buttons have no `loading` or `disabled` state, the page handlers have no guard, and since the D-6 fix the drawer stays open until the API answers, so the window for a second click is the whole request. *Assumption:* this sends two `POST`s and creates two records (R-049); *would be proven by* UI-CON-01 | probe on the service form only: `dblClick` on "Create Service" → `onSubmit` called 2 times; `DoctorForm.tsx:92`, `PatientForm.tsx:76`, `ServiceForm.tsx:48`; `Service.tsx:71-82`, `Patient.tsx:71-82` |
-| D-22 | Fact | ~~Whitespace-only text passes the forms.~~ **Fixed on 2026-12-09** (Q-137): doctor and service names have `whitespace: true` (the patient form had it since Q-095 G); a spaces-only address or description is sent as `null` (R-106). Tested by UI-BND-06 | `DoctorForm.tsx`, `ServiceForm.tsx`, `optionalText.ts` |
+| D-22 | Fact, fixed | Whitespace-only text passed the forms. Fixed 2026-12-09 (Q-137): names have `whitespace: true`, a spaces-only address or description is sent as `null` (R-106); UI-BND-06 | `DoctorForm.tsx`, `ServiceForm.tsx`, `optionalText.ts` |
 | D-23 | Fact | **A list that fails to load reads as empty once the toast is gone**: status `failed` is not rendered; the page keeps "Total Doctors number : 0" and an empty table, with no retry button (leaving the page and coming back loads it again). Found by reading the code. Errors and confirmations are only toasts (antd `message`) that disappear by themselves and are not tied to a field | `Doctors.tsx:95`, `:117` (only `loading` is used); `Doctor.tsx:29`, `:80`; `apiError.ts:18-20` joins field errors into one sentence |
 
 ## 4. Proposed risks
 
-Existing risks reused where they fit. New ones are labelled `new` until the test owner gives them an ID.
+The risks this design found are now rows of [RISK_REGISTER §2.3](RISK_REGISTER.md#23-web-frontend), which owns their
+ratings and status: R-059 (D-2 … D-4), R-060 (D-5), R-062 (D-6), R-064 (D-23), R-065 (D-8, D-18, D-19), R-066 (D-20,
+closed), R-067 (D-7); and the existing R-023, R-044 (D-11) and R-049 (D-21). Two proposals have no row:
 
-| Risk | STRIDE | I | L | Severity (proposed) | Reason | Evidence |
+| Proposal | STRIDE | I | L | Severity (proposed) | Reason | Evidence |
 |---|---|---|---|---|---|---|
-| R-059 — editing a patient, service or doctor in the UI silently erases fields the form does not show | T | 3 | 4 | **Critical (12)** | Happens on every normal edit; wrong data saved, nobody is told | D-2, D-3, D-4 |
-| R-062 — a failed write looks like a successful one, so users believe data was saved | T, R | 2 | 4 | **High (8)** | Every 400/403/409/5xx in normal use; misleading | D-6 |
-| R-060 — a date chosen in the UI is saved as a different date | T | 2 | 4 | **High (8)** | Every user east of UTC; the clinic's own time zone is UTC+1 | D-5 |
-| new — a UI feature is broken for every user and nothing notices (no frontend tests in CI) | D | 3 | 3 | **High (9)** | D-1 shipped with every gate green; G1 only builds the frontend | D-1; QUALITY_GATES §1 G1 |
-| R-067 — the UI offers actions the role may not use | E | 1 | 4 | Medium (4) — rated by the test owner (Q-051) | The API refuses them (R-005), so no access is gained; users are confused. Expected: hidden (Q-015) | D-7 |
-| new — work in a form is lost when the session ends | D | 1 | 2 | Low (2) | `getAccessToken` redirects to the login page without saving input | `keycloak.ts:30-38` |
-| R-023 — XSS steals the access token | I, E | 4 | 1 | Medium (4) | Existing; still `Proposed`, no test | §6.10 |
-| R-049 — the same person registered twice | T | 3 | 3 | High (9) | Existing; the UI adds a way: a double click submits a form twice (D-21: shown on the service form; two patient records assumed until UI-CON-01) | §6.5 |
-| R-044 — the patient model cannot hold real patients | T | 3 | 3 | High (9) | Built and covered (Q-094); D-11 is fixed | §6.3 |
-| R-064 — a list that fails to load looks empty | T, R | 2 | 3 | Medium (6) — rated by the test owner (Q-013) | R-062 covers refused saves and deletes, which are fixed; a failed list shows "0" after the toast disappears (D-23) | §6.2 UI-NEG-09, §6.9 UI-REL-01 |
-| R-065 — the UI shows data that reads as a different value | I | 2 | 3 | Medium (6) — rated by the test owner (Q-014) | Services 1 and 2 read as service 12 (D-18); first name shown as last name (D-8); ids instead of names (D-19). Staff act on what they read | §6.6 UI-DI-06, UI-DI-07, §6.1 UI-HP-08 |
-| R-066 — a stored value cannot be removed through the UI | T | 2 | 3 | Medium (6) — rated by the test owner (Q-012) | **Closed** (Q-057): the email is required since Q-053, so D-20 no longer applies | §6.2 UI-NEG-11 |
+| A UI feature is broken for every user and nothing notices | D | 3 | 3 | High (9) | D-1 shipped with every gate green. Addressed by the component test level on every PR (Q-a) | D-1 |
+| Work in a form is lost when the session ends | D | 1 | 2 | Low (2) | `getAccessToken` redirects to the login page without saving input; waits for Q-e | `keycloak.ts:30-38` |
 
 **Abuse case (new, Critical):** As a nurse I open a patient whose email is on file, correct a typo in the
 name and click "Update Patient", so that the patient's email is deleted and appointment notifications stop.
@@ -283,7 +262,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | Q-k | Answered | Is "a list that fails to load looks empty" part of R-062 or a risk of its own? — **Its own risk, R-064, Medium (6)** (2026-11-24, RISK_REGISTER Q-013) | §4, UI-NEG-09, UI-REL-01 |
 | Q-l | Answered | Do D-8 and D-18 belong under R-063 or a new risk, and where does D-19 belong? — **A new risk, R-065, Medium (6), for D-8, D-18 and D-19; UI-DI-07 stays rated Low** (2026-11-24, RISK_REGISTER Q-014) | §4, UI-HP-08, UI-DI-06, UI-DI-07, UI-NEG-11 |
 | 1 | Fact | No acceptance criteria exist for any UI page; BUSINESS_FLOWS marks F-02 "UI ✅" although editing a patient loses data (D-2) | BUSINESS_FLOWS F-02 |
-| 2 | Fact | Appointments, medical records, departments, users and audit have no pages; those flows can only be tested through the API | F-03 … F-14 |
+| 2 | Fact | Appointments and medical records have pages (component tests `appointments.test.tsx`, `medicalRecords.test.tsx`) but are not designed in this catalogue; departments, users and audit have no pages | F-03 … F-14 |
 | 3 | Fact | No error, loading-timeout or empty-state designs exist (D-6, D-15) | §6.9 |
 | 4 | Fact | No `data-testid` or accessible names on table actions; locators depend on CSS classes and visible text | §8 |
 
@@ -369,7 +348,7 @@ All use Playwright route interception on API requests; the stack itself stays re
   patient details (D-13). Role-based actions (D-7) are tested in `roleVisibility.test.tsx` and `accessMatrix.test.ts` (2026-12-07). Nothing tests the
   details drawers of doctors and services, the submit buttons' in-progress state, or what a cleared field sends:
   all three hid defects until the 2026-11-24 probe (D-8, D-20, D-21).
-- No UI for appointments and medical records, so the clinical flows have no UI tests (only API through E2E).
+- The appointment and medical-record pages have component tests only; they are not designed in §6 (§7, gap 2).
 - No performance budget for pages; only UI-BND-09 touches it.
 - No test of the Aspire start-up path (UI-REL-07 proposes one).
 
@@ -417,4 +396,4 @@ the way to measure them.
   so its checks have to be written again as the §6 tests. The accessibility assumptions (UI-A11Y-02, UI-A11Y-08) still need a browser run with axe.
 - Keycloak's own login page (theme, accessibility) is out of scope (TEST_STRATEGY §1).
 - `npm audit` and dependency risks are covered by G1, not here.
-- The planned pages for appointments and medical records do not exist and are not designed here.
+- The appointment and medical-record pages are not designed here (§7, gap 2).
