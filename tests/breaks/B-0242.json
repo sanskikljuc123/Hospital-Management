@@ -7,7 +7,7 @@
   ],
   "file": "backend/Services/CareTeamService/CareTeamService.cs",
   "find": ".Where(n => n.User != null && n.User.KeycloakId == subject)",
-  "replace": ".Where(n => n.User != null || n.User.KeycloakId == subject)",
+  "replace": ".Where(n => n.User != null || n.User!.KeycloakId == subject)",
   "level": "unit",
   "tests": [
     {
