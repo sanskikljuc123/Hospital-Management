@@ -685,8 +685,9 @@ public sealed class MedicalRecordServiceTests : IDisposable
         var older = await DraftAsync("Older");
         _clock.Advance(TimeSpan.FromHours(1));
         var newer = await DraftAsync("Newer");
-        var signing = new[] { older, newer }.Select(id => _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA));
-        Assert.Equal(new[] { ResultStatus.Ok, ResultStatus.Ok }, (await Task.WhenAll(signing)).Select(r => r.Status).ToArray()); // rule 18
+        var signedOlder = await _service.SignAsync(older, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
+        var signedNewer = await _service.SignAsync(newer, new MedicalRecordSignDto { Revision = 1 }, _doctorA);
+        Assert.Equal((ResultStatus.Ok, ResultStatus.Ok), (signedOlder.Status, signedNewer.Status)); // rule 18
 
         Assert.Equal(new[] { newer, older }, (await _service.GetSignedOfPatientAsync(_patientId)).Select(r => r.Id).ToArray());
     }
