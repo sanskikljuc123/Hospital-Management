@@ -202,7 +202,11 @@ public class CareTeamAccessTests : IAsyncLifetime
         var state = new List<string>();
         foreach (var id in ids.Where(id => id != MissingId))
         {
-            state.Add((await GetAsync(_d1, $"/api/MedicalRecord/{id}")).ToString());
+            // A refusal's body holds a trace id that differs per request: its status and detail are compared instead.
+            var (status, body) = await GetAsync(_d1, $"/api/MedicalRecord/{id}");
+            state.Add(status == HttpStatusCode.OK
+                ? body
+                : $"{status} {JsonDocument.Parse(body).RootElement.GetProperty("detail").GetString()}");
             state.Add((await GetAsync(_d1, $"/api/MedicalRecord/{id}/history")).ToString());
             state.Add(string.Join(",", await _data.AuditActionsAsync("MedicalRecord", id)));
         }
