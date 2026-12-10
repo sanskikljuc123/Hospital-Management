@@ -272,6 +272,14 @@ jobs:
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: dotnet tool run dotnet-stryker --config-file stryker-config.auth.json --concurrency 2 --output StrykerOutput/auth
 
+      # The score of every service file and each mutant no test noticed, in the job summary: the report artifact is
+      # not needed to see which file pulls the score down.
+      - name: Summary of the services run
+        if: ${{ !cancelled() }}
+        run: |
+          report=$(ls -t backend/tests/HospitalManagement.UnitTests/StrykerOutput/*/reports/mutation-report.json | head -n 1)
+          python3 -I scripts/mutation_summary.py "$report" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload the mutation report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
