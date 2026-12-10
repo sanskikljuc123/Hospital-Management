@@ -2,10 +2,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Services.AppointmentService;
 using Services.AuditService;
+using Services.CareTeamService;
 using Services.DepartmentService;
 using Services.DoctorService;
 using Services.Integrations;
 using Services.MedicalRecordService;
+using Services.NurseService;
 using Services.PatientService;
 using Services.ServiceService;
 using Services.UserService;
@@ -31,6 +33,10 @@ namespace Services
             services.AddScoped<IUserService, UserService.UserService>();
             services.AddScoped<IAppointmentService, AppointmentService.AppointmentService>();
             services.AddScoped<IMedicalRecordService, MedicalRecordService.MedicalRecordService>();
+            // Stryker disable once Statement : registrations are resolved only in the API host, whose tests Stryker does not run; CareTeamAccessTests and NurseAdministrationTests fail without them
+            services.AddScoped<ICareTeamService, CareTeamService.CareTeamService>();
+            // Stryker disable once Statement : as above
+            services.AddScoped<INurseService, NurseService.NurseService>();
 
             services.AddScoped<IAuditService, AuditService.AuditService>();
 

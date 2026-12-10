@@ -1,0 +1,19 @@
+{
+  "id": "B-0241",
+  "control": "Only the caller's own doctor profile gives a doctor's care team (R-112)",
+  "risks": [
+    "R-107",
+    "R-112"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": ".Where(d => d.User != null && d.User.KeycloakId == subject)",
+  "replace": ".Where(d => d.User != null || d.User!.KeycloakId == subject)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Doctor_IsTheirOwnProfile_AndTheirDepartmentNow",
+      "row": "True"
+    }
+  ],
+  "expect_message": "Values differ"
+}

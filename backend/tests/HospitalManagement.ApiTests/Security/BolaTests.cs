@@ -99,9 +99,9 @@ public class BolaTests : IAsyncLifetime
         Assert.Empty(await response.Content.ReadAsStringAsync()); // like another patient's id: nothing tells them apart
     }
 
+    // Medical records are not here: an unknown record id is an empty 403 for staff too (Q-140 4), CareTeamAccessTests.
     [Theory]
     [InlineData("/api/Appointment/{0}", "Appointment with ID {0} not found")]
-    [InlineData("/api/MedicalRecord/{0}", "Medical record with ID {0} not found")]
     [Trait("Risk", "R-004")]
     public async Task Staff_ReadsMissingId_Returns404(string pathFormat, string detailFormat)
     {

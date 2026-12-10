@@ -1,0 +1,15 @@
+{
+  "id": "B-0216",
+  "control": "Linking a new nurse profile drops the old nurse link (R-112)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "            foreach (var n in await _context.Nurses.Where(n => n.UserId == id).ToListAsync(cancellationToken))\n                n.UserId = null;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_Nurse_ReplacesThePreviousNurseLink_AndIsAudited"
+  ],
+  "expect_message": "Assert."
+}

@@ -16,6 +16,12 @@ namespace Domain.Entities
         public Patient? Patient { get; set; }
         public int DoctorId { get; set; }
         public Doctor? Doctor { get; set; }
+        /// <summary>
+        /// The department of <see cref="Doctor"/> when the appointment was booked or given to that doctor (Q-140 3). It
+        /// puts the patient in that department's care team. No foreign key: a later move of the doctor or a deleted
+        /// department does not change it.
+        /// </summary>
+        public int? DepartmentId { get; set; }
         public int? ServiceId { get; set; }
         public Service? Service { get; set; }
         public DateTime ScheduledAt { get; set; }

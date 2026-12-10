@@ -1,0 +1,15 @@
+{
+  "id": "B-0184",
+  "control": "Clinical staff get the same 403 for an unknown record as for one outside the team (Q-140 4)",
+  "risks": [
+    "R-111"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;\n                var team",
+  "replace": "if (!resourcePatientId.HasValue) return AccessDecision.NotFound;\n                var team",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.ClinicalStaff_WithACareTeam_ListTheTeam_AndReachOnlyItsPatients"
+  ],
+  "expect_message": "NotFound"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-0220",
+  "control": "The care team gets 404 for a deleted draft and still reads its history (Q-135)",
+  "risks": [
+    "R-105",
+    "R-107"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "                ? _context.MedicalRecords.AsNoTracking()\n",
+  "replace": "                ? Visible(includeDrafts: true)\n",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.DeletedDraft_TheTeamGets404AndItsHistory_OutsidersGet403"
+  ],
+  "expect_message": "Forbidden"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0229",
+  "control": "A doctor is in the care team of their own appointments' patients, also without a department (Q-140 2)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.DoctorId == doctorId)",
+  "replace": "a.DoctorId == -doctorId)",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.DoctorWithoutADepartment_ReachesTheirOwnPatients_AndNoOneElses"
+  ],
+  "expect_message": "Forbidden"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0235",
+  "control": "An unknown record id gets the same empty 403 as a record outside the team (Q-140 4)",
+  "risks": [
+    "R-111"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;\n                var team",
+  "replace": "if (!resourcePatientId.HasValue) return AccessDecision.NotFound;\n                var team",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CareTeamAccessTests.UnknownRecordId_IsTheSameEmpty403AsARecordOutsideTheTeam",
+      "row": "GET"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

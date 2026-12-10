@@ -5,8 +5,8 @@
     "R-098"
   ],
   "file": "backend/Data/Seed.cs",
-  "find": "LastEditedByDoctor = holloway",
-  "replace": "LastEditedByDoctor = bennett",
+  "find": "LastEditedByDoctor = bennett",
+  "replace": "LastEditedByDoctor = holloway",
   "level": "api",
   "tests": [
     "SampleDataSeedTests.Seed_FreshDatabase_MedicalRecordsLookAsIfWrittenAndAmendedThroughTheApi"

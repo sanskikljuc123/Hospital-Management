@@ -5,11 +5,14 @@ namespace HospitalManagement.ApiTests.Security;
 /// <summary>
 /// The role-by-endpoint matrix of docs/testing/SECURITY_TESTING.md §2, in code. One row per endpoint.
 /// "Own" (a patient may reach only their own record) is not a role decision; it is tested by the BOLA
-/// tests, so the patient column of those rows is checked there and not here.
+/// tests, so the patient column of those rows is checked there and not here. "Team" (a doctor or nurse may reach a
+/// record only in their care team, Q-139/Q-140) is not a role decision either: with a missing id an outsider and an
+/// unknown record get the same empty 403 (R-108), so the doctor and nurse columns of those rows are checked by
+/// CareTeamAccessTests, RecordSigningTests and RecordAuthorTests with team members, and not here.
 /// </summary>
 public static class AuthorizationMatrix
 {
-    public sealed record Row(string Method, string Template, string AllowedRoles, bool PatientOwnOnly = false);
+    public sealed record Row(string Method, string Template, string AllowedRoles, bool PatientOwnOnly = false, bool TeamOnly = false);
 
     // A = Admin, D = Doctor, N = Nurse, P = Patient
     public static readonly Row[] Rows =
@@ -37,12 +40,20 @@ public static class AuthorizationMatrix
         new("DELETE", "/api/Doctor/{id}", "A"),
 
         new("GET", "/api/MedicalRecord", "DN", PatientOwnOnly: true),
-        new("GET", "/api/MedicalRecord/{id}", "DN", PatientOwnOnly: true),
+        new("GET", "/api/MedicalRecord/{id}", "DN", PatientOwnOnly: true, TeamOnly: true),
         new("POST", "/api/MedicalRecord", "D"),
         new("PUT", "/api/MedicalRecord/{id}", "D"),
-        new("DELETE", "/api/MedicalRecord/{id}", "D"),
+        new("DELETE", "/api/MedicalRecord/{id}", "D", TeamOnly: true),
         new("POST", "/api/MedicalRecord/{id}/sign", "D"),
-        new("GET", "/api/MedicalRecord/{id}/history", "DN"),
+        new("GET", "/api/MedicalRecord/{id}/history", "DN", TeamOnly: true),
+
+        // Q-140: only an administrator keeps the nurse profiles and their assignments to another department (R-110).
+        new("GET", "/api/Nurse", "A"),
+        new("GET", "/api/Nurse/{id}", "A"),
+        new("POST", "/api/Nurse", "A"),
+        new("PUT", "/api/Nurse/{id}", "A"),
+        new("POST", "/api/Nurse/{id}/assignment", "A"),
+        new("DELETE", "/api/Nurse/{id}/assignment", "A"),
 
         new("GET", "/api/Patient", "ADN"),
         new("GET", "/api/Patient/{id}", "ADN", PatientOwnOnly: true),
@@ -87,6 +98,7 @@ public static class AuthorizationMatrix
             foreach (var identity in Identities)
             {
                 if (identity == "Patient" && row.PatientOwnOnly) continue;
+                if (row.TeamOnly && identity is "Doctor" or "Nurse" && Expected(row, identity) == "allowed") continue;
                 yield return (row, identity, Expected(row, identity));
             }
     }

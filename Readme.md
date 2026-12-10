@@ -58,19 +58,22 @@ so Keycloak imports the new sample users too); for Aspire, delete the `hospitalm
 #### What each sample user can do
 
 The eight sample users share the password set in step 1 (`DEV_USERS_PASSWORD` or `Parameters:dev-users-password`).
-Each has exactly one role, and each sample doctor and patient is already linked to their own account:
+Each has exactly one role, and each sample doctor, nurse and patient is already linked to their own account:
 
 | Role | Sign in as | Linked to |
 |---|---|---|
 | Admin | `amelia.hart` (Amelia Hart), `thomas.reed` (Thomas Reed) | – |
 | Doctor | `oliver.bennett` (Dr Oliver Bennett, Cardiology), `grace.holloway` (Dr Grace Holloway, General Medicine) | their own doctor profile |
-| Nurse | `emily.carter` (Emily Carter), `james.whitfield` (James Whitfield) | – |
+| Nurse | `emily.carter` (Emily Carter, Cardiology), `james.whitfield` (James Whitfield, General Medicine) | their own nurse profile |
 | Patient | `lucy.fletcher` (Lucy Fletcher), `henry.walsh` (Henry Walsh) | their own patient record (same email) |
 
 The sample data also holds 3 services (Cardiology consultation, General check-up, Blood test; both doctors offer the
 blood test), one appointment per patient in every status (past ones completed or missed, future ones scheduled,
-confirmed or cancelled) and two medical records: Lucy Fletcher's, written by Dr Bennett and amended by Dr Holloway, so
-it has a history, and Henry Walsh's, written by Dr Holloway. Dates are relative to the day the database was created.
+confirmed or cancelled) and a signed medical record and a draft per patient: Lucy Fletcher's, written and later amended
+by Dr Bennett, so the signed one has a history, and Henry Walsh's, written by Dr Holloway. Medical records are open only
+to the patient's care team: Lucy's visits that count are with Dr Bennett in Cardiology, so `oliver.bennett` and
+`emily.carter` see her records; Henry's are with Dr Holloway in General Medicine, so `grace.holloway` and
+`james.whitfield` see his. Dates are relative to the day the database was created.
 Loading the sample data writes no audit entries; a sample account's first sign-in is audited as `User.Login`.
 
 The API decides what each role may do; the full list per endpoint is the role matrix at the end of

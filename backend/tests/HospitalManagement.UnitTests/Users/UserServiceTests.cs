@@ -1,6 +1,7 @@
 using Data;
 using Domain.Constants;
 using Domain.Dtos;
+using Domain.Entities;
 using HospitalManagement.UnitTests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
@@ -436,6 +437,57 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal(second.Id, result.Value!.DoctorId);
         Assert.Null((await _db.Doctors.SingleAsync(d => d.Id == first.Id)).UserId);
+    }
+
+    // ---------- Nurse profiles (Q-139 1, R-112) ----------
+
+    private Nurse AddNurse(string lastName, int? userId = null)
+    {
+        var nurse = new Nurse { FirstName = "Test", LastName = lastName, UserId = userId };
+        _db.Nurses.Add(nurse);
+        _db.SaveChanges();
+        return nurse;
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.2")]
+    public async Task Link_Nurse_ReplacesThePreviousNurseLink_AndIsAudited()
+    {
+        var first = AddNurse("First");
+        var second = AddNurse("Second");
+        var user = _db.AddUser("sub-n", "nurse.user");
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = first.Id })).Status); // rule 18
+        _audit.Entries.Clear();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = second.Id });
+
+        Assert.Equal<(ResultStatus, int?)>((ResultStatus.Ok, second.Id), (result.Status, result.Value!.NurseId));
+        Assert.Equal(new[] { (first.Id, (int?)null), (second.Id, (int?)user.Id) },
+            _db.Nurses.AsNoTracking().OrderBy(n => n.Id).Select(n => new { n.Id, n.UserId }).AsEnumerable()
+                .Select(n => (n.Id, n.UserId)).ToArray());
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(("User.Linked", $"{{\"DoctorId\":null,\"PatientId\":null,\"NurseId\":{second.Id}}}"), (entry.Action, entry.Details));
+    }
+
+    [Theory]
+    [InlineData("unknown nurse", ResultStatus.Invalid, "Nurse with ID 999 not found")]
+    [InlineData("nurse linked to another account", ResultStatus.Conflict, "is already linked to another user")]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.2")]
+    public async Task Link_Nurse_UnknownOrLinkedElsewhere_IsRefused_AndChangesNothing(string target, ResultStatus status, string error)
+    {
+        var owner = _db.AddUser("sub-owner", "owner.user");
+        var taken = AddNurse("Taken", owner.Id);
+        var user = _db.AddUser("sub-n", "nurse.user");
+        var nurseId = target == "unknown nurse" ? 999 : taken.Id;
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurseId });
+
+        Assert.Equal(status, result.Status);
+        Assert.EndsWith(error, result.Error);
+        Assert.Equal<int?>(owner.Id, (await _db.Nurses.AsNoTracking().SingleAsync()).UserId);
+        Assert.Empty(_audit.Entries);
     }
 
     [Fact]

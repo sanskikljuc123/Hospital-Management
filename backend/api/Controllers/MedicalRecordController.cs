@@ -11,9 +11,11 @@ using Services.UserService;
 namespace api.Controllers
 {
     /// <summary>
-    /// Clinical content. Doctors and nurses can read every record, drafts included; patients only their own signed
-    /// records (R-101). Only doctors write: a record is a draft until the doctor of its appointment signs it, and a
-    /// signed record never changes (R-100). Admins have no access to clinical content.
+    /// Clinical content. Doctors and nurses reach the records of their care team's patients, drafts included (Q-139,
+    /// Q-140); patients only their own signed records (R-101). The care team is checked before anything else, and
+    /// outside it, as for an unknown id, every call is an empty 403 (Q-140 4, R-111). Only doctors write: a record is a
+    /// draft until the doctor of its appointment signs it, and a signed record never changes (R-100). Admins have no
+    /// access to clinical content.
     /// </summary>
     [Route("api/[controller]")]
     [ApiController]
@@ -31,29 +33,36 @@ namespace api.Controllers
             _access = access;
         }
 
-        /// <summary>Doctors and nurses see all records (optionally filtered); patients only their own signed ones.</summary>
+        /// <summary>
+        /// Doctors and nurses see the records of their care team (optionally of one patient); patients only their own
+        /// signed ones. A patient outside the team is simply left out.
+        /// </summary>
         [HttpGet]
         [ProducesResponseType<IReadOnlyList<MedicalRecordDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetMedicalRecords([FromQuery] int? patientId, CancellationToken cancellationToken)
         {
             var scope = await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken);
-            if (scope.IsEmpty) return Ok(Array.Empty<MedicalRecordDto>());
-            if (!scope.AllPatients) patientId = scope.OnlyPatientId;
-
-            // Only clinical staff see drafts (R-101).
-            return Ok(await _records.GetAllAsync(patientId, includeDrafts: scope.AllPatients, cancellationToken));
+            // Only clinical staff see drafts (R-101), and only of their team (Q-140).
+            if (scope.Team is { } team) return Ok(await _records.GetForCareTeamAsync(team, patientId, cancellationToken));
+            if (scope.OnlyPatientId is { } own) return Ok(await _records.GetSignedOfPatientAsync(own, cancellationToken));
+            return Ok(Array.Empty<MedicalRecordDto>());
         }
 
+        /// <summary>
+        /// 404 only for the care team asking for a deleted draft (Q-135); an unknown id is 403, as outside the team.
+        /// </summary>
         [HttpGet("{id}")]
         [ProducesResponseType<MedicalRecordDto>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
         public async Task<IActionResult> GetMedicalRecordById([FromRoute] int id, CancellationToken cancellationToken)
         {
             // For a patient a draft does not exist: their own draft gets the same answer as an unknown id (R-101).
-            var scope = await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken);
-            var record = await _records.GetByIdAsync(id, includeDrafts: scope.AllPatients, cancellationToken);
-            var decision = await _access.CheckAsync(record?.PatientId, StaffScope.ClinicalStaff, cancellationToken);
-            return decision == AccessDecision.Allow ? Ok(record) : Denied(decision, $"Medical record with ID {id} not found");
+            var staffView = (await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken)).Team != null;
+            var refused = await RefuseOutsideCareTeamAsync(id, staffView, cancellationToken);
+            if (refused != null) return refused;
+
+            var record = await _records.GetByIdAsync(id, includeDrafts: staffView, cancellationToken);
+            return record == null ? NotFoundProblem(NotFoundMessage(id)) : Ok(record);
         }
 
         [HttpPost]
@@ -76,8 +85,8 @@ namespace api.Controllers
         }
 
         /// <summary>
-        /// Any doctor may edit a draft (phase A; the care team comes later); every change is kept as a new revision with
-        /// its editor. A signed record (409) and a stale revision (409, R-056) are refused.
+        /// Any doctor of the care team may edit a draft; every change is kept as a new revision with its editor. A signed
+        /// record (409) and a stale revision (409, R-056) are refused.
         /// </summary>
         [HttpPut("{id}")]
         [ProducesResponseType<MedicalRecordDto>(StatusCodes.Status200OK)]
@@ -88,6 +97,10 @@ namespace api.Controllers
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> UpdateMedicalRecord([FromRoute] int id, [FromBody] MedicalRecordUpdateDto dto, CancellationToken cancellationToken)
         {
+            // Before anything else, so an outsider learns nothing from the answer and changes nothing (R-111).
+            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
+            if (refused != null) return refused;
+
             var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);
             if (doctorId == null)
                 return ForbiddenProblem("This account is not linked to a doctor profile");
@@ -108,6 +121,9 @@ namespace api.Controllers
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> SignMedicalRecord([FromRoute] int id, [FromBody] MedicalRecordSignDto dto, CancellationToken cancellationToken)
         {
+            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
+            if (refused != null) return refused;
+
             var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);
             if (doctorId == null)
                 return ForbiddenProblem("This account is not linked to a doctor profile");
@@ -124,13 +140,12 @@ namespace api.Controllers
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> DeleteMedicalRecord([FromRoute] int id, CancellationToken cancellationToken)
         {
+            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
+            if (refused != null) return refused;
+
             var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);
-            // An unknown id is 404 for every doctor, linked or not, as for PUT and sign (whose body is checked first):
-            // doctors read every record, so its existence is no secret to them.
             if (doctorId == null)
-                return await _records.GetByIdAsync(id, cancellationToken: cancellationToken) == null
-                    ? NotFoundProblem($"Medical record with ID {id} not found")
-                    : ForbiddenProblem("This account is not linked to a doctor profile");
+                return ForbiddenProblem("This account is not linked to a doctor profile");
 
             var result = await _records.DeleteDraftAsync(id, doctorId.Value, cancellationToken);
             return result.Success ? NoContent() : FromResult(result);
@@ -138,7 +153,7 @@ namespace api.Controllers
 
         /// <summary>
         /// Every version of the record with who changed what and when, also of a deleted draft (Q-135). Doctors and
-        /// nurses only.
+        /// nurses of the care team only.
         /// </summary>
         [HttpGet("{id}/history")]
         [ProducesResponseType<IReadOnlyList<MedicalRecordRevisionDto>>(StatusCodes.Status200OK)]
@@ -146,8 +161,24 @@ namespace api.Controllers
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
         public async Task<IActionResult> GetMedicalRecordHistory([FromRoute] int id, CancellationToken cancellationToken)
         {
+            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
+            if (refused != null) return refused;
+
             var history = await _records.GetHistoryAsync(id, cancellationToken);
-            return history == null ? NotFoundProblem($"Medical record with ID {id} not found") : Ok(history);
+            return history == null ? NotFoundProblem(NotFoundMessage(id)) : Ok(history);
         }
+
+        /// <summary>
+        /// The empty 403 for a record outside the caller's care team, or one that does not exist (Q-140 4); null when
+        /// the caller may go on. <paramref name="staffView"/> as in <see cref="IMedicalRecordService.GetPatientIdAsync"/>.
+        /// </summary>
+        private async Task<IActionResult?> RefuseOutsideCareTeamAsync(int id, bool staffView, CancellationToken cancellationToken)
+        {
+            var patientId = await _records.GetPatientIdAsync(id, staffView, cancellationToken);
+            var decision = await _access.CheckAsync(patientId, StaffScope.ClinicalStaff, cancellationToken);
+            return decision == AccessDecision.Allow ? null : Denied(decision, NotFoundMessage(id));
+        }
+
+        private static string NotFoundMessage(int id) => $"Medical record with ID {id} not found";
     }
 }

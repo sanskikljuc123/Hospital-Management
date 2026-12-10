@@ -12,7 +12,8 @@ Security tests are API-level tests tagged `[Trait("Category", "Security")]`.
 | Valid token, role not allowed for the endpoint | **403** | anything from the database |
 | Valid token, account deactivated | **403** (`title: "Account deactivated"`) | anything from the database |
 | Patient asks for an ID that is not theirs — whether it exists or not | **403** | anything from the database |
-| Staff asks for an ID that does not exist | **404** | stack trace, SQL, connection details |
+| Staff asks for an ID that does not exist (patient registry, appointments, catalogue) | **404** | stack trace, SQL, connection details |
+| Doctor or nurse asks for a medical record outside their care team — whether it exists or not | **403**, empty body (Q-140 4, R-111) | anything from the database |
 | Allowed | **2xx** | another patient's data (for patient callers) |
 
 ## 2. Role-by-endpoint matrix
@@ -20,7 +21,10 @@ Security tests are API-level tests tagged `[Trait("Category", "Security")]`.
 Legend: **Yes** — allowed. **Own** — allowed only for the patient record linked to the caller; 403 for any
 other ID, existing or not. **Own, signed only** — as Own, and a draft medical record does not exist for the
 patient: their own draft gets the same 403 as any other id (R-101, Q-131). **Linked** — allowed only for a Doctor
-account linked to a doctor profile; 403 otherwise. Signing also needs the doctor of the record's appointment, and
+account linked to a doctor profile; 403 otherwise. **Team** — allowed only for a record of a patient in the caller's
+care team (Q-139, Q-140): the doctors of the patient's counting appointments and the doctors and nurses of the
+departments they were booked in; outside it, and for an unknown id, an empty 403, and a list leaves the record out
+(R-107, R-111). Signing also needs the doctor of the record's appointment, and
 deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
 deactivated accounts and for tokens without a hospital role (R-015: `DefaultPolicy` and `FallbackPolicy` in
 `backend/api/Auth/Policies.cs`). Source: the `[Authorize]` attributes in `backend/api/Controllers/` and
@@ -41,13 +45,15 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `POST/PUT/DELETE /api/Department…` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/Doctor`, `GET /api/Doctor/{id}` | Yes | Yes | Yes | Yes | 403 | R-015 |
 | `POST/PUT/DELETE /api/Doctor…` | Yes | 403 | 403 | 403 | 403 | R-005 |
-| `GET /api/MedicalRecord` | 403 | Yes | Yes | Own, signed only (filtered list) | 403 | R-001, R-020, R-101 |
-| `GET /api/MedicalRecord/{id}` | 403 | Yes | Yes | Own, signed only | 403 | R-001, R-004, R-020, R-101 |
+| `GET /api/MedicalRecord` | 403 | Team (filtered list) | Team (filtered list) | Own, signed only (filtered list) | 403 | R-001, R-020, R-101, R-107 |
+| `GET /api/MedicalRecord/{id}` | 403 | Team | Team | Own, signed only | 403 | R-001, R-004, R-020, R-101, R-107, R-111 |
 | `POST /api/MedicalRecord` | 403 | Linked | 403 | 403 | 403 | R-010, R-021 |
-| `PUT /api/MedicalRecord/{id}` | 403 | Linked | 403 | 403 | 403 | R-011, R-021, R-100 |
-| `POST /api/MedicalRecord/{id}/sign` | 403 | Linked | 403 | 403 | 403 | R-100 |
-| `DELETE /api/MedicalRecord/{id}` | 403 | Linked | 403 | 403 | 403 | R-105 |
-| `GET /api/MedicalRecord/{id}/history` | 403 | Yes | Yes | 403 | 403 | R-011, R-020 |
+| `PUT /api/MedicalRecord/{id}` | 403 | Linked, Team | 403 | 403 | 403 | R-011, R-021, R-100, R-107 |
+| `POST /api/MedicalRecord/{id}/sign` | 403 | Linked, Team | 403 | 403 | 403 | R-100, R-107 |
+| `DELETE /api/MedicalRecord/{id}` | 403 | Linked, Team | 403 | 403 | 403 | R-105, R-107 |
+| `GET /api/MedicalRecord/{id}/history` | 403 | Team | Team | 403 | 403 | R-011, R-020, R-107 |
+| `GET /api/Nurse`, `GET /api/Nurse/{id}`, `POST /api/Nurse`, `PUT /api/Nurse/{id}` | Yes | 403 | 403 | 403 | 403 | R-005, R-112 |
+| `POST /api/Nurse/{id}/assignment`, `DELETE /api/Nurse/{id}/assignment` | Yes | 403 | 403 | 403 | 403 | R-005, R-109 |
 | `GET /api/Patient` | Yes | Yes | Yes | 403 | 403 | R-003 |
 | `GET /api/Patient/{id}` | Yes | Yes | Yes | Own | 403 | R-003 |
 | `POST /api/Patient`, `PUT /api/Patient/{id}` | Yes | 403 | Yes | 403 | 403 | R-069 |
@@ -63,11 +69,13 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 
 **How it is tested:** one data-driven test (`[Theory]`) generates a row per endpoint × identity from a
 single table in code that mirrors this matrix. A new endpoint without a row fails the test, so the matrix
-cannot silently fall behind the controllers.
+cannot silently fall behind the controllers. For the **Team** rows read by id the matrix checks only the refused
+roles: with a missing id, an outsider gets the same empty 403 as a refused role, so the allowed doctors and nurses are
+checked with members of a care team (§3, Care team).
 
 ## 3. Object-level access (BOLA)
 
-Every **Own** decision is made by one component, `IPatientAccessPolicy` (ARCHITECTURE.md §3). It is tested on
+Every **Own** and **Team** decision is made by one component, `IPatientAccessPolicy` (ARCHITECTURE.md §3). It is tested on
 three levels:
 
 - **Rules:** `PatientAccessPolicyTests` (unit) — each role and scope against own, foreign and missing ids.
@@ -95,13 +103,15 @@ not assumed from the status code.
 
 ### Record author and editor (R-010, R-011)
 
-Use two doctors D1 and D2, each linked to a doctor profile, and one unlinked doctor account:
+Use two doctors D1 and D2, each linked to a doctor profile in the same department, so both are in the patient's care
+team, and one unlinked doctor account:
 
 | Case | Expected |
 |---|---|
 | D1 creates a record and sends `doctorId` = D2 in the body | 201, record `doctorId` = D1 |
 | D1 attaches a record to D2's appointment for the same patient | 400, no record created |
-| Unlinked doctor creates or edits a record | 403, nothing created or changed |
+| Unlinked doctor creates a record | 403, nothing created |
+| Unlinked doctor edits, signs or deletes a record | 403 with an empty body (no care team, Q-140 4), nothing changed |
 | D2 edits D1's draft | 200; `lastEditedByDoctorId` = D2; a new revision with editor D2 and the changed fields |
 | Edit that changes nothing | 200; no new revision; no audit entry |
 | History after one edit | 2 revisions: revision 1 = original content by the author, revision 2 = new content by the editor |
@@ -109,7 +119,8 @@ Use two doctors D1 and D2, each linked to a doctor profile, and one unlinked doc
 
 ### Drafts and signed records (R-100, R-101, R-105; RISK_REGISTER Q-131 … Q-136)
 
-D1 writes the record on D1's own started visit; D2 is another linked doctor (`RecordSigningTests`):
+D1 writes the record on D1's own started visit; D2 is another linked doctor of the same department, so in the care
+team (`RecordSigningTests`):
 
 | Case | Expected |
 |---|---|
@@ -123,6 +134,29 @@ D1 writes the record on D1's own started visit; D2 is another linked doctor (`Re
 | D2 deletes D1's draft | 403 "Only the doctor who wrote the draft can delete it" |
 | D1 deletes D1's draft | 204; gone from list and by id (404), history kept, `MedicalRecord.DraftDeleted` audited |
 | Admin deletes an appointment a record points to (signed or deleted draft) | 409; appointment and record stay |
+
+### Care team (R-107 … R-112; RISK_REGISTER Q-139, Q-140)
+
+Two departments X and Y: doctor D1 and nurse NX work in X, doctor D2 and nurse NY in Y. Patient P was seen by D1
+(a signed record and a draft), patient Q by D2 (`CareTeamAccessTests`, `NurseAdministrationTests`; the rules in
+`PatientAccessPolicyTests` and `CareTeamServiceTests`):
+
+| Case | Expected |
+|---|---|
+| D1 or NX lists, reads and reads the history of P's records | 200, drafts included |
+| D2 or NY does the same | The list leaves P's records out (Q's are listed); by id and history an empty 403 |
+| D1 asks for an unknown id; D2 for P's draft (read, history, save, sign, delete) | The same empty 403 |
+| D2 saves, signs or deletes P's draft, signed record or deleted draft | An empty 403 for each; content, history and audit unchanged |
+| P's deleted draft: D1 reads it, NX its history; D2 and NY the same | 404 and 200; an empty 403 |
+| A nurse account without a profile, a nurse without a department, a doctor account linked only to a nurse profile | No record listed; an empty 403 by id and history |
+| A doctor without a department | Their own patients only |
+| A doctor of X without an own appointment with P amends P's draft | 200, a new revision with that doctor as editor |
+| A doctor books an appointment for P, then cancels it | P's records open while it is booked; the booking is audited with the doctor; an empty 403 after the cancel |
+| D1 moves to Y; a booking after the move | P's earlier visits stay in X (NX reads, NY does not); the new booking is in Y |
+| A department is deleted | Its nurses lose access; its doctors keep their own patients |
+| NY is assigned to X, then the assignment is ended early | NY reads P's records while assigned; an empty 403 at once after the end; `Nurse.Assigned`, `Nurse.AssignmentEnded` audited |
+| An assignment without a department or end, an end without a time zone, in the past or 15 days away, a second while one is active | 400 with the field or reason; 409; nothing stored |
+| The patient and P's appointments, read by NY | 200: the patient registry and appointments stay open to all staff (Q-139 5) |
 
 ## 4. Token validation (R-006)
 

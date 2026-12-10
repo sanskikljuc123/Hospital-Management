@@ -1,0 +1,19 @@
+{
+  "id": "B-0185",
+  "control": "Only a doctor or nurse is judged by a care team; a patient keeps their own record (R-101)",
+  "risks": [
+    "R-001",
+    "R-107"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "scope == StaffScope.ClinicalStaff && (_caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse));",
+  "replace": "scope == StaffScope.ClinicalStaff && (_caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse) || _caller.IsInRole(Roles.Patient));",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientAccessPolicyTests.LinkedPatient_ReachesOnlyOwnRecord_AndMissingLooksLikeForeign",
+      "row": "ClinicalStaff"
+    }
+  ],
+  "expect_message": "OnlyPatientId"
+}

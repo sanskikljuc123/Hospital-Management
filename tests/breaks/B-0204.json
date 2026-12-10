@@ -1,0 +1,19 @@
+{
+  "id": "B-0204",
+  "control": "An end without a time zone is refused, not read as UTC (R-051)",
+  "risks": [
+    "R-109",
+    "R-051"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (requestedEnd.Kind == DateTimeKind.Unspecified) return ServiceResult<NurseAssignmentDto>.Invalid(EndWithoutTimeZone);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Assign_Refusals_StoreNothing",
+      "row": "an end without a time zone"
+    }
+  ],
+  "expect_message": "endsAt must include"
+}

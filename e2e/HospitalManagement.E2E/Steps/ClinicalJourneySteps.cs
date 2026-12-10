@@ -57,14 +57,19 @@ public sealed class ClinicalJourneySteps : IDisposable
     }
 
     // A temporary Doctor account of its own, so the scenario never moves the link of a sample doctor (Q-128, R-072).
-    [Given("the administrator has linked a new doctor's own Keycloak account to a new doctor profile")]
+    // The profile works in the sample Cardiology department, so the sample nurse of that department is in the care
+    // team of the doctor's patients and the General Medicine nurse is not (Q-139, Q-140).
+    [Given("the administrator has linked a new doctor's own Keycloak account to a new doctor profile in Cardiology")]
     public async Task LinkDoctor()
     {
         await _accounts.CreateDoctorAccountAsync();
         await SignedIn(ScenarioAccounts.Doctor); // the first API call creates the profile that is linked
         var admin = await ApiFor(Accounts.Admin);
+        var (departmentsStatus, departments) = await admin.GetAsync("/api/Department");
+        Assert.Equal(HttpStatusCode.OK, departmentsStatus);
+        var cardiology = departments.EnumerateArray().Single(d => d.GetProperty("name").GetString() == "Cardiology").GetProperty("id").GetInt32();
         var (status, doctor) = await admin.PostAsync("/api/Doctor",
-            new { firstName = "E2E", lastName = "Doctor " + Tag(), serviceIds = Array.Empty<int>() });
+            new { firstName = "E2E", lastName = "Doctor " + Tag(), departmentId = cardiology, serviceIds = Array.Empty<int>() });
         Assert.Equal(HttpStatusCode.Created, status);
         _doctorId = doctor.GetProperty("id").GetInt32();
         await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.Doctor).UserName, new { doctorId = _doctorId });

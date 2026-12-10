@@ -23,7 +23,7 @@ change. Risks are in [RISK_REGISTER.md](RISK_REGISTER.md); access rules in
 |---|---|---|
 | Administrator | `Admin` | – (no clinical access) |
 | Doctor | `Doctor` | A doctor profile (required to write records) |
-| Nurse | `Nurse` | – |
+| Nurse | `Nurse` | A nurse profile in a department (required to read records, Q-139 1) |
 | Patient | `Patient` | A patient record (required to see own data) |
 | Unprivileged user | none | – (valid Keycloak account without a hospital role) |
 
@@ -167,14 +167,14 @@ Steps: the doctor writes diagnosis, treatment and notes for one of their appoint
 
 ### F-09 Amending a record
 
-Steps: any linked doctor edits a draft (a signed record never changes, F-16.6); every change becomes a revision. API ✅ · UI ✅ (Medical records page, Q-109, Q-110, Q-112)
+Steps: any doctor of the patient's care team (F-17) edits a draft (a signed record never changes, F-16.6); every change becomes a revision. API ✅ · UI ✅ (Medical records page, Q-109, Q-110, Q-112)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-09.1 | Another doctor amends the record | 200, `lastEditedBy` = editor, new revision with changed fields | R-011 |
 | F-09.2 | Edit that changes nothing | 200, no revision, no audit entry | R-011 |
 | F-09.3 | Two doctors edit the same draft; the second saves after the first | 409 "Someone else saved this medical record in the meantime. Reload it and try again." (Q-136); the first save stays. Saves at the very same moment: one is stored, the other gets 409 (F-16.3) | R-056 |
-| F-09.4 | Doctor or nurse reads the history | All revisions in order with editors | R-011 |
+| F-09.4 | A doctor or nurse of the patient's care team reads the history | All revisions in order with editors; outside the team an empty 403 (F-17.6) | R-011, R-107 |
 | F-09.5 | Patient or admin reads the history | 403 | R-020 |
 | F-09.6 | Web page: a doctor or nurse opens Medical records | No record request until a patient is chosen; then one request with that patient's id, never an unfiltered list (Q-107); component tests | R-095 |
 | F-09.7 | Web page: a doctor or nurse opens a record's history | Every version, newest first, with its changed fields, its editor and the local time (Q-110); component tests | R-065 |
@@ -269,9 +269,34 @@ UI ✅ (Medical records page: status column, Sign and Delete draft for the draft
 | F-16.4 | The doctor of the visit signs at the current revision | 200, `Signed`, signer and time stored, `MedicalRecord.Signed` audited without clinical content; no new revision | R-100 |
 | F-16.5 | Another linked doctor signs; a nurse, admin or patient signs; signing twice, at a stale revision or without a diagnosis | 403 with "Only the doctor of the record's appointment can sign it"; empty 403; 409 "This medical record is already signed"; 409 (stale); 400 "A diagnosis is required to sign the medical record". Still a draft | R-100 |
 | F-16.6 | Anyone saves a signed record | 409 "A signed medical record cannot be changed; corrections are added as an addendum"; content, history and audit unchanged | R-100 |
-| F-16.7 | The author deletes their draft | 204; gone from lists and reads (404), history still readable for doctors and nurses, `MedicalRecord.DraftDeleted` audited (Q-135) | R-105 |
+| F-16.7 | The author deletes their draft | 204; gone from lists and reads (404 for the care team), history still readable for the doctors and nurses of the care team, `MedicalRecord.DraftDeleted` audited (Q-135) | R-105 |
 | F-16.8 | Another doctor deletes the draft; a nurse, admin or patient deletes; anyone deletes a signed record; a deleted draft is saved, signed or deleted again | 403 "Only the doctor who wrote the draft can delete it"; empty 403; 409 "A signed medical record cannot be deleted"; 404. Nothing changes | R-105, R-100 |
 | F-16.9 | The administrator deletes an appointment a record points to (signed or deleted draft) | 409 "This appointment has medical records and cannot be deleted; cancel it instead if it has not started"; both stay (Q-134) | R-058, R-100 |
+
+### F-17 Care team access to medical records
+
+Steps: an administrator keeps the nurse profiles, each in a department, and links each to the nurse's account; a
+patient's care team is the doctor of each counting appointment (`Scheduled`, `Confirmed` or `Completed`) and the doctors
+and nurses of the department stored on it, the one its doctor worked in when it was booked; only the care team reaches
+the patient's records; an administrator may assign a nurse to another department for at most 14 days (RISK_REGISTER
+Q-139, Q-140). API ✅ · UI – (no nurse administration page yet; the API and Swagger only)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-17.1 | The administrator creates or edits a nurse profile, with or without a department; a name blank or over 100 characters; an unknown department | 201 / 200, names stored trimmed, `Nurse.Created` / `Nurse.Updated` audited with the department only; 400 at the field; 400 "Department with ID … not found" and nothing stored | R-112 |
+| F-17.2 | The administrator links a nurse account to a nurse profile; an unknown profile; one linked to another account | 200, `nurseId` on the account, the old nurse link dropped, `User.Linked` audited with the ids; 400 "Nurse with ID … not found"; 409 "… is already linked to another user" | R-112 |
+| F-17.3 | The administrator lists the nurses or reads one | Each with their department and, while one is active, the department and end of their assignment | R-109 |
+| F-17.4 | A doctor reads the records of a patient they have a counting appointment with, or one booked in their department | The list holds that patient's records, drafts included; reads by id and the history answer 200 | R-107 |
+| F-17.5 | A nurse reads the records of a patient with a counting appointment booked in her department | As F-17.4 | R-107 |
+| F-17.6 | A doctor or nurse outside the care team, or without a profile of their role or a department, lists or reads a patient's records | The list leaves them out; by id and history an empty 403, the same as for an unknown id; the patient and their appointments stay readable | R-107, R-111, R-112 |
+| F-17.7 | A doctor of the department, without an own appointment with the patient, amends a draft | 200 and a new revision with that doctor as editor | R-107 |
+| F-17.8 | The administrator assigns a nurse to another department until an end at most 14 days away | 201; it starts at once; the nurse reaches the other department's patients until just before the end; `Nurse.Assigned` audited with the ids and the end | R-109 |
+| F-17.9 | An assignment without a department or end, an end without a time zone, in the past or more than 14 × 24 hours away, to the nurse's own department, or while one is active | 400 with the field or the reason; 409 "The nurse already has an active assignment; end it before making a new one"; nothing stored | R-109 |
+| F-17.10 | The administrator ends an assignment early; ends one when none is active | 204, the access ends at once, `Nurse.AssignmentEnded` audited; 404 "The nurse has no active assignment" | R-109 |
+| F-17.11 | A doctor outside the care team saves, signs or deletes a record: a draft, a signed record, a deleted draft or an unknown id | The same empty 403 for each; nothing changes, nothing is audited | R-107, R-111 |
+| F-17.12 | A deleted draft is read by the care team and by others | 404 by id and the history still readable for the team; an empty 403 for others | R-105, R-107 |
+| F-17.13 | Staff book an appointment for a patient, and later cancel it | The booking puts the patient in the booker's team and is audited with who booked; a cancelled or missed appointment no longer counts (Q-140 1, accepted) | R-108 |
+| F-17.14 | A doctor moves to another department; a department is deleted; an appointment is given to another doctor | Appointments keep the department they were booked in; a deleted department's nurses lose access and its doctors keep their own patients; an appointment given to another doctor takes that doctor's department | R-110 |
 
 ## 4. Synthetic data rules
 

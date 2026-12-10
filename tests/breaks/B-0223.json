@@ -1,0 +1,17 @@
+{
+  "id": "B-0223",
+  "control": "Each sample nurse works in her own department (Q-139 1)",
+  "risks": [
+    "R-098",
+    "R-112"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "new Nurse { FirstName = \"James\", LastName = \"Whitfield\", Department = generalMedicine,",
+  "replace": "new Nurse { FirstName = \"James\", LastName = \"Whitfield\", Department = cardiology,",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_NursesWorkInADepartmentEach_AndVisitsStoreTheirDoctorsDepartment",
+    "SampleDataSeedTests.SampleStaff_EachDoctorAndNurse_ListsTheRecordsOfOnePatient"
+  ],
+  "expect_message": "Assert."
+}

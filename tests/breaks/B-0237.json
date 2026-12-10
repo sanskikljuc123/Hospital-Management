@@ -1,0 +1,19 @@
+{
+  "id": "B-0237",
+  "control": "An end without a time zone is refused through the API, not read as local or UTC time (R-051)",
+  "risks": [
+    "R-109",
+    "R-051"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (requestedEnd.Kind == DateTimeKind.Unspecified) return ServiceResult<NurseAssignmentDto>.Invalid(EndWithoutTimeZone);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseAdministrationTests.Assign_WithAWrongEnd_Returns400WithTheReason_AndAssignsNothing",
+      "row": "no time zone"
+    }
+  ],
+  "expect_message": "BadRequest"
+}

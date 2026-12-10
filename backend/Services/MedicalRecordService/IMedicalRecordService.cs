@@ -1,14 +1,25 @@
 using Domain.Dtos;
+using Services.CareTeamService;
 using Services.Common;
 
 namespace Services.MedicalRecordService
 {
     public interface IMedicalRecordService
     {
-        /// <summary>The records that are not deleted, newest first, of one patient or of all.</summary>
-        /// <param name="includeDrafts">False for a patient: only signed records (R-101).</param>
-        Task<IReadOnlyList<MedicalRecordDto>> GetAllAsync(int? patientId = null, bool includeDrafts = true,
+        /// <summary>
+        /// The records that are not deleted, drafts included, newest first, of the patients in <paramref name="team"/>
+        /// (Q-140); <paramref name="patientId"/> narrows the list to one of them.
+        /// </summary>
+        Task<IReadOnlyList<MedicalRecordDto>> GetForCareTeamAsync(CareTeam team, int? patientId = null,
             CancellationToken cancellationToken = default);
+        /// <summary>A patient's own signed records, newest first (R-101).</summary>
+        Task<IReadOnlyList<MedicalRecordDto>> GetSignedOfPatientAsync(int patientId, CancellationToken cancellationToken = default);
+        /// <summary>
+        /// The patient a record belongs to, so the access policy can decide before anything else (Q-140 4). With
+        /// <paramref name="staffView"/> drafts and deleted drafts count; without it only signed records do, so a patient's
+        /// own draft looks like an unknown id (R-101). Null when there is no such record.
+        /// </summary>
+        Task<int?> GetPatientIdAsync(int id, bool staffView, CancellationToken cancellationToken = default);
         /// <summary>The record, or null when it does not exist, was deleted, or is a draft and drafts are excluded.</summary>
         Task<MedicalRecordDto?> GetByIdAsync(int id, bool includeDrafts = true, CancellationToken cancellationToken = default);
         /// <param name="doctorId">The author: the doctor linked to the caller, never a value from the request.</param>

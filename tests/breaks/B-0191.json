@@ -1,0 +1,18 @@
+{
+  "id": "B-0191",
+  "control": "A care team asks only about the patient in question (Q-139)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "                .Where(a => a.PatientId == patientId)\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.AnAppointment_PutsItsPatientInTheTeamOfItsDoctorAndItsStoredDepartment",
+      "row": "the doctor, for another patient"
+    }
+  ],
+  "expect_message": "Expected: False"
+}

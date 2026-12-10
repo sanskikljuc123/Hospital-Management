@@ -15,8 +15,8 @@ namespace HospitalManagement.ApiTests.Reliability;
 
 /// <summary>
 /// The named sample data (product owner, 2026-12-08, RISK_REGISTER Q-128): 8 accounts of the realm file, two per role,
-/// already linked; 2 departments, 3 services, 2 doctors, 2 patients, one appointment per patient in every status and two
-/// records, one amended. Each test has its own database in the shared container, as PatientModelMigrationTests, so no
+/// already linked; 2 departments, 3 services, 2 doctors, 2 nurses, 2 patients, one appointment per patient in every status
+/// and two records, one amended. Each doctor and each nurse is in the care team of one patient (Q-140 5). Each test has its own database in the shared container, as PatientModelMigrationTests, so no
 /// seeded row reaches the shared API database (TEST_STRATEGY §6, R-072). Expected values are literals copied from
 /// keycloak/realms/HospitalRealm-realm.json and the agreed data set (assertion rule 2), never the seed's own values.
 /// </summary>
@@ -48,7 +48,8 @@ public class SampleDataSeedTests : IAsyncLifetime
 
     /// <summary>Every table the seed writes, for the counts and snapshots below.</summary>
     private static readonly string[] SeededTables =
-        ["Users", "Departments", "Services", "Doctors", "DoctorServices", "Patients", "Appointments", "MedicalRecords", "MedicalRecordRevisions"];
+        ["Users", "Departments", "Services", "Doctors", "DoctorServices", "Nurses", "NurseAssignments", "Patients", "Appointments",
+            "MedicalRecords", "MedicalRecordRevisions"];
 
     private readonly ApiFixture _fixture;
     private readonly List<string> _databases = new();
@@ -221,15 +222,15 @@ public class SampleDataSeedTests : IAsyncLifetime
             records.Select(r => (r.VisitPatient, r.VisitDoctor, r.VisitStatus, r.VisitStart < r.CreatedAt)).ToArray());
 
         var lucy = records[0];
-        // Revision 1 is the record as Dr Bennett wrote it; revision 2 is Dr Holloway's amendment, which changed the
-        // treatment and the notes (F-09.1, F-09.4).
+        // Revision 1 is the record as Dr Bennett wrote it; revision 2 is his own amendment, which changed the treatment
+        // and the notes (F-09.1, F-09.4). Only Lucy's care team may amend it, and Dr Holloway is not in it (Q-140 5).
         Assert.Equal(new[]
         {
             (1, "Stable angina", "Aspirin 75 mg daily", "Exercise test requested", "", "Bennett", "oliver.bennett"),
-            (2, "Stable angina", "Aspirin 75 mg daily; atorvastatin 20 mg at night", "Blood test shows raised cholesterol", "Treatment,Notes", "Holloway", "grace.holloway"),
+            (2, "Stable angina", "Aspirin 75 mg daily; atorvastatin 20 mg at night", "Blood test shows raised cholesterol", "Treatment,Notes", "Bennett", "oliver.bennett"),
         }, lucy.Revisions.Select(v => (v.Revision, v.Diagnosis!, v.Treatment!, v.Notes!, v.ChangedFields, v.Editor!, v.EditedByUserName!)).ToArray());
         Assert.Equal((lucy.Revisions[1].Diagnosis, lucy.Revisions[1].Treatment, lucy.Revisions[1].Notes), (lucy.Diagnosis, lucy.Treatment, lucy.Notes));
-        Assert.Equal<(DateTime, DateTime?, string)>((lucy.CreatedAt, lucy.Revisions[1].EditedAt, "Holloway"), (lucy.Revisions[0].EditedAt, lucy.UpdatedAt, lucy.LastEditor!));
+        Assert.Equal<(DateTime, DateTime?, string)>((lucy.CreatedAt, lucy.Revisions[1].EditedAt, "Bennett"), (lucy.Revisions[0].EditedAt, lucy.UpdatedAt, lucy.LastEditor!));
         Assert.True(lucy.Revisions[0].EditedAt < lucy.Revisions[1].EditedAt && lucy.Revisions[1].EditedAt < SeedTime.UtcDateTime,
             $"the amendment must follow the record and precede the seed: {lucy.Revisions[0].EditedAt:O}, {lucy.Revisions[1].EditedAt:O}");
 
@@ -282,6 +283,66 @@ public class SampleDataSeedTests : IAsyncLifetime
             drafts.Select(r => (r.VisitDoctor, r.VisitStart < r.CreatedAt, r.CreatedAt < SeedTime.UtcDateTime)).ToArray());
     }
 
+    [Fact]
+    [Trait("Risk", "R-098")]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-110")]
+    [Trait("Scenario", "F-17.1")]
+    public async Task Seed_FreshDatabase_NursesWorkInADepartmentEach_AndVisitsStoreTheirDoctorsDepartment()
+    {
+        var cs = await MigratedDatabaseAsync();
+        Assert.Equal(SeedOutcome.Seeded, await SeedAsync(cs, SeedTime));
+
+        await using var db = Context(cs);
+        var nurses = await db.Nurses.AsNoTracking().OrderBy(n => n.LastName)
+            .Select(n => new { n.FirstName, n.LastName, Department = n.Department!.Name, n.User!.UserName, n.User.Role }).ToListAsync();
+        Assert.Equal(new[] { ("Emily", "Carter", "Cardiology", "emily.carter", "Nurse"), ("James", "Whitfield", "General Medicine", "james.whitfield", "Nurse") },
+            nurses.Select(n => (n.FirstName, n.LastName, n.Department!, n.UserName, n.Role!)).ToArray());
+        Assert.Equal(0, await CountAsync(cs, "NurseAssignments"));
+        // Every visit stores the department its doctor works in, as a booking does (Q-140 3); none is left without one.
+        var visits = await db.Appointments.AsNoTracking()
+            .Select(a => new { Doctor = a.Doctor!.LastName, Department = db.Departments.Where(d => d.Id == a.DepartmentId).Select(d => d.Name).FirstOrDefault() })
+            .ToListAsync();
+        Assert.Equal(10, visits.Count); // rule 7: the check below runs on all ten
+        Assert.Equal(new[] { ("Bennett", "Cardiology", 5), ("Holloway", "General Medicine", 5) },
+            visits.GroupBy(v => (v.Doctor!, v.Department)).Select(g => (g.Key.Item1, g.Key.Department!, g.Count()))
+                .OrderBy(x => x.Item1, StringComparer.Ordinal).ToArray());
+    }
+
+    // Lucy's counting visits (completed, confirmed, scheduled) are with Dr Bennett in Cardiology, Henry's with
+    // Dr Holloway in General Medicine; the other doctor's visits are cancelled or missed, which do not count (Q-139).
+    [Fact]
+    [Trait("Risk", "R-098")]
+    [Trait("Risk", "R-107")]
+    [Trait("Scenario", "F-17.4")]
+    [Trait("Scenario", "F-17.5")]
+    public async Task SampleStaff_EachDoctorAndNurse_ListsTheRecordsOfOnePatient()
+    {
+        var cs = await EmptyDatabaseAsync();
+        var host = Host(cs);
+        using (var alive = await host.CreateClient().GetAsync("/alive")) Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+        var (lucy, _, _) = await AppointmentIdsAsync(cs, "lucy.fletcher@hospital.test");
+        var (henry, _, _) = await AppointmentIdsAsync(cs, "henry.walsh@hospital.test");
+        var staff = Accounts.Where(a => a.Role is "Doctor" or "Nurse").ToArray();
+
+        var listed = new List<(string, string)>();
+        foreach (var account in staff)
+        {
+            var user = new TestUser(account.Id, account.UserName, [account.Role!]) { Email = account.Email, EmailVerified = true };
+            using var client = host.ClientWithAuthorization("Bearer " + TestTokenIssuer.Issue(user, sessionId: "sample-" + account.UserName));
+            var records = await client.GetFromJsonAsync<JsonElement>("/api/MedicalRecord", TestData.Json);
+            listed.Add((account.UserName, string.Join(",", records.EnumerateArray().Select(r => r.GetProperty("patientId").GetInt32()))));
+        }
+
+        // Two records each: the signed one and the draft.
+        string Twice(int patientId) => string.Create(CultureInfo.InvariantCulture, $"{patientId},{patientId}");
+        Assert.Equal(new[]
+        {
+            ("oliver.bennett", Twice(lucy)), ("grace.holloway", Twice(henry)),
+            ("emily.carter", Twice(lucy)), ("james.whitfield", Twice(henry)),
+        }, listed.ToArray());
+    }
+
     // Positive control for the empty audit log (rule 4): GetUserMe_SeededPatientFirstSignIn_… finds a User.Login entry
     // with the same kind of query.
     [Fact]
@@ -332,19 +393,21 @@ public class SampleDataSeedTests : IAsyncLifetime
         Assert.Equal(before, await SnapshotAsync(cs, SeededTables));
     }
 
-    // Break exception: the seed saves once, and EF Core runs one save in one transaction; no line of Seed.cs can be
-    // broken so that half the rows stay. The test guards against a later split into several saves.
-    [Fact]
+    // The seed saves twice in its own transaction: the rows, then each appointment's department. A failure in the
+    // first save or in the second leaves the database empty.
+    [Theory]
+    [InlineData("INSERT INTO", "MedicalRecordRevisions")]
+    [InlineData("UPDATE", "Appointments")]
     [Trait("Risk", "R-097")]
-    public async Task Seed_FailureOnTheLastInsert_StoresNothing()
+    public async Task Seed_FailureOnTheLastInsertOrTheDepartmentUpdate_StoresNothing(string statement, string failingTable)
     {
         var cs = await MigratedDatabaseAsync();
-        await using var failing = Context(cs, new FailOnInsert("MedicalRecordRevisions"));
+        await using var failing = Context(cs, new FailOn(statement, failingTable));
 
         var error = await Assert.ThrowsAsync<DbUpdateException>(
             () => new Seed(failing, new FixedClock(SeedTime)).SeedSampleDataAsync());
 
-        Assert.Equal("Injected failure: INSERT INTO MedicalRecordRevisions", error.InnerException?.Message);
+        Assert.Equal($"Injected failure: {statement} {failingTable}", error.InnerException?.Message);
         var counts = new List<(string, int)>();
         foreach (var table in SeededTables) counts.Add((table, await CountAsync(cs, table)));
         Assert.Equal(SeededTables.Select(t => (t, 0)).ToArray(), counts.ToArray());
@@ -546,13 +609,27 @@ public class SampleDataSeedTests : IAsyncLifetime
         public override DateTimeOffset GetUtcNow() => now;
     }
 
-    /// <summary>Fails the save when it reaches the given table, as a broken row would.</summary>
-    private sealed class FailOnInsert(string table) : DbCommandInterceptor
+    /// <summary>Fails the save when it reaches the given statement on the given table, as a broken row would.</summary>
+    private sealed class FailOn(string statement, string table) : DbCommandInterceptor
     {
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
-            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
-            command.CommandText.Contains($"INSERT INTO \"{table}\"", StringComparison.Ordinal)
-                ? throw new InvalidOperationException($"Injected failure: INSERT INTO {table}")
-                : ValueTask.FromResult(result);
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            ThrowOnTheStatement(command);
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            ThrowOnTheStatement(command);
+            return ValueTask.FromResult(result);
+        }
+
+        private void ThrowOnTheStatement(DbCommand command)
+        {
+            if (command.CommandText.Contains($"{statement} \"{table}\"", StringComparison.Ordinal))
+                throw new InvalidOperationException($"Injected failure: {statement} {table}");
+        }
     }
 }
