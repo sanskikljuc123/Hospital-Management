@@ -138,7 +138,7 @@ namespace Services.NurseService
             _context.NurseAssignments.Where(a => a.NurseId == nurseId && a.StartsAt <= now && now < a.EndsAt);
 
         private async Task<ServiceResult<T>?> ValidateDepartmentAsync<T>(int? departmentId, CancellationToken cancellationToken) =>
-            departmentId.HasValue && !await _context.Departments.AnyAsync(d => d.Id == departmentId.Value, cancellationToken)
+            departmentId is { } id && !await _context.Departments.AnyAsync(d => d.Id == id, cancellationToken)
                 ? ServiceResult<T>.Invalid($"Department with ID {departmentId} not found")
                 : null;
 
