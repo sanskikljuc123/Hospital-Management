@@ -106,6 +106,7 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
     // A-006: the doctor documents the visit while a nurse marks it NoShow, at the same moment. Each request checks
     // the other's rule ("not NoShow" / "no record") before the other has saved, so both could pass. Whatever the
     // timing, the visit must end documented or NoShow, never both. Repeated because one pair rarely collides.
+    // Break exception: only the count of stored records changed, read from the database instead of a nurse's list, which the care team now limits (Q-140); the assertions are as before.
     [Fact]
     [Trait("Risk", "R-053")]
     [Trait("Scenario", "F-07.5")]
@@ -144,10 +145,9 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
             var recorded = await record;
             var markedNoShow = await noShow;
 
-            var saved = (await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord?patientId={patientId}", TestData.Json))
-                .EnumerateArray()
-                .Count(r => r.GetProperty("appointmentId").ValueKind == JsonValueKind.Number
-                            && r.GetProperty("appointmentId").GetInt32() == appointmentId);
+            // Counted in the database: the patient is new, so every record of theirs documents this visit, and no reader's
+            // care team can hide one (after NoShow no API reader is in the team, Q-140 1).
+            var saved = await _data.RecordCountInDbAsync(patientId);
             var stored = (await nurse.GetFromJsonAsync<JsonElement>($"/api/Appointment/{appointmentId}", TestData.Json))
                 .GetProperty("status").GetString();
             outcomes.Add($"record {(int)recorded.StatusCode}, saved {saved}; " +

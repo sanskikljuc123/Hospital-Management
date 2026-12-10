@@ -19,7 +19,7 @@ public class RecordSigningTests : IAsyncLifetime
     private readonly ApiFactory _factory;
     private readonly TestData _data;
 
-    private TestUser _d1 = null!, _d2 = null!, _patient = null!;
+    private TestUser _d1 = null!, _d2 = null!, _nurse = null!, _patient = null!;
     private int _d1Id, _patientId;
 
     public RecordSigningTests(ApiFixture fixture)
@@ -30,8 +30,12 @@ public class RecordSigningTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        (_d1, _d1Id) = await _data.LinkedDoctorAsync();
-        (_d2, _) = await _data.LinkedDoctorAsync();
+        // Both doctors and the nurse work in one department, so all three are in the patient's care team once
+        // _d1 has seen the patient (Q-140): _d2 is the colleague who amends, the nurse reads.
+        var department = await _data.CreateDepartmentAsync();
+        (_d1, _d1Id) = await _data.LinkedDoctorAsync(department);
+        (_d2, _) = await _data.LinkedDoctorAsync(department);
+        (_nurse, _) = await _data.LinkedNurseAsync(department);
         (_patient, _patientId) = await _data.LinkedPatientAsync();
     }
 
@@ -86,7 +90,7 @@ public class RecordSigningTests : IAsyncLifetime
         using var patient = _factory.ClientFor(_patient);
         // Preconditions (rule 18): the patient reads their signed record, and a nurse reads the draft.
         Assert.Equal(HttpStatusCode.OK, (await patient.GetAsync($"/api/MedicalRecord/{signed}")).StatusCode);
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         Assert.Equal("Draft diagnosis", (await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{draft}", TestData.Json))
             .GetProperty("diagnosis").GetString());
 
@@ -125,7 +129,7 @@ public class RecordSigningTests : IAsyncLifetime
         var response = await d1.PostAsJsonAsync($"/api/MedicalRecord/{id}/sign", new { revision = 1 }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         var stored = await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{id}", TestData.Json); // another identity (rule 2)
         Assert.Equal(("Signed", _d1Id, "Signed diagnosis"),
             (stored.GetProperty("status").GetString(), stored.GetProperty("signedByDoctorId").GetInt32(), stored.GetProperty("diagnosis").GetString()));
@@ -158,7 +162,8 @@ public class RecordSigningTests : IAsyncLifetime
     public async Task SignRecord_AsNurseAdminOrPatient_Returns403_AndStaysDraft(string role)
     {
         var id = await _data.CreateRecordAsync(_d1, _patientId);
-        using var client = _factory.ClientFor(role == "Patient" ? _patient : TestUser.Create("signer", role));
+        // The nurse is in the care team, so the empty 403 is the role check, not the team check (Q-140 4).
+        using var client = _factory.ClientFor(role switch { "Patient" => _patient, "Nurse" => _nurse, _ => TestUser.Create("signer", role) });
 
         var response = await client.PostAsJsonAsync($"/api/MedicalRecord/{id}/sign", new { revision = 1 }, TestData.Json);
 
@@ -255,8 +260,10 @@ public class RecordSigningTests : IAsyncLifetime
     [InlineData("delete")]
     [Trait("Risk", "R-021")]
     [Trait("Risk", "R-105")]
+    [Trait("Risk", "R-107")]
     [Trait("Scenario", "F-16.5")]
-    public async Task UnlinkedDoctor_SignsOrDeletesADraft_Returns403WithReason_AndTheDraftStays(string action)
+    [Trait("Scenario", "F-17.6")]
+    public async Task UnlinkedDoctor_SignsOrDeletesADraft_Returns403Empty_AndTheDraftStays(string action)
     {
         var id = await _data.CreateRecordAsync(_d1, _patientId, "Unlinked target");
         var before = (await ReadAsNurseAsync(id)).GetRawText();
@@ -266,7 +273,9 @@ public class RecordSigningTests : IAsyncLifetime
             ? await unlinked.PostAsJsonAsync($"/api/MedicalRecord/{id}/sign", new { revision = 1 }, TestData.Json)
             : await unlinked.DeleteAsync($"/api/MedicalRecord/{id}");
 
-        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Forbidden, "This account is not linked to a doctor profile");
+        // A doctor without a profile has no care team, so the team check refuses first, with nothing in the body (Q-140 4).
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync());
         Assert.Equal(before, (await ReadAsNurseAsync(id)).GetRawText());
         Assert.Equal(new[] { "MedicalRecord.Created" }, await _data.AuditActionsAsync("MedicalRecord", id));
     }
@@ -283,7 +292,7 @@ public class RecordSigningTests : IAsyncLifetime
         var response = await d1.DeleteAsync($"/api/MedicalRecord/{id}");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         using var byId = await nurse.GetAsync($"/api/MedicalRecord/{id}");
         await ErrorBody.AssertRefusedAsync(byId, HttpStatusCode.NotFound, $"Medical record with ID {id} not found");
         Assert.Empty(await RecordIdsAsync());
@@ -334,7 +343,8 @@ public class RecordSigningTests : IAsyncLifetime
     public async Task DeleteRecord_AsNurseAdminOrPatient_Returns403_AndTheDraftStays(string role)
     {
         var id = await _data.CreateRecordAsync(_d1, _patientId);
-        using var client = _factory.ClientFor(role == "Patient" ? _patient : TestUser.Create("remover", role));
+        // The nurse is in the care team, so the empty 403 is the role check, not the team check (Q-140 4).
+        using var client = _factory.ClientFor(role switch { "Patient" => _patient, "Nurse" => _nurse, _ => TestUser.Create("remover", role) });
 
         var response = await client.DeleteAsync($"/api/MedicalRecord/{id}");
 
@@ -375,20 +385,20 @@ public class RecordSigningTests : IAsyncLifetime
 
     private async Task<JsonElement> ReadAsNurseAsync(int id)
     {
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         return await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{id}", TestData.Json);
     }
 
     private async Task<JsonElement> HistoryAsync(int id)
     {
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         return await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord/{id}/history", TestData.Json);
     }
 
     /// <summary>The records of this test's own patient, as clinical staff list them.</summary>
     private async Task<int[]> RecordIdsAsync()
     {
-        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var nurse = _factory.ClientFor(_nurse);
         return (await nurse.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord?patientId={_patientId}", TestData.Json))
             .EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToArray();
     }

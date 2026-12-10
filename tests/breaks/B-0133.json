@@ -4,9 +4,9 @@
   "risks": [
     "R-101"
   ],
-  "file": "backend/api/Controllers/MedicalRecordController.cs",
-  "find": "return Ok(await _records.GetAllAsync(patientId, includeDrafts: scope.AllPatients, cancellationToken));",
-  "replace": "return Ok(await _records.GetAllAsync(patientId, includeDrafts: true, cancellationToken));",
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "await Project(Visible(includeDrafts: false).Where(m => m.PatientId == patientId)",
+  "replace": "await Project(Visible(includeDrafts: true).Where(m => m.PatientId == patientId)",
   "level": "api",
   "tests": [
     "RecordSigningTests.Patient_ListsOwnRecords_SeesOnlySigned"

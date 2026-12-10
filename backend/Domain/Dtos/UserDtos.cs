@@ -16,13 +16,16 @@ namespace Domain.Dtos
         public DateTime? LastLoginAt { get; set; }
         public int? DoctorId { get; set; }
         public int? PatientId { get; set; }
+        public int? NurseId { get; set; }
     }
 
-    /// <summary>Links a login account to a doctor and/or patient record. Null clears the link.</summary>
+    /// <summary>Links a login account to a doctor, nurse and/or patient record. Null clears the link.</summary>
     public class UserLinkDto
     {
         public int? DoctorId { get; set; }
         public int? PatientId { get; set; }
+        /// <summary>The nurse profile whose department decides which records the account reads (Q-139 1).</summary>
+        public int? NurseId { get; set; }
     }
 
     public class UserStatusDto

@@ -1,0 +1,15 @@
+{
+  "id": "B-0206",
+  "control": "A nurse has at most one active assignment (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "            if (await ActiveAssignments(nurseId, now).AnyAsync(cancellationToken))\n                return",
+  "replace": "            if (false && await ActiveAssignments(nurseId, now).AnyAsync(cancellationToken))\n                return",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Assign_WhileOneIsActive_IsConflict_ButFromItsEndAnotherIsAllowed"
+  ],
+  "expect_message": "The nurse already has an active"
+}

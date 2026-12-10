@@ -66,6 +66,8 @@ namespace Services.AppointmentService
             {
                 PatientId = dto.PatientId,
                 DoctorId = dto.DoctorId,
+                // The patient joins this department's care team (Q-140 3).
+                DepartmentId = await DoctorDepartmentAsync(dto.DoctorId, cancellationToken),
                 ServiceId = dto.ServiceId,
                 ScheduledAt = scheduledAt,
                 DurationMinutes = dto.DurationMinutes,
@@ -133,6 +135,10 @@ namespace Services.AppointmentService
                 if (slotError != null) return slotError;
             }
 
+            // Given to another doctor: the appointment moves to that doctor's department; otherwise it keeps the one it
+            // was booked in, even if its doctor has moved since (Q-140 3).
+            if (appointment.DoctorId != dto.DoctorId)
+                appointment.DepartmentId = await DoctorDepartmentAsync(dto.DoctorId, cancellationToken);
             appointment.DoctorId = dto.DoctorId;
             appointment.ServiceId = dto.ServiceId;
             appointment.ScheduledAt = scheduledAt;
@@ -278,6 +284,10 @@ namespace Services.AppointmentService
 
             return ServiceResult<AppointmentDto>.Ok((await GetByIdAsync(appointment.Id, cancellationToken))!);
         }
+
+        /// <summary>The doctor's department now; null when the doctor has none.</summary>
+        private async Task<int?> DoctorDepartmentAsync(int doctorId, CancellationToken cancellationToken) =>
+            await _context.Doctors.Where(d => d.Id == doctorId).Select(d => d.DepartmentId).FirstOrDefaultAsync(cancellationToken);
 
         /// <summary>Checks the doctor and service exist and the doctor is free for the whole slot.</summary>
         private async Task<ServiceResult<AppointmentDto>?> ValidateSlotAsync(int? appointmentId, int doctorId, int? serviceId,

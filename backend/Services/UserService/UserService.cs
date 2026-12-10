@@ -217,6 +217,16 @@ namespace Services.UserService
                     return ServiceResult<UserDto>.Conflict($"Doctor with ID {link.DoctorId} is already linked to another user");
             }
 
+            // As for doctors (Q-139 1): the profile exists and belongs to no other account.
+            Nurse? nurse = null;
+            if (link.NurseId.HasValue)
+            {
+                nurse = await _context.Nurses.FindAsync(new object[] { link.NurseId.Value }, cancellationToken);
+                if (nurse == null) return ServiceResult<UserDto>.Invalid($"Nurse with ID {link.NurseId} not found");
+                if (nurse.UserId.HasValue && nurse.UserId != id)
+                    return ServiceResult<UserDto>.Conflict($"Nurse with ID {link.NurseId} is already linked to another user");
+            }
+
             Patient? patient = null;
             if (link.PatientId.HasValue)
             {
@@ -234,10 +244,12 @@ namespace Services.UserService
                     return ServiceResult<UserDto>.Conflict(EmailMismatch);
             }
 
-            // Each user owns at most one doctor and one patient record: drop the old links first.
+            // Each user owns at most one doctor, one nurse and one patient record: drop the old links first.
             // Saved separately so the unique indexes never see two rows for the same user.
             foreach (var d in await _context.Doctors.Where(d => d.UserId == id).ToListAsync(cancellationToken))
                 d.UserId = null;
+            foreach (var n in await _context.Nurses.Where(n => n.UserId == id).ToListAsync(cancellationToken))
+                n.UserId = null;
             var hadPatientLink = false;
             foreach (var p in await _context.Patients.Where(p => p.UserId == id).ToListAsync(cancellationToken))
             {
@@ -256,12 +268,13 @@ namespace Services.UserService
                 : null;
             await _context.SaveChangesAsync(cancellationToken);
             if (doctor != null) doctor.UserId = id;
+            if (nurse != null) nurse.UserId = id;
             if (patient != null) patient.UserId = id;
             await _context.SaveChangesAsync(cancellationToken);
             if (ownTransaction != null) await ownTransaction.CommitAsync(cancellationToken);
 
             await _audit.LogAsync(AuditActions.UserLinked, nameof(User), id,
-                new { link.DoctorId, link.PatientId }, cancellationToken: cancellationToken);
+                new { link.DoctorId, link.PatientId, link.NurseId }, cancellationToken: cancellationToken);
 
             return ServiceResult<UserDto>.Ok((await GetByIdAsync(id, cancellationToken))!);
         }
@@ -291,7 +304,8 @@ namespace Services.UserService
                 CreatedAt = u.CreatedAt,
                 LastLoginAt = u.LastLoginAt,
                 DoctorId = _context.Doctors.Where(d => d.UserId == u.Id).Select(d => (int?)d.Id).FirstOrDefault(),
-                PatientId = _context.Patients.Where(p => p.UserId == u.Id).Select(p => (int?)p.Id).FirstOrDefault()
+                PatientId = _context.Patients.Where(p => p.UserId == u.Id).Select(p => (int?)p.Id).FirstOrDefault(),
+                NurseId = _context.Nurses.Where(n => n.UserId == u.Id).Select(n => (int?)n.Id).FirstOrDefault()
             });
     }
 }

@@ -1,0 +1,18 @@
+{
+  "id": "B-0202",
+  "control": "An assignment ends at most exactly 14 days after it starts (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (endsAt > now + MaxAssignment)",
+  "replace": "if (endsAt >= now + MaxAssignment)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Assign_TheEndIsInTheFuture_AndAtMostExactly14DaysAway",
+      "row": "exactly 14 days from now"
+    }
+  ],
+  "expect_message": "An assignment ends at most"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0189",
+  "control": "An assignment no longer counts from the instant it ends (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "a.StartsAt <= now && now < a.EndsAt && a.DepartmentId != null",
+  "replace": "a.StartsAt <= now && now <= a.EndsAt && a.DepartmentId != null",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Assignment_CountsFromItsStart_UntilJustBeforeItsEnd",
+      "row": "when it ends"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

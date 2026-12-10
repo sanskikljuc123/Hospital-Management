@@ -1,0 +1,18 @@
+{
+  "id": "B-0187",
+  "control": "A nurse's care team includes the department of her active assignment (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "new[] { nurse.DepartmentId, nurse.AssignedDepartmentId }",
+  "replace": "new[] { nurse.DepartmentId }",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Nurse_IsHerDepartment_AndHerActiveAssignment",
+      "row": "assigned: True"
+    }
+  ],
+  "expect_message": "Assert."
+}

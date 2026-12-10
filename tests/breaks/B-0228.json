@@ -1,0 +1,20 @@
+{
+  "id": "B-0228",
+  "control": "The doctors and nurses of the department an appointment was booked in are in the patient's care team (Q-140 2, 3)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "departmentIds.Contains(a.DepartmentId.Value)",
+  "replace": "departmentIds.Contains(-a.DepartmentId.Value)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CareTeamAccessTests.CareTeam_ListsAndReadsThePatientsRecords_DraftsIncluded",
+      "row": "NX",
+      "expect_message": "Collections differ"
+    },
+    "CareTeamAccessTests.ColleagueOfTheDepartment_ReadsAndAmendsADraft_WithoutAnOwnAppointment"
+  ],
+  "expect_message": "Forbidden"
+}

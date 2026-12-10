@@ -1,0 +1,15 @@
+{
+  "id": "B-0245",
+  "control": "Nurses are listed by last name, then first name",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": ".OrderBy(n => n.LastName).ThenBy(n => n.FirstName)",
+  "replace": ".OrderBy(n => n.LastName).ThenByDescending(n => n.FirstName)",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.List_IsOrderedByLastNameThenFirstName"
+  ],
+  "expect_message": "Collections differ"
+}

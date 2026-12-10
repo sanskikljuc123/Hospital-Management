@@ -1,0 +1,18 @@
+{
+  "id": "B-0199",
+  "control": "A booking stores the department its doctor works in (Q-140 3)",
+  "risks": [
+    "R-110"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "DepartmentId = await DoctorDepartmentAsync(dto.DoctorId, cancellationToken),",
+  "replace": "DepartmentId = null,",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AppointmentDepartmentTests.Booking_StoresTheDoctorsDepartment",
+      "row": "True"
+    }
+  ],
+  "expect_message": "Values differ"
+}

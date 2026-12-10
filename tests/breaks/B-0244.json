@@ -1,0 +1,15 @@
+{
+  "id": "B-0244",
+  "control": "Another nurse's active assignment does not block this nurse's (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "a.NurseId == nurseId && a.StartsAt <= now && now < a.EndsAt",
+  "replace": "a.NurseId == nurseId || a.StartsAt <= now && now < a.EndsAt",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Assign_AnotherNursesActiveAssignment_DoesNotBlockIt"
+  ],
+  "expect_message": "The nurse already has an active"
+}

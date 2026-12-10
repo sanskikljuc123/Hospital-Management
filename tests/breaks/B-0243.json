@@ -1,0 +1,15 @@
+{
+  "id": "B-0243",
+  "control": "A patient's signed records are listed newest first",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "Visible(includeDrafts: false).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt)",
+  "replace": "Visible(includeDrafts: false).Where(m => m.PatientId == patientId).OrderBy(m => m.CreatedAt)",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.PatientList_ShowsTheSignedRecords_NewestFirst"
+  ],
+  "expect_message": "Collections differ"
+}

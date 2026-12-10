@@ -193,12 +193,14 @@ after it. A deviation without that comment is a finding.
 | No role | API | Valid token with no realm roles |
 | Admin, Doctor, Nurse | API | Valid token with that realm role in `realm_access.roles` |
 | Doctor D1, Doctor D2 | API | `Doctor` role, each linked to a different doctor profile (record author and editor, R-010, R-011) |
-| Unlinked doctor | API | `Doctor` role, no doctor profile linked (R-021) |
+| Unlinked doctor | API | `Doctor` role, no doctor profile linked (R-021); no care team, so every record by id is an empty 403 (R-107) |
+| Care-team doctors and nurses | API | `Doctor` or `Nurse` role, linked to a doctor or nurse profile in a department each test creates, so only that test's patients are in their care team (Q-139, Q-140, `CareTeamAccessTests`) |
+| Unlinked nurse | API | `Nurse` role, no nurse profile linked: reaches no medical record (R-112) |
 | Patient A, Patient B | API | Valid token with `Patient` role, each linked to a different patient record |
 | Unlinked patient | API | `Patient` role, no patient record linked |
 | Deactivated user | API | Valid token for a user whose account status is inactive |
 | Tampered tokens | API | Wrong issuer, wrong audience, expired, bad signature, `alg: none` |
-| Named sample users (`amelia.hart` Admin, `emily.carter` Nurse, and the other six of the realm file) | E2E | Real Keycloak sample users, one role each; password from `DEV_USERS_PASSWORD` in `.env`. Scenarios never change their links (Q-128) |
+| Named sample users (`amelia.hart` Admin, `emily.carter` Nurse of Cardiology, `james.whitfield` Nurse of General Medicine, and the other five of the realm file) | E2E | Real Keycloak sample users, one role each; password from `DEV_USERS_PASSWORD` in `.env`. Scenarios never change their links (Q-128); the scenario doctor works in Cardiology, so `emily.carter` is in its patients' care team and `james.whitfield` is not |
 | A temporary patient account per scenario | E2E | Created through the Keycloak admin API with the Patient role and the email of the scenario's new patient record, because a patient link needs matching emails (R-008, Q-070); deleted at the end of the scenario (`ScenarioAccounts`) |
 | A temporary doctor account per scenario | E2E | Created through the Keycloak admin API with the Doctor role and linked by the administrator to the scenario's new doctor profile, so no scenario moves a sample doctor's link (Q-128, R-072); deleted at the end of the scenario (`ScenarioAccounts`) |
 

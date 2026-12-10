@@ -1,0 +1,18 @@
+{
+  "id": "B-0210",
+  "control": "Only an active assignment can be ended (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "var assignment = await ActiveAssignments(nurseId, now).FirstOrDefaultAsync(cancellationToken);",
+  "replace": "var assignment = await _context.NurseAssignments.Where(a => a.NurseId == nurseId).FirstOrDefaultAsync(cancellationToken);",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.EndAssignment_WithoutAnActiveOne_IsNotFound_AndChangesNothing",
+      "row": "an assignment that has ended"
+    }
+  ],
+  "expect_message": "The nurse has no active"
+}

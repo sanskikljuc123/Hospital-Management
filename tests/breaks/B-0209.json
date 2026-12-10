@@ -1,0 +1,15 @@
+{
+  "id": "B-0209",
+  "control": "Ending an assignment early ends it at once (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "            assignment.EndsAt = now;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.EndAssignment_EndsTheActiveOneNow_AndIsAudited"
+  ],
+  "expect_message": "Values differ"
+}
