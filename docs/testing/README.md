@@ -228,29 +228,6 @@ That contradiction became question **Q-017**; the test owner answered "follow F-
 **R-069**, rated Critical (12). The fix was proven by `PatientWriteAccessTests`, which carries
 `[Trait("Risk", "R-069")]` and `[Trait("Scenario", "F-02.6")]`, and G4 keeps that link from breaking.
 
-## Running the workflow — what the R-053 pilot taught
-
-The full loop was first run on R-053 (a medical record attached to a visit that never took place), on
-2026-11-15/16:
-
-1. **Pass outputs verbatim.** The reviewer validates what an agent actually said. A summary in between
-   produced a false format failure; the analyst's and designer's text, and the diff, go to the reviewer
-   whole (a diff as a file the reviewer reads).
-2. **One step at a time.** Validate the design before implementing it, and review the diff only after it is
-   final. A reviewer reading code that changes under it reports noise. Docs are updated after the change
-   review, because the reviewer reads the register.
-3. **Each agent reads its own definition first** (`.claude/agents/<name>.md`), so the brief stays short and
-   the rules are the ones in the repo.
-4. **Decisions go to the person.** Every Question from an agent was put to the product owner in business
-   language; no agent and no implementer settled one.
-
-What the agents caught that the implementer had not: stale citations in the register, that the 400 (not
-yours) check must run before the 409 (wrong state) check so that a caller cannot learn the state of someone
-else's appointment, wrong scenario traits, the `PUT` path to `NoShow` next to the correction path, and — in
-the final change review — that a started, documented visit could be moved back into the future and then
-cancelled (now F-05.7). It also listed what stays open: a write race (A-006), existing data (Q-011) and a
-quiet unlink on delete (R-058).
-
 ## AI rules
 
 1. **Agents do not change anything.** They read code and documents. They never edit files, commit, push, approve a
@@ -301,9 +278,12 @@ person. It is the one role that writes, so its limits are explicit.
 Rules for an AI implementer:
 
 1. **Hand-offs are verbatim.** Agent output, diffs and test output are passed to the next agent whole,
-   never summarized (the R-053 pilot, lesson 1).
+   never summarized (a diff as a file the reviewer reads). In the first full run of the workflow (R-053,
+   2026-11-15/16) a summary in between produced a false format failure.
 2. **One step at a time.** No implementation while a design is still being validated; no change review
-   until the diff is final (lesson 2).
+   until the diff is final, because a reviewer reading code that changes under it reports noise. Docs are updated
+   after the change review, because the reviewer reads the register. Each agent reads its own definition first
+   (`.claude/agents/<name>.md`), so the brief stays short and the rules are the ones in the repo.
 3. **Decisions are asked, not made.** Every Question goes to the person in business language, with the
    options and their consequences. A recommendation is allowed, but it is labelled as one, and the person's
    answer is recorded in RISK_REGISTER §4 with the date.

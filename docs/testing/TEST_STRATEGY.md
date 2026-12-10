@@ -148,10 +148,8 @@ assertion review on 2026-11-27 found such tests in this repository; the examples
 How they are enforced:
 
 - **Gate G4 (g)**, on every pull request: `scripts/check_assertion_rules.py` fails the build on the rules a script can
-  see in the text, 7, 12, 15, 16 and 19, and on the simplest case of 13, a test with no assertion (QUALITY_GATES §1); in
-  the API and E2E tests also on the simplest cases of 21 (a refusal asserted by its status alone), 5 (in a `[Fact]` or
-  `[Theory]`, a refused write with nothing read again after it), 18 (an HTTP status thrown away) and 16 (part of an error message). Same result on
-  every run; it blocks the merge. It is a text heuristic with known limits, listed at the top of the script.
+  see in the text (which ones: QUALITY_GATES §1, G4 checks). Same result on every run; it blocks the merge. It is a
+  text heuristic; the exact patterns and known limits are listed at the top of the script.
 - **Review**, for the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20, 21): `qe-reviewer` checks every rule in a
   change review (mode 1, item 11), also as the advisory CI job *Assertion review* when the repository has an API key;
   its findings are proposals. The code owner decides at the merge (G8).
