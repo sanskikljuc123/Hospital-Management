@@ -286,6 +286,7 @@ public class SampleDataSeedTests : IAsyncLifetime
     [Fact]
     [Trait("Risk", "R-098")]
     [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-110")]
     [Trait("Scenario", "F-17.1")]
     public async Task Seed_FreshDatabase_NursesWorkInADepartmentEach_AndVisitsStoreTheirDoctorsDepartment()
     {
