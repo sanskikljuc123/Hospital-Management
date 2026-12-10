@@ -7,24 +7,24 @@ namespace HospitalManagement.ApiTests.Infrastructure;
 /// </summary>
 public class PropertySeedTests
 {
+    // Break exception: tests the test infrastructure (seed parsing); no production control to break.
     [Theory]
     [InlineData(null, 20261210)]
     [InlineData(" ", 20261210)]
     [InlineData("42", 42)]
     [InlineData(" -7 ", -7)]
     [Trait("Risk", "R-113")]
-    // Break exception: tests the test infrastructure (seed parsing); no production control to break.
     public void ParseSeed_UnsetOrBlankIsTheDefault_ANumberIsUsed(string? raw, int expected)
     {
         Assert.Equal(expected, PropertyRun.ParseSeed(raw));
     }
 
+    // Break exception: tests the test infrastructure (seed parsing); no production control to break.
     [Theory]
     [InlineData("x")]
     [InlineData("1.5")]
     [InlineData("99999999999")]
     [Trait("Risk", "R-113")]
-    // Break exception: tests the test infrastructure (seed parsing); no production control to break.
     public void ParseSeed_OtherText_IsRefusedWithTheVariablesName(string raw)
     {
         var refused = Assert.Throws<InvalidOperationException>(() => PropertyRun.ParseSeed(raw));
