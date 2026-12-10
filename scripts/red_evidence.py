@@ -12,7 +12,7 @@ The break catalog is tests/breaks/*.json, one break per file:
     "control": "Only a doctor may edit a medical record (DoctorOnly on PUT /api/MedicalRecord/{id})",
     "risks": ["R-020"],
     "file": "backend/api/Controllers/MedicalRecordController.cs",
-    "find": "...",                           exact text, found exactly once in the file
+    "find": "...",                           the code text, found exactly once in the file (whitespace aside)
     "replace": "...",                        what the break puts in its place
     "level": "api",                          unit | api | component
     "tests": ["MedicalRecordTests.Nurse_EditsRecord_IsRefused"],
@@ -28,6 +28,13 @@ For each break it runs: (1) the named tests on the unchanged code, which must pa
 (2) the break applied, the tests built and run again: every named test must fail, with the expected message; (3) the
 file restored byte for byte, also after Ctrl+C or a cancelled job. A break that does not apply (its text is not found
 exactly once), a test that does not exist, or a run without results is an error, never a pass.
+
+`find` is matched with its whitespace loosened, so reformatting the code does not stale a break: a run of whitespace
+in `find` matches any run of whitespace (line breaks and indentation included), and between two characters that are
+not both letters, digits or `_`, whitespace may be added or dropped (`f(a, b)` also finds the call split over
+several lines). Two word characters stay as they are: `return x` never finds `returnx`, and a name is never split.
+The whole match is replaced by `replace`. A change to the code itself (a renamed name, a trailing comma added) still
+needs the break updated.
 
   --check                     the catalog only: every break is valid and applies; nothing is run (seconds)
   --changed-since <commit>    a pull request (G11): the breaks it adds or changes, and the breaks that name a test it
@@ -76,6 +83,51 @@ BREAK_EXCEPTION = re.compile(r"//\s*Break exception:\s*(?P<reason>.*)$")
 
 
 # ---------------------------------------------------------------- the catalog
+
+def find_pattern(find):
+    """The regular expression of a break's `find`, with its whitespace loosened (module docstring)."""
+    chars = _non_space(find)
+    parts = []
+    for index, (char, space_before) in enumerate(chars):
+        if index:
+            previous = chars[index - 1][0]
+            word = _WORD.match(previous) and _WORD.match(char)
+            parts.append(r"\s+" if word and space_before else "" if word else r"\s*")
+        parts.append(re.escape(char))
+    return re.compile("".join(parts))
+
+
+_WORD = re.compile(r"\w")
+
+
+def _non_space(text):
+    """[(character, whether whitespace came before it)] of the characters of `text` that are not whitespace."""
+    result, space = [], False
+    for char in text:
+        if char.isspace():
+            space = True
+        else:
+            result.append((char, space))
+            space = False
+    return result
+
+
+def find_matches(text, find):
+    """The (start, end) spans where `find` occurs in `text`, whitespace loosened; empty for a blank `find`."""
+    if not find.strip():
+        return []
+    return [match.span() for match in find_pattern(find).finditer(text)]
+
+
+def apply_break(text, entry):
+    """`text` with the one match of the break's `find` replaced by its `replace` (validate checked it is one). Where
+    `find` still occurs as it is written, that text is replaced, its leading and trailing whitespace included, as
+    before matching was loosened; otherwise the loosened match, which starts and ends with code, not whitespace."""
+    if text.count(entry["find"]) == 1:
+        return text.replace(entry["find"], entry["replace"], 1)
+    start, end = find_matches(text, entry["find"])[0]
+    return text[:start] + entry["replace"] + text[end:]
+
 
 def load_breaks(directory=BREAKS):
     """[(path, break dict)] of every tests/breaks/*.json, sorted by file name."""
@@ -222,7 +274,7 @@ def validate(path, entry):
     if not target.is_file():
         problems.append(f"file {entry['file']} does not exist")
     else:
-        count = target.read_bytes().decode("utf-8").replace("\r\n", "\n").count(entry["find"])
+        count = len(find_matches(target.read_bytes().decode("utf-8").replace("\r\n", "\n"), entry["find"]))
         if count != 1:
             problems.append(f"find occurs {count} times in {entry['file']}, not exactly once")
     tests = named_tests(entry)
@@ -524,7 +576,7 @@ def main(argv):
             original = target.read_bytes()
             text = original.decode("utf-8")
             crlf = "\r\n" in text
-            broken = text.replace("\r\n", "\n").replace(entry["find"], entry["replace"], 1)
+            broken = apply_break(text.replace("\r\n", "\n"), entry)
             try:
                 target.write_bytes((broken.replace("\n", "\r\n") if crlf else broken).encode("utf-8"))
                 found = run_tests(level, [name for name, _ in named_tests(entry)], errors)
