@@ -64,6 +64,48 @@ class Validate(unittest.TestCase):
         self.assertEqual([("A.B", "own"), ("C.D", "MedicalRecord")], red_evidence.named_tests(entry))
 
 
+class FindMatching(unittest.TestCase):
+    """A break's `find` survives reformatting: whitespace is loosened, the code text is not."""
+
+    def spans(self, text, find):
+        return red_evidence.find_matches(text, find)
+
+    def test_a_find_matches_the_code_reflowed_over_several_lines(self):
+        text = "x = Call(alpha, beta);"
+        reflowed = "x = Call(\n    alpha,\n    beta\n);"
+        self.assertEqual([(4, 22)], self.spans(text, "Call(alpha, beta);"))
+        self.assertEqual([(4, len(reflowed))], self.spans(reflowed, "Call(alpha, beta);"))
+        self.assertEqual([(4, len(reflowed))], self.spans(reflowed, "Call(\n  alpha,\n  beta\n);"))
+
+    def test_indentation_and_line_endings_of_a_multi_line_find_do_not_matter(self):
+        text = "if (a)\n{\n\treturn b;\n}"
+        self.assertEqual([(0, len(text))], self.spans(text, "if (a)\n    {\n        return b;\n    }"))
+
+    def test_two_word_characters_are_never_joined_or_split(self):
+        self.assertEqual([], self.spans("returnx;", "return x;"))
+        self.assertEqual([], self.spans("return x;", "returnx;"))
+        self.assertEqual([], self.spans("Patient AutoLink", "PatientAutoLink"))
+        self.assertEqual([(0, 10)], self.spans("return   x", "return x"))
+
+    def test_other_code_text_is_matched_exactly(self):
+        self.assertEqual([], self.spans("a <= b", "a < b"))
+        self.assertEqual([], self.spans("f(a, b,)", "f(a, b)"))
+        self.assertEqual([], self.spans("anything", "   "))
+
+    def test_each_occurrence_is_counted_so_an_ambiguous_find_does_not_apply(self):
+        self.assertEqual([(0, 4), (6, 11)], self.spans("f(a)\n f( a)", "f(a)"))
+
+    def test_the_break_replaces_the_whole_match_and_keeps_the_rest_byte_for_byte(self):
+        entry = dict(VALID, find="Allowed(role, user)", replace="true")
+        text = "if (!Allowed(\n  role,\n  user)) return;\n"
+        self.assertEqual("if (!true) return;\n", red_evidence.apply_break(text, entry))
+
+
+    def test_a_find_written_as_it_stands_is_replaced_with_its_surrounding_whitespace(self):
+        entry = dict(VALID, find="\n    Guard();\n", replace="\n")
+        self.assertEqual("a\nb", red_evidence.apply_break("a\n    Guard();\nb", entry))
+
+
 class TheCatalog(unittest.TestCase):
     def test_every_break_in_the_repository_is_valid_and_applies(self):
         catalog = red_evidence.load_breaks()

@@ -423,17 +423,18 @@ the run where the test failed (red evidence, QUALITY_GATES §2). For the risks s
 breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.md).
 
 **The break catalog (G11, since 2026-12-08).** One JSON file per break in `tests/breaks/` (`B-0001.json`): the
-control it removes, its risks, the file, the exact text it finds (exactly once) and what replaces it, the level
-(`unit`, `api` or `component`), the tests that must fail and the text their failure message must contain. The format is
-described at the top of `scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must
-pass), applies the break, runs them again (each must fail with that message) and restores the file. On a pull request it
-runs the breaks the pull request adds or changes and those that name a test it adds or changes, and it requires every
-unit, API or component test the pull request adds or changes to be named by a break, or to carry
-`// Break exception: <reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every
-break, so an old test that stops protecting its control shows up. A break should replace the control with the nearest
-wrong rule (a role check by an ownership check, an exact detail by another detail), not only delete it: a deleted
-check is often refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps
-and scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
+control it removes, its risks, the file, the code text it finds (exactly once; whitespace is loosened, so
+reformatting the file does not stale the break) and what replaces it, the level (`unit`, `api` or `component`), the
+tests that must fail and the text their failure message must contain. The format is described at the top of
+`scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must pass), applies the
+break, runs them again (each must fail with that message) and restores the file. On a pull request it runs the
+breaks the pull request adds or changes and those that name a test it adds or changes, and it requires every unit,
+API or component test the pull request adds or changes to be named by a break, or to carry `// Break exception:
+<reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every break, so an old
+test that stops protecting its control shows up. A break should replace the control with the nearest wrong rule (a
+role check by an ownership check, an exact detail by another detail), not only delete it: a deleted check is often
+refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
+scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
 #100.
 
 ## 11. Mutation testing
