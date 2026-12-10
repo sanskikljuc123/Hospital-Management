@@ -37,6 +37,17 @@ public sealed class CareTeamServiceTests : IDisposable
 
     private CareTeamService Service => new(_db, _caller, _clock);
 
+    /// <summary>A colleague's profile linked to another account, stored before the caller's: only the caller's own counts.</summary>
+    private void AddColleagueProfiles()
+    {
+        var neurology = AddDepartment("Neurology");
+        var colleague = _db.AddDoctor("Colleague");
+        colleague.DepartmentId = neurology.Id;
+        colleague.UserId = _db.AddUser("sub-colleague-doctor", "colleague.doctor").Id;
+        _db.SaveChanges();
+        AddNurse(neurology, _db.AddUser("sub-colleague-nurse", "colleague.nurse"));
+    }
+
     private Department AddDepartment(string name)
     {
         var department = new Department { Name = name };
@@ -93,6 +104,7 @@ public sealed class CareTeamServiceTests : IDisposable
     public async Task Doctor_IsTheirOwnProfile_AndTheirDepartmentNow(bool hasDepartment)
     {
         _caller.As(Roles.Doctor);
+        AddColleagueProfiles();
         var doctor = LinkedDoctor(hasDepartment ? _cardiology : null);
 
         var team = await Service.GetCurrentAsync();
@@ -113,6 +125,7 @@ public sealed class CareTeamServiceTests : IDisposable
     public async Task Nurse_IsHerDepartment_AndHerActiveAssignment(bool hasDepartment, bool assigned)
     {
         _caller.As(Roles.Nurse);
+        AddColleagueProfiles();
         var nurse = AddNurse(hasDepartment ? _cardiology : null, CallerAccount());
         if (assigned) Assign(nurse, _surgery, Now.UtcDateTime.AddHours(-1), Now.UtcDateTime.AddHours(1));
         var expected = new[] { (hasDepartment, _cardiology.Id), (assigned, _surgery.Id) }.Where(d => d.Item1).Select(d => d.Item2);

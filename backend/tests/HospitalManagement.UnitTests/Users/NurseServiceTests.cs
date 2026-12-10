@@ -123,6 +123,35 @@ public sealed class NurseServiceTests : IDisposable
         Assert.Equal(2, StoredAssignments().Count);
     }
 
+    [Fact]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.8")]
+    public async Task Assign_AnotherNursesActiveAssignment_DoesNotBlockIt()
+    {
+        var colleague = new Nurse { FirstName = "James", LastName = "Whitfield", DepartmentId = _ownDepartment };
+        _db.Nurses.Add(colleague);
+        _db.SaveChanges();
+        Assert.True((await AssignAsync(Now.UtcDateTime.AddDays(2), nurseId: colleague.Id)).Success, "the colleague's assignment must be accepted");
+
+        var result = await AssignAsync(Now.UtcDateTime.AddDays(3));
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (result.Status, result.Error));
+        Assert.Equal(new[] { colleague.Id, _nurseId }, StoredAssignments().Select(a => a.NurseId).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.3")]
+    public async Task List_IsOrderedByLastNameThenFirstName()
+    {
+        _db.Nurses.AddRange(new Nurse { FirstName = "Zoe", LastName = "Adams" }, new Nurse { FirstName = "Anna", LastName = "Adams" });
+        _db.SaveChanges();
+
+        var nurses = await _service.GetAllAsync();
+
+        Assert.Equal(new[] { ("Anna", "Adams"), ("Zoe", "Adams"), ("Emily", "Carter") }, nurses.Select(n => (n.FirstName, n.LastName)).ToArray());
+    }
+
     [Theory]
     [InlineData("unknown nurse", ResultStatus.NotFound, "Nurse with ID 999 not found")]
     [InlineData("unknown department", ResultStatus.Invalid, "Department with ID 999 not found")]

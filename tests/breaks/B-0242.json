@@ -1,0 +1,19 @@
+{
+  "id": "B-0242",
+  "control": "Only the caller's own nurse profile gives a nurse's care team (R-112)",
+  "risks": [
+    "R-107",
+    "R-112"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": ".Where(n => n.User != null && n.User.KeycloakId == subject)",
+  "replace": ".Where(n => n.User != null || n.User.KeycloakId == subject)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Nurse_IsHerDepartment_AndHerActiveAssignment",
+      "row": "hasDepartment: True, assigned: True"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

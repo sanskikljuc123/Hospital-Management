@@ -678,6 +678,20 @@ public sealed class MedicalRecordServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-101")]
+    [Trait("Scenario", "F-10.2")]
+    public async Task PatientList_ShowsTheSignedRecords_NewestFirst()
+    {
+        var older = await DraftAsync("Older");
+        _clock.Advance(TimeSpan.FromHours(1));
+        var newer = await DraftAsync("Newer");
+        var signing = new[] { older, newer }.Select(id => _service.SignAsync(id, new MedicalRecordSignDto { Revision = 1 }, _doctorA));
+        Assert.Equal(new[] { ResultStatus.Ok, ResultStatus.Ok }, (await Task.WhenAll(signing)).Select(r => r.Status).ToArray()); // rule 18
+
+        Assert.Equal(new[] { newer, older }, (await _service.GetSignedOfPatientAsync(_patientId)).Select(r => r.Id).ToArray());
+    }
+
+    [Fact]
     [Trait("Risk", "R-053")]
     [Trait("Scenario", "F-16.1")]
     public async Task Create_WithoutAppointment_IsInvalid_AndStoresNothing()
