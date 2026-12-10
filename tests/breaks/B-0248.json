@@ -1,0 +1,16 @@
+{
+  "id": "B-0248",
+  "control": "A care team includes a patient only by that patient's own appointments, on PostgreSQL",
+  "risks": [
+    "R-107",
+    "R-108"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "                .Where(a => a.PatientId == patientId)\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed"
+  ],
+  "expect_message": "OutsiderOnly"
+}

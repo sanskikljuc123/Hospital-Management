@@ -9,7 +9,16 @@
   "replace": "|| (a.Doctor != null && a.Doctor.DepartmentId != null && departmentIds.Contains(a.Doctor.DepartmentId.Value)));",
   "level": "api",
   "tests": [
-    "CareTeamAccessTests.DoctorMovedToAnotherDepartment_TheVisitsKeepTheirDepartment"
+    "CareTeamAccessTests.DoctorMovedToAnotherDepartment_TheVisitsKeepTheirDepartment",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "DoctorInDepartment",
+      "expect_message": "OutsiderMovedInAfterBooking"
+    },
+    {
+      "test": "CareTeamPropertyTests.DoctorMovesDepartment_GeneratedWorlds_OtherStaffsAnswersStayTheSame",
+      "expect_message": "BookedInCallersDepartment"
+    }
   ],
   "expect_message": "Forbidden"
 }

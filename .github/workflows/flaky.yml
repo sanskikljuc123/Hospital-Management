@@ -1,6 +1,7 @@
 # Flaky-test detection (docs/testing/QUALITY_GATES.md §3): runs the unit and API tests three times on the same
 # commit and reports every test whose outcome changed, the component tests three times in a shuffled order, and the
-# unit and API tests three times each in a seeded shuffled order (R-072, Q-044).
+# unit and API tests three times each in a seeded shuffled order (R-072, Q-044), and the property tests once with a new
+# seed (Q-141).
 # Nightly and on demand, never on pull requests, and never a required check: it finds flaky tests before they block
 # someone's pull request. No retries, no AI step.
 name: Flaky tests
@@ -139,3 +140,35 @@ jobs:
           name: shuffled-test-results
           path: shuffled
           retention-days: 14
+
+  # The property tests replay one fixed seed on every pull request (Q-141 1); here a new seed each night looks for
+  # worlds the fixed one never built. A failure repeats with its seed, so it is not flaky: it is triaged as a finding and
+  # the shrunk world becomes an example test (TEST_STRATEGY §4, Property tests; QUALITY_GATES §3).
+  property-seeds:
+    name: Property tests with a new seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build backend/tests/HospitalManagement.ApiTests -c Release
+
+      - name: Property tests, new seed
+        run: |
+          seed="$(shuf -i 1-2147483647 -n 1)"
+          # Before the run, so the seed is in the job log even if the job is stopped.
+          echo "Starting the property tests with HM_PROPERTY_SEED=$seed"
+          if HM_PROPERTY_SEED="$seed" dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release \
+               --filter "Category=Property" --logger "console;verbosity=normal" > property.log 2>&1; then
+            result="passed"; status=0
+          else
+            result="**failed**, repeat with HM_PROPERTY_SEED=$seed dotnet test backend/tests/HospitalManagement.ApiTests --filter Category=Property"; status=1
+          fi
+          echo "- property tests, seed $seed: $result" >> "$GITHUB_STEP_SUMMARY"
+          cat property.log
+          exit "$status"

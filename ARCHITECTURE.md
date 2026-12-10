@@ -517,3 +517,4 @@ blocks the gap named next to it.
 | D-14 | Data lifecycle: soft or hard delete of patients, retention of audit log and revisions | Patients: taken, **archive** (soft delete: `ArchivedAt`, restore by an Admin; RISK_REGISTER Q-094, Q-095). Retention of the audit log and revisions: **Open** |
 | D-15 | Reference runtime: .NET 10 for the API, container, AppHost and tests | Taken |
 | D-16 | One service contract for every module: DTOs in and out, `ServiceResult<T>`, cancellation, audit of every change (§1) | Taken (architecture review C-2) |
+| D-17 | Property-based tests: FsCheck 3.x, in the API test project only, each property wrapped in an xUnit `[Fact]` / `[Theory]`; a fixed seed on pull requests and a new seed every night; no fast-check, because the web frontend has no care-team rule ([TEST_STRATEGY §4](docs/testing/TEST_STRATEGY.md#property-tests)) | Taken (RISK_REGISTER Q-141) |
