@@ -7,7 +7,7 @@
   ],
   "file": "backend/api/Auth/PatientAccessPolicy.cs",
   "find": "scope == StaffScope.ClinicalStaff && (_caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse));",
-  "replace": "scope == StaffScope.ClinicalStaff;",
+  "replace": "scope == StaffScope.ClinicalStaff && (_caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse) || _caller.IsInRole(Roles.Patient));",
   "level": "unit",
   "tests": [
     {

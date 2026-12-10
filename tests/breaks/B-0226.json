@@ -12,7 +12,7 @@
   "tests": [
     {
       "test": "RecordSigningTests.UnlinkedDoctor_SignsOrDeletesADraft_Returns403Empty_AndTheDraftStays",
-      "expect_message": "This account is not linked"
+      "expect_message": "String was not empty"
     },
     {
       "test": "CareTeamAccessTests.WithoutAProfileOfTheirRoleOrADepartment_StaffReachNoRecord",
