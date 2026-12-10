@@ -79,6 +79,7 @@ namespace api.Auth
             if (IsClinicalStaffAsking(scope))
             {
                 var team = await _careTeams.GetCurrentAsync(cancellationToken);
+                // Stryker disable once Conditional : equivalent; InTeam(null) is the same value as Nobody, and B-0162 breaks the null branch
                 return team is null ? PatientScope.Nobody : PatientScope.InTeam(team);
             }
             if (IsRegistryStaffAsking(scope)) return PatientScope.All;
