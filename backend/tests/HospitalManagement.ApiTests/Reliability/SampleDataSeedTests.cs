@@ -398,15 +398,15 @@ public class SampleDataSeedTests : IAsyncLifetime
     [InlineData("INSERT INTO", "MedicalRecordRevisions")]
     [InlineData("UPDATE", "Appointments")]
     [Trait("Risk", "R-097")]
-    public async Task Seed_FailureOnTheLastInsertOrTheDepartmentUpdate_StoresNothing(string statement, string table)
+    public async Task Seed_FailureOnTheLastInsertOrTheDepartmentUpdate_StoresNothing(string statement, string failingTable)
     {
         var cs = await MigratedDatabaseAsync();
-        await using var failing = Context(cs, new FailOn(statement, table));
+        await using var failing = Context(cs, new FailOn(statement, failingTable));
 
         var error = await Assert.ThrowsAsync<DbUpdateException>(
             () => new Seed(failing, new FixedClock(SeedTime)).SeedSampleDataAsync());
 
-        Assert.Equal($"Injected failure: {statement} {table}", error.InnerException?.Message);
+        Assert.Equal($"Injected failure: {statement} {failingTable}", error.InnerException?.Message);
         var counts = new List<(string, int)>();
         foreach (var table in SeededTables) counts.Add((table, await CountAsync(cs, table)));
         Assert.Equal(SeededTables.Select(t => (t, 0)).ToArray(), counts.ToArray());
