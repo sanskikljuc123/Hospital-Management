@@ -1,8 +1,8 @@
 # Phase 5 (docs/testing/TEST_STRATEGY.md §3, §11; QUALITY_GATES §1): mutation testing. It measures whether the tests
 # would notice a broken rule.
-# - Nightly and on demand: the four services with the core business and reliability rules, the patient access
-#   policy (backend/api/Auth/PatientAccessPolicy.cs) and the rest of backend/api/Auth/ (against the API tests), in
-#   full. Fails when a score drops below the "break" threshold in backend/tests/HospitalManagement.UnitTests/
+# - Nightly and on demand: every file of backend/Services (a new service is in scope without a change here), the
+#   patient access policy (backend/api/Auth/PatientAccessPolicy.cs) and the rest of backend/api/Auth/ (against the API
+#   tests), in full. Fails when a score drops below the "break" threshold in backend/tests/HospitalManagement.UnitTests/
 #   stryker-config.json, stryker-config.api.json or backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json.
 # - On every pull request (G9), and again on every merge to master: the changed code of five areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
