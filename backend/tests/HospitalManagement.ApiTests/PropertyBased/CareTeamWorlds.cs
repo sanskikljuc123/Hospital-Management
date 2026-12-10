@@ -112,17 +112,21 @@ public static class CareTeamWorlds
         from hours in Gen.Choose(2, 14 * 24) // at most 14 × 24 h (Q-140 5)
         select new WorldSpec(caller, hours, required.Concat(extra).ToImmutableArray());
 
+    private static AppointmentStatus[] AnchorStatuses(Link link) => link switch
+    {
+        Link.CancelledWithCaller or Link.CancelledInCallersDepartment => new[] { AppointmentStatus.Cancelled },
+        Link.NoShowInCallersDepartment => new[] { AppointmentStatus.NoShow },
+        _ => Counting
+    };
+
+    // A required patient of the team has a record the list must show, so the list is never empty by chance (rule 4).
+    private static RecordState[] RecordStates(Link link, bool required) => required && InTeam.Contains(link)
+        ? new[] { RecordState.Draft, RecordState.SignedRecord }
+        : Enum.GetValues<RecordState>();
+
     private static Gen<PatientSpec> Patient(Link link, bool required) =>
-        from anchor in Gen.Elements(link switch
-        {
-            Link.CancelledWithCaller or Link.CancelledInCallersDepartment => new[] { AppointmentStatus.Cancelled },
-            Link.NoShowInCallersDepartment => new[] { AppointmentStatus.NoShow },
-            _ => Counting
-        })
-            // A required patient of the team has a record the list must show, so the list is never empty by chance (rule 4).
-        from record in Gen.Elements(required && InTeam.Contains(link)
-            ? new[] { RecordState.Draft, RecordState.SignedRecord }
-            : Enum.GetValues<RecordState>())
+        from anchor in Gen.Elements(AnchorStatuses(link))
+        from record in Gen.Elements(RecordStates(link, required))
         from count in Gen.Choose(0, 2)
         from noise in Gen.CollectToArray(Enumerable.Range(0, count).Select(_ =>
             from outsider in Gen.Choose(0, 1)
