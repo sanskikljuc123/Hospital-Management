@@ -10,40 +10,34 @@ GitHub Actions and decided by people. **No gate calls an AI agent.**
 | G1 | Build | every PR | `dotnet build backend/backend.sln` has 0 errors; `npm run build` in `frontend-web` succeeds and `npm run lint` (ESLint, `frontend-web/eslint.config.js`: TypeScript rules and the React hook rules) reports no error; the .NET code has no analyzer warning: `Directory.Build.props` turns on the `10.0-recommended` rules and makes every warning an error, for every .NET project and in the IDE alike, except NuGet audit findings of low and moderate severity (NU1901, NU1902), audit data that could not be fetched (NU1900) and ASPIRE010 in the AppHost, which stay warnings; a rule is switched off only in `.editorconfig` or with `[SuppressMessage]`, scoped to a file or type, with its reason, and a person approves it in review (CA1848 and CA1873, logging performance, are the one repository-wide exception); raising the rule set to a newer version is a pull request of its own; the code follows the formatting rules: `dotnet format whitespace --verify-no-changes` for the backend and the E2E project (rules in `.editorconfig`) and `npm run format:check` (Prettier, `frontend-web/.prettierrc.json`) report nothing to change, and a failure is fixed by running the formatter, not by loosening a rule; no package with a known high or critical vulnerability: NuGet audit at restore for every .NET project, including transitive packages (`Directory.Build.props`), and `npm audit --omit=dev` for what ships to the browser. Build-tool (dev) vulnerabilities are reported as a warning, not gated. A vulnerable package is fixed by pinning a patched version, never by silencing the warning | CI log |
 | G2 | Unit and component tests | every PR | all pass; none skipped without a ticket (G5). Backend unit tests in the backend job; frontend component tests (`npm test`, Vitest) in the `Frontend build (G1)` job, which keeps its name because the ruleset requires that check by name | test results (TRX), Vitest output |
 | G3 | API tests | every PR | all pass against real PostgreSQL; none skipped without a ticket. Includes the API contract check: `contracts/openapi.json` equals what the API offers (TEST_STRATEGY §2) | test results (TRX) |
-| G4 | Risk coverage | every PR | (a) every risk with status `Covered` in [RISK_REGISTER.md](RISK_REGISTER.md) is named by at least one test that is not skipped (`[Trait("Risk", "R-xxx")]`) **at the risk's level** — a Unit risk by a unit test, an API risk by an API test, a Component risk by a frontend component test (tag `@R-xxx` in its title or `describe`), an E2E risk by an E2E scenario. An E2E scenario (not run on every PR) cannot keep a Unit or API risk Covered; (b) every `Risk` trait names a risk that exists; (c) every path, `file:line` and code name cited in `backticks` in the agent and skill files, the testing documents, ARCHITECTURE and API_ENDPOINTS still exists (code names: agent and skill files only); (d) every required check named in §1 is a job in `.github/workflows/`, and every job with a gate number in its name is named in this document (`scripts/check_gate_names.py`); (e) every ID is defined once in the section that owns it and every reference to it resolves (`scripts/check_ids.py`); (f) the hook that limits `qe-reviewer` to the listed Bash commands denies every other command, and blocks it when the input cannot be read or the list cannot be loaded (`.claude/hooks/restrict-agent-bash.test.mjs`, README AI rule 1, R-073); (g) no test breaks one of the assertion rules a
-script can see in the text (TEST_STRATEGY §4, *Assertion rules*): an assertion inside `if`, `else`, `switch`, `case`,
-`catch` or a `try` that has a `catch`, or after an early `return` in a branch (rule 15; `try`/`finally` and
-`Assert.Fail` are allowed); `Assert.True` / `False` without a message, or with an empty one (19); `Assert.All` or a
-`foreach` with assertions over a collection not first shown to have content (7); `IsCompleted` without `IsFaulted`
-(12); a lower bound where the exact value is known (`>=`, `> 0`, `NotEqual(0, …)`, `toBeGreaterThan`) and a partial
-body (`toMatchObject` on a submitted body, `expect.objectContaining`) (16); a test with no assertion, directly or in a
-helper it calls (13); and in the API and E2E tests: a 4xx status asserted with no assertion on the answer's reason
-(its `detail`, `errors`, empty body or `WWW-Authenticate` header) in the same method (21), a refused write with nothing
-read again after it in a `[Fact]` or `[Theory]` (5), an HTTP call whose status is thrown away (18), and `Contains` of part of an error message
-(16). A finding stands unless the assertion
-carries an `// Assertion rule N exception: <reason>` comment on its line or directly above it
-(`scripts/check_assertion_rules.py`, its tests in `scripts/tests/test_check_assertion_rules.py`); (h) every test names
-at least one risk, on the test, its class, a `describe` title in its file (any of them: a known limit), its Gherkin rule or its feature; (i) every `Critical` or `High` risk is
-`Covered`, `Closed` or accepted in RISK_REGISTER §5, except the risks that were open when this became a gate (Q-045),
-listed in `scripts/check_test_gates.py` as a baseline that may only shrink: a baseline risk that is Covered, Closed or
-accepted must be taken off the list in the same pull request, and a test pins the original list, so adding to it shows
-in the diff; a §5 acceptance counts only with its Reason, Accepted by and Until cells filled in (tests of (a), (b), (h), (i) and G5 in
-`scripts/tests/test_check_test_gates.py`). The script also **lists** — without failing — every `Critical`/`High` risk of
-level API, Unit or CI that is not `Covered` yet, and every flow scenario no test names (Gap rows left out); (j) every
-test a `Covered` risk names in its Tests column carries that risk; (k) the configuration fixes stay fixed: no client with
-the password grant (R-027), no password reset without SMTP (R-043), no sample data or Swagger in `docker-compose.yml`
-(R-029), every image of the compose files, the Dockerfiles and the gitleaks step pinned to a digest and every action to a
-commit SHA (R-040; not the API tests' Testcontainers image, which cannot take a digest) (`scripts/check_config.py`, tests in
-`scripts/tests/test_check_config.py`). A gate-script or hook test that names a risk in a `Risk: R-xxx` line near its top
-counts as a test of level CI (and a Config risk is proven at that level), so a risk such as R-070 can be `Covered` by
-the test of its own check | script output |
+| G4 | Risk coverage | every PR | every check (a)–(k) in the table below passes (`Risk coverage and skips (G4, G5)` job) | script output |
 | G5 | No silent skips | every PR | every skip names either an open risk (`Known gap R-054`) or a GitHub issue (`#123`): a C# `Skip = "…"` (a string literal, on the attribute's line or a later one); the title of a skipped component test (`.skip`, `.todo`, `.skipIf`, `.runIf`); a Gherkin `@ignore` (any letter case, on a feature, rule, scenario or `Examples` block), with `@knowngap:R-054` or `@issue:123` next to it. A component test with any other modifier (`.only`, `.fails`, …) and `xit` / `xdescribe` / `fit` fail | script output |
 | G6 | Secret scan | every PR | gitleaks finds nothing in the files, nor in any commit of the pull request (a secret added and deleted again inside one PR stays in the history once merged) | gitleaks report |
 | G7 | E2E | every PR that changes something the E2E stack runs: anything except docs and Markdown, `.claude/`, tests of other levels (`backend/tests/`, frontend component tests, the break catalog `tests/breaks/`), gate scripts and tool manifests (`scripts/`, `dotnet-tools.json`), the other workflows, the Aspire AppHost and repository housekeeping; PR label `e2e`, merge to `master`, nightly | all scenarios pass, no retries | Reqnroll report, Playwright trace on failure |
 | G8 | Review | every PR | a code owner approved; the [PR template](../../.github/pull_request_template.md) is filled in: every section is there and every question is answered — the plain-language summary, the risks, the accepted behaviour and flow scenarios, the proving tests, "removed, skipped or loosened?", the red evidence per test (TEST_STRATEGY §4, rule 21), "set to `Covered`?", the commands run with their results (at least one command in backticks or a fenced block, or a GitHub Actions run link), the checks not run, the decisions still needed and the known limitations, and the documents updated: each with its section and whether the entry is existing or new (README, [Making a change](README.md#making-a-change)), every document the pull request changes named (Markdown at the root or under `docs/`, and `contracts/openapi.json`) and every file named changed; "Not applicable" counts only with its reason, and "None" only for the checks not run, the decisions and the known limitations, and a risk set to `Covered` links its red evidence (a GitHub Actions run, or pasted output in a fenced block). The template part is checked by `Pull request template (G8)` (`.github/workflows/pr-template.yml`, `scripts/check_pr_template.py`, tests in `scripts/tests/test_check_pr_template.py` and `scripts/tests/test_pr_template_workflow.py`) on every edit of the description, with a passed / failed / not applicable / not checked line per item in the job summary; apart from the documents, which it compares with `git diff --name-only` of the pull request, it checks that the questions are answered, not that the answers are true. A rule or decision written twice in different words is not caught by any script (`scripts/check_ids.py`, G4 e, catches only an ID defined twice or a reference that does not resolve): the reviewer checks it. Dependabot's pull requests are skipped | GitHub review, script output, job summary |
-| G9 | Mutation of changed code | every PR; it mutates only what the PR changed in `backend/Services/` (Stryker.NET, unit tests), `backend/api/Auth/PatientAccessPolicy.cs` (Stryker.NET, unit tests), every other file of `backend/api/Auth/`, including files added later (Stryker.NET, API tests, since they have no unit tests), `frontend-web/src/` outside the tests (StrykerJS, component tests), and the `[Authorize]` attributes of the controllers it changed in `backend/api/Controllers/` (`scripts/authz_mutants.py`, API tests) | no mutant on a line the PR changed goes undetected by the tests, and no mutant of an authorization attribute in a changed controller survives; a truly equivalent one is accepted in the code with `// Stryker disable once <Mutator> : <reason>` or `// Authorization mutant accepted: <id> : <reason>`, reviewed in the diff. The file's overall score does not count, so old survivors never block an unrelated change (TEST_STRATEGY §11) | job summary, Stryker report artifact |
+| G9 | Mutation of changed code | every PR; it mutates only what the PR changed, in the five areas of TEST_STRATEGY §11 (services, `backend/api/Auth/`, `frontend-web/src/`, the `[Authorize]` attributes of changed controllers) | no mutant on a line the PR changed goes undetected by the tests, and no mutant of an authorization attribute in a changed controller survives; a truly equivalent one is accepted in the code with `// Stryker disable once <Mutator> : <reason>` or `// Authorization mutant accepted: <id> : <reason>`, reviewed in the diff. The file's overall score does not count, so old survivors never block an unrelated change (TEST_STRATEGY §11) | job summary, Stryker report artifact |
 | G10 | Static analysis | every PR, merge to `master`, weekly | CodeQL (`security-and-quality` queries, C# and TypeScript, `.github/workflows/codeql.yml`) reports no new alert of severity high or above; a false positive is dismissed in the Security tab by a person, with a reason | code scanning alerts |
 | G11 | Red evidence | every PR; nightly and on demand for every break (`.github/workflows/red-evidence.yml`) | every break the PR adds or changes, or that names a test it adds or changes, holds: its tests pass on the unchanged code and each fails on the break with the expected message; every unit, API or component test the PR adds or changes is named by a break in `tests/breaks/` or carries `// Break exception: <reason>`, which the code owner approves in review (`scripts/red_evidence.py`, TEST_STRATEGY §10, rule 21, Q-099). Reports only until the test owner adds it to the ruleset, two weeks after 2026-12-08 | job summary (break, test, result, failure message) |
+
+**G4 checks.** A gate-script or hook test that names a risk in a `Risk: R-xxx` line near its top counts as a test of
+level CI (and a Config risk is proven at that level), so a risk such as R-070 can be `Covered` by the test of its own
+check.
+
+| | Fails when | Script (tests) |
+|---|---|---|
+| (a) | a risk with status `Covered` in [RISK_REGISTER.md](RISK_REGISTER.md) is not named by a test that is not skipped (`[Trait("Risk", "R-xxx")]`) **at the risk's level**: a Unit risk by a unit test, an API risk by an API test, a Component risk by a frontend component test (tag `@R-xxx` in its title or `describe`), an E2E risk by an E2E scenario. An E2E scenario (not run on every PR) cannot keep a Unit or API risk Covered | `scripts/check_test_gates.py` |
+| (b) | a `Risk` trait names a risk that does not exist | `scripts/check_test_gates.py` |
+| (c) | a path, `file:line` or code name cited in `backticks` in the agent and skill files, the testing documents, ARCHITECTURE or API_ENDPOINTS no longer exists (code names: agent and skill files only) | `scripts/check_doc_references.py` |
+| (d) | a required check named in §1 is not a job in `.github/workflows/`, or a job with a gate number in its name is not named in this document | `scripts/check_gate_names.py` |
+| (e) | an ID is not defined exactly once in the section that owns it, or a reference to it does not resolve | `scripts/check_ids.py` |
+| (f) | the hook that limits `qe-reviewer` to the listed Bash commands lets another command through, or does not block when the input cannot be read or the list cannot be loaded (README AI rule 1, R-073) | `.claude/hooks/restrict-agent-bash.test.mjs` |
+| (g) | a test breaks one of the assertion rules a script can see in the text (TEST_STRATEGY §4, *Assertion rules*): rules 7, 12, 15, 16 and 19, the simplest case of 13 (no assertion), and in the API and E2E tests the simplest cases of 21, 5, 18 and 16. The exact patterns and known limits are at the top of the script. A finding stands unless the assertion carries an `// Assertion rule N exception: <reason>` comment on its line or directly above it | `scripts/check_assertion_rules.py` (`scripts/tests/test_check_assertion_rules.py`) |
+| (h) | a test names no risk: on the test, its class, a `describe` title in its file (any of them: a known limit), its Gherkin rule or its feature | `scripts/check_test_gates.py` |
+| (i) | a `Critical` or `High` risk is not `Covered`, `Closed` or accepted in RISK_REGISTER §5. Exempt: the risks open when this became a gate (Q-045), a baseline in the script that may only shrink: a baseline risk that is Covered, Closed or accepted is taken off the list in the same pull request, and a test pins the original list, so adding to it shows in the diff. A §5 acceptance counts only with its Reason, Accepted by and Until cells filled in. The script also **lists**, without failing, every `Critical`/`High` risk of level API, Unit or CI that is not `Covered` yet, and every flow scenario no test names (Gap rows left out) | `scripts/check_test_gates.py` |
+| (j) | a test that a `Covered` risk names in its Tests column does not carry that risk | `scripts/check_test_gates.py` |
+| (k) | a configuration fix is undone: a client with the password grant (R-027), password reset without SMTP (R-043), sample data or Swagger in `docker-compose.yml` (R-029), an image of the compose files, the Dockerfiles or the gitleaks step not pinned to a digest, or an action not pinned to a commit SHA (R-040; not the API tests' Testcontainers image, which cannot take a digest) | `scripts/check_config.py` (`scripts/tests/test_check_config.py`) |
+
+The tests of (a), (b), (h), (i) and G5 are in `scripts/tests/test_check_test_gates.py`.
 
 **Enforcement on GitHub.** The ruleset *Protect master* (repository settings → Rulesets) makes G1–G7, G9 and
 the template part of G8 binding, not advisory: changes reach `master` only through a pull request, the four CI checks
@@ -90,13 +84,11 @@ nothing. Pull requests from forks get no secrets, so they get the same notice.
 **G9 in the ruleset** (since 2026-11-23). A pull request cannot merge while a mutant on one of its changed lines
 goes undetected. Since 2026-11-24 the check runs on every pull request and covers its areas, each only when the
 pull request changes it: services, the patient access policy, the rest of the authentication and authorization code (since 2026-11-27, with the API tests) and the web frontend. A pull request that changes
-none of them passes at once; if the change detection itself fails, the check fails rather than pass unchecked. Before the check became required it had run on GitHub: on #52 Stryker
-found the four changed files, none of them service code, and passed; on #53 and #54 it was skipped.
+none of them passes at once; if the change detection itself fails, the check fails rather than pass unchecked.
 
 **G7 on pull requests.** API tests sign tokens with a test key, so only the E2E journeys exercise the real
 Keycloak sign-in, and they are the only tests that run the API, the database, Keycloak and the production
-frontend together. Since 2026-11-23 they run on **every pull request that changes something that stack runs**
-(before: only sign-in paths, then also the frontend). The job `Does this change reach the E2E stack?` (plain
+frontend together. Since 2026-11-23 they run on **every pull request that changes something that stack runs**. The job `Does this change reach the E2E stack?` (plain
 `git diff`) lists what may be **skipped**, not what must run: docs, tests of other levels, gate scripts, the other
 workflows, the AppHost and housekeeping. Any other path, including one added later, runs the journeys, and the
 pull request cannot merge until they pass. A pull request that changes only skippable files reports the E2E
@@ -104,8 +96,7 @@ check as *Skipped*, which GitHub counts as passed. If the detection step fails, 
 to the pull request starts its own run, which never cancels the push's run: a run cancelled before it had a
 job left the required check waiting as *Expected* on Dependabot's #58. The
 job took 115–148 s on GitHub after the speed-up (*E2E job duration* below) and runs in parallel with CI, so it adds little
-waiting. Applied to the ten pull requests before this change, the rule runs the journeys for the three that
-changed the stack (#44, #50, #51) and skips the seven that changed only docs, tests, tooling or the AppHost.
+waiting.
 
 **What a summary says (R-079, Q-049).** A check that did not run is never shown as passed. GitHub shows a skipped
 required check as *Skipped* and counts it as passed, so the job that decided writes why to its job summary:
@@ -140,8 +131,7 @@ G4 and G5 are small scripts in `scripts/`. They read the register and the test s
 test quality — that is G8.
 
 **G4 (c) — citations still resolve** (`scripts/check_doc_references.py`, in the same CI job). Agents and people
-act on what the documents cite; when code moves, a citation can quietly point at nothing (the agents once named
-helpers that had been removed). The check fails when a cited path or file is gone, a cited line is past the end of
+act on what the documents cite; when code moves, a citation can quietly point at nothing. The check fails when a cited path or file is gone, a cited line is past the end of
 the file, or a code name in an agent or skill file no longer appears in the code. It proves that a citation
 resolves, **not** that the cited line still says the same thing: that stays with the reviewer and qe-reviewer's
 check V3. Cite pull requests, not branch names: a branch is gone after merge. Format examples, routes such as
@@ -149,19 +139,13 @@ check V3. Cite pull requests, not branch names: a branch is gone after merge. Fo
 
 **G4 (e) — every ID is defined once and every reference resolves** (`scripts/check_ids.py`, in the same CI job;
 its own tests are in `scripts/tests/`). The legend in [README.md → Identifiers](README.md#identifiers) says which
-section owns each kind of ID. The check fails when an ID such as R-069, A-006, Q-017, Q-a, D-2, UI-HP-05, F-02,
-F-02.6 or G9 is named in a testing document, ARCHITECTURE, API_ENDPOINTS, the root Readme, CLAUDE.md, an agent or
-skill file or a test (including `[Trait("Scenario", "F-02.6")]` and `@F-02.6`) but has no row (a heading for a
-flow) in its owning section, or when an ID has two rows there. It also fails when a file or folder it reads is
-missing, so a rename cannot take a file out of the check. A row elsewhere, such as an accepted risk in
-RISK_REGISTER §5, is a reference, not a definition. A D-number is an ARCHITECTURE decision inside ARCHITECTURE.md
-or when the word right before it is ARCHITECTURE (`ARCHITECTURE D-9`); a bare D-number anywhere else is a web
-defect (Q-037). In the tests it reads every line, frontend test helpers in `frontend-web/src/test/` included, so
-test data must not look like an ID (BUSINESS_FLOWS §4, Q-039). Placeholders such as `R-xxx` are not IDs. It
-checks that an ID *exists*, not that its state is the same everywhere: a state is written in its own row only.
-Known limits: in a range ("R-001 to R-004") only the two ends are checked, in "ARCHITECTURE D-8, D-9" only the
-first number is a decision (write the word before each), a scenario row is not checked against the flow heading above it, and the UI test categories are a fixed list in the script. Production code comments and
-the pull request template are not read. Risk R-070.
+section owns each kind of ID, and how a D-number is read (Q-037). The check reads the testing documents, ARCHITECTURE,
+API_ENDPOINTS, the root Readme, CLAUDE.md, the agent and skill files and every line of the tests (frontend test helpers
+included), so test data must not look like an ID (BUSINESS_FLOWS §4, Q-039); it fails when a file it reads is missing,
+so a rename cannot take a file out of the check. A row elsewhere, such as an accepted risk in RISK_REGISTER §5, is a
+reference, not a definition. It checks that an ID *exists*, not that its state is the same everywhere: a state is
+written in its own row only. Production code comments and the pull request template are not read; the other known
+limits are listed at the top of the script. Risk R-070.
 
 **G4 is a ratchet.** A risk enters the gate when the test owner sets it to `Covered` after its tests pass;
 from then on it can never lose its tests unnoticed. Risks of level *Config* and *Ops* join the gate in wave 3
@@ -188,8 +172,7 @@ It does not replace the checks required on every PR.
 
 **E2E job duration.** The journeys themselves take about 20 s; the job's time is preparation. The stack starts in
 the background while the frontend, the E2E project and Chromium are prepared; the Chromium build is cached by
-Playwright version, and system packages are installed only if the browser reports a missing library (until
-2026-11-23 `--with-deps` ran apt-get on every run, 40 s to 6 min).
+Playwright version, and system packages are installed only if the browser reports a missing library.
 
 **What does not gate:** coverage percentage, number of tests, test duration (tracked, not gated).
 

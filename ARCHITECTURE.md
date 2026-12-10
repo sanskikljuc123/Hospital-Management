@@ -471,15 +471,12 @@ with ratings and a fix order in [docs/testing/RISK_REGISTER.md](docs/testing/RIS
 | Gap | Where | Direction |
 |---|---|---|
 | **Failed outbox messages are only visible in the database** (`OutboxMessages.FailedAt`) | Outbox | An admin endpoint or a metric and alert (R-046) |
-| ~~Mixed error contract~~ — resolved 2026-11-23: every error with a reason is ProblemDetails; only 401 and the 403 of ownership and role checks are empty, on purpose (R-004) | `HospitalControllerBase` | – |
 | **Every `DbUpdateException` becomes 409** | `DbUpdateExceptionHandler` | Map only unique and foreign-key violations to 409 |
 | **No optimistic concurrency**, no database constraint against overlapping bookings | Appointments, medical records | Concurrency token; exclusion constraint |
 | **Instance-local state.** User-sync cache in memory; migrations and seed at startup | `UserService`, `DatabaseInitializer` | Decided: one instance (D-6); comes back with a second instance (R-038, R-039) |
 | **Domain model.** `Patient` requires a `Service`; entities hold no behavior (the identity fields and the E.164 phone came with R-044, 2026-12-07) | `Domain/Entities` | Move state transitions into the entities |
 | **No paging** on list endpoints | All `GET` lists | One paging convention |
-| ~~Leftover scaffolding project outside the solution~~ — resolved 2026-12-09: deleted | – | – |
 | Doctors and nurses see all patients (no department or care-team restriction) | Authorization model (§3) | A product decision before it is a technical one |
-| ~~The web frontend is not role-aware~~ — resolved 2026-12-07: each catalogue page shows only the actions the user's roles may use, from the role table in `frontend-web/src/auth/access.ts`, which a component test compares with SECURITY_TESTING §2 (R-067, UI_TEST_DESIGN D-7); API errors are shown since D-6. The API stays the only enforcement | `frontend-web/src/auth/access.ts` | – |
 
 ## 10. Testing and CI
 
