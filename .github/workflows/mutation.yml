@@ -254,7 +254,7 @@ jobs:
 
       - name: Run Stryker on the services
         working-directory: backend/tests/HospitalManagement.UnitTests
-        run: dotnet tool run dotnet-stryker --concurrency 2
+        run: dotnet tool run dotnet-stryker --concurrency 2 --output StrykerOutput/services
 
       # The patient access policy decides which patient's data a caller reaches (BOLA). Runs even when the
       # services run failed, so both scores are known.
@@ -277,8 +277,9 @@ jobs:
       - name: Summary of the services run
         if: ${{ !cancelled() }}
         run: |
-          report=$(ls -t backend/tests/HospitalManagement.UnitTests/StrykerOutput/*/reports/mutation-report.json | head -n 1)
-          python3 -I scripts/mutation_summary.py "$report" >> "$GITHUB_STEP_SUMMARY"
+          python3 -I scripts/mutation_summary.py \
+            backend/tests/HospitalManagement.UnitTests/StrykerOutput/services/reports/mutation-report.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the mutation report
         if: always()
