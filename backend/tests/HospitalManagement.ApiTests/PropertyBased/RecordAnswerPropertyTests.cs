@@ -245,7 +245,7 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode);
     }
 
-    private static int _days;
+    private int _days;
 
     private async Task<int> CreateAsync(TestUser author, int patient, State state)
     {

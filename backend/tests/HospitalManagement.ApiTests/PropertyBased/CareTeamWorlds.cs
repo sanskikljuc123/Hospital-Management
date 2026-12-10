@@ -227,7 +227,7 @@ public static class CareTeamWorldBuilder
     /// <summary>The doctor a link's visit is booked with, and the one it ends with.</summary>
     private static (int First, int Final) Doctors(Link link, BuiltStaff s) => link switch
     {
-        Link.BookedWithCaller or Link.CancelledWithCaller => (s.CallerDoctorId!.Value, s.CallerDoctorId.Value),
+        Link.BookedWithCaller or Link.CancelledWithCaller => (CallerDoctor(s), CallerDoctor(s)),
         Link.BookedInCallersDepartment or Link.CancelledInCallersDepartment or Link.NoShowInCallersDepartment => (s.ColleagueInA, s.ColleagueInA),
         Link.GivenToCallersDepartment => (s.Outsiders[0], s.ColleagueInA),
         Link.BookedInAssignedDepartment or Link.InEndedAssignmentDepartment => (s.DoctorInB, s.DoctorInB),
@@ -236,6 +236,10 @@ public static class CareTeamWorldBuilder
         Link.OutsiderMovedInAfterBooking => (s.Mover, s.Mover),
         _ => throw new ArgumentOutOfRangeException(nameof(link))
     };
+
+    /// <summary>The calling doctor; only a doctor caller's links name it (<see cref="CareTeamWorlds.LinksOf"/>).</summary>
+    private static int CallerDoctor(BuiltStaff s) =>
+        s.CallerDoctorId ?? throw new InvalidOperationException("A link with the calling doctor needs a doctor caller");
 
     private static async Task<BuiltStaff> StaffAsync(ServiceWorld world, CallerKind caller)
     {

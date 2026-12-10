@@ -32,24 +32,14 @@ public static class PropertyRun
     /// <summary>Checks <paramref name="body"/> on <paramref name="cases"/> generated cases; it asserts with xUnit.</summary>
     public static void Check<T>(string property, int cases, Arbitrary<T> generated, Func<T, Task> body)
     {
+        // FsCheck's failure message starts with this name, so it holds the seed and the command that repeats the run,
+        // then the original and the shrunk case and the assertion that failed (rule 19).
         var config = Config.QuickThrowOnFailure
             .WithMaxTest(cases)
-            .WithName($"{property} [{SeedVariable}={Seed}]")
+            .WithName($"{property} [{SeedVariable}={Seed}; repeat: {SeedVariable}={Seed} dotnet test " +
+                      "backend/tests/HospitalManagement.ApiTests --filter Category=Property]")
             .WithReplay(FSharpOption<Replay>.Some(new Replay(new Rnd((ulong)(uint)Seed, Gamma), FSharpOption<int>.None)));
-        try
-        {
-            // Task.Run: the body is awaited off xUnit's synchronization context, so blocking on it cannot deadlock.
-            Prop.ForAll(generated, (T value) => Task.Run(() => body(value)).GetAwaiter().GetResult()).Check(config);
-        }
-        catch (Exception failure)
-        {
-            // FsCheck's message holds the cases and the assertion; the seed and the command go first (rule 19).
-            throw new PropertyFailedException(
-                $"{property} failed with {SeedVariable}={Seed}. Repeat: {SeedVariable}={Seed} dotnet test " +
-                $"backend/tests/HospitalManagement.ApiTests --filter Category=Property\n{failure.Message}", failure);
-        }
+        // Task.Run: the body is awaited off xUnit's synchronization context, so blocking on it cannot deadlock.
+        Prop.ForAll(generated, (T value) => Task.Run(() => body(value)).GetAwaiter().GetResult()).Check(config);
     }
 }
-
-/// <summary>A property that does not hold; the message names the seed and the shrunk case.</summary>
-public sealed class PropertyFailedException(string message, Exception inner) : Exception(message, inner);

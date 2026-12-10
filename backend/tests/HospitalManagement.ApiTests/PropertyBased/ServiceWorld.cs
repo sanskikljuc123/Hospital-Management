@@ -64,7 +64,7 @@ public sealed class ServiceWorld : IAsyncDisposable
     /// <summary>The value of a step that builds the world; a refused step fails the case by its name, never as a finding (rule 18).</summary>
     public static T Ok<T>(ServiceResult<T> result, string step)
     {
-        Assert.Equal((step, ResultStatus.Ok, (string?)null), (step, result.Status, result.Error));
+        Assert.Equal<(string, ResultStatus, string?)>((step, ResultStatus.Ok, null), (step, result.Status, result.Error));
         return result.Value!;
     }
 
