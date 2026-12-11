@@ -1,3 +1,4 @@
+using System.Globalization;
 using Data;
 using Domain.Constants;
 using Domain.Dtos;
@@ -73,7 +74,7 @@ public sealed class CatalogRulesTests : IDisposable
         Assert.Equal((ResultStatus.Ok, id, "Cardiology", "New"), (result.Status, result.Value!.Id, result.Value.Name, result.Value.Description));
         var stored = await _db.Departments.AsNoTracking().SingleAsync(d => d.Id == id);
         Assert.Equal(("Cardiology", "New"), (stored.Name, stored.Description));
-        Assert.Equal((AuditActions.DepartmentUpdated, id.ToString()), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
+        Assert.Equal((AuditActions.DepartmentUpdated, id.ToString(CultureInfo.InvariantCulture)), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
     }
 
     [Fact]
@@ -104,7 +105,7 @@ public sealed class CatalogRulesTests : IDisposable
         Assert.True(await Departments.DeleteAsync(id), "a known department is deleted");
 
         Assert.Equal(new[] { keep }, await _db.Departments.Select(d => d.Id).ToArrayAsync());
-        Assert.Equal((AuditActions.DepartmentDeleted, id.ToString()), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
+        Assert.Equal((AuditActions.DepartmentDeleted, id.ToString(CultureInfo.InvariantCulture)), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
     }
 
     // ---------- Doctors ----------
@@ -150,7 +151,7 @@ public sealed class CatalogRulesTests : IDisposable
         Assert.Equal(new[] { a, b }, result.Value!.ServiceIds.OrderBy(i => i).ToArray());
         Assert.Equal(new[] { a, b }, await _db.DoctorServices.Where(ds => ds.DoctorId == id).Select(ds => ds.ServiceId).OrderBy(i => i).ToArrayAsync());
         var entry = _audit.Entries[^1];
-        Assert.Equal((AuditActions.DoctorUpdated, id.ToString(), "{\"DepartmentId\":" + department + ",\"ServiceIds\":[" + a + "," + b + "]}"),
+        Assert.Equal((AuditActions.DoctorUpdated, id.ToString(CultureInfo.InvariantCulture), "{\"DepartmentId\":" + department + ",\"ServiceIds\":[" + a + "," + b + "]}"),
             (entry.Action, entry.EntityId, entry.Details));
     }
 
@@ -166,7 +167,7 @@ public sealed class CatalogRulesTests : IDisposable
         Assert.True(await Doctors.DeleteAsync(id), "a known doctor is deleted");
 
         Assert.Equal(new[] { keep }, await _db.Doctors.Select(d => d.Id).ToArrayAsync());
-        Assert.Equal((AuditActions.DoctorDeleted, id.ToString()), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
+        Assert.Equal((AuditActions.DoctorDeleted, id.ToString(CultureInfo.InvariantCulture)), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
     }
 
     // ---------- Services ----------
@@ -198,7 +199,7 @@ public sealed class CatalogRulesTests : IDisposable
         Assert.Equal((ResultStatus.Ok, stored.Id, "EEG", "Brain scan", (int?)department),
             (result.Status, result.Value!.Id, result.Value.Name, result.Value.Description, result.Value.DepartmentId));
         var entry = Assert.Single(_audit.Entries);
-        Assert.Equal((AuditActions.ServiceCreated, stored.Id.ToString(), "{\"Name\":\"EEG\",\"DepartmentId\":" + department + "}"),
+        Assert.Equal((AuditActions.ServiceCreated, stored.Id.ToString(CultureInfo.InvariantCulture), "{\"Name\":\"EEG\",\"DepartmentId\":" + department + "}"),
             (entry.Action, entry.EntityId, entry.Details));
     }
 
@@ -228,7 +229,7 @@ public sealed class CatalogRulesTests : IDisposable
 
         Assert.Equal((ResultStatus.Ok, "EEG long", (int?)department), (result.Status, result.Value!.Name, result.Value.DepartmentId));
         var entry = Assert.Single(_audit.Entries);
-        Assert.Equal((AuditActions.ServiceUpdated, id.ToString(), "{\"Name\":\"EEG long\",\"DepartmentId\":" + department + "}"),
+        Assert.Equal((AuditActions.ServiceUpdated, id.ToString(CultureInfo.InvariantCulture), "{\"Name\":\"EEG long\",\"DepartmentId\":" + department + "}"),
             (entry.Action, entry.EntityId, entry.Details));
     }
 
