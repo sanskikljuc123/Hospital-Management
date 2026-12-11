@@ -37,8 +37,11 @@ The whole match is replaced by `replace`. A change to the code itself (a renamed
 needs the break updated.
 
   --check                     the catalog only: every break is valid and applies; nothing is run (seconds)
-  --changed-since <commit>    a pull request (G11): the breaks it adds or changes, and the breaks that name a test it
-                              adds or changes; and every unit, API or component test it adds or changes is named by a
+  --changed-since <commit>    a pull request (G11): the breaks it adds or changes, the breaks that name a test it
+                              adds or changes, and the breaks whose `file` it adds, changes, deletes or renames (a
+                              deleted or renamed file fails validation, so that break is reported, not run); each
+                              selected break runs once and the summary says why it was selected; and every unit,
+                              API or component test it adds or changes is named by a
                               break, or carries `// Break exception: <reason of at least ten characters>` directly
                               above it, which the code owner approves in review (Q-099)
   (no option)                 nightly: every break
@@ -397,6 +400,34 @@ def changed_break_files(base):
     return {ROOT / name for name in files if name.endswith(".json")}
 
 
+def changed_files(base):
+    """Every repository path a pull request adds, changes, deletes or renames (both names of a rename), exactly as git
+    writes it: -z, so a path with a space or a non-ASCII name is read whole and unquoted."""
+    out = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD"], cwd=ROOT,
+                         capture_output=True, check=True).stdout.decode("utf-8")
+    return {name for name in out.split("\0") if name}
+
+
+def selection_reasons(catalog, changed, changed_breaks, changed_paths):
+    """{break path: [reasons]} of the breaks a pull request selects; a break selected by several rules once, with
+    every reason. A break whose file the pull request changes but that no longer exists is selected because its file
+    is deleted or renamed (validation reports it and it is not run)."""
+    result = {}
+    for path, entry in catalog:
+        reasons = []
+        if path in changed_breaks:
+            reasons.append("the break is added or changed")
+        if any(entry.get("level") == level and any(same_test(level, n, test) for n, _ in named_tests(entry))
+               for level, test, _ in changed):
+            reasons.append("it names a changed test")
+        if entry.get("file") in changed_paths:
+            exists = (ROOT / entry["file"]).is_file()
+            reasons.append("its file is changed" if exists else "its file is deleted or renamed")
+        if reasons:
+            result[path] = reasons
+    return result
+
+
 def same_test(level, named, declared):
     """True when a break's test name and a declared test are the same test."""
     if level == "component":
@@ -514,19 +545,22 @@ def main(argv):
     selected = catalog
     if base is not None:
         changed = changed_tests(base)
-        changed_files = changed_break_files(base)
+        changed_breaks = changed_break_files(base)
+        changed_paths = changed_files(base)
         uncovered = []
         for level, test, reason in changed:
             naming = [entry for _, entry in catalog
                       if entry.get("level") == level and any(same_test(level, n, test) for n, _ in named_tests(entry))]
             if not naming and reason is None:
                 uncovered.append(f"{test} ({level})")
-        selected = [(path, entry) for path, entry in catalog if path in changed_files or any(
-            entry.get("level") == level and any(same_test(level, n, test) for n, _ in named_tests(entry))
-            for level, test, _ in changed)]
+        reasons = selection_reasons(catalog, changed, changed_breaks, changed_paths)
+        selected = [(path, entry) for path, entry in catalog if path in reasons]
         exceptions = [(test, reason) for _, test, reason in changed if reason]
         summary.append(f"{len(changed)} new or changed test(s) in this pull request; {len(selected)} break(s) to run.")
         summary.append("")
+        if reasons:
+            summary += ["Selected breaks and why:", ""]
+            summary += [f"- `tests/breaks/{path.name}`: {'; '.join(why)}" for path, why in reasons.items()] + [""]
         if uncovered:
             failed = True
             summary += ["New or changed tests that no break names (add a break in `tests/breaks/`, or a "
