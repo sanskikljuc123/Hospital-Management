@@ -1,8 +1,8 @@
 # Phase 5 (docs/testing/TEST_STRATEGY.md §3, §11; QUALITY_GATES §1): mutation testing. It measures whether the tests
 # would notice a broken rule.
-# - Nightly and on demand: the four services with the core business and reliability rules, the patient access
-#   policy (backend/api/Auth/PatientAccessPolicy.cs) and the rest of backend/api/Auth/ (against the API tests), in
-#   full. Fails when a score drops below the "break" threshold in backend/tests/HospitalManagement.UnitTests/
+# - Nightly and on demand: every file of backend/Services (a new service is in scope without a change here), the
+#   patient access policy (backend/api/Auth/PatientAccessPolicy.cs) and the rest of backend/api/Auth/ (against the API
+#   tests), in full. Fails when a score drops below the "break" threshold in backend/tests/HospitalManagement.UnitTests/
 #   stryker-config.json, stryker-config.api.json or backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json.
 # - On every pull request (G9), and again on every merge to master: the changed code of five areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
@@ -254,7 +254,7 @@ jobs:
 
       - name: Run Stryker on the services
         working-directory: backend/tests/HospitalManagement.UnitTests
-        run: dotnet tool run dotnet-stryker --concurrency 2
+        run: dotnet tool run dotnet-stryker --concurrency 2 --output StrykerOutput/services
 
       # The patient access policy decides which patient's data a caller reaches (BOLA). Runs even when the
       # services run failed, so both scores are known.
@@ -271,6 +271,15 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: dotnet tool run dotnet-stryker --config-file stryker-config.auth.json --concurrency 2 --output StrykerOutput/auth
+
+      # The score of every service file and each mutant no test noticed, in the job summary: the report artifact is
+      # not needed to see which file pulls the score down.
+      - name: Summary of the services run
+        if: ${{ !cancelled() }}
+        run: |
+          python3 -I scripts/mutation_summary.py \
+            backend/tests/HospitalManagement.UnitTests/StrykerOutput/services/reports/mutation-report.json \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the mutation report
         if: always()

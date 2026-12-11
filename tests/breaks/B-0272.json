@@ -1,0 +1,15 @@
+{
+  "id": "B-0272",
+  "control": "The service list is in alphabetical order (Q-142 4)",
+  "risks": [
+    "R-116"
+  ],
+  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
+  "find": ".OrderBy(s => s.Name)",
+  "replace": ".OrderBy(s => s.Id)",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Service_List_IsInAlphabeticalOrder"
+  ],
+  "expect_message": "Collections differ"
+}

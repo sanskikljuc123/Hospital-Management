@@ -1,0 +1,15 @@
+{
+  "id": "B-0256",
+  "control": "The audit search returns the stored IP address of each entry",
+  "risks": [
+    "R-114"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": "IpAddress = a.IpAddress,",
+  "replace": "IpAddress = a.UserName,",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.QueryAsync_ReturnsEveryStoredField"
+  ],
+  "expect_message": "Values differ"
+}

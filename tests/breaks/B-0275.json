@@ -1,0 +1,15 @@
+{
+  "id": "B-0275",
+  "control": "A service update is audited as Service.Updated",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
+  "find": "await _audit.LogAsync(AuditActions.ServiceUpdated,",
+  "replace": "await _audit.LogAsync(AuditActions.ServiceCreated,",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Service_Update_WithAKnownDepartment_IsSaved_AndAudited"
+  ],
+  "expect_message": "Values differ"
+}

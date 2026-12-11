@@ -1,0 +1,15 @@
+{
+  "id": "B-0280",
+  "control": "The outbox is unhealthy when either count is above 0 (R-046)",
+  "risks": [
+    "R-046"
+  ],
+  "file": "backend/Services/Outbox/OutboxMonitor.cs",
+  "find": "RecentlyFailed == 0 && Overdue == 0",
+  "replace": "RecentlyFailed == 0 || Overdue == 0",
+  "level": "unit",
+  "tests": [
+    "OutboxMonitorTests.State_WithOnlyFailuresOrOnlyOverdueMessages_IsNotHealthy"
+  ],
+  "expect_message": "delivery needs attention"
+}

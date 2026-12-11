@@ -1,0 +1,15 @@
+{
+  "id": "B-0264",
+  "control": "A department read by id is that department",
+  "risks": [
+    "R-054"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": "Where(d => d.Id == id)",
+  "replace": "Where(d => d.Id != id)",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Department_GetById_ReturnsTheStoredFields_AndNothingForAnUnknownId"
+  ],
+  "expect_message": "Values differ"
+}

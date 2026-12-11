@@ -1,0 +1,15 @@
+{
+  "id": "B-0259",
+  "control": "The audit time range includes its end (Q-142 1)",
+  "risks": [
+    "R-114"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": "a.Timestamp <= query.To.Value",
+  "replace": "a.Timestamp < query.To.Value",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.QueryAsync_TimeRange_IncludesBothEnds_AndNothingOutside"
+  ],
+  "expect_message": "Collections differ"
+}

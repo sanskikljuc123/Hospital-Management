@@ -1,0 +1,15 @@
+{
+  "id": "B-0265",
+  "control": "A department may keep its own name on update (Q-142 3)",
+  "risks": [
+    "R-115"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": "d.Name == dto.Name && d.Id != id",
+  "replace": "d.Name == dto.Name",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Department_Update_KeepingItsOwnName_IsSaved_AndAudited"
+  ],
+  "expect_message": "Values differ"
+}

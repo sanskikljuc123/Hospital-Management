@@ -1,0 +1,18 @@
+{
+  "id": "B-0257",
+  "control": "The entity-id filter of the audit search keeps only the exact match",
+  "risks": [
+    "R-114"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": "logs = logs.Where(a => a.EntityId == query.EntityId);",
+  "replace": "logs = logs.Where(a => a.EntityId != null);",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AuditServiceTests.QueryAsync_EachFilter_KeepsOnlyTheExactMatch",
+      "row": "entityId"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

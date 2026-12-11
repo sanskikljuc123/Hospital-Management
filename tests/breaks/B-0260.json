@@ -1,0 +1,15 @@
+{
+  "id": "B-0260",
+  "control": "Audit entries with the same time come by higher Id first",
+  "risks": [
+    "R-114"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": ".ThenByDescending(a => a.Id)",
+  "replace": ".ThenBy(a => a.Id)",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.QueryAsync_NewestFirst_AndEqualTimesByHigherIdFirst"
+  ],
+  "expect_message": "Collections differ"
+}

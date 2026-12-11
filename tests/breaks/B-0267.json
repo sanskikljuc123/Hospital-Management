@@ -1,0 +1,16 @@
+{
+  "id": "B-0267",
+  "control": "Deleting a department removes it",
+  "risks": [
+    "R-013",
+    "R-096"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": "_context.Departments.Remove(department);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Department_Delete_RemovesIt_AndIsAudited_AndAnUnknownIdChangesNothing"
+  ],
+  "expect_message": "Collections differ"
+}
