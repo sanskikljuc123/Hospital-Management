@@ -71,7 +71,8 @@ public sealed class CatalogRulesTests : IDisposable
 
         var result = await Departments.UpdateAsync(id, new DepartmentDto { Name = "Cardiology", Description = "New" });
 
-        Assert.Equal((ResultStatus.Ok, id, "Cardiology", "New"), (result.Status, result.Value!.Id, result.Value.Name, result.Value.Description));
+        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal((id, "Cardiology", "New"), (result.Value!.Id, result.Value.Name, result.Value.Description));
         var stored = await _db.Departments.AsNoTracking().SingleAsync(d => d.Id == id);
         Assert.Equal(("Cardiology", "New"), (stored.Name, stored.Description));
         Assert.Equal((AuditActions.DepartmentUpdated, id.ToString(CultureInfo.InvariantCulture)), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
@@ -132,7 +133,8 @@ public sealed class CatalogRulesTests : IDisposable
 
         var result = await Doctors.CreateAsync(new DoctorCreationDto { FirstName = "Test", LastName = "Doctor", DepartmentId = department });
 
-        Assert.Equal((ResultStatus.Ok, department), (result.Status, result.Value!.DepartmentId));
+        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal(department, result.Value!.DepartmentId);
         Assert.Equal(department, (await _db.Doctors.AsNoTracking().SingleAsync()).DepartmentId);
     }
 
