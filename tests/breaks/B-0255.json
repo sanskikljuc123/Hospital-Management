@@ -1,0 +1,15 @@
+{
+  "id": "B-0255",
+  "control": "No details are stored when none are given (D-8)",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": "Details = details == null ? null : JsonSerializer.Serialize(details),",
+  "replace": "Details = JsonSerializer.Serialize(details),",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.LogAsync_WithoutDetails_StoresNoDetails"
+  ],
+  "expect_message": "Values differ"
+}

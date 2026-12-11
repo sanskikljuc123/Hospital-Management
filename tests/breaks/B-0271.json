@@ -1,0 +1,15 @@
+{
+  "id": "B-0271",
+  "control": "Deleting a doctor removes them",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "_context.Doctors.Remove(doctor);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Doctor_Delete_RemovesThem_AndIsAudited_AndAnUnknownIdChangesNothing"
+  ],
+  "expect_message": "Collections differ"
+}

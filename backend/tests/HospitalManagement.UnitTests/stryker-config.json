@@ -2,7 +2,7 @@
   "stryker-config": {
     "project": "Services.csproj",
     "test-projects": [ "HospitalManagement.UnitTests.csproj" ],
-    "mutate": [ "**/*.cs" ],
+    "mutate": [ "**/*.cs", "!**/ServiceCollectionExtensions.cs" ],
     "ignore-mutations": [ "string" ],
     "ignore-methods": [ "*.LogInformation", "*.LogWarning", "*.LogError" ],
     "reporters": [ "progress", "html", "json" ],

@@ -304,6 +304,7 @@ namespace Services.AppointmentService
                 .Where(a => a.DoctorId == doctorId
                     && a.Id != appointmentId
                     && a.Status != AppointmentStatus.Cancelled
+                    // Stryker disable once Equality : equivalent pre-filter boundary (TEST_STRATEGY §11): an appointment starting exactly MaxDurationMinutes earlier ends at or before start, so the check below drops it (durations are at most MaxDurationMinutes, AppointmentDtos)
                     && a.ScheduledAt > windowStart
                     && a.ScheduledAt < end)
                 .Select(a => new { a.ScheduledAt, a.DurationMinutes })

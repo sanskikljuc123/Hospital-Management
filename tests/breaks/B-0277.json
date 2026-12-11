@@ -1,0 +1,15 @@
+{
+  "id": "B-0277",
+  "control": "An updated appointment's notice names its new status",
+  "risks": [
+    "R-042"
+  ],
+  "file": "backend/Services/Integrations/LoggingIntegrations.cs",
+  "find": "is now {notification.Status}.",
+  "replace": "is now {notification.Kind}.",
+  "level": "unit",
+  "tests": [
+    "AppointmentNotificationHandlerTests.HandleAsync_UpdatedNotice_HasItsOwnSubject_AndTheNewStatus"
+  ],
+  "expect_message": "Values differ"
+}

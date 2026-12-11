@@ -1,0 +1,15 @@
+{
+  "id": "B-0263",
+  "control": "The department list is in alphabetical order (Q-142 4)",
+  "risks": [
+    "R-116"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": ".AsNoTracking().OrderBy(d => d.Name)",
+  "replace": ".AsNoTracking().OrderBy(d => d.Id)",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Department_List_IsInAlphabeticalOrder"
+  ],
+  "expect_message": "Collections differ"
+}

@@ -31,6 +31,7 @@ namespace Services.DoctorService
             var error = await ValidateReferencesAsync(dto, cancellationToken);
             if (error != null) return error;
 
+            // Stryker disable once Initializer : equivalent; Doctor.DoctorServices already starts as an empty list
             var doctor = new Doctor { DoctorServices = new List<Domain.Entities.DoctorService>() };
             Apply(doctor, dto);
             _context.Doctors.Add(doctor);

@@ -1,0 +1,15 @@
+{
+  "id": "B-0268",
+  "control": "The doctor list is by last name, then first name (Q-142 4)",
+  "risks": [
+    "R-116"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": ".ThenBy(d => d.FirstName)",
+  "replace": ".ThenBy(d => d.Id)",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Doctor_List_IsByLastNameThenFirstName"
+  ],
+  "expect_message": "Collections differ"
+}

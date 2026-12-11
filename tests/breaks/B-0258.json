@@ -1,0 +1,15 @@
+{
+  "id": "B-0258",
+  "control": "A blank action filter is ignored, not matched as text",
+  "risks": [
+    "R-114"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": "if (!string.IsNullOrWhiteSpace(query.Action))",
+  "replace": "if (query.Action != null)",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.QueryAsync_BlankFilters_AreIgnored"
+  ],
+  "expect_message": "Collections differ"
+}

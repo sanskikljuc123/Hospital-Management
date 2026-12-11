@@ -68,6 +68,7 @@ namespace Services.ServiceService
             _context.Services.Remove(service);
             await _context.SaveChangesAsync(cancellationToken);
             await _audit.LogAsync(AuditActions.ServiceDeleted, nameof(Service), id, cancellationToken: cancellationToken);
+            // Stryker disable once Boolean : equivalent; the controller reads only the status (ServiceController answers 204), never the value
             return ServiceResult<bool>.Ok(true);
         }
 

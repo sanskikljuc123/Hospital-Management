@@ -35,6 +35,7 @@ namespace Services.Outbox
         public async Task<int> ProcessPendingAsync(int batchSize = 20, CancellationToken cancellationToken = default)
         {
             var now = _time.GetUtcNow().UtcDateTime;
+            // Stryker disable once Conditional : the in-memory database of the unit tests ignores transactions; on PostgreSQL OutboxTests.Processor_DeliversToThePatient_AndMarksTheMessage needs it
             await using var transaction = _context.Database.IsRelational()
                 ? await _context.Database.BeginTransactionAsync(cancellationToken)
                 : null;
@@ -44,6 +45,7 @@ namespace Services.Outbox
                 await DeliverAsync(message, now, cancellationToken);
 
             await _context.SaveChangesAsync(cancellationToken);
+            // Stryker disable once Statement : no transaction on the in-memory database; on PostgreSQL OutboxTests.Processor_DeliversToThePatient_AndMarksTheMessage fails without the commit
             if (transaction != null) await transaction.CommitAsync(cancellationToken);
             return batch.Count;
         }
@@ -99,6 +101,7 @@ namespace Services.Outbox
             }
         }
 
+        // Stryker disable once Equality : equivalent; cutting a string of exactly max characters to max characters gives the same string (TEST_STRATEGY §11)
         private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
     }
 }

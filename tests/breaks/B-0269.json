@@ -1,0 +1,15 @@
+{
+  "id": "B-0269",
+  "control": "A doctor's known department is accepted (R-076)",
+  "risks": [
+    "R-076"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "AnyAsync(d => d.Id == dto.DepartmentId.Value",
+  "replace": "AnyAsync(d => d.Id == dto.DepartmentId.Value + 1",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Doctor_CreatedWithAKnownDepartment_StoresIt"
+  ],
+  "expect_message": "Values differ"
+}

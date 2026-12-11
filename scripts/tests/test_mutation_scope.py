@@ -18,7 +18,8 @@ class NightlyServiceScope(unittest.TestCase):
     def test_the_services_run_mutates_every_file_of_the_services_project(self):
         config = json.loads(CONFIG.read_text(encoding="utf-8"))["stryker-config"]
         self.assertEqual("Services.csproj", config["project"])
-        self.assertEqual(["**/*.cs"], config["mutate"])
+        # Every file, with the one decided exclusion (Q-142: registrations only, resolved by the API host).
+        self.assertEqual(["**/*.cs", "!**/ServiceCollectionExtensions.cs"], config["mutate"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,15 @@
+{
+  "id": "B-0262",
+  "control": "The audit page size is at most 200 (Q-142 2)",
+  "risks": [
+    "R-114"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": "Math.Clamp(query.PageSize, 1, 200)",
+  "replace": "Math.Clamp(query.PageSize, 1, 500)",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.QueryAsync_PageSize_IsKeptBetweenOneAndTwoHundred"
+  ],
+  "expect_message": "Values differ"
+}

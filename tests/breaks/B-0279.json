@@ -1,0 +1,15 @@
+{
+  "id": "B-0279",
+  "control": "The placeholder SMS gateway logs the length, never the message text (R-042)",
+  "risks": [
+    "R-042"
+  ],
+  "file": "backend/Services/Integrations/LoggingIntegrations.cs",
+  "find": "phoneNumber, message.Length);",
+  "replace": "phoneNumber, message);",
+  "level": "unit",
+  "tests": [
+    "LoggingGatewayTests.Sms_LogsOneLineWithTheLength_AndNotTheMessage"
+  ],
+  "expect_message": "Sub-string not found"
+}
