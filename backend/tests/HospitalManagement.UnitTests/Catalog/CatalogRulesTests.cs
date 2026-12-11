@@ -71,7 +71,8 @@ public sealed class CatalogRulesTests : IDisposable
 
         var result = await Departments.UpdateAsync(id, new DepartmentDto { Name = "Cardiology", Description = "New" });
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Null(result.Error);
         Assert.Equal((id, "Cardiology", "New"), (result.Value!.Id, result.Value.Name, result.Value.Description));
         var stored = await _db.Departments.AsNoTracking().SingleAsync(d => d.Id == id);
         Assert.Equal(("Cardiology", "New"), (stored.Name, stored.Description));
@@ -133,7 +134,8 @@ public sealed class CatalogRulesTests : IDisposable
 
         var result = await Doctors.CreateAsync(new DoctorCreationDto { FirstName = "Test", LastName = "Doctor", DepartmentId = department });
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Null(result.Error);
         Assert.Equal(department, result.Value!.DepartmentId);
         Assert.Equal(department, (await _db.Doctors.AsNoTracking().SingleAsync()).DepartmentId);
     }
