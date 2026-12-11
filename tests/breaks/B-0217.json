@@ -12,6 +12,15 @@
     {
       "test": "CareTeamAccessTests.OutsideTheCareTeam_TheListLeavesTheRecordsOut_AndEveryReadIsAnEmpty403",
       "row": "NY"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "history",
+      "expect_message": "Collections differ"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer",
+      "expect_message": "unlisted 403 empty/200"
     }
   ],
   "expect_message": "Forbidden"

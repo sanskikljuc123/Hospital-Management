@@ -9,7 +9,16 @@
   "replace": "            return a => (",
   "level": "api",
   "tests": [
-    "CareTeamAccessTests.Booking_OpensThePatientsRecords_TheAuditNamesTheBooker_AndCancellingEndsIt"
+    "CareTeamAccessTests.Booking_OpensThePatientsRecords_TheAuditNamesTheBooker_AndCancellingEndsIt",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "DoctorInDepartment",
+      "expect_message": "CancelledWithCaller"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_CancelledMissedOrOtherPatientsBookings_ChangeNoAnswer",
+      "expect_message": "CancelledVisitInTheTeam"
+    }
   ],
   "expect_message": "Forbidden"
 }

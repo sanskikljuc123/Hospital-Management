@@ -13,6 +13,11 @@
     {
       "test": "CareTeamAccessTests.OutsiderWrites_GetOneEmpty403ForEveryRecordState_AndChangeNothing",
       "row": "save unchanged"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "PUT",
+      "expect_message": "Collections differ"
     }
   ],
   "expect_message": "Forbidden"

@@ -88,12 +88,22 @@ in a row since.
 | Does a real Keycloak token for a real sample user work against the deployed API? | E2E |
 | Does the API reject a token with the wrong issuer, audience, signature or expiry? | API |
 
+**When a property test is used (Q-141 10).** `qe-test-designer` proposes a property test (§4, *Property tests*), and the
+test owner approves it, only when all three hold; otherwise the check stays a `[Fact]` or `[Theory]` with examples:
+
+1. a rule must hold for **every** input ("nobody outside the care team sees a record"), not for one concrete example;
+2. the combinations of inputs are too many for written examples (roles × departments × dates × states);
+3. the risk is at least High, or a defect has already slipped past the written examples.
+
+A property test runs at the level the rule needs, as any other test, and adds to the example tests of that rule.
+
 ## 3. Tools
 
 | Purpose | Tool |
 |---|---|
 | Test framework | xUnit |
 | Assertions | xUnit `Assert` (no extra assertion library unless the team agrees) |
+| Property-based tests | FsCheck 3.x (`FsCheck.Fluent`), API test project only, inside xUnit `[Fact]` / `[Theory]` (§4, *Property tests*; ARCHITECTURE D-17). No fast-check: the web frontend has no care-team rule |
 | In-process API host | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory<Program>`) |
 | Real database | `Testcontainers.PostgreSql` (same major version as `docker-compose.yml`: PostgreSQL 17) |
 | Test tokens | `System.IdentityModel.Tokens.Jwt` with an RSA key generated per test run |
@@ -183,6 +193,45 @@ after it. A deviation without that comment is a finding.
 | 20 | **Concurrency invariants** | In a race or parallel test, assert the invariant on the stored state after all requests have finished (exactly one booking, record XOR NoShow), not only the status codes. | A race test that trusted 201/409 without reading what was saved. |
 | 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the break is a file in `tests/breaks/`, and the job `Red evidence (G11)` saw the test fail on it with the expected message (unit, API and component tests; an E2E step's break and failure are still in the pull request); (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
 
+### Property tests
+
+A property test states a rule that must hold in **every** world of a kind, and FsCheck builds many such worlds at
+random and checks the rule in each (RISK_REGISTER Q-141, ARCHITECTURE D-17). When a world breaks the rule, FsCheck
+shrinks it to a smaller one that still breaks it and prints both. They add to the example tests, never replace
+them: an example pins one decided case, a property looks for the mixes nobody wrote down (several visits of one
+patient with mixed statuses and departments, a doctor who moved, an assignment at its exact end). Today they cover
+the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111). Every property also keeps
+the assertion rules above, and these, against R-113 (a property that passes for the wrong reason):
+
+1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts, the risk and scenario traits
+   and red evidence see a property as any other test. No `[Property]` attribute.
+2. **The expected answer is written down when the world is built**, from the requirement (`Link` and
+   `CareTeamWorlds.InTeam` from Q-140), never computed from the generated rows: a second copy of the production rule
+   would pass with the same mistake (rule 2). Rules that need no expected answer compare two answers of the system
+   with each other: the list with the record and its history (P3), an existing record with an unknown id (P7), the
+   answers before and after a change that must change nothing (P4, P5).
+3. **Every world holds every risky case of its kind**, and the property asserts that it does (P1, P2, P4, P5: every
+   link of the caller kind; P3: every allowed answer; P7: every kind of outsider, in every case); random cases come on
+   top. The shrinker removes only those extras, never a required case.
+4. **One rule per property and caller kind**, as `[Theory]` rows: no `if` on "in the team ? 200 : 403" (rule 15).
+   A property that asserts an absence also asserts, in the same world, that the same query finds the team's own case
+   (rule 4), and P4 and P5 end with a control change that must change exactly one answer.
+5. **Seed:** `HM_PROPERTY_SEED`, default `20261210`. Pull requests and G11 always replay the same cases (Stryker leaves
+   the properties out with `test-case-filter`, because they would run again for every mutant); the
+   nightly job `property-seeds` (`flaky.yml`) picks a new seed and writes it to the log and the job summary. A
+   failure names the seed and the command that repeats it, and prints the original and the shrunk world through the
+   world's own `ToString` (rule 19). A text that is not a whole number fails at once.
+6. **Worlds are real:** the care-team worlds run on the API tests' PostgreSQL, so the rule runs as SQL; each world
+   is built in a transaction that is rolled back (`ServiceWorld`). What decides the team goes through the services:
+   visits are booked, given away, confirmed, cancelled and closed through `AppointmentService` (which stores the
+   department) and assignments are made and ended through `NurseService`. The rest is inserted as the services would
+   store it: departments, staff, accounts and patients (catalogue rows), a doctor's move (the `DepartmentId` that
+   `DoctorServiceImp` sets) and the records (only their patient, status and deletion matter to the team). P3 and P7
+   run over HTTP, where the empty 403 is made, with data created through the API.
+7. **Small counts:** on pull requests P1 and P2 build 6 worlds per row, P3 and P4 8, P5 and P7 4 (about 40 s
+   for all of them). A failing nightly seed is not a flaky test, because it repeats: the shrunk world becomes a new
+   example test.
+
 ## 5. Test identities
 
 | Identity | Used at | How |
@@ -216,7 +265,9 @@ must produce the same shape, and the test host must trust only the test key.
   Frontend component tests carry no scenario ID, only their risk tag: with a mocked API they cannot prove a scenario,
   and `scripts/check_test_gates.py` would count the ID as the scenario being named (RISK_REGISTER Q-032).
 - **Created by the test** through the API as an authorized identity (`TestData` in the API tests) or
-  directly in an in-memory database (unit tests). The seed data (`Database:SeedOnStartup`) is not relied on; only `SampleDataSeedTests` checks it, each test on a database of its own (R-097 … R-099).
+  directly in an in-memory database (unit tests). The one exception is the property tests' `ServiceWorld` (§4,
+  *Property tests*): it builds each world on the API tests' database, visits and assignments through the services and
+  the rest as direct rows, inside a transaction that is rolled back, so nothing it creates is ever committed. The seed data (`Database:SeedOnStartup`) is not relied on; only `SampleDataSeedTests` checks it, each test on a database of its own (R-097 … R-099).
 - **Isolation by data:** one PostgreSQL container and one API host per test run; every test creates its own
   users, patients, doctors and appointments with unique values and asserts only on what it created. Tests
   never depend on IDs or rows created by another test. A "not found" or unknown reference uses `TestData.MissingId`
@@ -276,6 +327,10 @@ Every test:
 | API | One at a time: every class is in the collection `api` (`PostgresFixture.cs:39`), which shares one database and one host | Pull requests: fixed by xUnit, the same in every run. Nightly: shuffled with a seed (below) |
 | Component | Test files run in parallel, each in its own environment (Vitest defaults, not set in `vitest.config.ts`); the tests of one file run one at a time | Files: Vitest's own order. Tests in a file: as written |
 | E2E | One at a time (`xunit.runner.json`) | Fixed by xUnit, the same in every run |
+
+**Property seeds (Q-141).** Every night `flaky.yml` also runs the property tests once with a new `HM_PROPERTY_SEED`
+(job `property-seeds`), the seed in the log before the run and in the job summary with the result. Repeat a failure
+with `HM_PROPERTY_SEED=<seed> dotnet test backend/tests/HospitalManagement.ApiTests --filter Category=Property`.
 
 **Shuffled runs (Q-042, Q-044, Q-048).** Every night `flaky.yml` runs the component tests three times in a shuffled
 order (job `shuffled-components`) and the unit and API tests three times each (job `shuffled-backend`), each run with
@@ -443,7 +498,7 @@ some unit test fails. A change that no test notices is a test that is missing.
 | | |
 |---|---|
 | Scope | `AppointmentService`, `MedicalRecordService`, `OutboxProcessor`, `UserService` — the business, access-identity and reliability rules; `PatientAccessPolicy` — which patient's data a caller reaches (BOLA, R-001 … R-004); every other file of `backend/api/Auth/` (`Policies`, `AuthenticationExtensions`, `UserSyncMiddleware`, `HttpCurrentUserContext`, `KeycloakOptions`) — who may call what (R-005, R-006, R-007, R-015, R-069), mutated against the API tests because they have no unit tests |
-| Config | `backend/tests/HospitalManagement.UnitTests/stryker-config.json` (services) and `stryker-config.api.json` (access policy, `--config-file`); `backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json` (the rest of `backend/api/Auth/`, against the API tests); tool pinned in `dotnet-tools.json`. Frontend: `frontend-web/stryker.config.mjs` |
+| Config | `backend/tests/HospitalManagement.UnitTests/stryker-config.json` (services) and `stryker-config.api.json` (access policy, `--config-file`); `backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json` (the rest of `backend/api/Auth/`, against the API tests); tool pinned in `dotnet-tools.json`. Frontend: `frontend-web/stryker.config.mjs`. The API configuration leaves out the property tests (`test-case-filter`: `Category!=Property`, Q-141): they would build their generated worlds again for every mutant, and the example tests of `backend/api/Auth/` stay in. |
 | Run locally | `dotnet tool restore`, then `dotnet tool run dotnet-stryker --concurrency 2` in that folder (about 25 minutes; report in `StrykerOutput/`) |
 | CI | `.github/workflows/mutation.yml`: the four services, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request, and again on every merge to `master` against the commit before it: only what it changed (G9, below) |
 | Threshold | The run fails below **90 %** (`break`); the rest of `backend/api/Auth/` below **80 %** for now: its first run on 2026-11-27 scored 82.61 % (34 killed, 4 timeout, 2 survived, 6 without coverage, below; the three `KeycloakOptions` mutants time out, which Stryker counts as detected), and the threshold is raised to 90 % once those have tests |
