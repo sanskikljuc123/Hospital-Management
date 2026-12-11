@@ -481,10 +481,12 @@ reformatting the file does not stale the break) and what replaces it, the level 
 tests that must fail and the text their failure message must contain. The format is described at the top of
 `scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must pass), applies the
 break, runs them again (each must fail with that message) and restores the file. On a pull request it runs the
-breaks the pull request adds or changes and those that name a test it adds or changes, and it requires every unit,
+breaks the pull request adds or changes, those that name a test it adds or changes and those whose `file` it
+changes (each once; the summary says why it was selected), and it requires every unit,
 API or component test the pull request adds or changes to be named by a break, or to carry `// Break exception:
 <reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every break, so an old
-test that stops protecting its control shows up. A break should replace the control with the nearest wrong rule (a
+test that stops protecting its control shows up, also when a pull request weakened it through a file that is not the
+break's `file` (a policy, a shared helper). A break should replace the control with the nearest wrong rule (a
 role check by an ownership check, an exact detail by another detail), not only delete it: a deleted check is often
 refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
 scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
