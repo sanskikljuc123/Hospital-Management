@@ -9,7 +9,12 @@
   "replace": "a.DoctorId == -doctorId)",
   "level": "api",
   "tests": [
-    "CareTeamAccessTests.DoctorWithoutADepartment_ReachesTheirOwnPatients_AndNoOneElses"
+    "CareTeamAccessTests.DoctorWithoutADepartment_ReachesTheirOwnPatients_AndNoOneElses",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "DoctorWithoutDepartment",
+      "expect_message": "BookedWithCaller"
+    }
   ],
   "expect_message": "Forbidden"
 }

@@ -1,0 +1,18 @@
+{
+  "id": "B-0249",
+  "control": "A nurse's assignment ends at its end instant (Q-140 5), on PostgreSQL",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "a.StartsAt <= now && now < a.EndsAt && a.DepartmentId != null",
+  "replace": "a.StartsAt <= now && now <= a.EndsAt && a.DepartmentId != null",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "NurseAtAssignmentEnd"
+    }
+  ],
+  "expect_message": "InEndedAssignmentDepartment"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0247",
+  "control": "An appointment keeps the department it was booked in unless it is given to another doctor (Q-140 3), on PostgreSQL",
+  "risks": [
+    "R-110"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            if (appointment.DoctorId != dto.DoctorId)\n                appointment.DepartmentId",
+  "replace": "            appointment.DepartmentId",
+  "level": "api",
+  "tests": [
+    "CareTeamPropertyTests.DoctorMovesDepartment_GeneratedWorlds_OtherStaffsAnswersStayTheSame"
+  ],
+  "expect_message": "BookedInCallersDepartment"
+}

@@ -12,6 +12,10 @@
     {
       "test": "CareTeamAccessTests.UnknownRecordId_IsTheSameEmpty403AsARecordOutsideTheTeam",
       "row": "GET"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "expect_message": "Collections differ"
     }
   ],
   "expect_message": "Forbidden"
