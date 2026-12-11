@@ -1,0 +1,23 @@
+{
+  "id": "B-0246",
+  "control": "The care team's list holds only the team's patients (Q-140), on PostgreSQL",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "            var query = Visible(includeDrafts: true)\n                .Where(m => teamAppointments.Any(a => a.PatientId == m.PatientId));",
+  "replace": "            var query = Visible(includeDrafts: true);",
+  "level": "api",
+  "tests": [
+    "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "expect_message": "Collections differ"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer",
+      "expect_message": "listed 403 empty/403 empty"
+    }
+  ],
+  "expect_message": "OutsiderOnly"
+}

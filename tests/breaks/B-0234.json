@@ -9,7 +9,12 @@
   "replace": "",
   "level": "api",
   "tests": [
-    "CareTeamAccessTests.Assignment_GivesTheOtherDepartmentsRecords_AndEndingItEarlyCutsThemAtOnce"
+    "CareTeamAccessTests.Assignment_GivesTheOtherDepartmentsRecords_AndEndingItEarlyCutsThemAtOnce",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "NurseAfterAssignmentEndedEarly",
+      "expect_message": "InEndedAssignmentDepartment"
+    }
   ],
   "expect_message": "Forbidden"
 }

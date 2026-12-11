@@ -232,7 +232,7 @@ It only detects: nothing is re-run to green, and it is not a required check. A t
 The three runs use the same order, so they do not find a test that depends on the order of the tests. A job of its
 own does: it runs the unit and API tests three times each in a seeded shuffled order (TEST_STRATEGY §8, *Test
 independence*; R-072, Q-044, Q-048), and the component tests run three more times in a shuffled order (R-071, Q-042),
-each seed and result in the job summary. A failed scheduled run of the flaky, E2E, mutation, red-evidence or CodeQL
+each seed and result in the job summary. The job `property-seeds` runs the property tests once with a new `HM_PROPERTY_SEED` (TEST_STRATEGY §4, *Property tests*; Q-141); its failure repeats with that seed, so it is **not** flaky: it is filled in with the incident template, and the shrunk world from the log becomes an example test. A failed scheduled run of the flaky, E2E, mutation, red-evidence or CodeQL
 workflow opens a GitHub issue labelled `nightly-failure`, or comments on the open one
 (`.github/workflows/nightly-failure.yml`, no AI): that issue is the ticket the flaky-test or incident template is filled
 in on, with its owner.

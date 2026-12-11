@@ -12,6 +12,11 @@
     {
       "test": "CareTeamAccessTests.OutsideTheCareTeam_TheListLeavesTheRecordsOut_AndEveryReadIsAnEmpty403",
       "row": "D2"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "GET",
+      "expect_message": "Collections differ"
     }
   ],
   "expect_message": "Forbidden"

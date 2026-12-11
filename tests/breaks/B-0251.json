@@ -1,0 +1,20 @@
+{
+  "id": "B-0251",
+  "control": "The access policy lets a doctor or nurse reach a patient's records only in that patient's care team (Q-140)",
+  "risks": [
+    "R-107",
+    "R-111"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return team is not null && await _careTeams.IncludesPatientAsync(team, resourcePatientId.Value, cancellationToken)",
+  "replace": "return team is not null",
+  "level": "api",
+  "tests": [
+    "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+    {
+      "test": "RecordAnswerPropertyTests.RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer",
+      "expect_message": "unlisted 200/200"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

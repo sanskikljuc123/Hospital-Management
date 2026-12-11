@@ -14,7 +14,11 @@
       "row": "NX",
       "expect_message": "Collections differ"
     },
-    "CareTeamAccessTests.ColleagueOfTheDepartment_ReadsAndAmendsADraft_WithoutAnOwnAppointment"
+    "CareTeamAccessTests.ColleagueOfTheDepartment_ReadsAndAmendsADraft_WithoutAnOwnAppointment",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "expect_message": "BookedInCallersDepartment"
+    }
   ],
   "expect_message": "Forbidden"
 }

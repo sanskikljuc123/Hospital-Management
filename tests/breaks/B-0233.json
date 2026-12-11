@@ -9,7 +9,12 @@
   "replace": "new[] { nurse.DepartmentId }",
   "level": "api",
   "tests": [
-    "CareTeamAccessTests.Assignment_GivesTheOtherDepartmentsRecords_AndEndingItEarlyCutsThemAtOnce"
+    "CareTeamAccessTests.Assignment_GivesTheOtherDepartmentsRecords_AndEndingItEarlyCutsThemAtOnce",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "NurseAtAssignmentStart",
+      "expect_message": "BookedInAssignedDepartment"
+    }
   ],
   "expect_message": "Forbidden"
 }
