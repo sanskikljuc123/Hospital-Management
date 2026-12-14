@@ -23,10 +23,10 @@ const FIELD_OF: Record<string, keyof Values> = {
 };
 
 /**
- * Create or edit a nurse profile, as HR (Q-143). The API's rules (NurseSaveDto): both names required, at most 100
+ * Create or edit a nurse profile, as HR (Q-146). The API's rules (NurseSaveDto): both names required, at most 100
  * characters; email and employee number required (at most 320 and 20 characters), each unique; the department is
  * optional, but without one the nurse reaches no medical record (Q-140 4). PUT replaces every field, so the stored
- * values are sent back unless the admin changes them (R-059). The email of a linked nurse is read-only (Q-143 4).
+ * values are sent back unless the admin changes them (R-059). The email of a linked nurse is read-only (Q-146 4).
  * `onSubmit` rejects with the API's reason; the form shows it at its field, or as a message.
  */
 const NurseForm: React.FC<{ nurse?: Nurse; onSubmit: (body: NurseSave) => Promise<void> }> = ({ nurse, onSubmit }) => {

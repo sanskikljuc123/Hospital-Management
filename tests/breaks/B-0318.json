@@ -1,20 +1,15 @@
 {
   "id": "B-0318",
-  "control": "Removing a nurse link blocks the nurse link at sign-in (Q-143 3)",
+  "control": "A refused end reloads the nurse list, so a stale assignment is corrected (Q-F)",
   "risks": [
-    "R-119"
+    "R-125"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "else if (hadNurseLink) user.NurseAutoLinkBlocked = true;",
-  "replace": "",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "message.error(reason);\n        return store.dispatch(fetchNurses());",
+  "replace": "message.error(reason);",
+  "level": "component",
   "tests": [
-    "UserServiceTests.Link_RemovingNurseLink_BlocksNurseAutoLink_UntilAdminLinksANurseAgain",
-    {
-      "test": "UserServiceTests.Link_ClearingOneKindOfLink_BlocksOnlyThatKindAtSignIn",
-      "row": "nurse",
-      "expect_message": "Assert.Equal() Failure"
-    }
+    "src/pages/Nurse/nurses.test.tsx > EndAssignment_AlreadyEnded404_ShowsTheReasonAndReloadsTheList"
   ],
-  "expect_message": "Assert.Null() Failure"
+  "expect_message": "the list is reloaded once after the 404"
 }

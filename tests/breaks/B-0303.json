@@ -1,22 +1,17 @@
 {
   "id": "B-0303",
-  "control": "An assignment end outside now … 14 × 24 hours is refused at the field (Q-A)",
+  "control": "A nurse's first name has at most 100 characters, as the API",
   "risks": [
-    "R-117",
-    "R-109"
+    "R-061"
   ],
-  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
-  "find": ", { validator: checkEnd }]",
-  "replace": "]",
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "{ max: 100, message: \"The first name can have at most 100 characters\" }",
+  "replace": "{ max: 101, message: \"The first name can have at most 100 characters\" }",
   "level": "component",
   "tests": [
     {
-      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_EndOutsideTheWindowOrMissing_IsRefusedAtTheFieldAndSendsNothing ($what)",
-      "row": "end exactly now"
-    },
-    {
-      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_EndOutsideTheWindowOrMissing_IsRefusedAtTheFieldAndSendsNothing ($what)",
-      "row": "past 14"
+      "test": "src/pages/Nurse/nurses.test.tsx > NurseSave_NameOutsideTheApiRule_IsRefusedAtTheField ($label $what)",
+      "row": "First name' '101 characters"
     }
   ],
   "expect_message": "Unable to find a label"

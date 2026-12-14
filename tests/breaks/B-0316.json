@@ -1,16 +1,16 @@
 {
   "id": "B-0316",
-  "control": "A nurse profile linked to another account is not taken over at sign-in",
+  "control": "An ended assignment leaves the nurse's row without an assignment",
   "risks": [
-    "R-112",
-    "R-121"
+    "R-125",
+    "R-109"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "if (nurse is not { UserId: null }) return;",
-  "replace": "if (nurse is null) return;",
-  "level": "unit",
+  "file": "frontend-web/src/features/nurse/nurseSlice.ts",
+  "find": "nurse.id === action.payload ? { ...nurse, assignedDepartmentId: null, assignmentEndsAt: null } : nurse",
+  "replace": "nurse",
+  "level": "component",
   "tests": [
-    "UserServiceTests.Sync_NurseProfileLinkedToAnotherUser_KeepsThatLink"
+    "src/pages/Nurse/nurses.test.tsx > EndAssignment_Confirmed_SendsDeleteAndShowsNoAssignment"
   ],
-  "expect_message": "Assert.DoesNotContain() Failure"
+  "expect_message": "to deeply equal"
 }

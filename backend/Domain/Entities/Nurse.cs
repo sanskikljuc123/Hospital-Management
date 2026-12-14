@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace Domain.Entities
 {
     /// <summary>
-    /// A nurse's profile, created by an administrator acting as HR (Q-143). Her login account is linked to it at her
+    /// A nurse's profile, created by an administrator acting as HR (Q-146). Her login account is linked to it at her
     /// first sign-in when the emails match, or by an administrator (Q-139 1). Her department decides which patients'
     /// medical records she reads: the patients with a counting appointment in that department (Q-140).
     /// </summary>
@@ -17,11 +17,11 @@ namespace Domain.Entities
         [JsonIgnore]
         public virtual Department? Department { get; set; }
         /// <summary>
-        /// Official email, trimmed and in lower case, unique (Q-143 1). Her account is linked by it at sign-in. Null only
+        /// Official email, trimmed and in lower case, unique (Q-146 1). Her account is linked by it at sign-in. Null only
         /// on profiles created before the field existed.
         /// </summary>
         public string? Email { get; set; }
-        /// <summary>HR employee number, trimmed, unique (Q-143 1). Null only on profiles created before the field existed.</summary>
+        /// <summary>HR employee number, trimmed, unique (Q-146 1). Null only on profiles created before the field existed.</summary>
         public string? EmployeeNumber { get; set; }
         /// <summary>Linked login account, if the nurse has one.</summary>
         public int? UserId { get; set; }

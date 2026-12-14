@@ -264,7 +264,7 @@ department, reaches no record.
 Nurse profiles and their temporary assignments to another department (RISK_REGISTER Q-139, Q-140). A nurse account
 reaches medical records only once it is linked to a profile, and only for its care team. The administrator acts as HR:
 a profile carries the nurse's official email and employee number, and the account with that email and the Nurse role
-alone is linked to it at the first request of a new sign-in (see Users, Q-143); an administrator may also link it with
+alone is linked to it at the first request of a new sign-in (see Users, Q-146); an administrator may also link it with
 `PUT /api/User/{id}/link` and `nurseId`.
 
 | Method | Path | Purpose | Roles | Input | Output |
@@ -301,11 +301,11 @@ Passwords and role assignments are managed in the Keycloak admin console, not he
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link; and a Nurse-only account with a verified email and no nurse link to the unlinked nurse profile with the same email, unless an admin removed its nurse link (Q-143) | Any | – | `UserDto` |
+| GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link; and a Nurse-only account with a verified email and no nurse link to the unlinked nurse profile with the same email, unless an admin removed its nurse link (Q-146) | Any | – | `UserDto` |
 | GET | `/api/User` | List users | Admin | – | `UserDto[]` |
 | GET | `/api/User/{id}` | Get one user | Admin | – | `UserDto` |
 | PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself | Admin | `{ "isActive": false }` | `UserDto` |
-| PUT | `/api/User/{id}/link` | Link the account to a doctor, nurse and/or patient record; `null` clears a link. Clearing a patient link stops the patient link at sign-in until a patient is linked here again (Q-105), and clearing a nurse link the nurse link until a nurse is linked here again (Q-143). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065), or a nurse link names a nurse whose email differs ("The account's email does not match the nurse's email.", Q-143); emails are compared trimmed, in any letter case | Admin | `{ "doctorId": null, "nurseId": null, "patientId": 1 }` | `UserDto` |
+| PUT | `/api/User/{id}/link` | Link the account to a doctor, nurse and/or patient record; `null` clears a link. Clearing a patient link stops the patient link at sign-in until a patient is linked here again (Q-105), and clearing a nurse link the nurse link until a nurse is linked here again (Q-146). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065), or a nurse link names a nurse whose email differs ("The account's email does not match the nurse's email.", Q-146); emails are compared trimmed, in any letter case | Admin | `{ "doctorId": null, "nurseId": null, "patientId": 1 }` | `UserDto` |
 
 Status changes and links are audited.
 

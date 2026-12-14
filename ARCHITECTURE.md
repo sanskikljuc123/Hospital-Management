@@ -368,7 +368,7 @@ Two trails exist, both written **in the same transaction as the change** (decisi
 
 The clinical content lives only in the revisions; the audit log records who did what, never the content.
 Sign-in events (`User.Login`, `User.Provisioned`) are written by the user sync before any action runs, in
-their own short transaction. The link of a patient or nurse account at sign-in (`User.AutoLinked`, Q-105, Q-143) has its own
+their own short transaction. The link of a patient or nurse account at sign-in (`User.AutoLinked`, Q-105, Q-146) has its own
 transaction too: the link and its audit entry commit together, or both are rolled back and the request goes on
 unlinked.
 
@@ -377,7 +377,7 @@ unlinked.
 | User login | `User.Login` | Role, Keycloak session id |
 | First sign-in | `User.Provisioned` | User name, role |
 | Patient account linked at sign-in by email (Q-105) | `User.AutoLinked` | Patient id (no email) |
-| Nurse account linked at sign-in by email (Q-143) | `User.AutoLinked` | Nurse id (no email) |
+| Nurse account linked at sign-in by email (Q-146) | `User.AutoLinked` | Nurse id (no email) |
 | Appointment creation | `Appointment.Created` | Patient, doctor, time |
 | Appointment update, cancel | `Appointment.Updated` | Doctor, time and status before and after |
 | Admin status correction | `Appointment.StatusCorrected` | Old status, new status, reason |

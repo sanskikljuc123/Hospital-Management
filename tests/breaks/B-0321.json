@@ -1,15 +1,18 @@
 {
   "id": "B-0321",
-  "control": "A nurse email is stored in lower case (Q-143 1)",
+  "control": "A linked nurse's email is read-only on the page (Q-146 4)",
   "risks": [
-    "R-120"
+    "R-112"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "private static string NormaliseEmail(string? email) => email!.Trim().ToLowerInvariant();",
-  "replace": "private static string NormaliseEmail(string? email) => email!.Trim();",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "<Input readOnly={Boolean(nurse?.linkedUserName)} />",
+  "replace": "<Input />",
+  "level": "component",
   "tests": [
-    "NurseServiceTests.Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped"
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > EditNurse_EmailIsReadOnlyOnlyWhileLinked_AndSentUnchanged ($what)",
+      "row": "linked"
+    }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "expected false to be true"
 }

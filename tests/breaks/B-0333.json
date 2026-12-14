@@ -1,15 +1,18 @@
 {
   "id": "B-0333",
-  "control": "The nurse list names the linked account (Q-143 5), over the API",
+  "control": "An employee number is stored trimmed (Q-146 1)",
   "risks": [
-    "R-122"
+    "R-127"
   ],
   "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "LinkedUserName = n.User != null ? n.User.UserName : null",
-  "replace": "LinkedUserName = null",
-  "level": "api",
+  "find": "nurse.EmployeeNumber = dto.EmployeeNumber!.Trim();",
+  "replace": "nurse.EmployeeNumber = dto.EmployeeNumber!;",
+  "level": "unit",
   "tests": [
-    "NurseAdministrationTests.NurseList_ShowsTheLinkedAccountsUserName_OrNullBeforeTheFirstSignIn"
+    {
+      "test": "NurseServiceTests.Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped",
+      "row": "TEST-N0101"
+    }
   ],
   "expect_message": "Assert.Equal() Failure"
 }

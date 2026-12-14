@@ -1,18 +1,18 @@
 {
   "id": "B-0322",
-  "control": "An employee number is stored trimmed (Q-143 1)",
+  "control": "A 409 about the employee number is shown at that field",
   "risks": [
-    "R-120"
+    "R-127"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "nurse.EmployeeNumber = dto.EmployeeNumber!.Trim();",
-  "replace": "nurse.EmployeeNumber = dto.EmployeeNumber!;",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "[DUPLICATE_NUMBER]: \"employeeNumber\",",
+  "replace": "[DUPLICATE_NUMBER]: \"email\",",
+  "level": "component",
   "tests": [
     {
-      "test": "NurseServiceTests.Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped",
-      "row": "TEST-N0101"
+      "test": "src/pages/Nurse/nurses.test.tsx > SaveNurse_Api409_ShowsTheReasonAtTheField_AndKeepsTheFormOpen ($what)",
+      "row": "employee number"
     }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "to have accessible description"
 }

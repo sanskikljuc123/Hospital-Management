@@ -1,15 +1,18 @@
 {
   "id": "B-0294",
-  "control": "Edit starts from the nurse as stored now, not from the list row (Q-C)",
+  "control": "Only a role that may list nurses gets the Nurses route (Q-139)",
   "risks": [
-    "R-059"
+    "R-067"
   ],
-  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
-  "find": ".then((current) => setDrawer({ mode: \"edit\", nurse: current }))",
-  "replace": ".then(() => setDrawer({ mode: \"edit\", nurse: row }))",
+  "file": "frontend-web/src/routes/PrivateRoutes.tsx",
+  "find": "{mayOpenNurses && <Route path='/nurse' element={<Nurse />}></Route>}",
+  "replace": "<Route path='/nurse' element={<Nurse />}></Route>",
   "level": "component",
   "tests": [
-    "src/pages/Nurse/nurses.test.tsx > EditNurse_ReloadsTheNurseFirst_SendsTheStoredValuesUnchanged"
+    {
+      "test": "src/routes/nursesRoute.test.tsx > NursesRoute_OtherRole_ShowsNoMenuItemNoContentAndSendsNoNurseRequest ($name)",
+      "row": "Doctor"
+    }
   ],
-  "expect_message": "Adams-Moved"
+  "expect_message": "the Nurses page is rendered for a role the matrix refuses"
 }

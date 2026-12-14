@@ -1,0 +1,15 @@
+{
+  "id": "B-0342",
+  "control": "A nurse email of 320 characters is accepted (Q-146 1)",
+  "risks": [
+    "R-127"
+  ],
+  "file": "backend/Domain/Dtos/NurseDtos.cs",
+  "find": "[Required, EmailAddress, MaxLength(320)]",
+  "replace": "[Required, EmailAddress, MaxLength(319)]",
+  "level": "api",
+  "tests": [
+    "NurseAdministrationTests.CreateNurse_EmailOf320AndNumberOf20Characters_Returns201_AndIsListedNormalised"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

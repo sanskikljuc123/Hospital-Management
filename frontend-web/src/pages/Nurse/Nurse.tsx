@@ -90,7 +90,7 @@ const NursePage: React.FC = () => {
       render: (_, row) => (row.assignmentEndsAt ? formatLocal(row.assignmentEndsAt) : ""),
     },
     {
-      // Linked at the nurse's first sign-in by her email (Q-143 5); the list itself says to which account.
+      // Linked at the nurse's first sign-in by her email (Q-146 5); the list itself says to which account.
       title: "Account",
       key: "account",
       render: (_, row) => (row.linkedUserName ? `${LINKED_PREFIX}${row.linkedUserName}` : WAITING_FOR_SIGN_IN),

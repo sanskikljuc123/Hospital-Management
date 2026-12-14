@@ -1,0 +1,18 @@
+{
+  "id": "B-0346",
+  "control": "Only a verified email links a nurse at sign-in, over the API (Q-146 2)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.NurseAutoLinkBlocked || !_currentUser.EmailVerified) return;",
+  "replace": "if (user.NurseAutoLinkBlocked) return;",
+  "level": "api",
+  "tests": [
+    {
+      "test": "UserAutoLinkTests.GetUserMe_NurseNotEligible_DoesNotLink",
+      "row": "email not verified"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

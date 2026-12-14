@@ -1,15 +1,18 @@
 {
   "id": "B-0301",
-  "control": "The assignment end is sent with the offset of its own moment (R-117)",
+  "control": "A nurse has an active assignment when it has an end, also when its department was deleted",
   "risks": [
-    "R-117"
+    "R-125"
   ],
-  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
-  "find": "endsAt: withOffset(values.endDate, values.endTime)",
-  "replace": "endsAt: `${values.endDate}T${values.endTime}:00Z`",
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "row.assignmentEndsAt != null;",
+  "replace": "row.assignedDepartmentId != null;",
   "level": "component",
   "tests": [
-    "src/pages/Nurse/nurses.test.tsx > AssignNurse_ChosenEnd_IsSentWithTheOffsetOfThatMomentAndShown ($timeZone $date $time)"
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > NursesPage_RowActions_FollowTheAssignment ($what)",
+      "row": "an active assignment to a deleted dep"
+    }
   ],
   "expect_message": "to deeply equal"
 }

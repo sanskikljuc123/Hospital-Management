@@ -1,23 +1,15 @@
 {
   "id": "B-0313",
-  "control": "Only a verified email, and no link an admin removed, links a nurse at sign-in (Q-143 2, 3)",
+  "control": "An accepted assignment shows its end on the assigned nurse's row",
   "risks": [
-    "R-112",
-    "R-119"
+    "R-125"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "if (user.NurseAutoLinkBlocked || !_currentUser.EmailVerified) return;",
-  "replace": "if (false && (user.NurseAutoLinkBlocked || !_currentUser.EmailVerified)) return;",
-  "level": "unit",
+  "file": "frontend-web/src/features/nurse/nurseSlice.ts",
+  "find": "{ ...nurse, assignedDepartmentId: departmentId, assignmentEndsAt: endsAt }",
+  "replace": "{ ...nurse, assignedDepartmentId: departmentId }",
+  "level": "component",
   "tests": [
-    {
-      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
-      "row": "email not verified"
-    },
-    {
-      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
-      "row": "link removed by an admin"
-    }
+    "src/pages/Nurse/nurses.test.tsx > AssignNurse_ChosenEnd_IsSentWithTheOffsetOfThatMomentAndShown ($timeZone $date $time)"
   ],
-  "expect_message": "Assert.DoesNotContain() Failure"
+  "expect_message": "to deeply equal"
 }

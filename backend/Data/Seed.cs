@@ -99,7 +99,7 @@ namespace Data
             _context.Doctors.AddRange(bennett, holloway);
             // One nurse per department, each linked to her own account by the administrator's link (Q-139 1).
             _context.Nurses.AddRange(
-                // The admin's HR entry carries the account's email, so a fresh realm user would be linked at sign-in too (Q-143).
+                // The admin's HR entry carries the account's email, so a fresh realm user would be linked at sign-in too (Q-146).
                 new Nurse { FirstName = "Emily", LastName = "Carter", Department = cardiology, User = emilyCarter,
                     Email = emilyCarter.Email, EmployeeNumber = "TEST-N0001" },
                 new Nurse { FirstName = "James", LastName = "Whitfield", Department = generalMedicine, User = jamesWhitfield,

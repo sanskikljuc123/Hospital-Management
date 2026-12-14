@@ -1,16 +1,19 @@
 {
   "id": "B-0298",
-  "control": "A nurse that cannot be reloaded opens no edit form",
+  "control": "The end is read with the offset of its own moment, not as UTC (R-124)",
   "risks": [
-    "R-059",
-    "R-062"
+    "R-124",
+    "R-060"
   ],
-  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
-  "find": ".then((current) => setDrawer({ mode: \"edit\", nurse: current }))\n      .catch((reason: string) => message.error(reason));",
-  "replace": ".then((current) => setDrawer({ mode: \"edit\", nurse: current }))\n      .catch(() => setDrawer({ mode: \"edit\", nurse: row }));",
+  "file": "frontend-web/src/pages/Nurse/assignmentEnd.ts",
+  "find": "const end = Date.parse(withOffset(date, time));",
+  "replace": "const end = Date.parse(`${date}T${time}:00Z`);",
   "level": "component",
   "tests": [
-    "src/pages/Nurse/nurses.test.tsx > EditNurse_ReloadFails_ShowsTheReasonAndOpensNoForm"
+    {
+      "test": "src/pages/Nurse/assignmentEnd.test.ts > AssignmentEnd_$what ($timeZone $date $time)",
+      "row": "one minute too late across US spring DST"
+    }
   ],
-  "expect_message": "Unable to find an element with the text"
+  "expect_message": "to be 'An assignment ends at most 14 days"
 }

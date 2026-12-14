@@ -1,18 +1,15 @@
 {
   "id": "B-0300",
-  "control": "A nurse without a home department may be assigned to any department (Q-B)",
+  "control": "A nurse list that cannot be loaded says so instead of looking empty",
   "risks": [
-    "R-109"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
-  "find": ".filter((department) => department.id !== nurse.departmentId)",
-  "replace": ".filter((department) => nurse.departmentId != null && department.id !== nurse.departmentId)",
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "status === \"failed\" ?",
+  "replace": "false ?",
   "level": "component",
   "tests": [
-    {
-      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_PickerOffersEveryDepartmentExceptHome ($what)",
-      "row": "without a department"
-    }
+    "src/pages/Nurse/nurses.test.tsx > NursesPage_ListFails_ShowsTheReasonInsteadOfAnEmptyTable"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Unable to find role=\"alert\""
 }

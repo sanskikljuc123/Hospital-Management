@@ -1,16 +1,18 @@
 {
   "id": "B-0304",
-  "control": "A refused assignment keeps the form open and the row unchanged (R-062)",
+  "control": "A nurse's last name of exactly 100 characters is accepted, as by the API",
   "risks": [
-    "R-062",
-    "R-109"
+    "R-061"
   ],
-  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
-  "find": "await store.dispatch(assignNurse({ id: drawer.nurse.id, body })).unwrap();",
-  "replace": "store.dispatch(assignNurse({ id: drawer.nurse.id, body }));",
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "{ max: 100, message: \"The last name can have at most 100 characters\" }",
+  "replace": "{ max: 99, message: \"The last name can have at most 100 characters\" }",
   "level": "component",
   "tests": [
-    "src/pages/Nurse/nurses.test.tsx > AssignNurse_RefusedByTheApi_ShowsTheReasonAndKeepsTheRow ($status $detail)"
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > NurseSave_NameAtTheApiLimit_IsSent ($label)",
+      "row": "Last name"
+    }
   ],
-  "expect_message": "Unable to find an element with the text"
+  "expect_message": "The last name can have at most 100 characters"
 }

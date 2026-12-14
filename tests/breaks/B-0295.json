@@ -1,15 +1,18 @@
 {
   "id": "B-0295",
-  "control": "A cleared department picker sends null, not the stored department (R-059)",
+  "control": "Only a role that may list nurses gets the Nurses menu item (Q-139)",
   "risks": [
-    "R-059"
+    "R-067"
   ],
-  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
-  "find": "departmentId: values.departmentId ?? null,",
-  "replace": "departmentId: values.departmentId ?? nurse?.departmentId ?? null,",
+  "file": "frontend-web/src/routes/PrivateRoutes.tsx",
+  "find": "(item.key !== \"/nurse\" || mayOpenNurses)",
+  "replace": "(item.key !== \"/nurse\" || true)",
   "level": "component",
   "tests": [
-    "src/pages/Nurse/nurses.test.tsx > EditNurse_DepartmentCleared_SendsNull"
+    {
+      "test": "src/routes/nursesRoute.test.tsx > NursesRoute_OtherRole_ShowsNoMenuItemNoContentAndSendsNoNurseRequest ($name)",
+      "row": "Patient"
+    }
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "the Nurses menu item is shown to a role the matrix refuses"
 }

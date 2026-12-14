@@ -1,15 +1,15 @@
 {
   "id": "B-0306",
-  "control": "Ending an assignment waits for the confirmation (Q-D)",
+  "control": "A cleared department picker sends null, not the stored department (R-059)",
   "risks": [
-    "R-109"
+    "R-059"
   ],
-  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
-  "find": "onConfirm={() => endAssignment(row)}",
-  "replace": "onOpenChange={(open) => open && endAssignment(row)}",
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "departmentId: values.departmentId ?? null,",
+  "replace": "departmentId: values.departmentId ?? nurse?.departmentId ?? null,",
   "level": "component",
   "tests": [
-    "src/pages/Nurse/nurses.test.tsx > EndAssignment_ConfirmationCancelled_SendsNothing"
+    "src/pages/Nurse/nurses.test.tsx > EditNurse_DepartmentCleared_SendsNull"
   ],
-  "expect_message": "Unable to find an element with the text: End this assignment?"
+  "expect_message": "to deeply equal"
 }

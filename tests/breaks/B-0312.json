@@ -1,15 +1,15 @@
 {
   "id": "B-0312",
-  "control": "The account email is compared trimmed and in lower case at the nurse link at sign-in (Q-143 1)",
+  "control": "The assignment end is sent with the offset of its own moment (R-124)",
   "risks": [
-    "R-112"
+    "R-124"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "var nurseEmail = user.Email.Trim().ToLowerInvariant();",
-  "replace": "var nurseEmail = user.Email;",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": "endsAt: withOffset(values.endDate, values.endTime)",
+  "replace": "endsAt: `${values.endDate}T${values.endTime}:00Z`",
+  "level": "component",
   "tests": [
-    "UserServiceTests.Sync_NewSessionVerifiedNurseEmailMatches_LinksTheProfileAndAuditsItsIdOnly"
+    "src/pages/Nurse/nurses.test.tsx > AssignNurse_ChosenEnd_IsSentWithTheOffsetOfThatMomentAndShown ($timeZone $date $time)"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "to deeply equal"
 }

@@ -175,7 +175,7 @@ public class NurseAdministrationTests
     [InlineData("employeeNumber", null, "EmployeeNumber")]
     [InlineData("employeeNumber", "", "EmployeeNumber")]
     [InlineData("employeeNumber", "21", "EmployeeNumber")]
-    [Trait("Risk", "R-120")]
+    [Trait("Risk", "R-127")]
     [Trait("Scenario", "F-17.24")]
     public async Task CreateNurse_EmailOrEmployeeNumberMissingBlankMalformedOrTooLong_Returns400NamingTheField(
         string member, string? value, string field)
@@ -185,7 +185,7 @@ public class NurseAdministrationTests
         {
             ["firstName"] = "Test", ["lastName"] = lastName, ["email"] = UniqueEmail(), ["employeeNumber"] = UniqueNumber()
         };
-        // "321" and "21" stand for one character over the limit (Q-143 1: 320 and 20).
+        // "321" and "21" stand for one character over the limit (Q-146 1: 320 and 20).
         body[member] = value switch
         {
             "321" => new string('a', 307) + "@hospital.test",
@@ -203,7 +203,7 @@ public class NurseAdministrationTests
     }
 
     [Fact]
-    [Trait("Risk", "R-120")]
+    [Trait("Risk", "R-127")]
     [Trait("Scenario", "F-17.24")]
     public async Task CreateNurse_EmailOf320AndNumberOf20Characters_Returns201_AndIsListedNormalised()
     {
@@ -226,7 +226,7 @@ public class NurseAdministrationTests
     [Theory]
     [InlineData("email", "A nurse with this email already exists.")]
     [InlineData("employeeNumber", "A nurse with this employee number already exists.")]
-    [Trait("Risk", "R-120")]
+    [Trait("Risk", "R-127")]
     [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-17.24")]
     public async Task CreateNurse_EmailOrNumberAlreadyUsed_Returns409WithTheFixedDetail_RevealingNothing(string member, string detail)
@@ -241,7 +241,7 @@ public class NurseAdministrationTests
         {
             ["firstName"] = "Test", ["lastName"] = "Second", ["email"] = UniqueEmail(), ["employeeNumber"] = UniqueNumber()
         };
-        // The same value in another letter case and with spaces around it, for the email (Q-143 1).
+        // The same value in another letter case and with spaces around it, for the email (Q-146 1).
         body[member] = member == "email" ? "  " + email.ToUpperInvariant() + " " : number;
 
         var response = await admin.PostAsJsonAsync("/api/Nurse", body, TestData.Json);
@@ -255,7 +255,7 @@ public class NurseAdministrationTests
     }
 
     [Fact]
-    [Trait("Risk", "R-122")]
+    [Trait("Risk", "R-129")]
     [Trait("Scenario", "F-17.3")]
     public async Task NurseList_ShowsTheLinkedAccountsUserName_OrNullBeforeTheFirstSignIn()
     {

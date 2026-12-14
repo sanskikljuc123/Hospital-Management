@@ -1,0 +1,16 @@
+{
+  "id": "B-0345",
+  "control": "The first request of a new sign-in links the nurse (Q-146 5), over the API",
+  "risks": [
+    "R-112",
+    "R-128"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await TryAutoLinkNurseAsync(user, cancellationToken);\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.GetMedicalRecord_VerifiedNurseFirstRequestOfNewSignIn_LinksAndListsTheCareTeamsRecord"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

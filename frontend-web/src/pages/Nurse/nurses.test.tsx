@@ -46,7 +46,7 @@ const openAssign = async (user: User, lastName: string) => {
   await departmentsLoaded();
 };
 
-describe("the nurse list shows what the API holds @R-065 @R-118 @R-064", () => {
+describe("the nurse list shows what the API holds @R-065 @R-125 @R-064", () => {
   const nursesPageListKeepsTheApiOrderAndShowsDepartmentsAndTheLocalEndRows = [
     { timeZone: "Europe/Sarajevo", brown: "2027-03-05 17:30", clark: "2027-03-04 13:00" },
     { timeZone: "America/New_York", brown: "2027-03-05 11:30", clark: "2027-03-04 07:00" },
@@ -345,7 +345,7 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
   });
 });
 
-describe("an assignment is sent as the moment the admin chose @R-117 @R-109", () => {
+describe("an assignment is sent as the moment the admin chose @R-124 @R-109", () => {
   const assignNursePickerOffersEveryDepartmentExceptHomeRows = [
     { what: "a nurse of department A", departmentId: 1, options: ["Test Department B"] },
     { what: "a nurse without a department", departmentId: null, options: ["Test Department A", "Test Department B"] },
@@ -525,7 +525,7 @@ describe("an assignment is sent as the moment the admin chose @R-117 @R-109", ()
   );
 });
 
-describe("an assignment is ended only after confirmation, and a stale one is refreshed @R-109 @R-118", () => {
+describe("an assignment is ended only after confirmation, and a stale one is refreshed @R-109 @R-125", () => {
   it("EndAssignment_Confirmed_SendsDeleteAndShowsNoAssignment", async () => {
     await inBrowserTimeZone("Europe/Sarajevo", async () => {
       answerNurses({
@@ -603,8 +603,8 @@ describe("an assignment is ended only after confirmation, and a stale one is ref
 });
 
 // The admin acts as HR: the profile carries the official email and the employee number, and the nurse's account is
-// linked by that email at her first sign-in (Q-143). Literals (rule 2): the page's texts and NurseService.cs's 409s.
-describe("a nurse profile carries her email and employee number, and shows its account @R-120 @R-122 @R-112", () => {
+// linked by that email at her first sign-in (Q-146). Literals (rule 2): the page's texts and NurseService.cs's 409s.
+describe("a nurse profile carries her email and employee number, and shows its account @R-127 @R-129 @R-112", () => {
   const nursesPageAccountColumnShowsTheLinkedUserNameOrWaitingWithoutAskingTheUserApiRows = [
     { what: "linked", linkedUserName: "emily.carter", shown: "Povezano: emily.carter" },
     { what: "waiting", linkedUserName: null, shown: "Čeka prvu prijavu" },

@@ -8,10 +8,10 @@ export type Nurse = {
   assignedDepartmentId: number | null;
   /** When the active assignment ends; null without one. */
   assignmentEndsAt: string | null;
-  /** Official email, stored in lower case; null only on a profile created before the field existed (Q-143). */
+  /** Official email, stored in lower case; null only on a profile created before the field existed (Q-146). */
   email: string | null;
   employeeNumber: string | null;
-  /** The user name of the linked account; null until the nurse's first sign-in (Q-143 5). */
+  /** The user name of the linked account; null until the nurse's first sign-in (Q-146 5). */
   linkedUserName: string | null;
 };
 

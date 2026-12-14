@@ -1,15 +1,20 @@
 {
   "id": "B-0329",
-  "control": "The nurse list names the linked account (Q-143 5)",
+  "control": "Removing a nurse link blocks the nurse link at sign-in (Q-146 3)",
   "risks": [
-    "R-122"
+    "R-126"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "LinkedUserName = n.User != null ? n.User.UserName : null",
-  "replace": "LinkedUserName = null",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "else if (hadNurseLink) user.NurseAutoLinkBlocked = true;",
+  "replace": "",
   "level": "unit",
   "tests": [
-    "NurseServiceTests.List_ShowsEmailNumberAndTheLinkedAccountsUserName_OrNullUntilTheFirstSignIn"
+    "UserServiceTests.Link_RemovingNurseLink_BlocksNurseAutoLink_UntilAdminLinksANurseAgain",
+    {
+      "test": "UserServiceTests.Link_ClearingOneKindOfLink_BlocksOnlyThatKindAtSignIn",
+      "row": "nurse",
+      "expect_message": "Assert.Equal() Failure"
+    }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.Null() Failure"
 }

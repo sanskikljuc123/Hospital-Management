@@ -1,16 +1,18 @@
 {
   "id": "B-0325",
-  "control": "The email of a linked nurse cannot change (Q-143 4, 6)",
+  "control": "Only a token with the Nurse role alone links a nurse at sign-in (Q-146 2)",
   "risks": [
-    "R-112",
-    "R-119"
+    "R-112"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "if (nurse.UserId.HasValue && email != nurse.Email) return ServiceResult<NurseDto>.Conflict(LinkedEmail);",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| Roles.All.Any(role => role != Roles.Nurse && _currentUser.IsInRole(role))",
   "replace": "",
   "level": "unit",
   "tests": [
-    "NurseServiceTests.Update_EmailOfLinkedNurse_IsConflictWithTheFixedText_AndChangesNothing"
+    {
+      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
+      "row": "Nurse and Doctor"
+    }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.DoesNotContain() Failure"
 }

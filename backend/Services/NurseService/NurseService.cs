@@ -19,7 +19,7 @@ namespace Services.NurseService
         public const string OwnDepartment = "The nurse already works in this department";
         public const string AlreadyAssigned = "The nurse already has an active assignment; end it before making a new one";
         public const string NoActiveAssignment = "The nurse has no active assignment";
-        // Fixed texts without the value (R-017), also used for the unique indexes (DbUpdateExceptionHandler, R-120).
+        // Fixed texts without the value (R-017), also used for the unique indexes (DbUpdateExceptionHandler, R-127).
         public const string DuplicateEmail = "A nurse with this email already exists.";
         public const string DuplicateEmployeeNumber = "A nurse with this employee number already exists.";
         public const string LinkedEmail = "The email of a nurse who is linked to an account cannot be changed. Remove the link first.";
@@ -65,7 +65,7 @@ namespace Services.NurseService
 
         public async Task<ServiceResult<NurseDto>> UpdateAsync(int id, NurseSaveDto dto, CancellationToken cancellationToken = default)
         {
-            // Locked, so the link at sign-in waits for an email change and then sees it (R-121).
+            // Locked, so the link at sign-in waits for an email change and then sees it (R-128).
             var nurse = await _context.FindNurseForUpdateAsync(id, cancellationToken);
             if (nurse == null) return ServiceResult<NurseDto>.NotFound(NurseNotFound(id));
             var error = await ValidateDepartmentAsync<NurseDto>(dto.DepartmentId, cancellationToken);
@@ -73,8 +73,8 @@ namespace Services.NurseService
 
             var email = NormaliseEmail(dto.Email);
             var number = dto.EmployeeNumber!.Trim();
-            // The email decided which account was linked: it stays until the link is removed (Q-143 4). An older linked
-            // profile without one gets it only after the link is removed too (Q-143 6).
+            // The email decided which account was linked: it stays until the link is removed (Q-146 4). An older linked
+            // profile without one gets it only after the link is removed too (Q-146 6).
             if (nurse.UserId.HasValue && email != nurse.Email) return ServiceResult<NurseDto>.Conflict(LinkedEmail);
             var duplicate = await DuplicateAsync(id, email, number, cancellationToken);
             if (duplicate != null) return ServiceResult<NurseDto>.Conflict(duplicate);
@@ -169,10 +169,10 @@ namespace Services.NurseService
             nurse.EmployeeNumber = dto.EmployeeNumber!.Trim();
         }
 
-        /// <summary>Trimmed and in lower case, as the account's email is compared at sign-in (Q-143 1).</summary>
+        /// <summary>Trimmed and in lower case, as the account's email is compared at sign-in (Q-146 1).</summary>
         private static string NormaliseEmail(string? email) => email!.Trim().ToLowerInvariant();
 
-        /// <summary>Another profile with this email or employee number, as the unique indexes would see it (R-120).</summary>
+        /// <summary>Another profile with this email or employee number, as the unique indexes would see it (R-127).</summary>
         private async Task<string?> DuplicateAsync(int exceptId, string email, string number, CancellationToken cancellationToken)
         {
             if (await _context.Nurses.AnyAsync(n => n.Id != exceptId && n.Email == email, cancellationToken)) return DuplicateEmail;

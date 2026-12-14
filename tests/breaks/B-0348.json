@@ -1,0 +1,15 @@
+{
+  "id": "B-0348",
+  "control": "A removed nurse link stays removed at the next sign-in, over the API (Q-146 3)",
+  "risks": [
+    "R-126"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "else if (hadNurseLink) user.NurseAutoLinkBlocked = true;",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.GetUserMe_AdminRemovedNurseLink_NewSession_StaysUnlinked"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

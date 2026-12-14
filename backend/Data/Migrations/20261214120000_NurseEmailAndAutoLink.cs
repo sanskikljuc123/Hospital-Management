@@ -8,7 +8,7 @@ namespace Data.Migrations
     public partial class NurseEmailAndAutoLink : Migration
     {
         /// <summary>
-        /// RISK_REGISTER Q-143: a nurse profile carries the official email and the HR employee number, each unique; a
+        /// RISK_REGISTER Q-146: a nurse profile carries the official email and the HR employee number, each unique; a
         /// nurse account is linked to it at sign-in by the email, and a nurse link an admin removed stays removed.
         /// Existing profiles keep NULL in both columns, which the unique indexes allow more than once.
         /// </summary>

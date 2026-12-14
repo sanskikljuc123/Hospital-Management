@@ -146,10 +146,10 @@ namespace Services.UserService
         }
 
         /// <summary>
-        /// Links a nurse account to the nurse profile an administrator created with its email (Q-143): only a token with
+        /// Links a nurse account to the nurse profile an administrator created with its email (Q-146): only a token with
         /// the Nurse role and no other hospital role, a verified email, an account with no doctor, nurse or patient link,
         /// no nurse link removed by an admin (<see cref="User.NurseAutoLinkBlocked"/>), and an unlinked profile with the
-        /// same email. The profile row is locked and checked again (R-121). If the link cannot be saved, the request goes
+        /// same email. The profile row is locked and checked again (R-128). If the link cannot be saved, the request goes
         /// on unlinked, nothing is audited and the next sign-in tries again.
         /// </summary>
         private async Task TryAutoLinkNurseAsync(User user, CancellationToken cancellationToken)
@@ -162,7 +162,7 @@ namespace Services.UserService
                 || await _context.Nurses.AnyAsync(n => n.UserId == user.Id, cancellationToken)
                 || await _context.Patients.AnyAsync(p => p.UserId == user.Id, cancellationToken)) return;
 
-            // Nurse emails are stored trimmed and in lower case, and are unique (Q-143 1): at most one candidate.
+            // Nurse emails are stored trimmed and in lower case, and are unique (Q-146 1): at most one candidate.
             var nurseEmail = user.Email.Trim().ToLowerInvariant();
             var candidateId = await _context.Nurses
                 .Where(n => n.Email == nurseEmail)
@@ -175,7 +175,7 @@ namespace Services.UserService
                 await _context.InOwnTransactionAsync(async () =>
                 {
                     // Checked on the locked row: a profile linked or given another email since the query above gets no
-                    // link (R-121).
+                    // link (R-128).
                     var nurse = await _context.FindNurseForUpdateAsync(nurseId, cancellationToken);
                     if (nurse is not { UserId: null }) return;
                     if (!SameEmail(user.Email, nurse.Email)) return;
@@ -269,7 +269,7 @@ namespace Services.UserService
             }
 
             // As for doctors (Q-139 1): the profile exists and belongs to no other account. As for patients, the account's
-            // email must be the profile's (Q-143); locked, so an email change of the profile waits for the link (R-121).
+            // email must be the profile's (Q-146); locked, so an email change of the profile waits for the link (R-128).
             Nurse? nurse = null;
             if (link.NurseId.HasValue)
             {
@@ -318,7 +318,7 @@ namespace Services.UserService
             // A removed patient link stays removed: no link at sign-in until an admin links a patient again (Q-105).
             if (patient != null) user.PatientAutoLinkBlocked = false;
             else if (hadPatientLink) user.PatientAutoLinkBlocked = true;
-            // The same for a nurse link (Q-143 3, R-119).
+            // The same for a nurse link (Q-146 3, R-126).
             if (nurse != null) user.NurseAutoLinkBlocked = false;
             else if (hadNurseLink) user.NurseAutoLinkBlocked = true;
 
@@ -346,7 +346,7 @@ namespace Services.UserService
         /// <summary>The 409 detail of a refused patient link (Q-066).</summary>
         public const string EmailMismatch = "The account's email does not match the patient's email.";
 
-        /// <summary>The 409 detail of a refused nurse link (Q-143).</summary>
+        /// <summary>The 409 detail of a refused nurse link (Q-146).</summary>
         public const string NurseEmailMismatch = "The account's email does not match the nurse's email.";
 
         /// <summary>

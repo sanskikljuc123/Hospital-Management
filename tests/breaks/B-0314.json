@@ -1,18 +1,23 @@
 {
   "id": "B-0314",
-  "control": "Only a token with the Nurse role alone links a nurse at sign-in (Q-143 2)",
+  "control": "An assignment end outside now … 14 × 24 hours is refused at the field (Q-A)",
   "risks": [
-    "R-112"
+    "R-124",
+    "R-109"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "|| Roles.All.Any(role => role != Roles.Nurse && _currentUser.IsInRole(role))",
-  "replace": "",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": ", { validator: checkEnd }]",
+  "replace": "]",
+  "level": "component",
   "tests": [
     {
-      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
-      "row": "Nurse and Doctor"
+      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_EndOutsideTheWindowOrMissing_IsRefusedAtTheFieldAndSendsNothing ($what)",
+      "row": "end exactly now"
+    },
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_EndOutsideTheWindowOrMissing_IsRefusedAtTheFieldAndSendsNothing ($what)",
+      "row": "past 14"
     }
   ],
-  "expect_message": "Assert.DoesNotContain() Failure"
+  "expect_message": "Unable to find a label"
 }

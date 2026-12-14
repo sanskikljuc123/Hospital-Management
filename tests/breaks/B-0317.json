@@ -1,15 +1,15 @@
 {
   "id": "B-0317",
-  "control": "A new sign-in tries the nurse link (Q-143 5)",
+  "control": "Ending an assignment waits for the confirmation (Q-D)",
   "risks": [
-    "R-112"
+    "R-109"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "                await TryAutoLinkNurseAsync(user, cancellationToken);\n",
-  "replace": "",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "onConfirm={() => endAssignment(row)}",
+  "replace": "onOpenChange={(open) => open && endAssignment(row)}",
+  "level": "component",
   "tests": [
-    "UserServiceTests.Sync_NurseSameSessionThenNewSession_LinksOnlyAtTheNewSession"
+    "src/pages/Nurse/nurses.test.tsx > EndAssignment_ConfirmationCancelled_SendsNothing"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Unable to find an element with the text: End this assignment?"
 }

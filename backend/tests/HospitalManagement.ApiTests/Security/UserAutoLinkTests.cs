@@ -137,7 +137,7 @@ public class UserAutoLinkTests
 
     [Fact]
     [Trait("Risk", "R-112")]
-    [Trait("Risk", "R-121")]
+    [Trait("Risk", "R-128")]
     [Trait("Risk", "R-013")]
     [Trait("Scenario", "F-17.21")]
     public async Task GetMedicalRecord_VerifiedNurseFirstRequestOfNewSignIn_LinksAndListsTheCareTeamsRecord()
@@ -147,7 +147,7 @@ public class UserAutoLinkTests
         var patientId = await _data.CreatePatientAsync();
         var recordId = await _data.CreateSignedRecordAsync(doctor, patientId, "Auto-linked nurse diagnosis");
         var account = TestUser.Nurse() with { EmailVerified = true };
-        // The admin, as HR, entered the email in another letter case (Q-143 1).
+        // The admin, as HR, entered the email in another letter case (Q-146 1).
         var nurseId = await _data.CreateNurseAsync(department, account.Email!.ToUpperInvariant());
         using var client = SignIn(_factory, account, "session-1");
 
@@ -184,7 +184,7 @@ public class UserAutoLinkTests
     }
 
     [Fact]
-    [Trait("Risk", "R-119")]
+    [Trait("Risk", "R-126")]
     [Trait("Scenario", "F-17.22")]
     public async Task GetUserMe_AdminRemovedNurseLink_NewSession_StaysUnlinked()
     {

@@ -295,7 +295,7 @@ public sealed class NurseServiceTests : IDisposable
     [Theory]
     [InlineData(" TEST-N0101 ", "TEST-N0101")]
     [InlineData("test-n0101", "test-n0101")]
-    [Trait("Risk", "R-120")]
+    [Trait("Risk", "R-127")]
     [Trait("Scenario", "F-17.24")]
     public async Task Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped(string number, string storedNumber)
     {
@@ -311,7 +311,7 @@ public sealed class NurseServiceTests : IDisposable
     [InlineData(" Carter.Unit@Hospital.Test ", "TEST-U0009", "A nurse with this email already exists.")]
     [InlineData("other.unit@hospital.test", "TEST-U0001", "A nurse with this employee number already exists.")]
     [InlineData("other.unit@hospital.test", " TEST-U0001 ", "A nurse with this employee number already exists.")]
-    [Trait("Risk", "R-120")]
+    [Trait("Risk", "R-127")]
     [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-17.24")]
     public async Task Create_EmailOrNumberOfAnotherNurse_IsConflictWithTheFixedText_AndStoresNothing(string email, string number, string detail)
@@ -324,7 +324,7 @@ public sealed class NurseServiceTests : IDisposable
     }
 
     [Fact]
-    [Trait("Risk", "R-120")]
+    [Trait("Risk", "R-127")]
     [Trait("Scenario", "F-17.24")]
     public async Task Update_OwnEmailAndNumberSentAgain_IsNotADuplicate_AndSaves()
     {
@@ -338,14 +338,14 @@ public sealed class NurseServiceTests : IDisposable
     [InlineData("another address")]
     [InlineData("an address for an older profile without one")]
     [Trait("Risk", "R-112")]
-    [Trait("Risk", "R-119")]
+    [Trait("Risk", "R-126")]
     [Trait("Scenario", "F-17.25")]
     public async Task Update_EmailOfLinkedNurse_IsConflictWithTheFixedText_AndChangesNothing(string what)
     {
         var account = _db.AddUser("sub-carter", "carter.account", email: CarterEmail);
         var nurse = _db.Nurses.Single();
         nurse.UserId = account.Id;
-        // An older linked profile gets an email only after the link is removed, even its own account's (Q-143 6).
+        // An older linked profile gets an email only after the link is removed, even its own account's (Q-146 6).
         nurse.Email = what == "another address" ? CarterEmail : null;
         _db.SaveChanges();
         var before = StoredContacts();
@@ -403,7 +403,7 @@ public sealed class NurseServiceTests : IDisposable
     }
 
     [Fact]
-    [Trait("Risk", "R-122")]
+    [Trait("Risk", "R-129")]
     [Trait("Scenario", "F-17.3")]
     public async Task List_ShowsEmailNumberAndTheLinkedAccountsUserName_OrNullUntilTheFirstSignIn()
     {

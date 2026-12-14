@@ -1,18 +1,18 @@
 {
   "id": "B-0310",
-  "control": "A linked nurse's email is read-only on the page (Q-143 4)",
+  "control": "The assign picker leaves out the nurse's home department (Q-B)",
   "risks": [
-    "R-112"
+    "R-109"
   ],
-  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
-  "find": "<Input readOnly={Boolean(nurse?.linkedUserName)} />",
-  "replace": "<Input />",
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": ".filter((department) => department.id !== nurse.departmentId)",
+  "replace": ".filter(() => true)",
   "level": "component",
   "tests": [
     {
-      "test": "src/pages/Nurse/nurses.test.tsx > EditNurse_EmailIsReadOnlyOnlyWhileLinked_AndSentUnchanged ($what)",
-      "row": "linked"
+      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_PickerOffersEveryDepartmentExceptHome ($what)",
+      "row": "department A"
     }
   ],
-  "expect_message": "expected false to be true"
+  "expect_message": "to deeply equal"
 }

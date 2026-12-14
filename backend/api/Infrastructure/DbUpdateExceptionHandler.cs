@@ -37,7 +37,7 @@ namespace api.Infrastructure
             // Two registrations of one email that both passed the service's check: the unique index refused one
             // (R-049). Same `detail` as the service's own check (Q-054, Q-056).
             var emailTaken = postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: PatientEmail };
-            // The same for two nurse profiles with one email or employee number (Q-143 1, R-120); the detail names no value.
+            // The same for two nurse profiles with one email or employee number (Q-146 1, R-127); the detail names no value.
             var nurseEmailTaken = postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: NurseEmail };
             var nurseNumberTaken = postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: NurseEmployeeNumber };
 

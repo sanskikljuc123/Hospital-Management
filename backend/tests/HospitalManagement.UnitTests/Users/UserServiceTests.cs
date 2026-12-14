@@ -538,7 +538,7 @@ public sealed class UserServiceTests : IDisposable
     [InlineData("nurse", false, true)]
     [InlineData("patient", true, false)]
     [InlineData("doctor", false, false)]
-    [Trait("Risk", "R-119")]
+    [Trait("Risk", "R-126")]
     [Trait("Risk", "R-091")]
     [Trait("Scenario", "F-17.22")]
     public async Task Link_ClearingOneKindOfLink_BlocksOnlyThatKindAtSignIn(string kind, bool patientBlocked, bool nurseBlocked)
@@ -559,7 +559,7 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal((patientBlocked, nurseBlocked), (stored.PatientAutoLinkBlocked, stored.NurseAutoLinkBlocked));
     }
 
-    // ---------- Nurse link at sign-in (Q-143, R-112, R-119, R-121) ----------
+    // ---------- Nurse link at sign-in (Q-146, R-112, R-126, R-128) ----------
 
     /// <summary>A Nurse-only caller with a verified email, signing in for the first time.</summary>
     private void SignInAsVerifiedNurse(string? email = NurseEmail)
@@ -575,13 +575,13 @@ public sealed class UserServiceTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-112")]
-    [Trait("Risk", "R-121")]
+    [Trait("Risk", "R-128")]
     [Trait("Risk", "R-013")]
     [Trait("Scenario", "F-17.21")]
     public async Task Sync_NewSessionVerifiedNurseEmailMatches_LinksTheProfileAndAuditsItsIdOnly()
     {
         var nurse = AddNurse("Auto");
-        SignInAsVerifiedNurse("  Nurse.User@Hospital.TEST "); // other case and outer spaces still match (Q-143 1)
+        SignInAsVerifiedNurse("  Nurse.User@Hospital.TEST "); // other case and outer spaces still match (Q-146 1)
 
         Assert.True(await Service.SyncCurrentUserAsync(), "an active nurse must be let in");
 
@@ -628,7 +628,7 @@ public sealed class UserServiceTests : IDisposable
     [Theory]
     [MemberData(nameof(NurseNotEligibleCases))]
     [Trait("Risk", "R-112")]
-    [Trait("Risk", "R-119")]
+    [Trait("Risk", "R-126")]
     [Trait("Scenario", "F-17.21")]
     public async Task Sync_NurseNotEligible_DoesNotLink(string notEligibleCase)
     {
@@ -666,7 +666,7 @@ public sealed class UserServiceTests : IDisposable
     {
         SignInAsVerifiedNurse();
         Assert.True(await Service.SyncCurrentUserAsync(), "first sign-in"); // no profile yet: nothing to link
-        var nurse = AddNurse("Later"); // created by the admin during the session (Q-143 5)
+        var nurse = AddNurse("Later"); // created by the admin during the session (Q-146 5)
         _audit.Entries.Clear();
 
         Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
@@ -683,7 +683,7 @@ public sealed class UserServiceTests : IDisposable
     }
 
     [Fact]
-    [Trait("Risk", "R-119")]
+    [Trait("Risk", "R-126")]
     [Trait("Risk", "R-083")]
     [Trait("Scenario", "F-17.22")]
     public async Task Link_RemovingNurseLink_BlocksNurseAutoLink_UntilAdminLinksANurseAgain()

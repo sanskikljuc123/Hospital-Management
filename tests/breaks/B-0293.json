@@ -1,18 +1,15 @@
 {
   "id": "B-0293",
-  "control": "A nurse's last name of exactly 100 characters is accepted, as by the API",
+  "control": "The Nurses page loads the department list for its columns and pickers",
   "risks": [
-    "R-061"
+    "R-067"
   ],
-  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
-  "find": "{ max: 100, message: \"The last name can have at most 100 characters\" }",
-  "replace": "{ max: 99, message: \"The last name can have at most 100 characters\" }",
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "store.dispatch(fetchDepartments());",
+  "replace": "",
   "level": "component",
   "tests": [
-    {
-      "test": "src/pages/Nurse/nurses.test.tsx > NurseSave_NameAtTheApiLimit_IsSent ($label)",
-      "row": "Last name"
-    }
+    "src/routes/nursesRoute.test.tsx > NursesRoute_Admin_ShowsTheMenuItemAndLoadsNursesAndDepartmentsOnce"
   ],
-  "expect_message": "The last name can have at most 100 characters"
+  "expect_message": "to deeply equal"
 }

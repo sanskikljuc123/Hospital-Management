@@ -1,16 +1,16 @@
 {
   "id": "B-0327",
-  "control": "A nurse edit audits which fields changed (R-013)",
+  "control": "A nurse profile linked to another account is not taken over at sign-in",
   "risks": [
-    "R-013"
+    "R-112",
+    "R-128"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "new { nurse.DepartmentId, ChangedFields = changedFields }",
-  "replace": "new { nurse.DepartmentId }",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (nurse is not { UserId: null }) return;",
+  "replace": "if (nurse is null) return;",
   "level": "unit",
   "tests": [
-    "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
-    "NurseServiceTests.CreateAndUpdate_StoreTheProfile_AndAuditOnlyTheDepartment"
+    "UserServiceTests.Sync_NurseProfileLinkedToAnotherUser_KeepsThatLink"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.DoesNotContain() Failure"
 }

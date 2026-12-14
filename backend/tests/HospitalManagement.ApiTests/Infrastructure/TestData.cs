@@ -147,7 +147,7 @@ public sealed class TestData
 
     /// <summary>
     /// A new nurse profile, in <paramref name="departmentId"/> when one is given (Q-139 1), with <paramref name="email"/>
-    /// or a unique one, and a unique employee number (Q-143 1).
+    /// or a unique one, and a unique employee number (Q-146 1).
     /// </summary>
     public async Task<int> CreateNurseAsync(int? departmentId, string? email = null)
     {
@@ -310,7 +310,7 @@ public sealed class TestData
             .Select(u => u.GetProperty("id").GetInt32()).ToArray();
     }
 
-    /// <summary>The ids of the accounts linked to a nurse profile, as an administrator sees them on /api/User (Q-143).</summary>
+    /// <summary>The ids of the accounts linked to a nurse profile, as an administrator sees them on /api/User (Q-146).</summary>
     public async Task<int[]> UsersLinkedToNurseAsync(int nurseId)
     {
         using var admin = Admin;

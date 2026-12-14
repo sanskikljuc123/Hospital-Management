@@ -1,15 +1,16 @@
 {
   "id": "B-0338",
-  "control": "An admin links a nurse account only to a profile with the same email, over the API",
+  "control": "A nurse edit audits which fields changed (R-013)",
   "risks": [
-    "R-112"
+    "R-013"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "if (!SameEmail(user.Email, nurse.Email))\n                    return ServiceResult<UserDto>.Conflict(NurseEmailMismatch);",
-  "replace": "",
-  "level": "api",
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "new { nurse.DepartmentId, ChangedFields = changedFields }",
+  "replace": "new { nurse.DepartmentId }",
+  "level": "unit",
   "tests": [
-    "UserAutoLinkTests.LinkNurse_AccountEmailDiffers_Returns409WithTheFixedDetail_AndLinksNothing"
+    "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+    "NurseServiceTests.CreateAndUpdate_StoreTheProfile_AndAuditOnlyTheDepartment"
   ],
   "expect_message": "Assert.Equal() Failure"
 }

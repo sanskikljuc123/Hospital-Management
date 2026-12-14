@@ -1,15 +1,18 @@
 {
   "id": "B-0319",
-  "control": "An admin links a nurse account only to a profile with the same email (Q-143)",
+  "control": "The Account column names the linked account (Q-146 5)",
   "risks": [
-    "R-112"
+    "R-129"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "if (!SameEmail(user.Email, nurse.Email))\n                    return ServiceResult<UserDto>.Conflict(NurseEmailMismatch);",
-  "replace": "",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "row.linkedUserName ? `${LINKED_PREFIX}${row.linkedUserName}` : WAITING_FOR_SIGN_IN",
+  "replace": "WAITING_FOR_SIGN_IN",
+  "level": "component",
   "tests": [
-    "UserServiceTests.Link_Nurse_EmailDiffersOrMissing_IsConflictWithTheFixedText_AndLinksNothing"
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > NursesPage_AccountColumn_ShowsTheLinkedUserNameOrWaiting_WithoutAskingTheUserApi ($what)",
+      "row": "linked"
+    }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "to have text content"
 }

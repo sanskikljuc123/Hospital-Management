@@ -1,18 +1,15 @@
 {
   "id": "B-0330",
-  "control": "A nurse email must be an email address (Q-143 1)",
+  "control": "An admin links a nurse account only to a profile with the same email (Q-146)",
   "risks": [
-    "R-120"
+    "R-112"
   ],
-  "file": "backend/Domain/Dtos/NurseDtos.cs",
-  "find": "[Required, EmailAddress, MaxLength(320)]",
-  "replace": "[Required, MaxLength(320)]",
-  "level": "api",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (!SameEmail(user.Email, nurse.Email))\n                    return ServiceResult<UserDto>.Conflict(NurseEmailMismatch);",
+  "replace": "",
+  "level": "unit",
   "tests": [
-    {
-      "test": "NurseAdministrationTests.CreateNurse_EmailOrEmployeeNumberMissingBlankMalformedOrTooLong_Returns400NamingTheField",
-      "row": "no-at-sign"
-    }
+    "UserServiceTests.Link_Nurse_EmailDiffersOrMissing_IsConflictWithTheFixedText_AndLinksNothing"
   ],
   "expect_message": "Assert.Equal() Failure"
 }

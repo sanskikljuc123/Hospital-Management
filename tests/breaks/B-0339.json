@@ -1,16 +1,18 @@
 {
   "id": "B-0339",
-  "control": "The sample nurses carry their realm users' emails (Q-143)",
+  "control": "An email change is among the audited fields (R-013)",
   "risks": [
-    "R-098",
-    "R-122"
+    "R-013"
   ],
-  "file": "backend/Data/Seed.cs",
-  "find": "Email = emilyCarter.Email,",
-  "replace": "Email = \"emily@hospital.test\",",
-  "level": "api",
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (nurse.Email != email) fields.Add(nameof(Nurse.Email));",
+  "replace": "",
+  "level": "unit",
   "tests": [
-    "SampleDataSeedTests.Seed_FreshDatabase_NursesCarryTheirAccountsEmailAndAnEmployeeNumber"
+    {
+      "test": "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+      "row": "\"email\""
+    }
   ],
   "expect_message": "Assert.Equal() Failure"
 }

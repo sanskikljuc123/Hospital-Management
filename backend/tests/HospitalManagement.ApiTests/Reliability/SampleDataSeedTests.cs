@@ -309,11 +309,11 @@ public class SampleDataSeedTests : IAsyncLifetime
                 .OrderBy(x => x.Item1, StringComparer.Ordinal).ToArray());
     }
 
-    // The admin's HR entry of each sample nurse carries her realm user's email (keycloak/realms, Q-143), so the seeded
+    // The admin's HR entry of each sample nurse carries her realm user's email (keycloak/realms, Q-146), so the seeded
     // link is the one the sign-in would make.
     [Fact]
     [Trait("Risk", "R-098")]
-    [Trait("Risk", "R-122")]
+    [Trait("Risk", "R-129")]
     [Trait("Scenario", "F-01.11")]
     public async Task Seed_FreshDatabase_NursesCarryTheirAccountsEmailAndAnEmployeeNumber()
     {

@@ -1,18 +1,15 @@
 {
   "id": "B-0335",
-  "control": "Only a verified email links a nurse at sign-in, over the API (Q-143 2)",
+  "control": "A nurse's own email and number are not duplicates of herself (R-127)",
   "risks": [
-    "R-112"
+    "R-127"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "if (user.NurseAutoLinkBlocked || !_currentUser.EmailVerified) return;",
-  "replace": "if (user.NurseAutoLinkBlocked) return;",
-  "level": "api",
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "n.Id != exceptId && n.Email == email",
+  "replace": "n.Email == email",
+  "level": "unit",
   "tests": [
-    {
-      "test": "UserAutoLinkTests.GetUserMe_NurseNotEligible_DoesNotLink",
-      "row": "email not verified"
-    }
+    "NurseServiceTests.Update_OwnEmailAndNumberSentAgain_IsNotADuplicate_AndSaves"
   ],
   "expect_message": "Assert.Equal() Failure"
 }

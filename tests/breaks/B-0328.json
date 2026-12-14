@@ -1,18 +1,15 @@
 {
   "id": "B-0328",
-  "control": "An email change is among the audited fields (R-013)",
+  "control": "A new sign-in tries the nurse link (Q-146 5)",
   "risks": [
-    "R-013"
+    "R-112"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "if (nurse.Email != email) fields.Add(nameof(Nurse.Email));",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await TryAutoLinkNurseAsync(user, cancellationToken);\n",
   "replace": "",
   "level": "unit",
   "tests": [
-    {
-      "test": "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
-      "row": "\"email\""
-    }
+    "UserServiceTests.Sync_NurseSameSessionThenNewSession_LinksOnlyAtTheNewSession"
   ],
   "expect_message": "Assert.Equal() Failure"
 }

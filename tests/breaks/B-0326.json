@@ -1,18 +1,18 @@
 {
   "id": "B-0326",
-  "control": "A linked nurse's email is compared as stored, so letter case and spaces are no change",
+  "control": "An account with another link is not linked to a nurse at sign-in (Q-146 2)",
   "risks": [
     "R-112"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "if (nurse.UserId.HasValue && email != nurse.Email)",
-  "replace": "if (nurse.UserId.HasValue && dto.Email != nurse.Email)",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (await _context.Doctors.AnyAsync(d => d.UserId == user.Id, cancellationToken)\n                ||",
+  "replace": "if (",
   "level": "unit",
   "tests": [
     {
-      "test": "NurseServiceTests.Update_LinkedNurse_SameEmailInOtherCaseOrNumberChanged_Saves",
-      "row": "Carter.Unit"
+      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
+      "row": "account linked to a doctor"
     }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.DoesNotContain() Failure"
 }

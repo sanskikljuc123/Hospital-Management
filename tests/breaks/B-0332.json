@@ -1,18 +1,15 @@
 {
   "id": "B-0332",
-  "control": "A duplicate nurse email gets its own fixed detail (R-120)",
+  "control": "A nurse email is stored in lower case (Q-146 1)",
   "risks": [
-    "R-120"
+    "R-127"
   ],
   "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "public const string DuplicateEmail = \"A nurse with this email already exists.\";",
-  "replace": "public const string DuplicateEmail = \"The change conflicts with existing data.\";",
-  "level": "api",
+  "find": "private static string NormaliseEmail(string? email) => email!.Trim().ToLowerInvariant();",
+  "replace": "private static string NormaliseEmail(string? email) => email!.Trim();",
+  "level": "unit",
   "tests": [
-    {
-      "test": "NurseAdministrationTests.CreateNurse_EmailOrNumberAlreadyUsed_Returns409WithTheFixedDetail_RevealingNothing",
-      "row": "email"
-    }
+    "NurseServiceTests.Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped"
   ],
   "expect_message": "Assert.Equal() Failure"
 }

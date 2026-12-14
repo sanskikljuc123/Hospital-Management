@@ -10,7 +10,7 @@ const TOO_LATE = "An assignment ends at most 14 days after it starts";
 const SJ = "Europe/Sarajevo";
 const NY = "America/New_York";
 
-describe("an assignment ends after now and at most 14 × 24 hours later @R-117 @R-109", () => {
+describe("an assignment ends after now and at most 14 × 24 hours later @R-124 @R-109", () => {
   const assignmentEndRows = [
     {
       what: "exactly now",

@@ -110,7 +110,7 @@ namespace Data
                 e.Property(n => n.LastName).HasMaxLength(100);
                 e.Property(n => n.Email).HasMaxLength(320);
                 e.Property(n => n.EmployeeNumber).HasMaxLength(20);
-                // One profile per email and per employee number, also for two saves at the same moment (Q-143 1, R-120).
+                // One profile per email and per employee number, also for two saves at the same moment (Q-146 1, R-127).
                 // Older profiles without them are NULL, which the unique indexes allow more than once.
                 e.HasIndex(n => n.Email).IsUnique();
                 e.HasIndex(n => n.EmployeeNumber).IsUnique();

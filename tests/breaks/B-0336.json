@@ -1,18 +1,16 @@
 {
   "id": "B-0336",
-  "control": "Only the Nurse role alone links a nurse at sign-in, over the API (Q-143 2)",
+  "control": "The email of a linked nurse cannot change (Q-146 4, 6)",
   "risks": [
-    "R-112"
+    "R-112",
+    "R-126"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "|| Roles.All.Any(role => role != Roles.Nurse && _currentUser.IsInRole(role))",
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (nurse.UserId.HasValue && email != nurse.Email) return ServiceResult<NurseDto>.Conflict(LinkedEmail);",
   "replace": "",
-  "level": "api",
+  "level": "unit",
   "tests": [
-    {
-      "test": "UserAutoLinkTests.GetUserMe_NurseNotEligible_DoesNotLink",
-      "row": "Nurse and Doctor"
-    }
+    "NurseServiceTests.Update_EmailOfLinkedNurse_IsConflictWithTheFixedText_AndChangesNothing"
   ],
   "expect_message": "Assert.Equal() Failure"
 }

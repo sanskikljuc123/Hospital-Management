@@ -11,15 +11,15 @@ namespace Domain.Dtos
         public string? LastName { get; set; }
         /// <summary>Without a department the nurse reaches no medical record (Q-140 4).</summary>
         public int? DepartmentId { get; set; }
-        /// <summary>Official email; stored trimmed and in lower case, unique. Her account is linked by it (Q-143).</summary>
+        /// <summary>Official email; stored trimmed and in lower case, unique. Her account is linked by it (Q-146).</summary>
         [Required, EmailAddress, MaxLength(320)]
         public string? Email { get; set; }
-        /// <summary>HR employee number; stored trimmed, unique (Q-143 1).</summary>
+        /// <summary>HR employee number; stored trimmed, unique (Q-146 1).</summary>
         [Required, MaxLength(20)]
         public string? EmployeeNumber { get; set; }
     }
 
-    /// <summary>A nurse profile as returned to administrators, with the user name of the linked account (Q-143).</summary>
+    /// <summary>A nurse profile as returned to administrators, with the user name of the linked account (Q-146).</summary>
     public class NurseDto
     {
         public int Id { get; set; }
@@ -34,7 +34,7 @@ namespace Domain.Dtos
         public string? Email { get; set; }
         /// <summary>Null only on a profile created before the field existed.</summary>
         public string? EmployeeNumber { get; set; }
-        /// <summary>The user name of the linked account; null while the nurse has not signed in yet (Q-143 5).</summary>
+        /// <summary>The user name of the linked account; null while the nurse has not signed in yet (Q-146 5).</summary>
         public string? LinkedUserName { get; set; }
     }
 

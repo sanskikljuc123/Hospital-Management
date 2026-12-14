@@ -1,16 +1,15 @@
 {
   "id": "B-0305",
-  "control": "An ended assignment leaves the nurse's row without an assignment",
+  "control": "Edit starts from the nurse as stored now, not from the list row (Q-C)",
   "risks": [
-    "R-118",
-    "R-109"
+    "R-059"
   ],
-  "file": "frontend-web/src/features/nurse/nurseSlice.ts",
-  "find": "nurse.id === action.payload ? { ...nurse, assignedDepartmentId: null, assignmentEndsAt: null } : nurse",
-  "replace": "nurse",
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": ".then((current) => setDrawer({ mode: \"edit\", nurse: current }))",
+  "replace": ".then(() => setDrawer({ mode: \"edit\", nurse: row }))",
   "level": "component",
   "tests": [
-    "src/pages/Nurse/nurses.test.tsx > EndAssignment_Confirmed_SendsDeleteAndShowsNoAssignment"
+    "src/pages/Nurse/nurses.test.tsx > EditNurse_ReloadsTheNurseFirst_SendsTheStoredValuesUnchanged"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Adams-Moved"
 }

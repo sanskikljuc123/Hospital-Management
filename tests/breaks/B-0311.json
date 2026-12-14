@@ -1,18 +1,18 @@
 {
   "id": "B-0311",
-  "control": "A 409 about the employee number is shown at that field",
+  "control": "A nurse without a home department may be assigned to any department (Q-B)",
   "risks": [
-    "R-120"
+    "R-109"
   ],
-  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
-  "find": "[DUPLICATE_NUMBER]: \"employeeNumber\",",
-  "replace": "[DUPLICATE_NUMBER]: \"email\",",
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": ".filter((department) => department.id !== nurse.departmentId)",
+  "replace": ".filter((department) => nurse.departmentId != null && department.id !== nurse.departmentId)",
   "level": "component",
   "tests": [
     {
-      "test": "src/pages/Nurse/nurses.test.tsx > SaveNurse_Api409_ShowsTheReasonAtTheField_AndKeepsTheFormOpen ($what)",
-      "row": "employee number"
+      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_PickerOffersEveryDepartmentExceptHome ($what)",
+      "row": "without a department"
     }
   ],
-  "expect_message": "to have accessible description"
+  "expect_message": "to deeply equal"
 }
