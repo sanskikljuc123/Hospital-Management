@@ -59,7 +59,8 @@ public class DbUpdateExceptionHandlerTests
 
         var (handled, status, detail) = await HandleAsync(error);
 
-        Assert.Equal((false, 200, (string?)null), (handled, status, detail));
+        (bool, int, string?) notHandled = (false, 200, null);
+        Assert.Equal(notHandled, (handled, status, detail));
     }
 
     private async Task<(bool Handled, int Status, string? Detail)> HandleAsync(Exception error)
