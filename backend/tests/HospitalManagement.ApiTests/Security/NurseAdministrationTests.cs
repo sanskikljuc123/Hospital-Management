@@ -208,7 +208,7 @@ public class NurseAdministrationTests
     public async Task CreateNurse_EmailOf320AndNumberOf20Characters_Returns201_AndIsListedNormalised()
     {
         var local = "N" + Guid.NewGuid().ToString("N") + new string('A', 320 - 33 - "@HOSPITAL.TEST".Length);
-        var email = "  " + local + "@HOSPITAL.TEST ";
+        var email = local + "@HOSPITAL.TEST"; // exactly 320: the length limit applies to the text as sent
         var number = "T" + Guid.NewGuid().ToString("N")[..19];
         using var admin = _data.Admin;
 
@@ -218,7 +218,7 @@ public class NurseAdministrationTests
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
         var listed = await NurseAsync(id);
-        Assert.Equal((email.Trim().ToLowerInvariant(), number, 320, JsonValueKind.Null),
+        Assert.Equal((email.ToLowerInvariant(), number, 320, JsonValueKind.Null),
             (listed.GetProperty("email").GetString(), listed.GetProperty("employeeNumber").GetString(),
                 listed.GetProperty("email").GetString()!.Length, listed.GetProperty("linkedUserName").ValueKind));
     }
