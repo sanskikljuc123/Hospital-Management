@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button, Form, Input, Select } from "antd";
 import type { Appointment } from "../../types/Appointment";
 import type { MedicalRecord, MedicalRecordCreate, MedicalRecordUpdate } from "../../types/MedicalRecord";
@@ -37,10 +37,14 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
     props.mode === "edit"
       ? { diagnosis: props.record.diagnosis, treatment: props.record.treatment, notes: props.record.notes }
       : {};
-  // One save at a time: a double click must not create two records (as Q-103 1).
+  // One save at a time: a double click must not create two records (as Q-103 1, R-117). The ref blocks a second
+  // submit before React re-renders.
+  const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const handleFinish = async (values: Values) => {
+    if (saving.current) return;
+    saving.current = true;
     setIsSaving(true);
     try {
       const texts = {
@@ -53,6 +57,7 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
         await props.onSubmit({ patientId: props.patientId, appointmentId: values.appointmentId!, ...texts });
       else await props.onSubmit({ revision: props.record.revision, ...texts });
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button, Form, Input, InputNumber, Radio, Select } from "antd";
 import type { Appointment, AppointmentCreate, AppointmentStatus, AppointmentUpdate } from "../../types/Appointment";
 import type { Doctor } from "../../types/Dctor";
@@ -64,12 +64,15 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
       }
     : { durationMinutes: PATIENT_BOOKING_MINUTES };
 
-  // One save at a time: a double click must not book twice (RISK_REGISTER Q-103 1). React renders the loading button
-  // before it handles the next click, and a loading button takes no click; it works again after a refusal, so the user
-  // can correct and retry.
+  // One save at a time: a double click must not book twice (RISK_REGISTER Q-103 1, R-117). The ref blocks a second
+  // submit before React re-renders; the loading button only shows the save is running. Both are released after a
+  // refusal, so the user can correct and retry.
+  const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const handleFinish = async (values: Values) => {
+    if (saving.current) return;
+    saving.current = true;
     setIsSaving(true);
     try {
       if (props.mode === "create") {
@@ -109,6 +112,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
         );
       }
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };

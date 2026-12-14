@@ -1,0 +1,16 @@
+{
+  "id": "B-0288",
+  "control": "The correction guard is released in finally, so a refused correction can be sent again",
+  "risks": [
+    "R-117",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/CorrectStatusForm.tsx",
+  "find": "saving.current = false;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CorrectStatus_Refused409_ShowsTheReasonKeepsTheDialogAndCanBeSentAgain"
+  ],
+  "expect_message": "Unable to find an element with the text: Status corrected"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0283",
+  "control": "The appointment table stops showing it is busy once its list has loaded",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "loading={status === \"loading\" || own.state === \"loading\"}",
+  "replace": "loading={status !== \"failed\" || own.state === \"loading\"}",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_ListPending_ShowsItIsLoading"
+  ],
+  "expect_message": "to have a length of +0 but got 1"
+}

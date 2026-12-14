@@ -1,0 +1,16 @@
+{
+  "id": "B-0287",
+  "control": "The booking guard is released in finally, so a refused booking can be sent again",
+  "risks": [
+    "R-117",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "saving.current = false;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_RefusedThenRetried_SendsTheSecondRequest"
+  ],
+  "expect_message": "Unable to find an element with the text: Appointment booked"
+}

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button, Form, Input, Radio } from "antd";
 import type { AppointmentStatus } from "../../types/Appointment";
 import { CORRECTION_REASON_MIN } from "./appointmentRules";
@@ -10,13 +10,17 @@ const CorrectStatusForm: React.FC<{
   targets: AppointmentStatus[];
   onSubmit: (values: Values) => Promise<void>;
 }> = ({ targets, onSubmit }) => {
-  // One correction at a time, as the booking form: the loading button takes no second click.
+  // One correction at a time, as the booking form (R-117): the ref blocks a second submit before React re-renders.
+  const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const handleFinish = async (values: Values) => {
+    if (saving.current) return;
+    saving.current = true;
     setIsSaving(true);
     try {
       await onSubmit(values);
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   };

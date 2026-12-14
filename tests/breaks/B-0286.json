@@ -1,0 +1,15 @@
+{
+  "id": "B-0286",
+  "control": "One medical record per double click: the synchronous guard in MedicalRecordForm blocks a second submit before a render",
+  "risks": [
+    "R-117"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "if (saving.current) return;",
+  "replace": "if (isSaving) return;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_DoubleClick_SendsOnePost"
+  ],
+  "expect_message": "one record request per double click"
+}

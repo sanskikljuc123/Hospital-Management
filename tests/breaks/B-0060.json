@@ -1,7 +1,8 @@
 {
   "id": "B-0060",
-  "control": "One save at a time: a double click creates one record (as Q-103 1)",
+  "control": "The Create button shows the save is running (loading) while a record is saved",
   "risks": [
+    "R-117",
     "R-062"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
@@ -11,5 +12,5 @@
   "tests": [
     "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_DoubleClick_SendsOnePost"
   ],
-  "expect_message": "to deeply equal [ 'POST /api/MedicalRecord' ]"
+  "expect_message": "ant-btn-loading"
 }
