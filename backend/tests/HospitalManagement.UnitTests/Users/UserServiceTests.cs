@@ -1112,6 +1112,52 @@ public sealed class UserServiceTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("update")]
+    [InlineData("database")]
+    [Trait("Risk", "R-128")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_NurseAutoLinkSaveFails_StaysUnlinkedWithoutAudit(string failure)
+    {
+        var failOnce = new FailNurseSaveOnce(failure);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase("unit-" + Guid.NewGuid())
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+            .AddInterceptors(failOnce)
+            .Options;
+        await using var db = new ApplicationDbContext(options);
+        var nurse = new Nurse { FirstName = "Test", LastName = "Failing", Email = NurseEmail };
+        db.Nurses.Add(nurse);
+        db.SaveChanges();
+        SignInAsVerifiedNurse();
+
+        Assert.True(await new UserService(db, _caller, _audit, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
+        Assert.True(failOnce.Failed, "the link save must have been attempted and failed"); // rule 18
+        await db.SaveChangesAsync(); // a later save of the same request must not store the failed link
+
+        Assert.Null(db.Nurses.AsNoTracking().Single(n => n.Id == nurse.Id).UserId);
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+    }
+
+    /// <summary>Fails the first save that links a nurse, as a lost lock or a unique index would.</summary>
+    private sealed class FailNurseSaveOnce(string failure) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public bool Failed { get; private set; }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var linksANurse = eventData.Context!.ChangeTracker.Entries<Nurse>()
+                .Any(e => e.State == EntityState.Modified && e.Entity.UserId != null);
+            if (Failed || !linksANurse) return ValueTask.FromResult(result);
+            Failed = true;
+            throw failure == "update"
+                ? new DbUpdateException("link failed")
+                : new Npgsql.PostgresException("lock not available", "ERROR", "ERROR", "55P03");
+        }
+    }
+
     /// <summary>Fails the first save that links a patient, as a lost lock or a unique index would.</summary>
     private sealed class FailPatientSaveOnce(string failure) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
     {

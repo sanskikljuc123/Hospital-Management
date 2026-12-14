@@ -178,6 +178,7 @@ namespace Services.UserService
                     // link (R-128).
                     var nurse = await _context.FindNurseForUpdateAsync(nurseId, cancellationToken);
                     if (nurse is not { UserId: null }) return;
+                    // Stryker disable once Statement : the query above chose this row by the same email; only a concurrent email edit on PostgreSQL makes them differ (R-128, race not unit-testable)
                     if (!SameEmail(user.Email, nurse.Email)) return;
                     nurse.UserId = user.Id;
                     await _context.SaveChangesAsync(cancellationToken);
