@@ -150,6 +150,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 -I scripts/suppression_changes.py "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
+      # Every test the pull request removes, and every test left with fewer data rows, so a drop in the number of
+      # tests is seen before it lands (G8, R-080). A moved test is not listed. Never fails.
+      - name: Tests removed in this pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 -I scripts/removed_tests.py "$BASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   secrets:
     name: Secret scan (G6)
