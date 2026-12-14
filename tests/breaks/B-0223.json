@@ -6,8 +6,8 @@
     "R-112"
   ],
   "file": "backend/Data/Seed.cs",
-  "find": "new Nurse { FirstName = \"James\", LastName = \"Whitfield\", Department = generalMedicine,",
-  "replace": "new Nurse { FirstName = \"James\", LastName = \"Whitfield\", Department = cardiology,",
+  "find": "FirstName = \"James\", LastName = \"Whitfield\", Department = generalMedicine,",
+  "replace": "FirstName = \"James\", LastName = \"Whitfield\", Department = cardiology,",
   "level": "api",
   "tests": [
     "SampleDataSeedTests.Seed_FreshDatabase_NursesWorkInADepartmentEach_AndVisitsStoreTheirDoctorsDepartment",
