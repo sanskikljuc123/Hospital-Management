@@ -12,5 +12,5 @@
   "tests": [
     "DbUpdateExceptionHandlerTests.OverlapRefusedByTheDatabase_Is409_WithTheTimeSlotMessage"
   ],
-  "expect_message": "time slot"
+  "expect_message": "The doctor already has an appointment in that time"
 }

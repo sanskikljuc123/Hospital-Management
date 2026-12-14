@@ -11,5 +11,5 @@
   "tests": [
     "DbUpdateExceptionHandlerTests.Deadlock_ReportedAsATransientFailure_Is409_WithReloadAndTryAgain"
   ],
-  "expect_message": "reload and try again"
+  "expect_message": "Another change to the same data"
 }
