@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/Nurse/nurses.test.tsx > EditNurse_ReloadsTheNurseFirst_SendsTheStoredValuesUnchanged"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Unable to find role=\"row\""
 }
