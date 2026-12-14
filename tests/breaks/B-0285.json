@@ -2,7 +2,7 @@
   "id": "B-0285",
   "control": "One correction per double click: the synchronous guard in CorrectStatusForm blocks a second submit before a render",
   "risks": [
-    "R-117",
+    "R-122",
     "R-062"
   ],
   "file": "frontend-web/src/pages/Appointment/CorrectStatusForm.tsx",

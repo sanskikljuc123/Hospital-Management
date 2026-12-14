@@ -10,7 +10,7 @@ const CorrectStatusForm: React.FC<{
   targets: AppointmentStatus[];
   onSubmit: (values: Values) => Promise<void>;
 }> = ({ targets, onSubmit }) => {
-  // One correction at a time, as the booking form (R-117): the ref blocks a second submit before React re-renders.
+  // One correction at a time, as the booking form (R-122): the ref blocks a second submit before React re-renders.
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const handleFinish = async (values: Values) => {

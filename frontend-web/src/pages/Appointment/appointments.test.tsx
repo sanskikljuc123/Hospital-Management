@@ -924,7 +924,7 @@ describe("the forms refuse what the API would refuse, before a request @R-062", 
   });
 });
 
-describe("a double click saves once @R-117 @R-062", () => {
+describe("a double click saves once @R-122 @R-062", () => {
   it("BookAppointment_DoubleClick_SendsOnePost", async () => {
     signedInAs(["Nurse"]);
     let release!: () => void;

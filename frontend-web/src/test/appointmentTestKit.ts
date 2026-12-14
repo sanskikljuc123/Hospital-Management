@@ -191,7 +191,7 @@ async function withDeadline(signal: Promise<void>, failure: string) {
 }
 
 /**
- * Clicks a submit button twice with no render in between, as a fast double click on a busy machine (R-117). Inside one
+ * Clicks a submit button twice with no render in between, as a fast double click on a busy machine (R-122). Inside one
  * act() React renders nothing, so the button cannot show "loading" before the second click: only the form's
  * synchronous guard can stop the second save. user.dblClick leaves one timer tick between the clicks, so whether a
  * render lands there depends on what ran before (issue #112). The second click waits until the first save reached the

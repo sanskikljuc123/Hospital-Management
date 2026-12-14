@@ -37,7 +37,7 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
     props.mode === "edit"
       ? { diagnosis: props.record.diagnosis, treatment: props.record.treatment, notes: props.record.notes }
       : {};
-  // One save at a time: a double click must not create two records (as Q-103 1, R-117). The ref blocks a second
+  // One save at a time: a double click must not create two records (as Q-103 1, R-122). The ref blocks a second
   // submit before React re-renders.
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);

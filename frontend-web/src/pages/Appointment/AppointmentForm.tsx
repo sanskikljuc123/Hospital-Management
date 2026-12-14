@@ -64,7 +64,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
       }
     : { durationMinutes: PATIENT_BOOKING_MINUTES };
 
-  // One save at a time: a double click must not book twice (RISK_REGISTER Q-103 1, R-117). The ref blocks a second
+  // One save at a time: a double click must not book twice (RISK_REGISTER Q-103 1, R-122). The ref blocks a second
   // submit before React re-renders; the loading button only shows the save is running. Both are released after a
   // refusal, so the user can correct and retry.
   const saving = useRef(false);

@@ -2,7 +2,7 @@
   "id": "B-0060",
   "control": "The Create button shows the save is running (loading) while a record is saved",
   "risks": [
-    "R-117",
+    "R-122",
     "R-062"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
