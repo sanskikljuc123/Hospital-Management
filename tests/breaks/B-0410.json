@@ -1,5 +1,5 @@
 {
-  "id": "B-0361",
+  "id": "B-0410",
   "control": "Work run in its own transaction is committed (OwnTransaction)",
   "risks": [
     "R-117",

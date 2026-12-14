@@ -1,5 +1,5 @@
 {
-  "id": "B-0353",
+  "id": "B-0402",
   "control": "An error that is neither a database update nor a deadlock is left to the 500 handler (DbUpdateExceptionHandler)",
   "risks": [
     "R-117"

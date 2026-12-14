@@ -1,5 +1,5 @@
 {
-  "id": "B-0360",
+  "id": "B-0409",
   "control": "Work run in its own transaction joins a transaction that is already open (OwnTransaction)",
   "risks": [
     "R-117",

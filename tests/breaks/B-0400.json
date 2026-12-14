@@ -1,5 +1,5 @@
 {
-  "id": "B-0351",
+  "id": "B-0400",
   "control": "A database exclusion refusal of an overlapping booking is answered with the time-slot message (DbUpdateExceptionHandler, R-048)",
   "risks": [
     "R-117",
