@@ -122,7 +122,9 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # A changed DTO runs the whole API suite once per mutant (AppointmentDtos.cs: 23 mutants, about an hour), on top
+    # of the Stryker areas (Q-143).
+    timeout-minutes: 180
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       SERVICES: ${{ needs.changes.outputs.services }}
@@ -460,12 +462,16 @@ jobs:
         run: |
           files="$(find src -type f \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -name '*.test.tsx' \
             ! -name '*.d.ts' ! -path 'src/test/*' | sort | while read -r f; do
-              [ $(( $(printf '%s' "$f" | cksum | cut -d' ' -f1) % 6 )) -eq "$SHARD" ] && printf '%s,' "$f"; done)"
+              # An if, not `&&`: the loop's status is its last pass's, and `bash -e` would stop on a file of another shard.
+              if [ $(( $(printf '%s' "$f" | cksum | cut -d' ' -f1) % 6 )) -eq "$SHARD" ]; then printf '%s,' "$f"; fi; done)"
           echo "mutate=${files%,}" >> "$GITHUB_OUTPUT"
           echo "Shard $SHARD: ${files%,}"
 
+      # A step limit below the job's, so a slow shard fails this step and the steps below still run (a job timeout
+      # cancels them). StrykerJS writes its incremental file only when it finishes, so such a night saves nothing new.
       - name: Run StrykerJS on the shard (incremental, report only)
         if: steps.files.outputs.mutate != ''
+        timeout-minutes: 50
         working-directory: frontend-web
         env:
           MUTATE: ${{ steps.files.outputs.mutate }}
@@ -473,7 +479,7 @@ jobs:
           npm ci
           npx stryker run --mutate "$MUTATE" --incremental --incrementalFile reports/stryker-incremental.json
 
-      # Saved even after a failed or timed-out run that wrote it, so the next night continues from it.
+      # Saved whenever the run wrote it (also when a test failed), so the next night continues from it.
       - name: Save the incremental result for the next night
         if: ${{ !cancelled() && hashFiles('frontend-web/reports/stryker-incremental.json') != '' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

@@ -214,8 +214,8 @@ def main(argv):
             if reason:
                 rows.append((name, "accepted", reason))
                 continue
-            path.write_bytes(mutated.encode("utf-8"))
             try:
+                path.write_bytes(mutated.encode("utf-8"))
                 status, tail = run_tests()
             finally:
                 path.write_bytes(original_bytes)

@@ -62,7 +62,6 @@ public class RefusedWriteTests : IAsyncLifetime
     [Fact]
     [Trait("Risk", "R-117")]
     [Trait("Risk", "R-013")]
-    [Trait("Risk", "R-004")]
     public async Task SavedWrite_ThenDeniedWithAnEmpty403_IsRolledBack()
     {
         _refusal.With = ServiceResult<DepartmentDto>.Denied();
