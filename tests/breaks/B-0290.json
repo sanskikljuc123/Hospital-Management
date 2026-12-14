@@ -1,0 +1,16 @@
+{
+  "id": "B-0290",
+  "control": "The Book button shows the save is running (loading) while it is saved",
+  "risks": [
+    "R-122",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "<Button type='primary' htmlType='submit' loading={isSaving}>",
+  "replace": "<Button type='primary' htmlType='submit'>",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_DoubleClick_SendsOnePost"
+  ],
+  "expect_message": "ant-btn-loading"
+}
