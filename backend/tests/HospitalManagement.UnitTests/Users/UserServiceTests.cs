@@ -1092,26 +1092,6 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal(otherRequest.ProfileId, request.Nurses.AsNoTracking().Single(n => n.Id == nurse.Id).UserId);
     }
 
-    /// <summary>Before the first profile insert, saves the same profile from another context and fails the insert.</summary>
-    private sealed class ProfileCreatedByAnotherRequestFirst(Func<ApplicationDbContext> otherContext)
-        : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
-    {
-        public bool Created { get; private set; }
-        public int ProfileId { get; private set; }
-
-        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
-            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
-            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            var insert = eventData.Context!.ChangeTracker.Entries<Domain.Entities.User>().SingleOrDefault(e => e.State == EntityState.Added);
-            if (Created || insert == null) return result;
-            Created = true;
-            await using var other = otherContext();
-            ProfileId = other.AddUser(insert.Entity.KeycloakId, insert.Entity.UserName, email: insert.Entity.Email).Id;
-            throw new DbUpdateException("duplicate key value violates unique constraint \"IX_Users_KeycloakId\"");
-        }
-    }
-
     [Theory]
     [InlineData("update")]
     [InlineData("database")]
@@ -1155,6 +1135,26 @@ public sealed class UserServiceTests : IDisposable
             throw failure == "update"
                 ? new DbUpdateException("link failed")
                 : new Npgsql.PostgresException("lock not available", "ERROR", "ERROR", "55P03");
+        }
+    }
+
+    /// <summary>Before the first profile insert, saves the same profile from another context and fails the insert.</summary>
+    private sealed class ProfileCreatedByAnotherRequestFirst(Func<ApplicationDbContext> otherContext)
+        : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public bool Created { get; private set; }
+        public int ProfileId { get; private set; }
+
+        public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var insert = eventData.Context!.ChangeTracker.Entries<Domain.Entities.User>().SingleOrDefault(e => e.State == EntityState.Added);
+            if (Created || insert == null) return result;
+            Created = true;
+            await using var other = otherContext();
+            ProfileId = other.AddUser(insert.Entity.KeycloakId, insert.Entity.UserName, email: insert.Entity.Email).Id;
+            throw new DbUpdateException("duplicate key value violates unique constraint \"IX_Users_KeycloakId\"");
         }
     }
 
