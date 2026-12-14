@@ -61,6 +61,7 @@ const AssignmentForm: React.FC<{ nurse: Nurse; onSubmit: (body: NurseAssignmentC
       <Form.Item
         label='Ends at'
         name='endTime'
+        // Stryker disable next-line ArrayDeclaration: only refreshes the message while typing; a submit checks it again.
         dependencies={["endDate"]}
         rules={[{ required: true, message: "Please enter the end time" }, { validator: checkEnd }]}
       >

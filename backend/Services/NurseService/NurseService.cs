@@ -212,6 +212,7 @@ namespace Services.NurseService
                     .Select(a => (DateTime?)a.EndsAt).FirstOrDefault(),
                 Email = n.Email,
                 EmployeeNumber = n.EmployeeNumber,
+                // Stryker disable once Conditional : equivalent in a query; EF propagates the null of a missing account to the user name
                 LinkedUserName = n.User != null ? n.User.UserName : null
             });
     }

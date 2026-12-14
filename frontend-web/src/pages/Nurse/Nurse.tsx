@@ -48,10 +48,13 @@ const NursePage: React.FC = () => {
   const departmentsStatus = useSelector(selectDepartmentsStatus);
   const [drawer, setDrawer] = useState<Drawer>();
 
+  // Stryker disable ArrayDeclaration: the empty dependency list runs the effect once; a constant one ("Stryker was
+  // here") does the same, so that mutant is equivalent.
   useEffect(() => {
     store.dispatch(fetchNurses());
     store.dispatch(fetchDepartments());
   }, []);
+  // Stryker restore ArrayDeclaration
 
   const hasAssignment = (row: Nurse) => row.assignmentEndsAt != null;
 

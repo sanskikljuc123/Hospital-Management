@@ -1,0 +1,15 @@
+{
+  "id": "B-0352",
+  "control": "Closing the drawer closes it and sends nothing",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "handleClose={() => setDrawer(undefined)}",
+  "replace": "handleClose={() => undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > NurseDrawer_ClosedWithoutSaving_SendsNothing"
+  ],
+  "expect_message": "to be null"
+}

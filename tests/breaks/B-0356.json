@@ -1,0 +1,15 @@
+{
+  "id": "B-0356",
+  "control": "A saved nurse replaces only her own row",
+  "risks": [
+    "R-125"
+  ],
+  "file": "frontend-web/src/features/nurse/nurseSlice.ts",
+  "find": "(nurse.id === action.payload.id ? action.payload : nurse)",
+  "replace": "(nurse)",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > EditNurse_ReloadsTheNurseFirst_SendsTheStoredValuesUnchanged"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -378,6 +378,7 @@ public sealed class NurseServiceTests : IDisposable
 
     [Theory]
     [InlineData("first name", "[\"FirstName\"]")]
+    [InlineData("last name", "[\"LastName\"]")]
     [InlineData("email", "[\"Email\"]")]
     [InlineData("employee number", "[\"EmployeeNumber\"]")]
     [InlineData("only case and spaces", "[]")]
@@ -389,6 +390,7 @@ public sealed class NurseServiceTests : IDisposable
         var dto = change switch
         {
             "first name" => new NurseSaveDto { FirstName = "Emilia", LastName = "Carter", Email = CarterEmail, EmployeeNumber = "TEST-U0001" },
+            "last name" => Save(CarterEmail, "TEST-U0001", "Carter-Moved"),
             "email" => Save("new.unit@hospital.test", "TEST-U0001"),
             "employee number" => Save(CarterEmail, "TEST-U0007"),
             _ => Save(" CARTER.unit@hospital.test ", " TEST-U0001 ")

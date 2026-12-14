@@ -10,7 +10,7 @@ interface NurseState {
   error?: string;
 }
 
-// Stryker disable next-line ObjectLiteral: the page loads the list before it shows it; the first state is not observable.
+// Stryker disable next-line ObjectLiteral,ArrayDeclaration: the page loads the list first; this state is not observable.
 const initialState: NurseState = { nurses: [], status: "idle" };
 
 const reject = <T>(rejectWithValue: (value: string) => T, error: unknown) => rejectWithValue(apiErrorMessage(error));

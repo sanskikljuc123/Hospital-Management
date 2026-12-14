@@ -1,0 +1,18 @@
+{
+  "id": "B-0357",
+  "control": "An email of only spaces is refused as missing (Q-146 1)",
+  "risks": [
+    "R-127"
+  ],
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "whitespace: true, message: \"Please enter the nurse's email\"",
+  "replace": "whitespace: false, message: \"Please enter the nurse's email\"",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > NurseSave_EmailOrEmployeeNumberOutsideTheApiRule_IsRefusedAtTheField ($label $what)",
+      "row": "'Email' 'only spaces'"
+    }
+  ],
+  "expect_message": "to have accessible description"
+}

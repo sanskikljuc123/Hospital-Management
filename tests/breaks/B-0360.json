@@ -1,0 +1,18 @@
+{
+  "id": "B-0360",
+  "control": "Nurse.Updated lists a changed last name (Q-146 QB-4)",
+  "risks": [
+    "R-128"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (nurse.LastName != dto.LastName!.Trim()) fields.Add(nameof(Nurse.LastName));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+      "row": "last name"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0359",
+  "control": "Only the account's own patient link stops the nurse link (Q-146 QB-2)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| await _context.Patients.AnyAsync(p => p.UserId == user.Id, cancellationToken)) return;",
+  "replace": "|| await _context.Patients.AnyAsync(p => p.UserId != user.Id, cancellationToken)) return;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NewSessionVerifiedNurseEmailMatches_LinksTheProfileAndAuditsItsIdOnly"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

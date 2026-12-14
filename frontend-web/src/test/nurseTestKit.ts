@@ -27,7 +27,7 @@ export function answerNurses({
   lists,
   byId,
 }: {
-  lists: (Nurse[] | (() => Response))[];
+  lists: (Nurse[] | (() => Response | Promise<Response>))[];
   byId?: (id: number) => Response;
 }) {
   let call = 0;
@@ -44,14 +44,14 @@ export type Sent = { request: string; body?: unknown };
 
 /** Answers only the writes given (any other write fails the test, setup.ts) and keeps each one, in order. */
 export function answerNurseWrites(answers: {
-  create?: () => Response;
-  save?: () => Response;
-  assign?: () => Response;
-  end?: () => Response;
+  create?: () => Response | Promise<Response>;
+  save?: () => Response | Promise<Response>;
+  assign?: () => Response | Promise<Response>;
+  end?: () => Response | Promise<Response>;
 }) {
   const sent: Sent[] = [];
   const handle =
-    (answer: () => Response) =>
+    (answer: () => Response | Promise<Response>) =>
     async ({ request }: { request: Request }) => {
       const text = await request.clone().text();
       sent.push({
@@ -68,6 +68,19 @@ export function answerNurseWrites(answers: {
   );
   return sent;
 }
+
+/** An answer held back until the test releases it, to see the page while a request is on its way. */
+export function heldAnswer(answer: () => Response) {
+  let release = () => {};
+  const held = () =>
+    new Promise<Response>((resolve) => {
+      release = () => resolve(answer());
+    });
+  return { held, release: () => release() };
+}
+
+/** antd marks a loading table with a busy spinner. */
+export const tableIsLoading = () => document.querySelector(".ant-table-wrapper [aria-busy='true']") !== null;
 
 /** The row of a nurse, found by her last name. */
 export const findNurseRow = (lastName: string) => screen.findByRole("row", { name: new RegExp(`\\b${lastName}\\b`) });

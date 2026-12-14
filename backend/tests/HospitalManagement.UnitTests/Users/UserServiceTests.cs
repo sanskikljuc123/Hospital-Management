@@ -581,6 +581,8 @@ public sealed class UserServiceTests : IDisposable
     public async Task Sync_NewSessionVerifiedNurseEmailMatches_LinksTheProfileAndAuditsItsIdOnly()
     {
         var nurse = AddNurse("Auto");
+        // Another person's unlinked patient record: only this account's own links may stop the nurse link.
+        _db.AddPatient(_db.AddService().Id, email: "someone.else@hospital.test");
         SignInAsVerifiedNurse("  Nurse.User@Hospital.TEST "); // other case and outer spaces still match (Q-146 1)
 
         Assert.True(await Service.SyncCurrentUserAsync(), "an active nurse must be let in");
@@ -1060,6 +1062,34 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
         Assert.Equal(otherRequest.ProfileId, request.Patients.AsNoTracking().Single(p => p.Id == patient.Id).UserId);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-128")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_ConcurrentFirstSignIn_NurseRequestThatLosesTheProfileInsertAlsoLinks()
+    {
+        // As the patient test above: another request of the same sign-in creates the profile first.
+        var store = "unit-" + Guid.NewGuid();
+        DbContextOptions<ApplicationDbContext> Options(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) =>
+            new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseInMemoryDatabase(store)
+                .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+                .AddInterceptors(interceptors)
+                .Options;
+        var otherRequest = new ProfileCreatedByAnotherRequestFirst(() => new ApplicationDbContext(Options()));
+        await using var request = new ApplicationDbContext(Options(otherRequest));
+        var nurse = new Nurse { FirstName = "Test", LastName = "Concurrent", Email = NurseEmail };
+        request.Nurses.Add(nurse);
+        request.SaveChanges();
+        SignInAsVerifiedNurse();
+
+        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
+        Assert.True(otherRequest.Created, "the other request must have created the profile first"); // rule 18
+
+        Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
+        Assert.Equal(otherRequest.ProfileId, request.Nurses.AsNoTracking().Single(n => n.Id == nurse.Id).UserId);
     }
 
     /// <summary>Before the first profile insert, saves the same profile from another context and fails the insert.</summary>
