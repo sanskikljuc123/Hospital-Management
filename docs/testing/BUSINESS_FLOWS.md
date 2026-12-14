@@ -99,7 +99,7 @@ API ✅ · UI ✅ (Appointments page, Q-102); a patient picks doctor, service, t
 | F-03.8 | Patient books for another patient | 403, nothing created | R-002 |
 | F-03.9 | Two or more bookings for the same or overlapping slot of one doctor at the same moment | Exactly one is saved (201); every other gets 409 and nothing is saved. Decided by the database, not by timing | R-048 |
 | F-03.10 | Time sent without a time zone, or with an offset (e.g. across a daylight-saving change) | Without a time zone: 400, nothing booked or changed (also on `PUT`). With `Z` or an offset: stored as the same instant in UTC (`09:00+01:00` → `08:00Z`) | R-051 |
-| F-03.11 | Web page: Book is double-clicked | Exactly one booking request (Q-103 1); component tests, no scenario test (Q-103 5) | R-062 |
+| F-03.11 | Web page: Book is double-clicked | Exactly one booking request (Q-103 1); component tests, no scenario test (Q-103 5) | R-117, R-062 |
 | F-03.12 | Web page: 09:00 local is picked, on either side of a daylight-saving change | Sent with that day's offset and shown as 09:00 again (Q-102); component tests, no scenario test (Q-103 5) | R-060, R-065 |
 
 ### F-04 Confirmation
@@ -205,6 +205,7 @@ Steps: an administrator corrects a final status set by mistake, with a reason. A
 | F-11.4 | Reason missing or shorter than 10 characters, counted as typed (Q-062) | 400 | R-022 |
 | F-11.5 | Non-admin tries | 403 | R-005 |
 | F-11.6 | `Completed` → `NoShow` while a medical record is linked to the appointment | 409, stays `Completed`, no audit entry, no notification. Without a linked record the correction is applied | R-022, R-053 |
+| F-11.7 | Web page: Correct is double-clicked | Exactly one correction request (Q-143); component tests, no scenario test | R-117, R-062 |
 
 ### F-12 Offboarding
 
@@ -272,6 +273,7 @@ UI ✅ (Medical records page: status column, Sign and Delete draft for the draft
 | F-16.7 | The author deletes their draft | 204; gone from lists and reads (404 for the care team), history still readable for the doctors and nurses of the care team, `MedicalRecord.DraftDeleted` audited (Q-135) | R-105 |
 | F-16.8 | Another doctor deletes the draft; a nurse, admin or patient deletes; anyone deletes a signed record; a deleted draft is saved, signed or deleted again | 403 "Only the doctor who wrote the draft can delete it"; empty 403; 409 "A signed medical record cannot be deleted"; 404. Nothing changes | R-105, R-100 |
 | F-16.9 | The administrator deletes an appointment a record points to (signed or deleted draft) | 409 "This appointment has medical records and cannot be deleted; cancel it instead if it has not started"; both stay (Q-134) | R-058, R-100 |
+| F-16.10 | Web page: Create is double-clicked | Exactly one record request, so no second draft for the visit (Q-143); component tests, no scenario test | R-117, R-062 |
 
 ### F-17 Care team access to medical records
 

@@ -733,7 +733,7 @@ describe("a refused or failed action shows the API's reason and keeps the input 
   });
 });
 
-describe("a double click saves once @R-117", () => {
+describe("a double click saves once @R-117 @R-062", () => {
   it("CreateRecord_DoubleClick_SendsOnePost", async () => {
     let release!: () => void;
     const answered = new Promise<void>((resolve) => {
