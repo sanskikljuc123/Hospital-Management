@@ -12,7 +12,7 @@
   "tests": [
     {
       "test": "src/pages/Nurse/assignmentEnd.test.ts > AssignmentEnd_$what ($timeZone $date $time)",
-      "row": "exactly 14 × 24 h (Europe"
+      "row": "'exactly 14 × 24 h' ('Europe"
     }
   ],
   "expect_message": "expected 'An assignment ends at most 14 days"

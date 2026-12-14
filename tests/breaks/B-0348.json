@@ -6,7 +6,7 @@
   ],
   "file": "backend/Services/UserService/UserService.cs",
   "find": "else if (hadNurseLink) user.NurseAutoLinkBlocked = true;",
-  "replace": "",
+  "replace": "else if (false && hadNurseLink) user.NurseAutoLinkBlocked = true;",
   "level": "api",
   "tests": [
     "UserAutoLinkTests.GetUserMe_AdminRemovedNurseLink_NewSession_StaysUnlinked"

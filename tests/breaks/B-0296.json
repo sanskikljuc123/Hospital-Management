@@ -15,5 +15,5 @@
       "row": "exactly now"
     }
   ],
-  "expect_message": "to be undefined"
+  "expect_message": "to be 'An assignment must end in the future'"
 }
