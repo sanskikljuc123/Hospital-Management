@@ -7,7 +7,7 @@
 #   In jobs of their own (Q-143, R-121): backend/api/Infrastructure and the row locks of backend/Data (against the API
 #   and unit tests, stryker-config.infrastructure.json and stryker-config.data.json, break 80), the validation attributes
 #   of the request DTOs (scripts/validation_mutants.py, fails on any surviving mutant) and the whole web frontend
-#   (StrykerJS in four shards, incremental, report only: it never fails on its score).
+#   (StrykerJS in six shards, incremental, report only: it never fails on its score).
 # - On every pull request (G9), and again on every merge to master: the changed code of eight areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
 #   backend/api/Auth/ (Stryker.NET, API tests), the web frontend's source in frontend-web/src (StrykerJS,
@@ -421,18 +421,19 @@ jobs:
         run: python3 -I scripts/validation_mutants.py
 
   # The whole web frontend (frontend-web/src), report only (Q-143 4): its score never fails the run, the summary says
-  # so, and G9 still gates the changed lines of every pull request. Four shards in parallel, each with the incremental
+  # so, and G9 still gates the changed lines of every pull request. Six shards in parallel (2,247 mutants on 2026-12-14,
+  # about 5 s each: some 35 minutes per shard on its first night), each with the incremental
   # result of its previous night (actions/cache), so a night re-tests only the mutants whose code or tests changed and
   # stays within the hour; a file's shard comes from its path, so adding a file moves no other file.
   frontend-mutation:
-    name: StrykerJS mutation report, frontend shard ${{ matrix.shard }} of 4
+    name: StrykerJS mutation report, frontend shard ${{ matrix.shard }} of 6
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -458,7 +459,7 @@ jobs:
         run: |
           files="$(find src -type f \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -name '*.test.tsx' \
             ! -name '*.d.ts' ! -path 'src/test/*' | sort | while read -r f; do
-              [ $(( $(printf '%s' "$f" | cksum | cut -d' ' -f1) % 4 )) -eq "$SHARD" ] && printf '%s,' "$f"; done)"
+              [ $(( $(printf '%s' "$f" | cksum | cut -d' ' -f1) % 6 )) -eq "$SHARD" ] && printf '%s,' "$f"; done)"
           echo "mutate=${files%,}" >> "$GITHUB_OUTPUT"
           echo "Shard $SHARD: ${files%,}"
 
@@ -484,7 +485,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          echo "Frontend shard $SHARD of 4: **report only, does not gate** (Q-143 4). G9 gates the changed lines of each pull request." >> "$GITHUB_STEP_SUMMARY"
+          echo "Frontend shard $SHARD of 6: **report only, does not gate** (Q-143 4). G9 gates the changed lines of each pull request." >> "$GITHUB_STEP_SUMMARY"
           python3 -I scripts/mutation_summary.py frontend-web/reports/mutation/mutation.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the mutation report
