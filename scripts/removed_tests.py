@@ -1,5 +1,5 @@
 """Lists every test a pull request removes, and every test that keeps its name but loses data rows, for the person who
-merges (QUALITY_GATES §2, G8; R-080, Q-142).
+merges (QUALITY_GATES §2, G8; R-080, Q-144).
 
 Usage: python3 -I scripts/removed_tests.py <base commit>
 

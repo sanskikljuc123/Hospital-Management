@@ -25,6 +25,7 @@ namespace Services.Common
             var rows = await context.Appointments
                 .FromSqlInterpolated($"SELECT * FROM \"Appointments\" WHERE \"Id\" = {id} FOR UPDATE")
                 .ToListAsync(cancellationToken);
+            // Stryker disable once Linq : PostgreSQL only; ErrorContractTests.PutMissingAppointment_Returns404ProblemDetails_WithMessage needs 404, not 500, when no row is found
             return rows.SingleOrDefault();
         }
     }

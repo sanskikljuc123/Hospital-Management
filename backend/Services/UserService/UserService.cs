@@ -263,14 +263,17 @@ namespace Services.UserService
 
             // Inside a write request the request transaction already covers both saves (TransactionalWriteFilter);
             // only open one when called on its own.
+            // Stryker disable once Conditional,Equality : the in-memory database of the unit tests ignores transactions; the only caller runs inside TransactionalWriteFilter, covered by UserLinkTests
             await using var ownTransaction = _context.Database.CurrentTransaction == null
                 ? await _context.Database.BeginTransactionAsync(cancellationToken)
                 : null;
+            // Stryker disable once Statement : the first save frees the unique UserId index before the second; only PostgreSQL enforces that index, unit tests cannot see it
             await _context.SaveChangesAsync(cancellationToken);
             if (doctor != null) doctor.UserId = id;
             if (nurse != null) nurse.UserId = id;
             if (patient != null) patient.UserId = id;
             await _context.SaveChangesAsync(cancellationToken);
+            // Stryker disable once Equality,Statement : no own transaction inside a request (TransactionalWriteFilter); the in-memory database ignores it
             if (ownTransaction != null) await ownTransaction.CommitAsync(cancellationToken);
 
             await _audit.LogAsync(AuditActions.UserLinked, nameof(User), id,

@@ -3,12 +3,17 @@ python3 -m unittest discover -s scripts/tests
 
 Risk: R-074
 """
+import contextlib
+import io
+import json
+import os
 import pathlib
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import red_evidence  # noqa: E402
@@ -232,6 +237,192 @@ class ChangedTests(unittest.TestCase):
         self.assertFalse(red_evidence.same_test("api", "RecordTests.First", "RecordTests.FirstTwo"))
         self.assertTrue(red_evidence.same_test("component", "src/a.test.ts > who Admin may", "src/a.test.ts > Admin may"))
         self.assertFalse(red_evidence.same_test("component", "src/b.test.ts > Admin may", "src/a.test.ts > Admin may"))
+
+
+class SelectionReasons(unittest.TestCase):
+    """--changed-since: which breaks a pull request selects, and why (R-074, G11)."""
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = pathlib.Path(directory.name).resolve()
+        (self.root / "backend/api").mkdir(parents=True)
+        (self.root / "backend/api/A.cs").write_text("Check();\n", encoding="utf-8")
+        patcher = mock.patch.object(red_evidence, "ROOT", self.root)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.path = self.root / "tests/breaks/B-0001.json"
+        self.catalog = [(self.path, dict(VALID, id="B-0001", file="backend/api/A.cs", tests=["RecordTests.First"]))]
+
+    def reasons(self, changed_tests=(), changed_breaks=(), changed_paths=()):
+        return red_evidence.selection_reasons(self.catalog, list(changed_tests), set(changed_breaks),
+                                              set(changed_paths))
+
+    def test_a_changed_file_selects_its_break(self):
+        self.assertEqual({self.path: ["its file is changed"]}, self.reasons(changed_paths={"backend/api/A.cs"}))
+
+    def test_a_deleted_or_renamed_file_selects_its_break_with_that_reason(self):
+        (self.root / "backend/api/A.cs").unlink()
+        self.assertEqual({self.path: ["its file is deleted or renamed"]},
+                         self.reasons(changed_paths={"backend/api/A.cs"}))
+
+    def test_a_break_selected_by_every_rule_is_listed_once_with_every_reason(self):
+        self.assertEqual(
+            {self.path: ["the break is added or changed", "it names a changed test", "its file is changed"]},
+            self.reasons(changed_tests=[("api", "RecordTests.First", None)], changed_breaks={self.path},
+                         changed_paths={"backend/api/A.cs", "tests/breaks/B-0001.json"}))
+
+    def test_unrelated_changes_and_near_miss_paths_select_nothing(self):
+        self.assertEqual({}, self.reasons(
+            changed_tests=[("api", "RecordTests.FirstTwo", None), ("unit", "RecordTests.First", None)],
+            changed_paths={"backend/api/a.cs", "backend/api/A.cs.orig", "api/A.cs", "backend/api/A.cs ",
+                           "backend\\api\\A.cs", "./backend/api/A.cs", "backend/api"}))
+        # Positive control (rule 4): the exact path does select.
+        self.assertEqual({self.path: ["its file is changed"]}, self.reasons(changed_paths={"backend/api/A.cs"}))
+
+
+class ChangedFiles(unittest.TestCase):
+    def test_every_path_a_pull_request_adds_changes_deletes_or_renames_is_listed_exactly(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            git = lambda *args: subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)  # noqa: E731
+            git("init", "-q", "-b", "main")
+            git("config", "user.email", "t@example.invalid")
+            git("config", "user.name", "t")
+            git("config", "core.autocrlf", "false")
+            git("config", "core.quotePath", "true")  # without -z, git would quote the non-ASCII name
+            api = root / "backend/api"
+            api.mkdir(parents=True)
+            for name in ("Keep.cs", "Gone.cs", "Old.cs", "Ärzte.cs"):
+                (api / name).write_text(f"class {name[:-3]} {{}}\n", encoding="utf-8")
+            (api / "Edit Me.cs").write_bytes(b"class EditMe\r\n{\r\n}\r\n")
+            git("add", ".")
+            git("commit", "-q", "-m", "base")
+            (api / "Edit Me.cs").write_bytes(b"class EditMe\r\n{\r\n    int x;\r\n}\r\n")
+            (api / "Ärzte.cs").write_text("class Aerzte {}\n", encoding="utf-8")
+            (api / "Added.cs").write_text("class Added {}\n", encoding="utf-8")
+            git("rm", "-q", "backend/api/Gone.cs")
+            git("mv", "backend/api/Old.cs", "backend/api/New.cs")  # same content: git would see a rename
+            git("add", ".")
+            git("commit", "-q", "-m", "change")
+            with mock.patch.object(red_evidence, "ROOT", root):
+                self.assertEqual({"backend/api/Added.cs", "backend/api/Edit Me.cs", "backend/api/Gone.cs",
+                                  "backend/api/New.cs", "backend/api/Old.cs", "backend/api/Ärzte.cs"},
+                                 red_evidence.changed_files("HEAD~1"))
+
+
+GUARD, OTHER = "backend/api/Guard.cs", "backend/api/Other.cs"
+CODE = {GUARD: "Check();", OTHER: "Audit();"}
+
+
+def section(summary, header):
+    """The list lines under a header of the summary, up to the next blank line."""
+    lines = summary.split("\n")
+    start = lines.index(header) + 2
+    return lines[start:lines.index("", start)]
+
+
+class PullRequestRun(unittest.TestCase):
+    """main() on a temporary repository; the test runner is a fake that fails a test when a control's code is gone."""
+
+    def git(self, *args):
+        subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True)
+
+    def setUp(self):
+        directory, out = tempfile.TemporaryDirectory(), tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.addCleanup(out.cleanup)
+        self.root = pathlib.Path(directory.name).resolve()
+        self.summary = pathlib.Path(out.name) / "summary.md"
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "user.email", "t@example.invalid")
+        self.git("config", "user.name", "t")
+        for path, code in CODE.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(f"class C\n{{\n    void M() {{ {code} }}\n}}\n", encoding="utf-8")
+        tests_dir = self.root / "backend/tests/HospitalManagement.ApiTests"
+        tests_dir.mkdir(parents=True)
+        (tests_dir / "RecordTests.cs").write_text(ChangedTests.CS, encoding="utf-8")
+        breaks = self.root / "tests/breaks"
+        breaks.mkdir(parents=True)
+        for number, path in (("B-0001", GUARD), ("B-0002", OTHER)):
+            entry = dict(VALID, id=number, file=path, find=CODE[path], replace="", tests=["RecordTests.First"],
+                         expect_message=f"{CODE[path][:-3]} missing")
+            (breaks / f"{number}.json").write_text(json.dumps(entry, indent=2), encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "base")
+        self.calls = []
+        load = red_evidence.load_breaks
+        for patcher in (mock.patch.object(red_evidence, "ROOT", self.root),
+                        mock.patch.object(red_evidence, "load_breaks", lambda: load(breaks)),
+                        mock.patch.dict(red_evidence.TEST_ROOTS, {"api": tests_dir}),
+                        mock.patch.object(red_evidence, "run_tests", self.fake_run),
+                        mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(self.summary)})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def fake_run(self, level, names, errors):
+        broken = sorted(p for p, code in CODE.items()
+                        if (self.root / p).is_file() and code not in (self.root / p).read_text(encoding="utf-8"))
+        self.calls.append((level, sorted(names), broken))
+        message = "; ".join(f"{CODE[p][:-3]} missing" for p in broken)
+        return {name: [("Failed" if broken else "Passed", message, name)] for name in names}
+
+    def run_main(self, *args):
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = red_evidence.main(list(args))
+        return code, self.summary.read_text(encoding="utf-8")
+
+    def change_guard(self):
+        (self.root / GUARD).write_text((self.root / GUARD).read_text(encoding="utf-8") + "// changed\n",
+                                       encoding="utf-8")
+
+    def test_a_pull_request_runs_each_selected_break_once_and_lists_every_reason(self):
+        self.change_guard()
+        entry = self.root / "tests/breaks/B-0001.json"
+        entry.write_text(entry.read_text(encoding="utf-8").replace("Only a doctor", "Only a treating doctor"),
+                         encoding="utf-8")
+        self.git("commit", "-q", "-am", "change")
+        code, summary = self.run_main("--changed-since", "HEAD~1")
+        self.assertEqual([("api", ["RecordTests.First"], []), ("api", ["RecordTests.First"], [GUARD])], self.calls)
+        self.assertEqual(["- `tests/breaks/B-0001.json`: the break is added or changed; its file is changed"],
+                         section(summary, "Selected breaks and why:"))
+        self.assertEqual(0, code)
+
+    def assert_reported_listed_and_not_run(self, *git_change):
+        self.assertTrue((self.root / OTHER).is_file(), "the base commit has the file that B-0002 breaks")
+        self.git(*git_change)
+        self.git("commit", "-q", "-m", "move or delete")
+        code, summary = self.run_main("--changed-since", "HEAD~1")
+        self.assertEqual([], self.calls)  # positive control: the same fake runs B-0001 in the test above
+        self.assertEqual(["- `tests/breaks/B-0002.json`: file backend/api/Other.cs does not exist"],
+                         section(summary, "Invalid breaks:"))
+        self.assertEqual(["- `tests/breaks/B-0002.json`: its file is deleted or renamed"],
+                         section(summary, "Selected breaks and why:"))
+        self.assertEqual(1, code)
+
+    def test_a_break_whose_file_is_deleted_is_reported_listed_and_not_run(self):
+        self.assert_reported_listed_and_not_run("rm", "-q", OTHER)
+
+    def test_a_break_whose_file_is_renamed_is_reported_listed_and_not_run(self):
+        self.assert_reported_listed_and_not_run("mv", OTHER, "backend/api/Renamed.cs")
+
+    def test_a_break_selected_by_its_changed_file_that_stays_green_fails_the_run(self):
+        self.change_guard()
+        self.git("commit", "-q", "-am", "change")
+        with mock.patch.object(red_evidence, "run_tests",
+                               lambda level, names, errors: {n: [("Passed", "", n)] for n in names}):
+            code, summary = self.run_main("--changed-since", "HEAD~1")
+        self.assertIn("| B-0001 | `RecordTests.First` | passed on the break | the test stays green when its control "
+                      "is broken |", summary)
+        self.assertEqual(1, code)
+
+    def test_nightly_runs_every_valid_break_whatever_changed(self):
+        code, summary = self.run_main()
+        self.assertEqual([("api", ["RecordTests.First"], []), ("api", ["RecordTests.First"], [GUARD]),
+                          ("api", ["RecordTests.First"], [OTHER])], self.calls)
+        self.assertNotIn("Selected breaks and why:", summary)  # positive control: the pull-request test above
+        self.assertEqual(0, code)
 
 
 class Workflow(unittest.TestCase):
