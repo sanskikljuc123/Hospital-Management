@@ -319,7 +319,7 @@ public sealed class NurseServiceTests : IDisposable
         var result = await _service.CreateAsync(Save(email, number, "Second"));
 
         Assert.Equal<(ResultStatus, string?)>((ResultStatus.Conflict, detail), (result.Status, result.Error));
-        Assert.Equal(new[] { ((string?)CarterEmail, (string?)"TEST-U0001") }, StoredContacts());
+        Assert.Equal(new (string?, string?)[] { (CarterEmail, "TEST-U0001") }, StoredContacts());
         Assert.Empty(_audit.Entries);
     }
 
@@ -373,7 +373,7 @@ public sealed class NurseServiceTests : IDisposable
         var result = await _service.UpdateAsync(_nurseId, Save(email, number));
 
         Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (result.Status, result.Error));
-        Assert.Equal(new[] { ((string?)CarterEmail, (string?)number) }, StoredContacts());
+        Assert.Equal(new (string?, string?)[] { (CarterEmail, number) }, StoredContacts());
     }
 
     [Theory]
@@ -414,9 +414,9 @@ public sealed class NurseServiceTests : IDisposable
 
         var nurses = await _service.GetAllAsync();
 
-        Assert.Equal(new[]
+        Assert.Equal(new (string, string?, string?, string?)[]
             {
-                ("Carter", (string?)CarterEmail, (string?)"TEST-U0001", (string?)"carter.account"),
+                ("Carter", CarterEmail, "TEST-U0001", "carter.account"),
                 ("Whitfield", "james.unit@hospital.test", "TEST-U0002", null)
             },
             nurses.Select(n => (n.LastName, n.Email, n.EmployeeNumber, n.LinkedUserName)).ToArray());

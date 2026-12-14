@@ -267,6 +267,6 @@ public class NurseAdministrationTests
 
         string? UserNameOf(int id) =>
             Assert.Single(nurses.EnumerateArray(), n => n.GetProperty("id").GetInt32() == id).GetProperty("linkedUserName").GetString();
-        Assert.Equal((account.UserName, (string?)null), (UserNameOf(linkedId), UserNameOf(waitingId)));
+        Assert.Equal<(string?, string?)>((account.UserName, null), (UserNameOf(linkedId), UserNameOf(waitingId)));
     }
 }
