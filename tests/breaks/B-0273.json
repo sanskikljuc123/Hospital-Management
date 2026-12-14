@@ -1,0 +1,16 @@
+{
+  "id": "B-0273",
+  "control": "A new service stores its documented fields, the department included (R-016)",
+  "risks": [
+    "R-016",
+    "R-013"
+  ],
+  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
+  "find": "new Service { Name = dto.Name, Description = dto.Description, DepartmentId = dto.DepartmentId }",
+  "replace": "new Service { Name = dto.Name, Description = dto.Description }",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Service_Create_StoresTheDocumentedFields_AndIsAudited"
+  ],
+  "expect_message": "Values differ"
+}
