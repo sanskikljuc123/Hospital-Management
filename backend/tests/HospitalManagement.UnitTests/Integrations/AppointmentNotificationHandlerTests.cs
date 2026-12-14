@@ -89,6 +89,19 @@ public sealed class AppointmentNotificationHandlerTests : IDisposable
         Assert.Single(_gateways.Email);
     }
 
+    [Fact]
+    [Trait("Risk", "R-042")]
+    public async Task HandleAsync_UpdatedNotice_HasItsOwnSubject_AndTheNewStatus()
+    {
+        var patientId = await PatientAsync("+38761234567", "patient.four@hospital.test");
+
+        await Handler.HandleAsync(JsonSerializer.Serialize(new AppointmentNotification(7, patientId, "Updated", ScheduledAt, "Cancelled")));
+
+        Assert.Equal(("patient.four@hospital.test", "Appointment updated", "Your appointment on 2027-03-01 09:30:00Z is now Cancelled."),
+            Assert.Single(_gateways.Email));
+        Assert.Equal("Your appointment on 2027-03-01 09:30:00Z is now Cancelled.", Assert.Single(_gateways.Sms).Message);
+    }
+
     private sealed class RecordingGateways : IEmailService, ISmsService
     {
         public List<(string To, string Subject, string Body)> Email { get; } = [];

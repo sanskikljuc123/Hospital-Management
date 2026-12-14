@@ -1,0 +1,15 @@
+{
+  "id": "B-0254",
+  "control": "The audit entry stores the caller's subject as UserId (D-8)",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": "UserId = _currentUser.Subject,",
+  "replace": "UserId = _currentUser.UserName,",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.LogAsync_StoresWhoDidWhatWhen_AndTheDetailsAsJson"
+  ],
+  "expect_message": "Values differ"
+}

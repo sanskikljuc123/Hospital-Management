@@ -93,4 +93,14 @@ public sealed class OutboxMonitorTests : IDisposable
         Assert.StartsWith("1 notification(s) failed in the last 24 h; 1 overdue", result.Description);
         Assert.DoesNotContain("contact@hospital.test", result.Description);
     }
+
+    [Theory]
+    [Trait("Risk", "R-046")]
+    [InlineData(1, 0)]
+    [InlineData(0, 1)]
+    public void State_WithOnlyFailuresOrOnlyOverdueMessages_IsNotHealthy(int failed, int overdue)
+    {
+        Assert.False(new OutboxState(failed, overdue).IsHealthy, $"failed {failed}, overdue {overdue}: delivery needs attention");
+        Assert.True(new OutboxState(0, 0).IsHealthy, "positive control: nothing wrong is healthy");
+    }
 }
