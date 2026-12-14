@@ -11,7 +11,7 @@ const SJ = "Europe/Sarajevo";
 const NY = "America/New_York";
 
 describe("an assignment ends after now and at most 14 × 24 hours later @R-117 @R-109", () => {
-  it.each([
+  const assignmentEndRows = [
     {
       what: "exactly now",
       timeZone: SJ,
@@ -92,9 +92,14 @@ describe("an assignment ends after now and at most 14 × 24 hours later @R-117 @
       time: "11:01",
       problem: TOO_LATE,
     },
-  ])("AssignmentEnd_$what ($timeZone $date $time)", async ({ timeZone, now, date, time, problem }) => {
-    await inBrowserTimeZone(timeZone, async () => {
-      expect(assignmentEndProblem(date, time, Date.parse(now))).toBe(problem);
-    });
-  });
+  ];
+
+  it.each(assignmentEndRows)(
+    "AssignmentEnd_$what ($timeZone $date $time)",
+    async ({ timeZone, now, date, time, problem }) => {
+      await inBrowserTimeZone(timeZone, async () => {
+        expect(assignmentEndProblem(date, time, Date.parse(now))).toBe(problem);
+      });
+    },
+  );
 });
