@@ -1,0 +1,16 @@
+{
+  "id": "B-0289",
+  "control": "The record guard is released in finally, so a refused record can be sent again",
+  "risks": [
+    "R-122",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "saving.current = false;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_Refused409_ShowsReasonKeepsFormAndAllowsARetry"
+  ],
+  "expect_message": "to deeply equal [ 'POST /api/MedicalRecord', …(1) ]"
+}

@@ -222,7 +222,11 @@ writes a table of each Impact, Likelihood, Severity, Level and Status change in 
 removed risk, to its job summary (`scripts/register_changes.py`). It never fails; it makes sure the person who
 merges sees every rating decision before it lands. The same job lists every assertion-rule exception, `Stryker
 disable`, `eslint-disable`, analyzer suppression, rule switched off in `.editorconfig` and skipped test the pull request
-adds (`scripts/suppression_changes.py`), so each reason is read before it lands.
+adds (`scripts/suppression_changes.py`), so each reason is read before it lands. It also lists every C# test, Gherkin scenario and component
+test the pull request removes, and every test left with fewer data rows (`InlineData`, `Examples`, `.each`), with the
+totals before and after (`scripts/removed_tests.py`; R-080, Q-145): a moved test is not listed, a renamed one is listed
+with the tests the pull request adds next to it, and the person who merges checks the answer to "removed, skipped or
+loosened?" against it. It never fails, and says so when it could not compare.
 
 ## 3. Flaky tests
 
@@ -236,8 +240,17 @@ own does: it runs the unit and API tests three times each in a seeded shuffled o
 independence*; R-072, Q-044, Q-048), and the component tests run three more times in a shuffled order (R-071, Q-042),
 each seed and result in the job summary. The job `property-seeds` runs the property tests once with a new `HM_PROPERTY_SEED` (TEST_STRATEGY §4, *Property tests*; Q-141); its failure repeats with that seed, so it is **not** flaky: it is filled in with the incident template, and the shrunk world from the log becomes an example test. A failed scheduled run of the flaky, E2E, mutation, red-evidence or CodeQL
 workflow opens a GitHub issue labelled `nightly-failure`, or comments on the open one
-(`.github/workflows/nightly-failure.yml`, no AI): that issue is the ticket the flaky-test or incident template is filled
-in on, with its owner.
+(`.github/workflows/nightly-failure.yml`, `scripts/nightly_triage.py`, no AI): that issue is the ticket the flaky-test or
+incident template is filled in on, with its owner.
+
+**Triage of a nightly failure (R-123, Q-145).** Within 1 working day (24 hours of Monday to Friday, UTC) of the issue
+being opened, a person classifies it with one label, `triage: product`, `triage: test`, `triage: environment` or
+`triage: unknown` (§4, step 2), and assigns an owner (the GitHub assignee). An issue still without either after that
+gets one reminder comment and the label `triage-overdue`; nothing more is posted. The first scheduled run of the same
+workflow that passes after a failure comments "the next scheduled run passed" on the issue, once. A re-run (attempt 2
+or later) counts only on an issue labelled `triage: environment`: re-running a failure to green is not a pass (step 1).
+The comment says only that the workflow passed once; for the flaky tests, one pass does not show the test is fixed.
+Nothing closes the issue: a person does, once the cause is fixed or the classification says why it is closed.
 
 1. **Do not re-run to green.** Record the failure with the flaky-test template (§6).
 2. Reproduce: run the test alone and in its collection, 20 times. A test that passes alone and fails only after
@@ -254,8 +267,10 @@ deleting the test.
 ## 4. Failures on `master`
 
 1. The person who merged last looks first; they may ask `qe-reviewer` to triage the failure output. A failed scheduled
-   run has an issue already (`nightly-failure`, §3); the classification and the template go there.
-2. Classify: **product defect**, **test defect**, **environment**, or **unknown**.
+   run has an issue already (`nightly-failure`, §3); the classification and the template go there, within 1 working day
+   (§3, *Triage of a nightly failure*).
+2. Classify: **product defect**, **test defect**, **environment**, or **unknown**. On a `nightly-failure` issue the
+   classification is its `triage:` label (§3).
 3. Product defect → fix forward or revert; the failing test stays as it is.
 4. Test defect → fix the test in a PR that explains why the old assertion was wrong.
 5. Environment → fix the environment; the test is not changed.

@@ -8,6 +8,7 @@ import MedicalRecord from "./MedicalRecord";
 import {
   appointment,
   choose,
+  clickTwiceBeforeARender,
   patient,
   fixClock,
   problem,
@@ -730,33 +731,42 @@ describe("a refused or failed action shows the API's reason and keeps the input 
     expect(await screen.findByText("Please choose the appointment the record documents")).toBeInTheDocument();
     expect(writes(requests)).toEqual([]);
   });
+});
 
+describe("a double click saves once @R-122 @R-062", () => {
   it("CreateRecord_DoubleClick_SendsOnePost", async () => {
     let release!: () => void;
     const answered = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let arrived!: () => void;
+    const firstPost = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
     const requests = recordRequests();
     answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
     server.use(
       http.post(`${API}/MedicalRecord`, async () => {
+        arrived();
         await answered;
         return HttpResponse.json(record(52), { status: 201 });
       }),
     );
+    const settled = trackDispatches();
     const { user } = await openAs(["Doctor"]);
     await choosePatient(user);
     await user.click(await screen.findByRole("button", { name: "Create a record" }));
     await pickVisit(user);
     await user.type(await screen.findByLabelText("Diagnosis"), "Synthetic diagnosis new");
+    const create = screen.getByRole("button", { name: "Create" });
 
-    await user.dblClick(screen.getByRole("button", { name: "Create" }));
-    release(); // the API answers only after both clicks have arrived
+    await clickTwiceBeforeARender(create, firstPost, "The first record POST");
 
-    // As appointments.test.tsx: 5 s, because the held answer is released only now.
-    // Any toast will do: with two saves there would be two.
-    await waitFor(() => expect(screen.queryAllByText(CREATED)).not.toEqual([]), { timeout: 5_000 });
-    expect(writes(requests)).toEqual(["POST /api/MedicalRecord"]);
+    expect(create).toHaveClass("ant-btn-loading"); // the first save runs and shows it (rule 18)
+    release();
+    await settled(); // every save the page dispatched has finished (rule 9)
+    expect(writes(requests), "one record request per double click").toEqual(["POST /api/MedicalRecord"]);
+    expect(await screen.findAllByText(CREATED)).toHaveLength(1);
   });
 });
 
