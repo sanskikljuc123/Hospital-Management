@@ -107,10 +107,10 @@ jobs:
           data="^(backend/Data/([^/]+Locking|OwnTransaction)\.cs\$|backend/tests/HospitalManagement\.ApiTests/stryker-config\.data\.json\$|$setup)"
           if echo "$changed" | grep -Eq "$data"; then echo "data=true" >> "$GITHUB_OUTPUT"; fi
           # The DTOs whose validation attributes are mutated (scripts/validation_mutants.py). When only the script or this
-          # workflow changed, one DTO file with every kind of mutant shows that it still works.
+          # workflow changed, one small DTO file (removed and moved bounds) shows that it still works.
           dtos="$(echo "$changed" | grep -E '^backend/Domain/Dtos/[^/]+\.cs$' | tr '\n' ' ' || true)"
           if [ -z "$dtos" ] && echo "$changed" | grep -Eq '^scripts/validation_mutants\.py$|\.github/workflows/mutation\.yml$'; then
-            dtos="backend/Domain/Dtos/AppointmentDtos.cs"
+            dtos="backend/Domain/Dtos/ServiceDto.cs"
           fi
           echo "dtos=$dtos" >> "$GITHUB_OUTPUT"
           echo "DTOs whose validation attributes are mutated: ${dtos:-none}"
@@ -404,12 +404,13 @@ jobs:
 
   # Every Required, Range, MaxLength, MinLength, StringLength and EmailAddress of the request DTOs (not the phone number's
   # line, Q-143 5): removed, or a bound that lets in one more value, one mutant at a time against the API tests
-  # (scripts/validation_mutants.py, about a minute each). Stryker.NET does not mutate attributes.
+  # (scripts/validation_mutants.py, a build and the whole API suite each: about 2½ minutes locally, so 75 mutants need
+  # about three hours). Stryker.NET does not mutate attributes.
   validation-attributes:
     name: Validation attribute mutants
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

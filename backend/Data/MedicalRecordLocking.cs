@@ -9,8 +9,8 @@ namespace Data
     /// edit could land after the signature (R-100) or overwrite another doctor's save (R-056). Each of them first
     /// locks the record's row (<c>SELECT … FOR UPDATE</c>); the second request waits until the first commits and then
     /// sees its result. The lock lasts until the request's transaction ends (<c>TransactionalWriteFilter</c>, D-8).
-    /// It lives in the data layer, which G9 does not mutate, as <c>PatientLocking</c> does (RISK_REGISTER Q-090): its
-    /// PostgreSQL branch cannot run on the in-memory database of the unit tests and is covered by the API tests.
+    /// Its PostgreSQL branch cannot run on the in-memory database of the unit tests and is covered by the API tests
+    /// (<c>RowLockingTests</c>), which G9 and the nightly run mutate it against (RISK_REGISTER Q-143).
     /// </summary>
     public static class MedicalRecordLocking
     {

@@ -9,9 +9,9 @@ namespace Data
     /// both pass their check and both save, leaving a linked patient whose email is not the account's. Both requests
     /// first lock the patient's row (<c>SELECT … FOR UPDATE</c>); the second waits until the first commits and then
     /// sees its result. The lock lasts until the request's transaction ends (<c>TransactionalWriteFilter</c>, D-8).
-    /// Same pattern as <c>Services.Common.AppointmentLocking</c>. It lives in the data layer, which G9 does not mutate:
-    /// its PostgreSQL branch cannot run on the in-memory database of the unit tests and is covered by the API tests
-    /// (RISK_REGISTER Q-090).
+    /// Same pattern as <c>Services.Common.AppointmentLocking</c>. Its PostgreSQL branch cannot run on the in-memory
+    /// database of the unit tests and is covered by the API tests, which G9 and the nightly run mutate it against
+    /// (RISK_REGISTER Q-090, Q-143).
     /// </summary>
     public static class PatientLocking
     {
