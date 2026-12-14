@@ -1,0 +1,16 @@
+{
+  "id": "B-0309",
+  "control": "Work run in its own transaction joins a transaction that is already open (OwnTransaction)",
+  "risks": [
+    "R-117",
+    "R-093"
+  ],
+  "file": "backend/Data/OwnTransaction.cs",
+  "find": "context.Database.CurrentTransaction == null",
+  "replace": "true",
+  "level": "api",
+  "tests": [
+    "RowLockingTests.OwnTransaction_InsideAnOpenTransaction_JoinsIt_SoARollbackUndoesTheWork"
+  ],
+  "expect_message": "transaction"
+}

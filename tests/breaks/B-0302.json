@@ -1,0 +1,15 @@
+{
+  "id": "B-0302",
+  "control": "An error that is neither a database update nor a deadlock is left to the 500 handler (DbUpdateExceptionHandler)",
+  "risks": [
+    "R-117"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": "if (exception is not DbUpdateException && !deadlock) return false;",
+  "replace": "if (exception is not DbUpdateException && deadlock) return false;",
+  "level": "unit",
+  "tests": [
+    "DbUpdateExceptionHandlerTests.OtherError_IsNotHandled_AndNothingIsWritten"
+  ],
+  "expect_message": "Values differ"
+}

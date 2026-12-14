@@ -1,0 +1,80 @@
+using System.Text.Json;
+using api.Infrastructure;
+using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+
+namespace HospitalManagement.UnitTests.Reliability;
+
+/// <summary>
+/// The 409 answers of <see cref="DbUpdateExceptionHandler"/> for database errors that the API tests cannot produce on
+/// demand: an exclusion-constraint refusal that the service's own check did not see first (R-048), and a deadlock,
+/// which EF Core reports wrapped in an InvalidOperationException (R-117, found by the mutation run of
+/// backend/api/Infrastructure, TEST_STRATEGY §11). The PostgreSQL errors are built as Npgsql reports them (SQLSTATE
+/// and constraint name); the API tests cover the paths a real database produces (OutboxTests, CatalogTests,
+/// PatientDuplicateTests).
+/// </summary>
+public class DbUpdateExceptionHandlerTests
+{
+    private readonly DbUpdateExceptionHandler _handler = new(NullLogger<DbUpdateExceptionHandler>.Instance);
+
+    [Fact]
+    [Trait("Risk", "R-117")]
+    [Trait("Risk", "R-048")]
+    public async Task OverlapRefusedByTheDatabase_Is409_WithTheTimeSlotMessage()
+    {
+        var error = new DbUpdateException("Simulated", new PostgresException("conflicting key value violates exclusion constraint",
+            "ERROR", "ERROR", PostgresErrorCodes.ExclusionViolation, constraintName: "EX_Appointments_DoctorNoOverlap"));
+
+        var (handled, status, detail) = await HandleAsync(error);
+
+        // The same message as AppointmentService's own overlap check (R-048).
+        Assert.Equal((true, 409, "The doctor already has an appointment in that time slot"), (handled, status, detail));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-117")]
+    public async Task Deadlock_ReportedAsATransientFailure_Is409_WithReloadAndTryAgain()
+    {
+        // EF Core's execution strategy wraps the DbUpdateException in an InvalidOperationException (the handler's comment).
+        var error = new InvalidOperationException("An exception has been raised that is likely due to a transient failure.",
+            new DbUpdateException("Simulated", new PostgresException("deadlock detected", "ERROR", "ERROR",
+                PostgresErrorCodes.DeadlockDetected)));
+
+        var (handled, status, detail) = await HandleAsync(error);
+
+        Assert.Equal((true, 409, "Another change to the same data was saved at the same moment; reload and try again."),
+            (handled, status, detail));
+    }
+
+    /// <summary>Positive control for the two above: an error that is neither a database update nor a deadlock is left to the 500 handler.</summary>
+    [Fact]
+    [Trait("Risk", "R-117")]
+    public async Task OtherError_IsNotHandled_AndNothingIsWritten()
+    {
+        var error = new InvalidOperationException("Simulated", new PostgresException("lock not available", "ERROR", "ERROR",
+            PostgresErrorCodes.LockNotAvailable));
+
+        var (handled, status, detail) = await HandleAsync(error);
+
+        Assert.Equal((false, 200, (string?)null), (handled, status, detail));
+    }
+
+    private async Task<(bool Handled, int Status, string? Detail)> HandleAsync(Exception error)
+    {
+        await using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Method = "POST";
+        context.Request.Path = "/api/Appointment";
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+
+        var handled = await _handler.TryHandleAsync(context, error, CancellationToken.None);
+
+        if (body.Length == 0) return (handled, context.Response.StatusCode, null);
+        using var problem = JsonDocument.Parse(body.ToArray());
+        return (handled, context.Response.StatusCode, problem.RootElement.GetProperty("detail").GetString());
+    }
+}

@@ -4,11 +4,17 @@
 #   patient access policy (backend/api/Auth/PatientAccessPolicy.cs) and the rest of backend/api/Auth/ (against the API
 #   tests), in full. Fails when a score drops below the "break" threshold in backend/tests/HospitalManagement.UnitTests/
 #   stryker-config.json, stryker-config.api.json or backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json.
-# - On every pull request (G9), and again on every merge to master: the changed code of five areas, each only when it changed: any service in
+#   In jobs of their own (Q-143, R-121): backend/api/Infrastructure and the row locks of backend/Data (against the API
+#   and unit tests, stryker-config.infrastructure.json and stryker-config.data.json, break 80), the validation attributes
+#   of the request DTOs (scripts/validation_mutants.py, fails on any surviving mutant) and the whole web frontend
+#   (StrykerJS in four shards, incremental, report only: it never fails on its score).
+# - On every pull request (G9), and again on every merge to master: the changed code of eight areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
 #   backend/api/Auth/ (Stryker.NET, API tests), the web frontend's source in frontend-web/src (StrykerJS,
-#   component tests) and the [Authorize] attributes of the changed controllers in backend/api/Controllers
-#   (scripts/authz_mutants.py, API tests; it fails on any surviving mutant of those attributes). Fails when a mutant on a line the pull
+#   component tests), the [Authorize] attributes of the changed controllers in backend/api/Controllers
+#   (scripts/authz_mutants.py, API tests; it fails on any surviving mutant of those attributes), backend/api/Infrastructure
+#   and the row locks of backend/Data (Stryker.NET, API and unit tests) and the validation attributes of the changed
+#   DTOs in backend/Domain/Dtos (scripts/validation_mutants.py, API tests). Fails when a mutant on a line the pull
 #   request changed goes undetected (scripts/mutation_summary.py), so new code arrives with tests that would notice
 #   it break, while old survivors elsewhere in a file never block.
 name: Mutation
@@ -45,6 +51,9 @@ jobs:
       auth: ${{ steps.diff.outputs.auth }}
       frontend: ${{ steps.diff.outputs.frontend }}
       controllers: ${{ steps.diff.outputs.controllers }}
+      infrastructure: ${{ steps.diff.outputs.infrastructure }}
+      data: ${{ steps.diff.outputs.data }}
+      dtos: ${{ steps.diff.outputs.dtos }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -88,6 +97,23 @@ jobs:
           fi
           echo "controllers=$controllers" >> "$GITHUB_OUTPUT"
           echo "Controllers whose attributes are mutated: ${controllers:-none}"
+          # Request transactions, database errors as 409, error responses and the outbox loop (backend/api/Infrastructure,
+          # all but start-up and Swagger code, as stryker-config.infrastructure.json) and the row locks of backend/Data
+          # (stryker-config.data.json), mutated against the API and unit tests (Q-143).
+          infrastructure_setup="^(backend/tests/HospitalManagement\.ApiTests/stryker-config\.infrastructure\.json\$|$setup)"
+          if echo "$changed" | grep -E '^backend/api/Infrastructure/[^/]+\.cs$' \
+              | grep -Evq '^backend/api/Infrastructure/(DatabaseInitializer|SwaggerExtensions)\.cs$' \
+              || echo "$changed" | grep -Eq "$infrastructure_setup"; then echo "infrastructure=true" >> "$GITHUB_OUTPUT"; fi
+          data="^(backend/Data/([^/]+Locking|OwnTransaction)\.cs\$|backend/tests/HospitalManagement\.ApiTests/stryker-config\.data\.json\$|$setup)"
+          if echo "$changed" | grep -Eq "$data"; then echo "data=true" >> "$GITHUB_OUTPUT"; fi
+          # The DTOs whose validation attributes are mutated (scripts/validation_mutants.py). When only the script or this
+          # workflow changed, one DTO file with every kind of mutant shows that it still works.
+          dtos="$(echo "$changed" | grep -E '^backend/Domain/Dtos/[^/]+\.cs$' | tr '\n' ' ' || true)"
+          if [ -z "$dtos" ] && echo "$changed" | grep -Eq '^scripts/validation_mutants\.py$|\.github/workflows/mutation\.yml$'; then
+            dtos="backend/Domain/Dtos/AppointmentDtos.cs"
+          fi
+          echo "dtos=$dtos" >> "$GITHUB_OUTPUT"
+          echo "DTOs whose validation attributes are mutated: ${dtos:-none}"
 
   # Runs on every pull request, so the required check never hangs on a skipped job. Each area's steps run only
   # when that area changed; a pull request that changes none of them passes after the first step.
@@ -104,6 +130,9 @@ jobs:
       AUTH: ${{ needs.changes.outputs.auth }}
       FRONTEND: ${{ needs.changes.outputs.frontend }}
       CONTROLLERS: ${{ needs.changes.outputs.controllers }}
+      INFRASTRUCTURE: ${{ needs.changes.outputs.infrastructure }}
+      DATA: ${{ needs.changes.outputs.data }}
+      DTOS: ${{ needs.changes.outputs.dtos }}
       # Stryker.NET starts several vstest hosts; on a busy runner the default 90 s connection timeout is too short.
       VSTEST_CONNECTION_TIMEOUT: "300"
     steps:
@@ -115,23 +144,29 @@ jobs:
         run: |
           if [ "$RESULT" != success ]; then echo "Change detection: $RESULT. G9 cannot decide."; exit 1; fi
           echo "services=${SERVICES:-false} access-policy=${API:-false} auth=${AUTH:-false} frontend=${FRONTEND:-none} controllers=${CONTROLLERS:-none}"
+          echo "infrastructure=${INFRASTRUCTURE:-false} data=${DATA:-false} dtos=${DTOS:-none}"
           # The check turns green without a mutant run; the summary says so (QUALITY_GATES §1, What a summary says).
-          if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ] && [ -z "$CONTROLLERS" ]; then
+          if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ] && [ -z "$CONTROLLERS" ] \
+              && [ "$INFRASTRUCTURE" != true ] && [ "$DATA" != true ] && [ -z "$DTOS" ]; then
             echo "Mutation testing of changed code: not applicable: no mutation-tested code changed." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != '' || env.CONTROLLERS != ''
+        if: >-
+          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != '' || env.CONTROLLERS != ''
+          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.DTOS != ''
         with:
           fetch-depth: 0 # --since and the changed-line check compare with the base commit
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.CONTROLLERS != ''
+        if: >-
+          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.CONTROLLERS != ''
+          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.DTOS != ''
         with:
           dotnet-version: 10.0.x
 
       - name: Restore tools
-        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true'
+        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.INFRASTRUCTURE == 'true' || env.DATA == 'true'
         run: dotnet tool restore
 
       # --since: only files changed since the base commit are mutated (and mutants covered by changed tests are
@@ -168,6 +203,31 @@ jobs:
         if: env.CONTROLLERS != ''
         run: python3 -I scripts/authz_mutants.py $CONTROLLERS
 
+      # Request transactions, database errors as 409, error responses and the outbox loop, against the API tests and the
+      # unit tests (the outbox loop is switched off in the API host, so only the unit tests run it). Minutes per file,
+      # as for backend/api/Auth/.
+      - name: Infrastructure, Stryker.NET with the API and unit tests
+        if: env.INFRASTRUCTURE == 'true'
+        working-directory: backend/tests/HospitalManagement.ApiTests
+        run: >
+          dotnet tool run dotnet-stryker --config-file stryker-config.infrastructure.json --concurrency 2
+          --since:"$BASE_SHA" --break-at 0 --output "$RUNNER_TEMP/stryker-infrastructure"
+
+      # The row locks and the own transaction of backend/Data (Q-143 2 reverses Q-090: they are mutated on pull requests
+      # too). A mutant only a race could kill carries `// Stryker disable once <Mutator> : <reason>`.
+      - name: Row locks, Stryker.NET with the API and unit tests
+        if: env.DATA == 'true'
+        working-directory: backend/tests/HospitalManagement.ApiTests
+        run: >
+          dotnet tool run dotnet-stryker --config-file stryker-config.data.json --concurrency 2
+          --since:"$BASE_SHA" --break-at 0 --output "$RUNNER_TEMP/stryker-data"
+
+      # Every Required, Range, MaxLength, MinLength, StringLength and EmailAddress of the changed DTOs is removed or lets
+      # in one more value, one mutant at a time against the API tests; a mutant that survives fails the job (Q-143).
+      - name: Validation attributes of the changed DTOs
+        if: env.DTOS != ''
+        run: python3 -I scripts/validation_mutants.py $DTOS
+
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: env.FRONTEND != ''
         with:
@@ -186,12 +246,16 @@ jobs:
       # One summary for every area that ran. A missing report means Stryker found no mutable code there; the summary
       # names that area instead of leaving it out, so it is never read as a mutant run that passed.
       - name: Undetected mutants on changed lines
-        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''
+        if: >-
+          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''
+          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true'
         run: |
           status=0
           for area in "Services|$SERVICES|$RUNNER_TEMP/stryker-services/reports/mutation-report.json" \
                       "Access policy|$API|$RUNNER_TEMP/stryker-api/reports/mutation-report.json" \
                       "Authentication and authorization|$AUTH|$RUNNER_TEMP/stryker-auth/reports/mutation-report.json" \
+                      "Infrastructure|$INFRASTRUCTURE|$RUNNER_TEMP/stryker-infrastructure/reports/mutation-report.json" \
+                      "Row locks|$DATA|$RUNNER_TEMP/stryker-data/reports/mutation-report.json" \
                       "Frontend|${FRONTEND:+true}|frontend-web/reports/mutation/mutation.json"; do
             IFS='|' read -r name ran report <<< "$area"
             [ "$ran" = true ] || continue
@@ -213,6 +277,8 @@ jobs:
             ${{ runner.temp }}/stryker-services/reports
             ${{ runner.temp }}/stryker-api/reports
             ${{ runner.temp }}/stryker-auth/reports
+            ${{ runner.temp }}/stryker-infrastructure/reports
+            ${{ runner.temp }}/stryker-data/reports
             frontend-web/reports/mutation
           if-no-files-found: ignore
           retention-days: 14
@@ -289,4 +355,143 @@ jobs:
           path: |
             backend/tests/HospitalManagement.UnitTests/StrykerOutput/**/reports
             backend/tests/HospitalManagement.ApiTests/StrykerOutput/**/reports
+          retention-days: 30
+
+  # backend/api/Infrastructure and the row locks of backend/Data, in a job of its own so the services and
+  # backend/api/Auth/ keep their 75 minutes (R-121). Each config has its own break threshold (80 %, Q-143 1).
+  stryker-infrastructure:
+    name: Stryker.NET mutation score, infrastructure and row locks
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VSTEST_CONNECTION_TIMEOUT: "300"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Run Stryker on backend/api/Infrastructure (API and unit tests)
+        working-directory: backend/tests/HospitalManagement.ApiTests
+        run: dotnet tool run dotnet-stryker --config-file stryker-config.infrastructure.json --concurrency 2 --output StrykerOutput/infrastructure
+
+      # Runs even when the infrastructure run failed, so both scores are known.
+      - name: Run Stryker on the row locks of backend/Data (API and unit tests)
+        if: ${{ !cancelled() }}
+        working-directory: backend/tests/HospitalManagement.ApiTests
+        run: dotnet tool run dotnet-stryker --config-file stryker-config.data.json --concurrency 2 --output StrykerOutput/data
+
+      - name: Summary of both runs
+        if: ${{ !cancelled() }}
+        run: |
+          for report in backend/tests/HospitalManagement.ApiTests/StrykerOutput/{infrastructure,data}/reports/mutation-report.json; do
+            if [ -f "$report" ]; then python3 -I scripts/mutation_summary.py "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+            else echo "- $report: no report (the run above failed before it wrote one)." >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report-infrastructure
+          path: backend/tests/HospitalManagement.ApiTests/StrykerOutput/**/reports
+          retention-days: 30
+
+  # Every Required, Range, MaxLength, MinLength, StringLength and EmailAddress of the request DTOs (not the phone number's
+  # line, Q-143 5): removed, or a bound that lets in one more value, one mutant at a time against the API tests
+  # (scripts/validation_mutants.py, about a minute each). Stryker.NET does not mutate attributes.
+  validation-attributes:
+    name: Validation attribute mutants
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Mutate every validation attribute
+        run: python3 -I scripts/validation_mutants.py
+
+  # The whole web frontend (frontend-web/src), report only (Q-143 4): its score never fails the run, the summary says
+  # so, and G9 still gates the changed lines of every pull request. Four shards in parallel, each with the incremental
+  # result of its previous night (actions/cache), so a night re-tests only the mutants whose code or tests changed and
+  # stays within the hour; a file's shard comes from its path, so adding a file moves no other file.
+  frontend-mutation:
+    name: StrykerJS mutation report, frontend shard ${{ matrix.shard }} of 4
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend-web/package-lock.json
+
+      - name: Restore the previous night's incremental result
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend-web/reports/stryker-incremental.json
+          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: stryker-incremental-${{ matrix.shard }}-
+
+      # The source files of this shard: the same files as stryker.config.mjs mutates, split by a checksum of the path.
+      - name: Files of this shard
+        id: files
+        working-directory: frontend-web
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          files="$(find src -type f \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' ! -name '*.test.tsx' \
+            ! -name '*.d.ts' ! -path 'src/test/*' | sort | while read -r f; do
+              [ $(( $(printf '%s' "$f" | cksum | cut -d' ' -f1) % 4 )) -eq "$SHARD" ] && printf '%s,' "$f"; done)"
+          echo "mutate=${files%,}" >> "$GITHUB_OUTPUT"
+          echo "Shard $SHARD: ${files%,}"
+
+      - name: Run StrykerJS on the shard (incremental, report only)
+        if: steps.files.outputs.mutate != ''
+        working-directory: frontend-web
+        env:
+          MUTATE: ${{ steps.files.outputs.mutate }}
+        run: |
+          npm ci
+          npx stryker run --mutate "$MUTATE" --incremental --incrementalFile reports/stryker-incremental.json
+
+      # Saved even after a failed or timed-out run that wrote it, so the next night continues from it.
+      - name: Save the incremental result for the next night
+        if: ${{ !cancelled() && hashFiles('frontend-web/reports/stryker-incremental.json') != '' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: frontend-web/reports/stryker-incremental.json
+          key: stryker-incremental-${{ matrix.shard }}-${{ github.run_id }}
+
+      - name: Summary (report only)
+        if: ${{ !cancelled() && steps.files.outputs.mutate != '' }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          echo "Frontend shard $SHARD of 4: **report only, does not gate** (Q-143 4). G9 gates the changed lines of each pull request." >> "$GITHUB_STEP_SUMMARY"
+          python3 -I scripts/mutation_summary.py frontend-web/reports/mutation/mutation.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the mutation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report-frontend-${{ matrix.shard }}
+          path: frontend-web/reports/mutation
+          if-no-files-found: ignore
           retention-days: 30

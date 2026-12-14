@@ -1,0 +1,16 @@
+{
+  "id": "B-0308",
+  "control": "The nurse row lock returns null for an unknown id (NurseLocking)",
+  "risks": [
+    "R-117",
+    "R-109"
+  ],
+  "file": "backend/Data/NurseLocking.cs",
+  "find": "return rows.SingleOrDefault();",
+  "replace": "return rows.Single();",
+  "level": "api",
+  "tests": [
+    "RowLockingTests.NurseLock_FindsTheNurse_AndNullForAnUnknownId"
+  ],
+  "expect_message": "Sequence contains no elements"
+}

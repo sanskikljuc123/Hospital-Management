@@ -1,0 +1,16 @@
+{
+  "id": "B-0304",
+  "control": "A write answered with an empty 403 (ForbidResult) is rolled back (TransactionalWriteFilter, D-8)",
+  "risks": [
+    "R-117",
+    "R-013"
+  ],
+  "file": "backend/api/Infrastructure/TransactionalWriteFilter.cs",
+  "find": "ForbidResult or ChallengeResult => false,",
+  "replace": "ForbidResult or ChallengeResult => true,",
+  "level": "api",
+  "tests": [
+    "RefusedWriteTests.SavedWrite_ThenDeniedWithAnEmpty403_IsRolledBack"
+  ],
+  "expect_message": "Values differ"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-0307",
+  "control": "The medical record row lock returns null for an unknown id (MedicalRecordLocking)",
+  "risks": [
+    "R-117",
+    "R-100"
+  ],
+  "file": "backend/Data/MedicalRecordLocking.cs",
+  "find": "return rows.SingleOrDefault();",
+  "replace": "return rows.Single();",
+  "level": "api",
+  "tests": [
+    "RowLockingTests.MedicalRecordLock_FindsTheRecord_AndNullForAnUnknownId"
+  ],
+  "expect_message": "Sequence contains no elements"
+}
