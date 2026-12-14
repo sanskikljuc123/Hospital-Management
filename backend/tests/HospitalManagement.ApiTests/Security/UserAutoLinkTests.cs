@@ -135,25 +135,6 @@ public class UserAutoLinkTests
         Assert.Single(await _data.AuditActionsAsync("User", userId), action => action == "User.AutoLinked");
     }
 
-    /// <summary>
-    /// Fails the save of the first <c>User.AutoLinked</c> audit entry, after the link itself was saved in the same
-    /// transaction: only a rollback removes the link again.
-    /// </summary>
-    private sealed class FailAuditOfAutoLinkOnce : SaveChangesInterceptor
-    {
-        public bool Failed { get; private set; }
-
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
-            InterceptionResult<int> result, CancellationToken cancellationToken = default)
-        {
-            var auditsAutoLink = eventData.Context!.ChangeTracker.Entries<Domain.Entities.AuditLog>()
-                .Any(e => e.State == EntityState.Added && e.Entity.Action == "User.AutoLinked");
-            if (Failed || !auditsAutoLink) return ValueTask.FromResult(result);
-            Failed = true;
-            throw new DbUpdateException("Simulated audit store failure");
-        }
-    }
-
     [Fact]
     [Trait("Risk", "R-112")]
     [Trait("Risk", "R-121")]
@@ -246,5 +227,24 @@ public class UserAutoLinkTests
         Assert.Equal("The account's email does not match the nurse's email.", problem.GetProperty("detail").GetString());
         Assert.Empty(await _data.UsersLinkedToNurseAsync(nurseId));
         Assert.DoesNotContain("User.Linked", await _data.AuditActionsAsync("User", userId));
+    }
+
+    /// <summary>
+    /// Fails the save of the first <c>User.AutoLinked</c> audit entry, after the link itself was saved in the same
+    /// transaction: only a rollback removes the link again.
+    /// </summary>
+    private sealed class FailAuditOfAutoLinkOnce : SaveChangesInterceptor
+    {
+        public bool Failed { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var auditsAutoLink = eventData.Context!.ChangeTracker.Entries<Domain.Entities.AuditLog>()
+                .Any(e => e.State == EntityState.Added && e.Entity.Action == "User.AutoLinked");
+            if (Failed || !auditsAutoLink) return ValueTask.FromResult(result);
+            Failed = true;
+            throw new DbUpdateException("Simulated audit store failure");
+        }
     }
 }

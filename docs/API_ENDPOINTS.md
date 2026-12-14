@@ -262,27 +262,32 @@ department, reaches no record.
 ## Nurses — `/api/Nurse`
 
 Nurse profiles and their temporary assignments to another department (RISK_REGISTER Q-139, Q-140). A nurse account
-reaches medical records only once an administrator has linked it to a profile (`PUT /api/User/{id}/link` with
-`nurseId`), and only for its care team.
+reaches medical records only once it is linked to a profile, and only for its care team. The administrator acts as HR:
+a profile carries the nurse's official email and employee number, and the account with that email and the Nurse role
+alone is linked to it at the first request of a new sign-in (see Users, Q-143); an administrator may also link it with
+`PUT /api/User/{id}/link` and `nurseId`.
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/Nurse` | List nurse profiles, each with the department and end of its active assignment | Admin | – | `NurseDto[]` |
+| GET | `/api/Nurse` | List nurse profiles, each with the department and end of its active assignment and the user name of its linked account (`null` until the first sign-in) | Admin | – | `NurseDto[]` |
 | GET | `/api/Nurse/{id}` | Get one nurse profile (404 if missing) | Admin | – | `NurseDto` |
-| POST | `/api/Nurse` | Create a nurse profile (400 for a blank or too long name, or an unknown department) | Admin | `NurseSaveDto` | 201 + `NurseDto` |
-| PUT | `/api/Nurse/{id}` | Update a nurse profile (400 as for POST, 404 if missing) | Admin | `NurseSaveDto` | `NurseDto` |
+| POST | `/api/Nurse` | Create a nurse profile (400 for a blank or too long name, a missing, malformed or too long email, a missing or too long employee number, or an unknown department; 409 "A nurse with this email already exists." or "A nurse with this employee number already exists.") | Admin | `NurseSaveDto` | 201 + `NurseDto` |
+| PUT | `/api/Nurse/{id}` | Update a nurse profile (400 and 409 as for POST, 404 if missing; 409 "The email of a nurse who is linked to an account cannot be changed. Remove the link first.") | Admin | `NurseSaveDto` | `NurseDto` |
 | POST | `/api/Nurse/{id}/assignment` | Assign the nurse to another department from now until `endsAt`, at most 14 × 24 hours away. 400 for a missing department or end, an end without a time zone, in the past or too far away, an unknown department or the nurse's own; 409 while an assignment is active; 404 for an unknown nurse | Admin | `NurseAssignmentCreateDto` | 201 + `NurseAssignmentDto` |
 | DELETE | `/api/Nurse/{id}/assignment` | End the active assignment now (404 if there is none) | Admin | – | 204 |
 
 Creating, editing, assigning and ending are audited (`Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
-`Nurse.AssignmentEnded`) with ids, the department and the end only.
+`Nurse.AssignmentEnded`) with ids, the department and the end only; `Nurse.Updated` also lists which fields changed,
+never their values. The email is stored trimmed in lower case and the employee number trimmed; both are unique.
 
 ```jsonc
-// NurseSaveDto: names at most 100 characters
-{ "firstName": "Emily", "lastName": "Carter", "departmentId": 1 }
+// NurseSaveDto: names at most 100 characters, email at most 320, employeeNumber at most 20
+{ "firstName": "Emily", "lastName": "Carter", "departmentId": 1,
+  "email": "emily.carter@hospital.test", "employeeNumber": "TEST-N0001" }
 // NurseDto
 { "id": 1, "firstName": "Emily", "lastName": "Carter", "departmentId": 1,
-  "assignedDepartmentId": 2, "assignmentEndsAt": "2027-03-05T08:00:00Z" }
+  "assignedDepartmentId": 2, "assignmentEndsAt": "2027-03-05T08:00:00Z",
+  "email": "emily.carter@hospital.test", "employeeNumber": "TEST-N0001", "linkedUserName": "emily.carter" }
 // NurseAssignmentCreateDto: endsAt must end with Z or an offset
 { "departmentId": 2, "endsAt": "2027-03-05T10:00:00+02:00" }
 // NurseAssignmentDto
@@ -296,11 +301,11 @@ Passwords and role assignments are managed in the Keycloak admin console, not he
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link | Any | – | `UserDto` |
+| GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link; and a Nurse-only account with a verified email and no nurse link to the unlinked nurse profile with the same email, unless an admin removed its nurse link (Q-143) | Any | – | `UserDto` |
 | GET | `/api/User` | List users | Admin | – | `UserDto[]` |
 | GET | `/api/User/{id}` | Get one user | Admin | – | `UserDto` |
 | PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself | Admin | `{ "isActive": false }` | `UserDto` |
-| PUT | `/api/User/{id}/link` | Link the account to a doctor, nurse and/or patient record; `null` clears a link. Clearing a patient link stops the link at sign-in until a patient is linked here again (Q-105). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065) | Admin | `{ "doctorId": null, "nurseId": null, "patientId": 1 }` | `UserDto` |
+| PUT | `/api/User/{id}/link` | Link the account to a doctor, nurse and/or patient record; `null` clears a link. Clearing a patient link stops the patient link at sign-in until a patient is linked here again (Q-105), and clearing a nurse link the nurse link until a nurse is linked here again (Q-143). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065), or a nurse link names a nurse whose email differs ("The account's email does not match the nurse's email.", Q-143); emails are compared trimmed, in any letter case | Admin | `{ "doctorId": null, "nurseId": null, "patientId": 1 }` | `UserDto` |
 
 Status changes and links are audited.
 
