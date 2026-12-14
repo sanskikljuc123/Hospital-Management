@@ -222,7 +222,7 @@ merges sees every rating decision before it lands. The same job lists every asse
 disable`, `eslint-disable`, analyzer suppression, rule switched off in `.editorconfig` and skipped test the pull request
 adds (`scripts/suppression_changes.py`), so each reason is read before it lands. It also lists every C# test, Gherkin scenario and component
 test the pull request removes, and every test left with fewer data rows (`InlineData`, `Examples`, `.each`), with the
-totals before and after (`scripts/removed_tests.py`; R-080, Q-144): a moved test is not listed, a renamed one is listed
+totals before and after (`scripts/removed_tests.py`; R-080, Q-145): a moved test is not listed, a renamed one is listed
 with the tests the pull request adds next to it, and the person who merges checks the answer to "removed, skipped or
 loosened?" against it. It never fails, and says so when it could not compare.
 
@@ -241,7 +241,7 @@ workflow opens a GitHub issue labelled `nightly-failure`, or comments on the ope
 (`.github/workflows/nightly-failure.yml`, `scripts/nightly_triage.py`, no AI): that issue is the ticket the flaky-test or
 incident template is filled in on, with its owner.
 
-**Triage of a nightly failure (R-119, Q-144).** Within 1 working day (24 hours of Monday to Friday, UTC) of the issue
+**Triage of a nightly failure (R-123, Q-145).** Within 1 working day (24 hours of Monday to Friday, UTC) of the issue
 being opened, a person classifies it with one label, `triage: product`, `triage: test`, `triage: environment` or
 `triage: unknown` (§4, step 2), and assigns an owner (the GitHub assignee). An issue still without either after that
 gets one reminder comment and the label `triage-overdue`; nothing more is posted. The first scheduled run of the same

@@ -1,7 +1,7 @@
 """The nightly failure report (.github/workflows/nightly-failure.yml) covers every scheduled workflow, and stays without
 AI and with the least token. Run: python3 -m unittest discover -s scripts/tests
 
-Risk: R-119
+Risk: R-123
 
 Text checks, so no YAML library is needed.
 """
@@ -49,7 +49,7 @@ class NightlyFailureWorkflowTests(unittest.TestCase):
                          "the known scheduled workflows are found, so the comparison above is not over an empty set")
 
     def test_every_scheduled_run_but_a_cancel_or_a_skip_is_reported(self):
-        # A pass must reach the script too: it writes the "next run passed" comment and the overdue reminders (R-119).
+        # A pass must reach the script too: it writes the "next run passed" comment and the overdue reminders (R-123).
         condition = re.search(r"^    if: >-\n((?:      .*\n)+)", REPORT, re.M).group(1)
         self.assertEqual([line.strip() for line in condition.splitlines()], [
             "github.event.workflow_run.event == 'schedule'",
@@ -77,7 +77,7 @@ class NightlyFailureWorkflowTests(unittest.TestCase):
             self.assertNotIn("${{", script, "event values reach the script through env, never pasted into it")
 
     def test_the_run_attempt_reaches_the_script(self):
-        # Without it a re-run to green would count as a pass (QUALITY_GATES §3, step 1; R-119).
+        # Without it a re-run to green would count as a pass (QUALITY_GATES §3, step 1; R-123).
         self.assertIn("RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}", REPORT)
 
 if __name__ == "__main__":

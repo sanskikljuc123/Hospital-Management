@@ -2,7 +2,7 @@
 counts only on an environment issue, nothing is closed, and an untriaged issue gets one reminder after 1 working day
 (QUALITY_GATES §3, §4). Run: python3 -I -m unittest discover -s scripts/tests
 
-Risk: R-119, R-079
+Risk: R-123, R-079
 
 gh is replaced by FakeGh, which records every call; no test reaches GitHub.
 """
