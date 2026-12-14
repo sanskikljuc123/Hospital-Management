@@ -1,0 +1,15 @@
+{
+  "id": "B-0276",
+  "control": "A changed service of a patient is named in the audit's changed fields (Q-095 I)",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (patient.ServiceId != dto.ServiceId) fields.Add(nameof(Patient.ServiceId));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Patient_UpdateOfTheServiceOnly_AuditsOnlyServiceId"
+  ],
+  "expect_message": "Values differ"
+}
