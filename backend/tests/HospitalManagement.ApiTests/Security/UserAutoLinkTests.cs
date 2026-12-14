@@ -16,7 +16,7 @@ namespace HospitalManagement.ApiTests.Security;
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Security")]
-public class UserAutoLinkTests
+public class UserAutoLinkTests : IAsyncLifetime
 {
     private readonly ApiFixture _fixture;
     private readonly ApiFactory _factory;
@@ -28,6 +28,11 @@ public class UserAutoLinkTests
         _factory = fixture.Factory;
         _data = new TestData(_factory);
     }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created (the signed record's visit).
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
     private static HttpClient SignIn(ApiFactory factory, TestUser user, string session) =>
         factory.ClientWithAuthorization("Bearer " + TestTokenIssuer.Issue(user, sessionId: session));
