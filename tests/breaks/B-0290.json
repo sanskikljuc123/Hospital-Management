@@ -11,7 +11,7 @@
   "tests": [
     {
       "test": "src/pages/Nurse/nurses.test.tsx > NursesPage_RowActions_FollowTheAssignment ($what)",
-      "row": "deleted department"
+      "row": "an active assignment to a deleted dep"
     }
   ],
   "expect_message": "to deeply equal"

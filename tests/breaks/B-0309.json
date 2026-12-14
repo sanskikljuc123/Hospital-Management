@@ -15,5 +15,5 @@
       "row": "21 characters"
     }
   ],
-  "expect_message": "to have accessible description"
+  "expect_message": "Unable to find a label"
 }

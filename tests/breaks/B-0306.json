@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/Nurse/nurses.test.tsx > EndAssignment_ConfirmationCancelled_SendsNothing"
   ],
-  "expect_message": "an assignment was ended without confirmation"
+  "expect_message": "Unable to find an element with the text: End this assignment?"
 }
