@@ -5,6 +5,7 @@ import Doctor from "../pages/Doctor/Doctor";
 import Patient from "../pages/Patient/Patient";
 import Appointment from "../pages/Appointment/Appointment";
 import MedicalRecord from "../pages/MedicalRecord/MedicalRecord";
+import Nurse from "../pages/Nurse/Nurse";
 import Layout, { Content } from "antd/es/layout/layout";
 import NavBar from "../components/NavBar/NavBar";
 import SideMenu from "../components/SideMenu/SideMenu";
@@ -14,6 +15,7 @@ import { MdOutlineSick } from "react-icons/md";
 import { RiServiceLine } from "react-icons/ri";
 import { MdOutlineEventNote } from "react-icons/md";
 import { MdOutlineMedicalInformation } from "react-icons/md";
+import { FaUserNurse } from "react-icons/fa6";
 import { getDisplayName, getHospitalRoles, logout } from "../auth/keycloak";
 import { canOpenPatientList, mayCall } from "../auth/access";
 import PatientListUnavailable from "../pages/Patient/PatientListUnavailable";
@@ -30,11 +32,14 @@ const PrivateRouts = () => {
   const mayOpenAppointments = mayCall(getHospitalRoles(), "GET /api/Appointment");
   // Clinical content: only roles that may read medical records; an Admin may not (RISK_REGISTER Q-106, R-067).
   const mayOpenMedicalRecords = mayCall(getHospitalRoles(), "GET /api/MedicalRecord");
+  // Nurse administration: only a role that may list nurses (Admin) gets the menu item and the route (Q-139, R-067).
+  const mayOpenNurses = mayCall(getHospitalRoles(), "GET /api/Nurse");
   const visibleMenuItems = menuItems.filter(
     (item) =>
       (item.key !== "/patient" || mayOpenPatientList) &&
       (item.key !== "/appointment" || mayOpenAppointments) &&
-      (item.key !== "/medical-record" || mayOpenMedicalRecords),
+      (item.key !== "/medical-record" || mayOpenMedicalRecords) &&
+      (item.key !== "/nurse" || mayOpenNurses),
   );
 
   // Ends the Keycloak session as well, so the next visit asks for a login again.
@@ -65,6 +70,7 @@ const PrivateRouts = () => {
               <Route path='/doctor' element={<Doctor />}></Route>
               {mayOpenAppointments && <Route path='/appointment' element={<Appointment />}></Route>}
               {mayOpenMedicalRecords && <Route path='/medical-record' element={<MedicalRecord />}></Route>}
+              {mayOpenNurses && <Route path='/nurse' element={<Nurse />}></Route>}
               <Route path='/patient' element={mayOpenPatientList ? <Patient /> : <PatientListUnavailable />}></Route>
             </Routes>
           </Content>
@@ -82,4 +88,5 @@ const menuItems = [
   // Every hospital role may open it; what each role sees on it follows the role table (RISK_REGISTER Q-102).
   { key: "/appointment", label: "Appointments", icon: <MdOutlineEventNote /> },
   { key: "/medical-record", label: "Medical Records", icon: <MdOutlineMedicalInformation /> },
+  { key: "/nurse", label: "Nurses", icon: <FaUserNurse /> },
 ];

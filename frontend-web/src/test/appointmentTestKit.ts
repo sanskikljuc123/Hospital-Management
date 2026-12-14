@@ -8,11 +8,14 @@ import type { renderWithStore } from "./render";
 
 export type User = ReturnType<typeof renderWithStore>["user"];
 
-/** The fixed clock of these tests (assertion rule 3). Only Date is faked, so user-event and MSW run normally. */
+/**
+ * The fixed clock of these tests (assertion rule 3), NOW unless a test passes another moment. Only Date is faked, so
+ * user-event and MSW run normally.
+ */
 export const NOW = "2027-03-01T08:00:00Z";
-export const fixClock = () => {
+export const fixClock = (at: string = NOW) => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(NOW));
+  vi.setSystemTime(new Date(at));
   onTestFinished(() => {
     vi.useRealTimers();
   });
