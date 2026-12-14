@@ -1,5 +1,5 @@
 import { onTestFinished, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { API, server, services } from "./server";
 import { getHospitalRoles, type HospitalRole } from "../auth/keycloak";
@@ -175,4 +175,38 @@ export async function fillBooking(
     await user.type(screen.getByLabelText("Duration (minutes)"), "45");
   }
   await user.type(screen.getByLabelText("Reason"), "Synthetic check-up");
+}
+
+/** Waits for `signal`; fails with `failure` after 2 s instead of hanging until the test's timeout (rule 9). */
+async function withDeadline(signal: Promise<void>, failure: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(failure)), 2_000);
+  });
+  try {
+    await Promise.race([signal, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Clicks a submit button twice with no render in between, as a fast double click on a busy machine (R-122). Inside one
+ * act() React renders nothing, so the button cannot show "loading" before the second click: only the form's
+ * synchronous guard can stop the second save. user.dblClick leaves one timer tick between the clicks, so whether a
+ * render lands there depends on what ran before (issue #112). The second click waits until the first save reached the
+ * API, because antd's form calls onFinish only for the newest of two overlapping validations (rc-field-form
+ * useForm.js validateFields): two clicks closer together are one save even without a guard, and the test could not
+ * fail.
+ */
+export async function clickTwiceBeforeARender(button: HTMLElement, firstSaveSent: Promise<void>, what: string) {
+  await act(async () => {
+    fireEvent.click(button);
+    await withDeadline(firstSaveSent, `${what} never reached the API`);
+    fireEvent.click(button);
+    // Assertion rule 9 exception: a blocked submit has no visible effect to wait for. antd validates with promises
+    // only, so one timer tick runs the second submit's validation and onFinish, which dispatches its save at once,
+    // where trackDispatches sees it. As PatientForm.test.tsx.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
 }

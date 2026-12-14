@@ -12,6 +12,7 @@ import {
   meDto,
   chooseRadio,
   choose,
+  clickTwiceBeforeARender,
   fillBooking,
   findRow,
   fixClock,
@@ -319,31 +320,6 @@ describe("a refused booking never looks booked @R-062", () => {
     expect(
       screen.getAllByRole("row", { name: /Test Patient/ }).map((row) => row.textContent?.includes("Test Patient 61")),
     ).toEqual([true]);
-    expect(writes(requests)).toEqual(["POST /api/Appointment"]);
-  });
-
-  it("BookAppointment_DoubleClick_SendsOnePost", async () => {
-    signedInAs(["Nurse"]);
-    let release!: () => void;
-    const answered = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const requests = recordRequests();
-    answer({ list: [] });
-    server.use(
-      http.post(`${API}/Appointment`, async () => {
-        await answered;
-        return HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
-      }),
-    );
-    const { user } = renderWithStore(<Appointment />);
-    await fillBooking(user, { date: "2027-04-01", time: "09:00" });
-
-    await user.dblClick(screen.getByRole("button", { name: "Book" }));
-    release(); // the API answers only after both clicks have arrived
-
-    // As patientRegistration.test.tsx: 5 s, because the held answer is released only now.
-    expect(await screen.findByText(BOOKED, undefined, { timeout: 5_000 })).toBeInTheDocument();
     expect(writes(requests)).toEqual(["POST /api/Appointment"]);
   });
 });
@@ -849,10 +825,13 @@ describe("the list is in time order and says while it loads @R-065 @R-064", () =
     await screen.findByText("Appointments");
 
     // antd marks a loading table busy; an empty table that is still loading never reads as "no appointments".
-    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+    // antd's Spin turns busy one timer tick after the table's loading prop and clears it in an effect after the render
+    // (antd/es/spin/index.js), so each is waited for: asserted at once, the test passed only when an earlier test had
+    // left that tick behind (issue #112). The answer is held, so the list is still loading while this waits.
+    await waitFor(() => expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(1));
     release();
     await findRow(51);
-    expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(0);
+    await waitFor(() => expect(container.querySelectorAll('[aria-busy="true"]')).toHaveLength(0));
   });
 });
 
@@ -943,6 +922,41 @@ describe("the forms refuse what the API would refuse, before a request @R-062", 
     await settled();
     expect(writes(requests)).toEqual([]);
   });
+});
+
+describe("a double click saves once @R-122 @R-062", () => {
+  it("BookAppointment_DoubleClick_SendsOnePost", async () => {
+    signedInAs(["Nurse"]);
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let arrived!: () => void;
+    const firstPost = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    const requests = recordRequests();
+    answer({ list: [] });
+    server.use(
+      http.post(`${API}/Appointment`, async () => {
+        arrived();
+        await answered;
+        return HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
+      }),
+    );
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await fillBooking(user, { date: "2027-04-01", time: "09:00" });
+    const book = screen.getByRole("button", { name: "Book" });
+
+    await clickTwiceBeforeARender(book, firstPost, "The first booking POST");
+
+    expect(book).toHaveClass("ant-btn-loading"); // the first save runs and shows it (rule 18)
+    release();
+    await settled(); // every save the page dispatched has finished (rule 9)
+    expect(writes(requests), "one booking request per double click").toEqual(["POST /api/Appointment"]);
+    expect(await screen.findAllByText(BOOKED)).toHaveLength(1);
+  });
 
   it("CorrectStatus_DoubleClick_SendsOnePost", async () => {
     fixClock();
@@ -951,24 +965,35 @@ describe("the forms refuse what the API would refuse, before a request @R-062", 
     const answered = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let arrived!: () => void;
+    const firstPost = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
     const requests = recordRequests();
     const completed = STATES.find((row) => row.id === 66)!;
     answer({ list: STATES });
     server.use(
       http.post(`${API}/Appointment/66/correct-status`, async () => {
+        arrived();
         await answered;
         return HttpResponse.json({ ...completed, status: "NoShow" });
       }),
     );
+    const settled = trackDispatches();
     const { user } = renderWithStore(<Appointment />);
     await user.click(within(await findRow(66)).getByRole("button", { name: "Correct status" }));
     await user.type(await screen.findByLabelText("Reason for the correction"), "Marked by mistake");
+    const correct = screen.getByRole("button", { name: "Correct" });
 
-    await user.dblClick(screen.getByRole("button", { name: "Correct" }));
-    release(); // the API answers only after both clicks have arrived
+    await clickTwiceBeforeARender(correct, firstPost, "The first correction POST");
 
-    expect(await screen.findByText(CORRECTED, undefined, { timeout: 5_000 })).toBeInTheDocument();
-    expect(writes(requests)).toEqual(["POST /api/Appointment/66/correct-status"]);
+    expect(correct).toHaveClass("ant-btn-loading"); // the first save runs and shows it (rule 18)
+    release();
+    await settled(); // every save the page dispatched has finished (rule 9)
+    expect(writes(requests), "one correction request per double click").toEqual([
+      "POST /api/Appointment/66/correct-status",
+    ]);
+    expect(await screen.findAllByText(CORRECTED)).toHaveLength(1);
   });
 });
 
