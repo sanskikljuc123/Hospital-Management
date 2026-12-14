@@ -5,8 +5,8 @@
     "R-112"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "            foreach (var n in await _context.Nurses.Where(n => n.UserId == id).ToListAsync(cancellationToken))\n                n.UserId = null;\n",
-  "replace": "",
+  "find": "                n.UserId = null;\n                hadNurseLink = true;\n",
+  "replace": "                hadNurseLink = true;\n",
   "level": "unit",
   "tests": [
     "UserServiceTests.Link_Nurse_ReplacesThePreviousNurseLink_AndIsAudited"

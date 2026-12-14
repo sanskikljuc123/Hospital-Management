@@ -1,0 +1,19 @@
+{
+  "id": "B-0309",
+  "control": "An employee number has at most 20 characters, as the API (Q-143 1)",
+  "risks": [
+    "R-120",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "{ max: 20, message: \"The employee number can have at most 20 characters\" }",
+  "replace": "{ max: 21, message: \"The employee number can have at most 20 characters\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > NurseSave_EmailOrEmployeeNumberOutsideTheApiRule_IsRefusedAtTheField ($label $what)",
+      "row": "21 characters"
+    }
+  ],
+  "expect_message": "to have accessible description"
+}

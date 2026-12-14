@@ -1,0 +1,16 @@
+{
+  "id": "B-0316",
+  "control": "A nurse profile linked to another account is not taken over at sign-in",
+  "risks": [
+    "R-112",
+    "R-121"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (nurse is not { UserId: null }) return;",
+  "replace": "if (nurse is null) return;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NurseProfileLinkedToAnotherUser_KeepsThatLink"
+  ],
+  "expect_message": "Assert.DoesNotContain() Failure"
+}

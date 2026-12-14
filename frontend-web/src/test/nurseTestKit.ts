@@ -13,6 +13,9 @@ export const nurse = (id: number, over: Partial<Nurse> = {}): Nurse => ({
   departmentId: 1,
   assignedDepartmentId: null,
   assignmentEndsAt: null,
+  email: `nurse.${id}@hospital.test`,
+  employeeNumber: `TEST-N${id}`,
+  linkedUserName: null,
   ...over,
 });
 
@@ -67,8 +70,7 @@ export function answerNurseWrites(answers: {
 }
 
 /** The row of a nurse, found by her last name. */
-export const findNurseRow = (lastName: string) =>
-  screen.findByRole("row", { name: new RegExp(`\\b${lastName}\\b`) });
+export const findNurseRow = (lastName: string) => screen.findByRole("row", { name: new RegExp(`\\b${lastName}\\b`) });
 
 /** First name, last name, department, assigned to and assignment end (the Action column left out). */
 export const cells = (row: HTMLElement) =>
@@ -86,9 +88,11 @@ export const pickerOptions = () =>
 /** Waits until the drawer's department picker is enabled: the department list has arrived. */
 export const departmentsLoaded = () => waitFor(() => expect(screen.getByLabelText("Department")).toBeEnabled());
 
-/** Types `text` unless it is empty (user-event refuses an empty string). */
+/** Enters `text` as a paste, so a long value is quick; nothing for an empty one (user-event refuses an empty string). */
 export const typeInto = async (user: User, label: string, text: string) => {
-  if (text) await user.type(screen.getByLabelText(label), text);
+  if (!text) return;
+  await user.click(screen.getByLabelText(label));
+  await user.paste(text);
 };
 
 /** Presses a button of the open confirmation (antd Popconfirm). */

@@ -1,0 +1,18 @@
+{
+  "id": "B-0322",
+  "control": "An employee number is stored trimmed (Q-143 1)",
+  "risks": [
+    "R-120"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "nurse.EmployeeNumber = dto.EmployeeNumber!.Trim();",
+  "replace": "nurse.EmployeeNumber = dto.EmployeeNumber!;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped",
+      "row": "TEST-N0101"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -38,6 +38,7 @@ namespace api.Controllers
         [HttpPost]
         [ProducesResponseType<NurseDto>(StatusCodes.Status201Created)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> CreateNurse([FromBody] NurseSaveDto dto, CancellationToken cancellationToken)
         {
             var result = await _nurses.CreateAsync(dto, cancellationToken);
@@ -50,6 +51,7 @@ namespace api.Controllers
         [ProducesResponseType<NurseDto>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> UpdateNurse([FromRoute] int id, [FromBody] NurseSaveDto dto, CancellationToken cancellationToken) =>
             FromResult(await _nurses.UpdateAsync(id, dto, cancellationToken));
 

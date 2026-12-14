@@ -1,0 +1,16 @@
+{
+  "id": "B-0304",
+  "control": "A refused assignment keeps the form open and the row unchanged (R-062)",
+  "risks": [
+    "R-062",
+    "R-109"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "await store.dispatch(assignNurse({ id: drawer.nurse.id, body })).unwrap();",
+  "replace": "store.dispatch(assignNurse({ id: drawer.nurse.id, body }));",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > AssignNurse_RefusedByTheApi_ShowsTheReasonAndKeepsTheRow ($status $detail)"
+  ],
+  "expect_message": "Unable to find an element with the text"
+}

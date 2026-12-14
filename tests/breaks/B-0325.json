@@ -1,0 +1,16 @@
+{
+  "id": "B-0325",
+  "control": "The email of a linked nurse cannot change (Q-143 4, 6)",
+  "risks": [
+    "R-112",
+    "R-119"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (nurse.UserId.HasValue && email != nurse.Email) return ServiceResult<NurseDto>.Conflict(LinkedEmail);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Update_EmailOfLinkedNurse_IsConflictWithTheFixedText_AndChangesNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

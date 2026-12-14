@@ -16,6 +16,7 @@ namespace HospitalManagement.UnitTests.Users;
 public sealed class NurseServiceTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2027, 3, 1, 8, 0, 0, TimeSpan.Zero);
+    private const string CarterEmail = "carter.unit@hospital.test";
 
     private readonly ApplicationDbContext _db = TestDb.Create();
     private readonly AuditSpy _audit = new();
@@ -28,7 +29,10 @@ public sealed class NurseServiceTests : IDisposable
     {
         _ownDepartment = AddDepartment("Cardiology");
         _otherDepartment = AddDepartment("Surgery");
-        var nurse = new Nurse { FirstName = "Emily", LastName = "Carter", DepartmentId = _ownDepartment };
+        var nurse = new Nurse
+        {
+            FirstName = "Emily", LastName = "Carter", DepartmentId = _ownDepartment, Email = CarterEmail, EmployeeNumber = "TEST-U0001"
+        };
         _db.Nurses.Add(nurse);
         _db.SaveChanges();
         _nurseId = nurse.Id;
@@ -239,17 +243,24 @@ public sealed class NurseServiceTests : IDisposable
     [Trait("Scenario", "F-17.1")]
     public async Task CreateAndUpdate_StoreTheProfile_AndAuditOnlyTheDepartment()
     {
-        var created = await _service.CreateAsync(new NurseSaveDto { FirstName = "  James ", LastName = " Whitfield", DepartmentId = _ownDepartment });
+        var created = await _service.CreateAsync(new NurseSaveDto
+        {
+            FirstName = "  James ", LastName = " Whitfield", DepartmentId = _ownDepartment, Email = "james.unit@hospital.test",
+            EmployeeNumber = "TEST-U0002"
+        });
         Assert.True(created.Success, created.Error);
         var id = created.Value!.Id;
         Assert.Equal(("James", "Whitfield"), (created.Value.FirstName, created.Value.LastName)); // stored trimmed
 
-        var updated = await _service.UpdateAsync(id, new NurseSaveDto { FirstName = "James", LastName = "Whitfield", DepartmentId = null });
+        var updated = await _service.UpdateAsync(id, new NurseSaveDto
+        {
+            FirstName = "James", LastName = "Whitfield", DepartmentId = null, Email = "james.unit@hospital.test", EmployeeNumber = "TEST-U0002"
+        });
 
         Assert.True(updated.Success, updated.Error);
         var stored = _db.Nurses.AsNoTracking().Single(n => n.Id == id);
         Assert.Equal<(string, string, int?)>(("James", "Whitfield", null), (stored.FirstName, stored.LastName, stored.DepartmentId));
-        Assert.Equal(new[] { ("Nurse.Created", $"{{\"DepartmentId\":{_ownDepartment}}}"), ("Nurse.Updated", "{\"DepartmentId\":null}") },
+        Assert.Equal(new[] { ("Nurse.Created", $"{{\"DepartmentId\":{_ownDepartment}}}"), ("Nurse.Updated", "{\"DepartmentId\":null,\"ChangedFields\":[\"DepartmentId\"]}") },
             _audit.Entries.Select(e => (e.Action, e.Details)).ToArray());
     }
 
@@ -260,7 +271,10 @@ public sealed class NurseServiceTests : IDisposable
     [Trait("Scenario", "F-17.1")]
     public async Task CreateOrUpdate_WithAnUnknownDepartment_IsInvalid_AndStoresNothing(string action)
     {
-        var dto = new NurseSaveDto { FirstName = "James", LastName = "Whitfield", DepartmentId = 999 };
+        var dto = new NurseSaveDto
+        {
+            FirstName = "James", LastName = "Whitfield", DepartmentId = 999, Email = "james.unit@hospital.test", EmployeeNumber = "TEST-U0002"
+        };
 
         var result = action == "create" ? await _service.CreateAsync(dto) : await _service.UpdateAsync(_nurseId, dto);
 
@@ -269,5 +283,142 @@ public sealed class NurseServiceTests : IDisposable
             _db.Nurses.AsNoTracking().Select(n => new { n.FirstName, n.LastName, n.DepartmentId }).AsEnumerable()
                 .Select(n => (n.FirstName, n.LastName, n.DepartmentId)).ToArray());
         Assert.Empty(_audit.Entries);
+    }
+
+    private static NurseSaveDto Save(string email, string number, string lastName = "Carter") =>
+        new() { FirstName = "Emily", LastName = lastName, Email = email, EmployeeNumber = number };
+
+    private List<(string?, string?)> StoredContacts() =>
+        _db.Nurses.AsNoTracking().OrderBy(n => n.Id).Select(n => new { n.Email, n.EmployeeNumber }).AsEnumerable()
+            .Select(n => (n.Email, n.EmployeeNumber)).ToList();
+
+    [Theory]
+    [InlineData(" TEST-N0101 ", "TEST-N0101")]
+    [InlineData("test-n0101", "test-n0101")]
+    [Trait("Risk", "R-120")]
+    [Trait("Scenario", "F-17.24")]
+    public async Task Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped(string number, string storedNumber)
+    {
+        var result = await _service.CreateAsync(Save("  Emily.Unit@Hospital.TEST ", number, "Unit"));
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal<(string?, string?)>(("emily.unit@hospital.test", storedNumber), (result.Value!.Email, result.Value.EmployeeNumber));
+        Assert.Equal<(string?, string?)>(("emily.unit@hospital.test", storedNumber), StoredContacts()[1]);
+    }
+
+    [Theory]
+    [InlineData(CarterEmail, "TEST-U0009", "A nurse with this email already exists.")]
+    [InlineData(" Carter.Unit@Hospital.Test ", "TEST-U0009", "A nurse with this email already exists.")]
+    [InlineData("other.unit@hospital.test", "TEST-U0001", "A nurse with this employee number already exists.")]
+    [InlineData("other.unit@hospital.test", " TEST-U0001 ", "A nurse with this employee number already exists.")]
+    [Trait("Risk", "R-120")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-17.24")]
+    public async Task Create_EmailOrNumberOfAnotherNurse_IsConflictWithTheFixedText_AndStoresNothing(string email, string number, string detail)
+    {
+        var result = await _service.CreateAsync(Save(email, number, "Second"));
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Conflict, detail), (result.Status, result.Error));
+        Assert.Equal(new[] { ((string?)CarterEmail, (string?)"TEST-U0001") }, StoredContacts());
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-120")]
+    [Trait("Scenario", "F-17.24")]
+    public async Task Update_OwnEmailAndNumberSentAgain_IsNotADuplicate_AndSaves()
+    {
+        var result = await _service.UpdateAsync(_nurseId, Save(CarterEmail, "TEST-U0001", "Carter-Moved"));
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (result.Status, result.Error));
+        Assert.Equal("Carter-Moved", _db.Nurses.AsNoTracking().Single().LastName);
+    }
+
+    [Theory]
+    [InlineData("another address")]
+    [InlineData("an address for an older profile without one")]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-119")]
+    [Trait("Scenario", "F-17.25")]
+    public async Task Update_EmailOfLinkedNurse_IsConflictWithTheFixedText_AndChangesNothing(string what)
+    {
+        var account = _db.AddUser("sub-carter", "carter.account", email: CarterEmail);
+        var nurse = _db.Nurses.Single();
+        nurse.UserId = account.Id;
+        // An older linked profile gets an email only after the link is removed, even its own account's (Q-143 6).
+        nurse.Email = what == "another address" ? CarterEmail : null;
+        _db.SaveChanges();
+        var before = StoredContacts();
+
+        var result = await _service.UpdateAsync(_nurseId, Save(what == "another address" ? "other.unit@hospital.test" : CarterEmail, "TEST-U0001"));
+
+        Assert.Equal<(ResultStatus, string?)>(
+            (ResultStatus.Conflict, "The email of a nurse who is linked to an account cannot be changed. Remove the link first."),
+            (result.Status, result.Error));
+        Assert.Equal(before, StoredContacts());
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData(" Carter.Unit@Hospital.Test ", "TEST-U0001")]
+    [InlineData(CarterEmail, "TEST-U0009")]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.25")]
+    public async Task Update_LinkedNurse_SameEmailInOtherCaseOrNumberChanged_Saves(string email, string number)
+    {
+        var account = _db.AddUser("sub-carter", "carter.account", email: CarterEmail);
+        _db.Nurses.Single().UserId = account.Id;
+        _db.SaveChanges();
+
+        var result = await _service.UpdateAsync(_nurseId, Save(email, number));
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (result.Status, result.Error));
+        Assert.Equal(new[] { ((string?)CarterEmail, (string?)number) }, StoredContacts());
+    }
+
+    [Theory]
+    [InlineData("first name", "[\"FirstName\"]")]
+    [InlineData("email", "[\"Email\"]")]
+    [InlineData("employee number", "[\"EmployeeNumber\"]")]
+    [InlineData("only case and spaces", "[]")]
+    [Trait("Risk", "R-013")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-17.25")]
+    public async Task Update_AuditsWhichFieldsChanged_NeverTheirValues(string change, string fields)
+    {
+        var dto = change switch
+        {
+            "first name" => new NurseSaveDto { FirstName = "Emilia", LastName = "Carter", Email = CarterEmail, EmployeeNumber = "TEST-U0001" },
+            "email" => Save("new.unit@hospital.test", "TEST-U0001"),
+            "employee number" => Save(CarterEmail, "TEST-U0007"),
+            _ => Save(" CARTER.unit@hospital.test ", " TEST-U0001 ")
+        };
+        dto.DepartmentId = _ownDepartment;
+
+        var result = await _service.UpdateAsync(_nurseId, dto);
+
+        Assert.True(result.Success, result.Error);
+        var entry = Assert.Single(_audit.Entries);
+        Assert.Equal(("Nurse.Updated", $"{{\"DepartmentId\":{_ownDepartment},\"ChangedFields\":{fields}}}"), (entry.Action, entry.Details));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-122")]
+    [Trait("Scenario", "F-17.3")]
+    public async Task List_ShowsEmailNumberAndTheLinkedAccountsUserName_OrNullUntilTheFirstSignIn()
+    {
+        var account = _db.AddUser("sub-carter", "carter.account", email: CarterEmail);
+        _db.Nurses.Single().UserId = account.Id;
+        _db.Nurses.Add(new Nurse { FirstName = "James", LastName = "Whitfield", Email = "james.unit@hospital.test", EmployeeNumber = "TEST-U0002" });
+        _db.SaveChanges();
+
+        var nurses = await _service.GetAllAsync();
+
+        Assert.Equal(new[]
+            {
+                ("Carter", (string?)CarterEmail, (string?)"TEST-U0001", (string?)"carter.account"),
+                ("Whitfield", "james.unit@hospital.test", "TEST-U0002", null)
+            },
+            nurses.Select(n => (n.LastName, n.Email, n.EmployeeNumber, n.LinkedUserName)).ToArray());
     }
 }

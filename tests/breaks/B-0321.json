@@ -1,0 +1,15 @@
+{
+  "id": "B-0321",
+  "control": "A nurse email is stored in lower case (Q-143 1)",
+  "risks": [
+    "R-120"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "private static string NormaliseEmail(string? email) => email!.Trim().ToLowerInvariant();",
+  "replace": "private static string NormaliseEmail(string? email) => email!.Trim();",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

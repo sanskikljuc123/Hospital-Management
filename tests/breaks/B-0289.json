@@ -1,0 +1,15 @@
+{
+  "id": "B-0289",
+  "control": "A nurse list that cannot be loaded says so instead of looking empty",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "status === \"failed\" ?",
+  "replace": "false ?",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > NursesPage_ListFails_ShowsTheReasonInsteadOfAnEmptyTable"
+  ],
+  "expect_message": "Unable to find role=\"alert\""
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0306",
+  "control": "Ending an assignment waits for the confirmation (Q-D)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "onConfirm={() => endAssignment(row)}",
+  "replace": "onOpenChange={(open) => open && endAssignment(row)}",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > EndAssignment_ConfirmationCancelled_SendsNothing"
+  ],
+  "expect_message": "an assignment was ended without confirmation"
+}

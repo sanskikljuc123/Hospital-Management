@@ -1,0 +1,18 @@
+{
+  "id": "B-0308",
+  "control": "The Account column names the linked account (Q-143 5)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "row.linkedUserName ? `${LINKED_PREFIX}${row.linkedUserName}` : WAITING_FOR_SIGN_IN",
+  "replace": "WAITING_FOR_SIGN_IN",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > NursesPage_AccountColumn_ShowsTheLinkedUserNameOrWaiting_WithoutAskingTheUserApi ($what)",
+      "row": "linked"
+    }
+  ],
+  "expect_message": "to have text content"
+}

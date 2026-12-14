@@ -5,7 +5,7 @@
     "R-093"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "                await TryAutoLinkPatientAsync(\n                    await _context.Users.AsNoTracking().FirstAsync(u => u.KeycloakId == subject, cancellationToken),\n                    cancellationToken);\n",
+  "find": "                await TryAutoLinkPatientAsync(existing, cancellationToken);\n",
   "replace": "",
   "level": "unit",
   "tests": [

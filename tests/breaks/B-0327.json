@@ -1,0 +1,16 @@
+{
+  "id": "B-0327",
+  "control": "A nurse edit audits which fields changed (R-013)",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "new { nurse.DepartmentId, ChangedFields = changedFields }",
+  "replace": "new { nurse.DepartmentId }",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+    "NurseServiceTests.CreateAndUpdate_StoreTheProfile_AndAuditOnlyTheDepartment"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

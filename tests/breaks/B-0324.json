@@ -1,0 +1,15 @@
+{
+  "id": "B-0324",
+  "control": "A nurse's own email and number are not duplicates of herself (R-120)",
+  "risks": [
+    "R-120"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "n.Id != exceptId && n.Email == email",
+  "replace": "n.Email == email",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Update_OwnEmailAndNumberSentAgain_IsNotADuplicate_AndSaves"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

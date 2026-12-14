@@ -26,7 +26,19 @@ const END_CONFIRM = "End this assignment? The nurse loses access to that departm
 const NO_ACTIVE = "The nurse has no active assignment";
 const FUTURE = "An assignment must end in the future";
 const TOO_LATE = "An assignment ends at most 14 days after it starts";
-const BROWN_ASSIGNED = { firstName: "Anna", lastName: "Brown", assignedDepartmentId: 2, assignmentEndsAt: "2027-03-05T16:30:00Z" };
+const BROWN_ASSIGNED = {
+  firstName: "Anna",
+  lastName: "Brown",
+  assignedDepartmentId: 2,
+  assignmentEndsAt: "2027-03-05T16:30:00Z",
+};
+// The contact fields the create tests type, and what nurse(5) stores (nurseTestKit).
+const CONTACT = { email: "valid.nurse@hospital.test", employeeNumber: "TEST-N0099" };
+const STORED_5 = { email: "nurse.5@hospital.test", employeeNumber: "TEST-N5" };
+const fillContact = async (user: User) => {
+  await user.type(screen.getByLabelText("Email"), CONTACT.email);
+  await user.type(screen.getByLabelText("Employee number"), CONTACT.employeeNumber);
+};
 const saved = (id: number, over: Parameters<typeof nurse>[1] = {}) => HttpResponse.json(nurse(id, over));
 
 const openAssign = async (user: User, lastName: string) => {
@@ -38,28 +50,36 @@ describe("the nurse list shows what the API holds @R-065 @R-118 @R-064", () => {
   it.each([
     { timeZone: "Europe/Sarajevo", brown: "2027-03-05 17:30", clark: "2027-03-04 13:00" },
     { timeZone: "America/New_York", brown: "2027-03-05 11:30", clark: "2027-03-04 07:00" },
-  ])("NursesPage_List_KeepsTheApiOrderAndShowsDepartmentsAndTheLocalEnd ($timeZone)", async ({ timeZone, brown, clark }) => {
-    await inBrowserTimeZone(timeZone, async () => {
-      answerNurses({
-        lists: [
-          [
-            nurse(5, { firstName: "Zara", lastName: "Adams", departmentId: 1 }),
-            nurse(3, { ...BROWN_ASSIGNED, departmentId: null }),
-            // Department 7 was deleted: unknown at home, and the still active assignment lost its department.
-            nurse(9, { firstName: "Mia", lastName: "Clark", departmentId: 7, assignmentEndsAt: "2027-03-04T12:00:00Z" }),
+  ])(
+    "NursesPage_List_KeepsTheApiOrderAndShowsDepartmentsAndTheLocalEnd ($timeZone)",
+    async ({ timeZone, brown, clark }) => {
+      await inBrowserTimeZone(timeZone, async () => {
+        answerNurses({
+          lists: [
+            [
+              nurse(5, { firstName: "Zara", lastName: "Adams", departmentId: 1 }),
+              nurse(3, { ...BROWN_ASSIGNED, departmentId: null }),
+              // Department 7 was deleted: unknown at home, and the still active assignment lost its department.
+              nurse(9, {
+                firstName: "Mia",
+                lastName: "Clark",
+                departmentId: 7,
+                assignmentEndsAt: "2027-03-04T12:00:00Z",
+              }),
+            ],
           ],
-        ],
-      });
-      renderWithStore(<Nurse />);
-      await waitFor(() => expect(screen.getAllByRole("cell", { name: "Test Department A" })).toHaveLength(1));
+        });
+        renderWithStore(<Nurse />);
+        await waitFor(() => expect(screen.getAllByRole("cell", { name: "Test Department A" })).toHaveLength(1));
 
-      expect(screen.getAllByRole("row").slice(1).map(cells)).toEqual([
-        ["Zara", "Adams", "Test Department A", "", ""],
-        ["Anna", "Brown", "No department", "Test Department B", brown],
-        ["Mia", "Clark", UNKNOWN, UNKNOWN, clark],
-      ]);
-    });
-  });
+        expect(screen.getAllByRole("row").slice(1).map(cells)).toEqual([
+          ["Zara", "Adams", "Test Department A", "", ""],
+          ["Anna", "Brown", "No department", "Test Department B", brown],
+          ["Mia", "Clark", UNKNOWN, UNKNOWN, clark],
+        ]);
+      });
+    },
+  );
 
   it("NursesPage_ListFails_ShowsTheReasonInsteadOfAnEmptyTable", async () => {
     answerNurses({ lists: [() => problem(500, "Internal Server Error", "Synthetic failure")] });
@@ -91,9 +111,14 @@ describe("the nurse list shows what the API holds @R-065 @R-118 @R-064", () => {
 
 describe("a nurse is created and edited with exactly what the API takes @R-059 @R-061 @R-062", () => {
   it.each([
-    { what: "with a department", pick: (user: User) => choose(user, "Department", "Test Department A"), departmentId: 1, shown: "Test Department A" },
+    {
+      what: "with a department",
+      pick: (user: User) => choose(user, "Department", "Test Department A"),
+      departmentId: 1,
+      shown: "Test Department A",
+    },
     { what: "without a department", pick: async () => {}, departmentId: null, shown: "No department" },
-  ])("CreateNurse_$what_SendsExactlyTheSaveBodyAndShowsTheRow", async ({ pick, departmentId, shown }) => {
+  ])("CreateNurse_SendsExactlyTheSaveBodyAndShowsTheRow ($what)", async ({ pick, departmentId, shown }) => {
     answerNurses({ lists: [[]] });
     const sent = answerNurseWrites({
       create: () => HttpResponse.json(nurse(12, { firstName: "New", lastName: "Hire", departmentId }), { status: 201 }),
@@ -103,11 +128,24 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
     await departmentsLoaded();
     await user.type(screen.getByLabelText("First name"), "New");
     await user.type(screen.getByLabelText("Last name"), "Hire");
+    await user.type(screen.getByLabelText("Email"), "new.hire@hospital.test");
+    await user.type(screen.getByLabelText("Employee number"), "TEST-N0012");
     await pick(user);
     await user.click(screen.getByRole("button", { name: "Create" }));
 
     expect(await screen.findByText("Nurse created")).toBeInTheDocument();
-    expect(sent).toEqual([{ request: "POST /api/Nurse", body: { firstName: "New", lastName: "Hire", departmentId } }]);
+    expect(sent).toEqual([
+      {
+        request: "POST /api/Nurse",
+        body: {
+          firstName: "New",
+          lastName: "Hire",
+          departmentId,
+          email: "new.hire@hospital.test",
+          employeeNumber: "TEST-N0012",
+        },
+      },
+    ]);
     expect(screen.queryByLabelText("First name")).toBeNull();
     expect(cells(await findNurseRow("Hire"))).toEqual(["New", "Hire", shown, "", ""]);
   });
@@ -115,16 +153,27 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
   it.each([
     { label: "First name", what: "empty", text: "", message: "Please enter the nurse's first name" },
     { label: "First name", what: "only spaces", text: "   ", message: "Please enter the nurse's first name" },
-    { label: "First name", what: "101 characters", text: "a".repeat(101), message: "The first name can have at most 100 characters" },
+    {
+      label: "First name",
+      what: "101 characters",
+      text: "a".repeat(101),
+      message: "The first name can have at most 100 characters",
+    },
     { label: "Last name", what: "empty", text: "", message: "Please enter the nurse's last name" },
     { label: "Last name", what: "only spaces", text: "   ", message: "Please enter the nurse's last name" },
-    { label: "Last name", what: "101 characters", text: "a".repeat(101), message: "The last name can have at most 100 characters" },
+    {
+      label: "Last name",
+      what: "101 characters",
+      text: "a".repeat(101),
+      message: "The last name can have at most 100 characters",
+    },
   ])("NurseSave_NameOutsideTheApiRule_IsRefusedAtTheField ($label $what)", async ({ label, text, message }) => {
     answerNurses({ lists: [[]] });
     const sent = answerNurseWrites({ create: () => HttpResponse.json(nurse(12), { status: 201 }) });
     const { user } = renderWithStore(<Nurse />);
     await user.click(await screen.findByRole("button", { name: "Add a new nurse" }));
     await user.type(screen.getByLabelText(label === "First name" ? "Last name" : "First name"), "Valid");
+    await fillContact(user);
     await typeInto(user, label, text);
     await user.click(screen.getByRole("button", { name: "Create" }));
 
@@ -133,8 +182,16 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
   });
 
   it.each([
-    { label: "First name", other: "Last name", body: { firstName: "a".repeat(100), lastName: "Valid", departmentId: null } },
-    { label: "Last name", other: "First name", body: { firstName: "Valid", lastName: "a".repeat(100), departmentId: null } },
+    {
+      label: "First name",
+      other: "Last name",
+      body: { firstName: "a".repeat(100), lastName: "Valid", departmentId: null, ...CONTACT },
+    },
+    {
+      label: "Last name",
+      other: "First name",
+      body: { firstName: "Valid", lastName: "a".repeat(100), departmentId: null, ...CONTACT },
+    },
   ])("NurseSave_NameAtTheApiLimit_IsSent ($label)", async ({ label, other, body }) => {
     answerNurses({ lists: [[]] });
     const sent = answerNurseWrites({ create: () => HttpResponse.json(nurse(12), { status: 201 }) });
@@ -142,6 +199,7 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
     await user.click(await screen.findByRole("button", { name: "Add a new nurse" }));
     await departmentsLoaded();
     await user.type(screen.getByLabelText(other), "Valid");
+    await fillContact(user);
     await user.type(screen.getByLabelText(label), "a".repeat(100));
     await user.click(screen.getByRole("button", { name: "Create" }));
 
@@ -155,7 +213,9 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
       // Another admin changed her since the list was loaded.
       byId: () => saved(5, { firstName: "Zara", lastName: "Adams-Moved", departmentId: 2 }),
     });
-    const sent = answerNurseWrites({ save: () => saved(5, { firstName: "Zara", lastName: "Adams-Moved", departmentId: 2 }) });
+    const sent = answerNurseWrites({
+      save: () => saved(5, { firstName: "Zara", lastName: "Adams-Moved", departmentId: 2 }),
+    });
     const { user } = renderWithStore(<Nurse />);
     await user.click(within(await findNurseRow("Adams")).getByRole("button", { name: "Edit" }));
     expect(await screen.findByDisplayValue("Adams-Moved")).toBeInTheDocument();
@@ -165,7 +225,10 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
     expect(await screen.findByText("Nurse saved")).toBeInTheDocument();
     expect(requests.filter((request) => request === "GET /api/Nurse/5")).toEqual(["GET /api/Nurse/5"]);
     expect(sent).toEqual([
-      { request: "PUT /api/Nurse/5", body: { firstName: "Zara", lastName: "Adams-Moved", departmentId: 2 } },
+      {
+        request: "PUT /api/Nurse/5",
+        body: { firstName: "Zara", lastName: "Adams-Moved", departmentId: 2, ...STORED_5 },
+      },
     ]);
   });
 
@@ -182,7 +245,7 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
 
     expect(await screen.findByText("Nurse saved")).toBeInTheDocument();
     expect(sent).toEqual([
-      { request: "PUT /api/Nurse/5", body: { firstName: "Test", lastName: "Adams", departmentId: null } },
+      { request: "PUT /api/Nurse/5", body: { firstName: "Test", lastName: "Adams", departmentId: null, ...STORED_5 } },
     ]);
   });
 
@@ -194,12 +257,16 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
     expect(cells(await findNurseRow("Adams"))[2]).toBe("Department unavailable");
     await user.click(within(await findNurseRow("Adams")).getByRole("button", { name: "Edit" }));
 
-    expect(await screen.findByText("Departments could not be loaded. The department is kept as it is.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Departments could not be loaded. The department is kept as it is."),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Department")).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Nurse saved")).toBeInTheDocument();
-    expect(sent).toEqual([{ request: "PUT /api/Nurse/5", body: { firstName: "Test", lastName: "Adams", departmentId: 1 } }]);
+    expect(sent).toEqual([
+      { request: "PUT /api/Nurse/5", body: { firstName: "Test", lastName: "Adams", departmentId: 1, ...STORED_5 } },
+    ]);
   });
 
   it.each([
@@ -223,7 +290,10 @@ describe("a nurse is created and edited with exactly what the API takes @R-059 @
     expect(screen.getByLabelText("Last name")).toHaveValue("Changed");
     expect(cells(await findNurseRow("Adams"))[1]).toBe("Adams");
     expect(sent).toEqual([
-      { request: "PUT /api/Nurse/5", body: { firstName: "Test", lastName: "Changed", departmentId: stored } },
+      {
+        request: "PUT /api/Nurse/5",
+        body: { firstName: "Test", lastName: "Changed", departmentId: stored, ...STORED_5 },
+      },
     ]);
   });
 
@@ -262,9 +332,33 @@ describe("an assignment is sent as the moment the admin chose @R-117 @R-109", ()
   });
 
   it.each([
-    { timeZone: "Europe/Sarajevo", now: "2027-03-01T08:00:00Z", date: "2027-03-05", time: "17:30", endsAt: "2027-03-05T17:30:00+01:00", stored: "2027-03-05T16:30:00Z", shown: "2027-03-05 17:30" },
-    { timeZone: "Europe/Sarajevo", now: "2027-03-20T08:00:00Z", date: "2027-04-02", time: "18:00", endsAt: "2027-04-02T18:00:00+02:00", stored: "2027-04-02T16:00:00Z", shown: "2027-04-02 18:00" },
-    { timeZone: "America/New_York", now: "2027-03-10T15:00:00Z", date: "2027-03-20", time: "09:00", endsAt: "2027-03-20T09:00:00-04:00", stored: "2027-03-20T13:00:00Z", shown: "2027-03-20 09:00" },
+    {
+      timeZone: "Europe/Sarajevo",
+      now: "2027-03-01T08:00:00Z",
+      date: "2027-03-05",
+      time: "17:30",
+      endsAt: "2027-03-05T17:30:00+01:00",
+      stored: "2027-03-05T16:30:00Z",
+      shown: "2027-03-05 17:30",
+    },
+    {
+      timeZone: "Europe/Sarajevo",
+      now: "2027-03-20T08:00:00Z",
+      date: "2027-04-02",
+      time: "18:00",
+      endsAt: "2027-04-02T18:00:00+02:00",
+      stored: "2027-04-02T16:00:00Z",
+      shown: "2027-04-02 18:00",
+    },
+    {
+      timeZone: "America/New_York",
+      now: "2027-03-10T15:00:00Z",
+      date: "2027-03-20",
+      time: "09:00",
+      endsAt: "2027-03-20T09:00:00-04:00",
+      stored: "2027-03-20T13:00:00Z",
+      shown: "2027-03-20 09:00",
+    },
   ])(
     "AssignNurse_ChosenEnd_IsSentWithTheOffsetOfThatMomentAndShown ($timeZone $date $time)",
     async ({ timeZone, now, date, time, endsAt, stored, shown }) => {
@@ -294,55 +388,100 @@ describe("an assignment is sent as the moment the admin chose @R-117 @R-109", ()
   );
 
   it.each([
-    { what: "end exactly now", field: "Ends at", date: "2027-03-01", time: "09:00", message: FUTURE, pick: (user: User) => choose(user, "Department", "Test Department B") },
-    { what: "end one minute past 14 × 24 hours", field: "Ends at", date: "2027-03-15", time: "09:01", message: TOO_LATE, pick: (user: User) => choose(user, "Department", "Test Department B") },
-    { what: "no end date", field: "Ends on", date: "", time: "10:00", message: "Please enter the end date", pick: (user: User) => choose(user, "Department", "Test Department B") },
-    { what: "no end time", field: "Ends at", date: "2027-03-05", time: "", message: "Please enter the end time", pick: (user: User) => choose(user, "Department", "Test Department B") },
-    { what: "no department", field: "Department", date: "2027-03-05", time: "10:00", message: "Please choose the department", pick: async () => {} },
-  ])("AssignNurse_EndOutsideTheWindowOrMissing_IsRefusedAtTheFieldAndSendsNothing ($what)", async ({ field, date, time, message, pick }) => {
-    await inBrowserTimeZone("Europe/Sarajevo", async () => {
-      fixClock();
-      answerNurses({ lists: [[nurse(5, { lastName: "Adams" })]] });
-      const sent = answerNurseWrites({ assign: () => HttpResponse.json({}, { status: 201 }) });
-      const { user } = renderWithStore(<Nurse />);
-      await openAssign(user, "Adams");
-      await pick(user);
-      await typeInto(user, "Ends on", date);
-      await typeInto(user, "Ends at", time);
-      await user.click(screen.getByRole("button", { name: "Assign to department" }));
+    {
+      what: "end exactly now",
+      field: "Ends at",
+      date: "2027-03-01",
+      time: "09:00",
+      message: FUTURE,
+      pick: (user: User) => choose(user, "Department", "Test Department B"),
+    },
+    {
+      what: "end one minute past 14 × 24 hours",
+      field: "Ends at",
+      date: "2027-03-15",
+      time: "09:01",
+      message: TOO_LATE,
+      pick: (user: User) => choose(user, "Department", "Test Department B"),
+    },
+    {
+      what: "no end date",
+      field: "Ends on",
+      date: "",
+      time: "10:00",
+      message: "Please enter the end date",
+      pick: (user: User) => choose(user, "Department", "Test Department B"),
+    },
+    {
+      what: "no end time",
+      field: "Ends at",
+      date: "2027-03-05",
+      time: "",
+      message: "Please enter the end time",
+      pick: (user: User) => choose(user, "Department", "Test Department B"),
+    },
+    {
+      what: "no department",
+      field: "Department",
+      date: "2027-03-05",
+      time: "10:00",
+      message: "Please choose the department",
+      pick: async () => {},
+    },
+  ])(
+    "AssignNurse_EndOutsideTheWindowOrMissing_IsRefusedAtTheFieldAndSendsNothing ($what)",
+    async ({ field, date, time, message, pick }) => {
+      await inBrowserTimeZone("Europe/Sarajevo", async () => {
+        fixClock();
+        answerNurses({ lists: [[nurse(5, { lastName: "Adams" })]] });
+        const sent = answerNurseWrites({ assign: () => HttpResponse.json({}, { status: 201 }) });
+        const { user } = renderWithStore(<Nurse />);
+        await openAssign(user, "Adams");
+        await pick(user);
+        await typeInto(user, "Ends on", date);
+        await typeInto(user, "Ends at", time);
+        await user.click(screen.getByRole("button", { name: "Assign to department" }));
 
-      await waitFor(() => expect(screen.getByLabelText(field)).toHaveAccessibleDescription(message));
-      expect(sent).toEqual([]);
-    });
-  });
+        await waitFor(() => expect(screen.getByLabelText(field)).toHaveAccessibleDescription(message));
+        expect(sent).toEqual([]);
+      });
+    },
+  );
 
   it.each([
-    { status: 409, title: "Conflict", detail: "The nurse already has an active assignment; end it before making a new one" },
+    {
+      status: 409,
+      title: "Conflict",
+      detail: "The nurse already has an active assignment; end it before making a new one",
+    },
     { status: 400, title: "Bad Request", detail: TOO_LATE },
     { status: 400, title: "Bad Request", detail: "Department with ID 2 not found" },
     { status: 404, title: "Not Found", detail: "Nurse with ID 5 not found" },
-  ])("AssignNurse_RefusedByTheApi_ShowsTheReasonAndKeepsTheRow ($status $detail)", async ({ status, title, detail }) => {
-    await inBrowserTimeZone("Europe/Sarajevo", async () => {
-      fixClock();
-      answerNurses({ lists: [[nurse(5, { lastName: "Adams" })]] });
-      const sent = answerNurseWrites({ assign: () => problem(status, title, detail) });
-      const { user } = renderWithStore(<Nurse />);
-      await openAssign(user, "Adams");
-      await choose(user, "Department", "Test Department B");
-      await user.type(screen.getByLabelText("Ends on"), "2027-03-05");
-      await user.type(screen.getByLabelText("Ends at"), "17:30");
-      await user.click(screen.getByRole("button", { name: "Assign to department" }));
+  ])(
+    "AssignNurse_RefusedByTheApi_ShowsTheReasonAndKeepsTheRow ($status $detail)",
+    async ({ status, title, detail }) => {
+      await inBrowserTimeZone("Europe/Sarajevo", async () => {
+        fixClock();
+        answerNurses({ lists: [[nurse(5, { lastName: "Adams" })]] });
+        const sent = answerNurseWrites({ assign: () => problem(status, title, detail) });
+        const { user } = renderWithStore(<Nurse />);
+        await openAssign(user, "Adams");
+        await choose(user, "Department", "Test Department B");
+        await user.type(screen.getByLabelText("Ends on"), "2027-03-05");
+        await user.type(screen.getByLabelText("Ends at"), "17:30");
+        await user.click(screen.getByRole("button", { name: "Assign to department" }));
 
-      expect(await screen.findByText(detail)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Assign to department" })).toBeInTheDocument();
-      const row = await findNurseRow("Adams");
-      expect(cells(row).slice(3)).toEqual(["", ""]);
-      expect(actionNames(row)).toEqual(["Edit", "Assign"]);
-      expect(sent).toEqual([
-        { request: "POST /api/Nurse/5/assignment", body: { departmentId: 2, endsAt: "2027-03-05T17:30:00+01:00" } },
-      ]);
-    });
-  });
+        expect(await screen.findByText(detail)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Assign to department" })).toBeInTheDocument();
+        const row = await findNurseRow("Adams");
+        expect(cells(row).slice(3)).toEqual(["", ""]);
+        expect(actionNames(row)).toEqual(["Edit", "Assign"]);
+        expect(sent).toEqual([
+          { request: "POST /api/Nurse/5/assignment", body: { departmentId: 2, endsAt: "2027-03-05T17:30:00+01:00" } },
+        ]);
+      });
+    },
+  );
 });
 
 describe("an assignment is ended only after confirmation, and a stale one is refreshed @R-109 @R-118", () => {
@@ -419,5 +558,114 @@ describe("an assignment is ended only after confirmation, and a stale one is ref
       expect(actionNames(await findNurseRow("Brown"))).toEqual(["Edit", "Assign"]);
       expect(sent).toEqual([{ request: "DELETE /api/Nurse/3/assignment" }]);
     });
+  });
+});
+
+// The admin acts as HR: the profile carries the official email and the employee number, and the nurse's account is
+// linked by that email at her first sign-in (Q-143). Literals (rule 2): the page's texts and NurseService.cs's 409s.
+describe("a nurse profile carries her email and employee number, and shows its account @R-120 @R-122 @R-112", () => {
+  it.each([
+    { what: "linked", linkedUserName: "emily.carter", shown: "Povezano: emily.carter" },
+    { what: "waiting", linkedUserName: null, shown: "Čeka prvu prijavu" },
+  ])(
+    "NursesPage_AccountColumn_ShowsTheLinkedUserNameOrWaiting_WithoutAskingTheUserApi ($what)",
+    async ({ linkedUserName, shown }) => {
+      const requests = recordRequests();
+      answerNurses({ lists: [[nurse(5, { lastName: "Adams", linkedUserName })]] });
+      const settled = trackDispatches();
+      renderWithStore(<Nurse />);
+
+      const row = await findNurseRow("Adams");
+      await settled();
+      expect(within(row).getAllByRole("cell")[5]).toHaveTextContent(new RegExp(`^${shown}$`));
+      // Positive control: the list was asked for; the account comes with it, not from /api/User.
+      expect(requests).toContain("GET /api/Nurse");
+      expect(requests.filter((request) => request.startsWith("GET /api/User"))).toEqual([]);
+    },
+  );
+
+  it.each([
+    { label: "Email", what: "empty", text: "", message: "Please enter the nurse's email" },
+    { label: "Email", what: "without an at sign", text: "no-at-sign", message: "Please enter a valid email address" },
+    {
+      label: "Email",
+      what: "321 characters",
+      text: `${"a".repeat(64)}@${Array(4).fill("b".repeat(60)).join(".")}.hospitaltest`,
+      message: "The email can have at most 320 characters",
+    },
+    { label: "Employee number", what: "empty", text: "", message: "Please enter the employee number" },
+    { label: "Employee number", what: "only spaces", text: "   ", message: "Please enter the employee number" },
+    {
+      label: "Employee number",
+      what: "21 characters",
+      text: "N".repeat(21),
+      message: "The employee number can have at most 20 characters",
+    },
+  ])(
+    "NurseSave_EmailOrEmployeeNumberOutsideTheApiRule_IsRefusedAtTheField ($label $what)",
+    async ({ label, text, message }) => {
+      answerNurses({ lists: [[]] });
+      const sent = answerNurseWrites({ create: () => HttpResponse.json(nurse(12), { status: 201 }) });
+      const { user } = renderWithStore(<Nurse />);
+      await user.click(await screen.findByRole("button", { name: "Add a new nurse" }));
+      await user.type(screen.getByLabelText("First name"), "Valid");
+      await user.type(screen.getByLabelText("Last name"), "Valid");
+      await typeInto(user, "Email", label === "Email" ? text : CONTACT.email);
+      await typeInto(user, "Employee number", label === "Employee number" ? text : CONTACT.employeeNumber);
+      await user.click(screen.getByRole("button", { name: "Create" }));
+
+      await waitFor(() => expect(screen.getByLabelText(label)).toHaveAccessibleDescription(message));
+      expect(sent).toEqual([]);
+    },
+  );
+
+  it.each([
+    { what: "linked", linkedUserName: "emily.carter", readOnly: true },
+    { what: "not linked", linkedUserName: null, readOnly: false },
+  ])("EditNurse_EmailIsReadOnlyOnlyWhileLinked_AndSentUnchanged ($what)", async ({ linkedUserName, readOnly }) => {
+    answerNurses({
+      lists: [[nurse(5, { lastName: "Adams" })]],
+      byId: () => saved(5, { lastName: "Adams", linkedUserName }),
+    });
+    const sent = answerNurseWrites({ save: () => saved(5, { lastName: "Adams", linkedUserName }) });
+    const { user } = renderWithStore(<Nurse />);
+    await user.click(within(await findNurseRow("Adams")).getByRole("button", { name: "Edit" }));
+    await departmentsLoaded();
+
+    expect(screen.getByLabelText("Email").hasAttribute("readonly")).toBe(readOnly);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Nurse saved")).toBeInTheDocument();
+    expect(sent).toEqual([
+      { request: "PUT /api/Nurse/5", body: { firstName: "Test", lastName: "Adams", departmentId: 1, ...STORED_5 } },
+    ]);
+  });
+
+  it.each([
+    { what: "an email in use", field: "Email", detail: "A nurse with this email already exists." },
+    {
+      what: "an employee number in use",
+      field: "Employee number",
+      detail: "A nurse with this employee number already exists.",
+    },
+    {
+      what: "a linked nurse's email",
+      field: "Email",
+      detail: "The email of a nurse who is linked to an account cannot be changed. Remove the link first.",
+    },
+  ])("SaveNurse_Api409_ShowsTheReasonAtTheField_AndKeepsTheFormOpen ($what)", async ({ field, detail }) => {
+    answerNurses({ lists: [[]] });
+    const sent = answerNurseWrites({ create: () => problem(409, "Conflict", detail) });
+    const { user } = renderWithStore(<Nurse />);
+    await user.click(await screen.findByRole("button", { name: "Add a new nurse" }));
+    await departmentsLoaded();
+    await user.type(screen.getByLabelText("First name"), "Valid");
+    await user.type(screen.getByLabelText("Last name"), "Valid");
+    await fillContact(user);
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => expect(screen.getByLabelText(field)).toHaveAccessibleDescription(detail));
+    expect(screen.getByRole("button", { name: "Create" })).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
   });
 });

@@ -1,0 +1,18 @@
+{
+  "id": "B-0326",
+  "control": "A linked nurse's email is compared as stored, so letter case and spaces are no change",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (nurse.UserId.HasValue && email != nurse.Email)",
+  "replace": "if (nurse.UserId.HasValue && dto.Email != nurse.Email)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Update_LinkedNurse_SameEmailInOtherCaseOrNumberChanged_Saves",
+      "row": "Carter.Unit"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

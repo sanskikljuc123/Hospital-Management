@@ -1,0 +1,15 @@
+{
+  "id": "B-0320",
+  "control": "The admin link compares the emails trimmed and in lower case (Q-143)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (!SameEmail(user.Email, nurse.Email))\n                    return ServiceResult<UserDto>.Conflict(NurseEmailMismatch);",
+  "replace": "if (user.Email != nurse.Email)\n                    return ServiceResult<UserDto>.Conflict(NurseEmailMismatch);",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_Nurse_EmailsDifferOnlyInLetterCaseOrOuterSpaces_Links"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

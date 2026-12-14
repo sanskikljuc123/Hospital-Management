@@ -5,8 +5,8 @@
     "R-112"
   ],
   "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "            var error = await ValidateDepartmentAsync<NurseDto>(dto.DepartmentId, cancellationToken);\n            if (error != null) return error;\n\n            var nurse = new Nurse();",
-  "replace": "            var nurse = new Nurse();",
+  "find": "            var error = await ValidateDepartmentAsync<NurseDto>(dto.DepartmentId, cancellationToken);\n            if (error != null) return error;\n            var duplicate = await DuplicateAsync(0,",
+  "replace": "            var duplicate = await DuplicateAsync(0,",
   "level": "unit",
   "tests": [
     {

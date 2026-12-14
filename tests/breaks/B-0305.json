@@ -1,0 +1,16 @@
+{
+  "id": "B-0305",
+  "control": "An ended assignment leaves the nurse's row without an assignment",
+  "risks": [
+    "R-118",
+    "R-109"
+  ],
+  "file": "frontend-web/src/features/nurse/nurseSlice.ts",
+  "find": "nurse.id === action.payload ? { ...nurse, assignedDepartmentId: null, assignmentEndsAt: null } : nurse",
+  "replace": "nurse",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > EndAssignment_Confirmed_SendsDeleteAndShowsNoAssignment"
+  ],
+  "expect_message": "to deeply equal"
+}

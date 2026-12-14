@@ -1,0 +1,18 @@
+{
+  "id": "B-0330",
+  "control": "A nurse email must be an email address (Q-143 1)",
+  "risks": [
+    "R-120"
+  ],
+  "file": "backend/Domain/Dtos/NurseDtos.cs",
+  "find": "[Required, EmailAddress, MaxLength(320)]",
+  "replace": "[Required, MaxLength(320)]",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseAdministrationTests.CreateNurse_EmailOrEmployeeNumberMissingBlankMalformedOrTooLong_Returns400NamingTheField",
+      "row": "no-at-sign"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

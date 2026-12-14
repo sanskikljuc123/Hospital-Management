@@ -29,6 +29,8 @@ import AssignmentForm from "./AssignmentForm";
 import NurseForm from "./NurseForm";
 import { assignmentLabel } from "./assignmentEnd";
 
+export const LINKED_PREFIX = "Povezano: ";
+export const WAITING_FOR_SIGN_IN = "Čeka prvu prijavu";
 export const END_ASSIGNMENT_CONFIRM = "End this assignment? The nurse loses access to that department's patients now.";
 
 type Drawer = { mode: "create" } | { mode: "edit"; nurse: Nurse } | { mode: "assign"; nurse: Nurse } | undefined;
@@ -88,6 +90,12 @@ const NursePage: React.FC = () => {
       render: (_, row) => (row.assignmentEndsAt ? formatLocal(row.assignmentEndsAt) : ""),
     },
     {
+      // Linked at the nurse's first sign-in by her email (Q-143 5); the list itself says to which account.
+      title: "Account",
+      key: "account",
+      render: (_, row) => (row.linkedUserName ? `${LINKED_PREFIX}${row.linkedUserName}` : WAITING_FOR_SIGN_IN),
+    },
+    {
       title: "Action",
       key: "action",
       render: (_, row) => (
@@ -138,14 +146,10 @@ const NursePage: React.FC = () => {
           drawer?.mode === "create" ? (
             <NurseForm
               onSubmit={async (body) => {
-                // The drawer closes only once the API saved it; a refusal keeps the input (R-062).
-                try {
-                  await store.dispatch(addNurse(body)).unwrap();
-                  message.success("Nurse created");
-                  setDrawer(undefined);
-                } catch (reason) {
-                  message.error(reason as string);
-                }
+                // The drawer closes only once the API saved it; a refusal keeps the input, and the form shows why (R-062).
+                await store.dispatch(addNurse(body)).unwrap();
+                message.success("Nurse created");
+                setDrawer(undefined);
               }}
             />
           ) : drawer?.mode === "edit" ? (
@@ -153,13 +157,9 @@ const NursePage: React.FC = () => {
               key={drawer.nurse.id}
               nurse={drawer.nurse}
               onSubmit={async (body) => {
-                try {
-                  await store.dispatch(updateNurse({ id: drawer.nurse.id, body })).unwrap();
-                  message.success("Nurse saved");
-                  setDrawer(undefined);
-                } catch (reason) {
-                  message.error(reason as string);
-                }
+                await store.dispatch(updateNurse({ id: drawer.nurse.id, body })).unwrap();
+                message.success("Nurse saved");
+                setDrawer(undefined);
               }}
             />
           ) : drawer?.mode === "assign" ? (

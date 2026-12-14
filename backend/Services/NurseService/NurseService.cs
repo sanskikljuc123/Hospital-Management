@@ -19,6 +19,10 @@ namespace Services.NurseService
         public const string OwnDepartment = "The nurse already works in this department";
         public const string AlreadyAssigned = "The nurse already has an active assignment; end it before making a new one";
         public const string NoActiveAssignment = "The nurse has no active assignment";
+        // Fixed texts without the value (R-017), also used for the unique indexes (DbUpdateExceptionHandler, R-120).
+        public const string DuplicateEmail = "A nurse with this email already exists.";
+        public const string DuplicateEmployeeNumber = "A nurse with this employee number already exists.";
+        public const string LinkedEmail = "The email of a nurse who is linked to an account cannot be changed. Remove the link first.";
 
         private readonly ApplicationDbContext _context;
         private readonly IAuditService _audit;
@@ -46,6 +50,8 @@ namespace Services.NurseService
         {
             var error = await ValidateDepartmentAsync<NurseDto>(dto.DepartmentId, cancellationToken);
             if (error != null) return error;
+            var duplicate = await DuplicateAsync(0, NormaliseEmail(dto.Email), dto.EmployeeNumber!.Trim(), cancellationToken);
+            if (duplicate != null) return ServiceResult<NurseDto>.Conflict(duplicate);
 
             var nurse = new Nurse();
             Apply(nurse, dto);
@@ -59,16 +65,27 @@ namespace Services.NurseService
 
         public async Task<ServiceResult<NurseDto>> UpdateAsync(int id, NurseSaveDto dto, CancellationToken cancellationToken = default)
         {
-            var nurse = await _context.Nurses.FindAsync(new object[] { id }, cancellationToken);
+            // Locked, so the link at sign-in waits for an email change and then sees it (R-121).
+            var nurse = await _context.FindNurseForUpdateAsync(id, cancellationToken);
             if (nurse == null) return ServiceResult<NurseDto>.NotFound(NurseNotFound(id));
             var error = await ValidateDepartmentAsync<NurseDto>(dto.DepartmentId, cancellationToken);
             if (error != null) return error;
 
+            var email = NormaliseEmail(dto.Email);
+            var number = dto.EmployeeNumber!.Trim();
+            // The email decided which account was linked: it stays until the link is removed (Q-143 4). An older linked
+            // profile without one gets it only after the link is removed too (Q-143 6).
+            if (nurse.UserId.HasValue && email != nurse.Email) return ServiceResult<NurseDto>.Conflict(LinkedEmail);
+            var duplicate = await DuplicateAsync(id, email, number, cancellationToken);
+            if (duplicate != null) return ServiceResult<NurseDto>.Conflict(duplicate);
+
+            var changedFields = ChangedFields(nurse, dto, email, number);
             Apply(nurse, dto);
             await _context.SaveChangesAsync(cancellationToken);
 
-            await _audit.LogAsync(AuditActions.NurseUpdated, nameof(Nurse), nurse.Id, new { nurse.DepartmentId },
-                cancellationToken: cancellationToken);
+            // Which fields changed, never their values (R-013, R-017).
+            await _audit.LogAsync(AuditActions.NurseUpdated, nameof(Nurse), nurse.Id,
+                new { nurse.DepartmentId, ChangedFields = changedFields }, cancellationToken: cancellationToken);
             return ServiceResult<NurseDto>.Ok((await GetByIdAsync(id, cancellationToken))!);
         }
 
@@ -144,10 +161,35 @@ namespace Services.NurseService
 
         private static void Apply(Nurse nurse, NurseSaveDto dto)
         {
-            // Model validation has refused missing or blank names.
+            // Model validation has refused missing or blank names, emails and employee numbers.
             nurse.FirstName = dto.FirstName!.Trim();
             nurse.LastName = dto.LastName!.Trim();
             nurse.DepartmentId = dto.DepartmentId;
+            nurse.Email = NormaliseEmail(dto.Email);
+            nurse.EmployeeNumber = dto.EmployeeNumber!.Trim();
+        }
+
+        /// <summary>Trimmed and in lower case, as the account's email is compared at sign-in (Q-143 1).</summary>
+        private static string NormaliseEmail(string? email) => email!.Trim().ToLowerInvariant();
+
+        /// <summary>Another profile with this email or employee number, as the unique indexes would see it (R-120).</summary>
+        private async Task<string?> DuplicateAsync(int exceptId, string email, string number, CancellationToken cancellationToken)
+        {
+            if (await _context.Nurses.AnyAsync(n => n.Id != exceptId && n.Email == email, cancellationToken)) return DuplicateEmail;
+            if (await _context.Nurses.AnyAsync(n => n.Id != exceptId && n.EmployeeNumber == number, cancellationToken))
+                return DuplicateEmployeeNumber;
+            return null;
+        }
+
+        private static List<string> ChangedFields(Nurse nurse, NurseSaveDto dto, string email, string number)
+        {
+            var fields = new List<string>();
+            if (nurse.FirstName != dto.FirstName!.Trim()) fields.Add(nameof(Nurse.FirstName));
+            if (nurse.LastName != dto.LastName!.Trim()) fields.Add(nameof(Nurse.LastName));
+            if (nurse.DepartmentId != dto.DepartmentId) fields.Add(nameof(Nurse.DepartmentId));
+            if (nurse.Email != email) fields.Add(nameof(Nurse.Email));
+            if (nurse.EmployeeNumber != number) fields.Add(nameof(Nurse.EmployeeNumber));
+            return fields;
         }
 
         private static string NurseNotFound(int id) => $"Nurse with ID {id} not found";
@@ -167,7 +209,10 @@ namespace Services.NurseService
                 AssignedDepartmentId = n.Assignments.Where(a => a.StartsAt <= now && now < a.EndsAt)
                     .Select(a => a.DepartmentId).FirstOrDefault(),
                 AssignmentEndsAt = n.Assignments.Where(a => a.StartsAt <= now && now < a.EndsAt)
-                    .Select(a => (DateTime?)a.EndsAt).FirstOrDefault()
+                    .Select(a => (DateTime?)a.EndsAt).FirstOrDefault(),
+                Email = n.Email,
+                EmployeeNumber = n.EmployeeNumber,
+                LinkedUserName = n.User != null ? n.User.UserName : null
             });
     }
 }

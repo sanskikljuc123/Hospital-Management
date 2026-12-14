@@ -25,5 +25,10 @@ namespace Domain.Entities
         /// the account is not linked to a patient automatically at sign-in (RISK_REGISTER Q-105, R-091).
         /// </summary>
         public bool PatientAutoLinkBlocked { get; set; }
+        /// <summary>
+        /// Set when an admin removes the account's nurse link, cleared when an admin links a nurse again. While set, the
+        /// account is not linked to a nurse profile automatically at sign-in (Q-143 3, R-119).
+        /// </summary>
+        public bool NurseAutoLinkBlocked { get; set; }
     }
 }

@@ -419,8 +419,8 @@ public class CareTeamAccessTests : IAsyncLifetime
     [Trait("Scenario", "F-17.2")]
     public async Task LinkedNurse_ShowsOnTheAccount_AndTheLinkIsAudited()
     {
-        var nurseId = await _data.CreateNurseAsync(_departmentX);
         var account = TestUser.Nurse();
+        var nurseId = await _data.CreateNurseAsync(_departmentX, account.Email);
         var userId = await _data.ProvisionAsync(account);
         using var admin = _data.Admin;
 

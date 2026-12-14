@@ -1,0 +1,15 @@
+{
+  "id": "B-0338",
+  "control": "An admin links a nurse account only to a profile with the same email, over the API",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (!SameEmail(user.Email, nurse.Email))\n                    return ServiceResult<UserDto>.Conflict(NurseEmailMismatch);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.LinkNurse_AccountEmailDiffers_Returns409WithTheFixedDetail_AndLinksNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}
