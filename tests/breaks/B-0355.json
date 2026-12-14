@@ -1,5 +1,5 @@
 {
-  "id": "B-0304",
+  "id": "B-0355",
   "control": "A write answered with an empty 403 (ForbidResult) is rolled back (TransactionalWriteFilter, D-8)",
   "risks": [
     "R-117",

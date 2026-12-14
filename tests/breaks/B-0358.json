@@ -1,5 +1,5 @@
 {
-  "id": "B-0307",
+  "id": "B-0358",
   "control": "The medical record row lock returns null for an unknown id (MedicalRecordLocking)",
   "risks": [
     "R-117",

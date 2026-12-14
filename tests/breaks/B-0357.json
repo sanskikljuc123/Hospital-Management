@@ -1,5 +1,5 @@
 {
-  "id": "B-0306",
+  "id": "B-0357",
   "control": "A successful write is committed (TransactionalWriteFilter, D-8)",
   "risks": [
     "R-117",

@@ -1,5 +1,5 @@
 {
-  "id": "B-0308",
+  "id": "B-0359",
   "control": "The nurse row lock returns null for an unknown id (NurseLocking)",
   "risks": [
     "R-117",

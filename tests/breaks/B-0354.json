@@ -1,5 +1,5 @@
 {
-  "id": "B-0303",
+  "id": "B-0354",
   "control": "The outbox poll interval is at least one second (OutboxDispatcher, Math.Max)",
   "risks": [
     "R-117",

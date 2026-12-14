@@ -1,5 +1,5 @@
 {
-  "id": "B-0301",
+  "id": "B-0352",
   "control": "A deadlock reported as a transient failure is answered with 409 and 'reload and try again' (DbUpdateExceptionHandler)",
   "risks": [
     "R-117"
