@@ -98,6 +98,20 @@ describe("the nurse list shows what the API holds @R-065 @R-125 @R-064", () => {
     expect(tableIsLoading()).toBe(false);
   });
 
+  it("NursesPage_ElevenNurses_ShowsEveryRowOnOnePage", async () => {
+    // One more than antd's default page of 10: the list is not paged.
+    answerNurses({ lists: [Array.from({ length: 11 }, (_, i) => nurse(i + 1, { lastName: `Row${i + 1}` }))] });
+    renderWithStore(<Nurse />);
+
+    expect(cells(await findNurseRow("Row11"))[1]).toBe("Row11");
+    expect(
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => cells(row)[1]),
+    ).toEqual(Array.from({ length: 11 }, (_, i) => `Row${i + 1}`));
+  });
+
   it("NursesPage_ListFails_ShowsTheReasonInsteadOfAnEmptyTable", async () => {
     answerNurses({ lists: [() => problem(500, "Internal Server Error", "Synthetic failure")] });
     renderWithStore(<Nurse />);
