@@ -441,3 +441,50 @@ breaks also under seed 1522416257. With no break, the whole frontend suite passe
 | B-0286 `MedicalRecordForm.tsx`: the state-only guard back (R-122) | `CreateRecord_DoubleClick_SendsOnePost`: two POSTs |
 | B-0287 … B-0289: the guard not released after a refusal (R-122) | the three retry-after-refusal tests: no second request |
 | B-0060, B-0290, B-0291: the save button not set loading | the three double-click tests: `ant-btn-loading` missing |
+
+## 2026-12-15: breaks for the most important tenth of the uncovered tests (Q-099 (4)), local, then G11 and G7 in CI
+
+Not a status change. After the back-fill above, about a tenth of the unit, API and component tests of the Critical and
+High risks that no break named were chosen by what they protect (access, data that leaks, data that is sent wrong) and
+got a break each: B-1078 and B-1081 … B-1095, 16 breaks. Every named test passed on the unchanged code and failed on its break
+with the message the break expects, through `scripts/red_evidence.py`.
+
+| Break | Control broken | Test that failed, and how |
+|---|---|---|
+| B-1078 | The audience is the web client's ID instead of the API's (R-006) | `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`: 401 instead of 200 |
+| B-1081 | A missing appointment falls back to another appointment of the same patient and doctor (R-010) | `MedicalRecordServiceTests.Create_ForAnAppointmentIdThatDoesNotExist_…`: Ok instead of Invalid |
+| B-1082 | A nurse may list archived patients (R-005, R-085) | `PatientArchiveTests.ListArchivedPatients_AsOtherStaffThanAdmin_…` (Nurse): 200 instead of 403 |
+| B-1083 | Restoring an active patient answers 404 instead of 409 (R-044) | `PatientArchiveTests.Restore_AnActivePatient_Returns409_AndChangesNothing`: 404 instead of 409 |
+| B-1084 | `PatientDto` carries `UserId` (R-054) | `CatalogTests.Patient_ReadsOwnRecord_GetsNoAccountLink`: `["userId"]` undocumented |
+| B-1085 | A patient's appointments page loads the staff-only patient list (R-067) | `AppointmentsPage_Patient_SendsNoPatientIdAndShowsNoPatientFilter`: `GET /api/Patient` sent |
+| B-1086 | A patient's booking leaves out their own patient ID (R-089) | `BookAppointment_Patient_SendsOwnPatientIdAndFixed30Minutes`: body without `patientId` |
+| B-1087 | The edit drawer writes the patient's name into the page title (R-090) | `AppointmentsPage_KeepsReasonNotesAndNamesOutOfUrlTitleAndStorage`: the name found in the title |
+| B-1088 | Cancel stays offered after the start (R-067) | `AppointmentsPage_RowActions_FollowRoleAndState`: Cancel on a started appointment |
+| B-1089 | A local time takes today's offset, not the chosen day's (R-060) | `BookAppointment_0900Local_SendsThatDaysOffsetAndShows0900`: `+01:00` sent for a summer-time day |
+| B-1090 | A late answer to an older list request replaces the newer list (R-064) | `AppointmentsPage_LateAnswer_KeepsTheNewerList` (an older list) |
+| B-1091 | The patient email is read-only on create instead of on edit (R-067) | `PatientForm`: `$roles sees the stored email read-only when editing …`: no `readonly` attribute |
+| B-1092 | The email is required only on create (R-049) | `PatientForm`: `refuses to save without an email and keeps the stored one`: no required message |
+| B-1093 | A refused save closes the patient form (R-062) | `patientRegistration`: `keeps the form open with the API's reason …`: the `Create Patient` button gone |
+| B-1094 | The archive switch follows the active-list permission (R-067) | `PatientsPage_OtherStaff_HasNoSwitchAndNeverAsksForArchived`: the switch shown |
+| B-1095 | The contract check matches query parameter names by prefix (R-061) | `contract.test.ts`: `reports a query parameter the endpoint does not have …`: nothing reported |
+
+**Finding.** A first break for `ProtectedEndpoint_ValidToken_Returns200`, an issuer with a trailing slash, left the test
+green: the token handler ignores a trailing slash when it compares issuers, so that break is equivalent and was
+replaced by B-1078. `RecordAuthorTests.CreateRecord_AsNurseAdminOrPatient_…` and `AmendRecord_AsNurseAdminOrPatient_…`
+were chosen first, but they carry an approved `Break exception` (the authorization mutants of G9 loosen `DoctorOnly`
+role by role), so they got no break here.
+
+**E2E (G7 in CI, not G11).** G11 does not run E2E breaks, and the full stack cannot start in the cloud session
+(its network policy refuses `quay.io`, where the Keycloak image comes from). So each break was pushed, one at a time, to
+a draft pull request that was closed without merging (#137), and the E2E job ran against it:
+
+| Break (production code) | Run | Scenarios that failed |
+|---|---|---|
+| `PatientAccessPolicy.CheckAsync`: a linked patient may act for any patient (`own.HasValue` instead of `own == resourcePatientId`) (R-002) | [run 49537631427](https://github.com/sanskikljuc123/Hospital-Management/actions/runs/49537631427/job/152518119907) | 1 of 24: "A patient cannot book for another patient": Expected Forbidden, Actual Created |
+| `Policies.Staff` and `PatientAccessPolicy.IsRegistryStaffAsking` let a patient in (R-003) | [run 49538251729](https://github.com/sanskikljuc123/Hospital-Management/actions/runs/49538251729/job/152520312853) | 3 of 24: "Nothing of another patient reaches a patient's browser on the Patients page": Expected Forbidden, Actual OK on its API step; also the two booking scenarios, since a patient then counts as registry staff for every check |
+
+In the second run the scenario's browser steps passed: the web application does not ask for the patient list for a
+patient, so only its API step saw the break. The browser steps are held by the frontend's own gate as well.
+
+After these, 63 unit and API tests and 96 component tests of the Critical and High risks are named by no break; some
+of them carry an approved `Break exception`.

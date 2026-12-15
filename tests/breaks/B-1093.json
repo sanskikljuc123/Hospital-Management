@@ -1,0 +1,15 @@
+{
+  "id": "B-1093",
+  "control": "A refused save keeps the patient form open with the user's input (Patient.tsx, UI_TEST_DESIGN D-6)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Patient/Patient.tsx",
+  "find": "} catch (error) {\n                  message.error(error as string);\n                }",
+  "replace": "} catch (error) {\n                  message.error(error as string);\n                  setIsDrawerOpen(false);\n                }",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/patientRegistration.test.tsx > keeps the form open with the API's reason when the email is already registered (409) @R-061 @R-062"
+  ],
+  "expect_message": "Create Patient"
+}

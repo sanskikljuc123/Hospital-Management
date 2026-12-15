@@ -1,0 +1,15 @@
+{
+  "id": "B-1092",
+  "control": "The patient email is required on edit as well as on create (PatientForm, Q-053)",
+  "risks": [
+    "R-049"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "{ required: true, message: \"Please enter the patient email\" },",
+  "replace": "{ required: patient === undefined, message: \"Please enter the patient email\" },",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > refuses to save without an email and keeps the stored one @R-049"
+  ],
+  "expect_message": "Please enter the patient email"
+}

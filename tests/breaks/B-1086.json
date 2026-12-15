@@ -1,0 +1,15 @@
+{
+  "id": "B-1086",
+  "control": "A patient's booking carries their own patient ID (AppointmentForm, Q-102 2)",
+  "risks": [
+    "R-089"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "patientId: ownOnly ? props.ownPatientId! : values.patientId!,",
+  "replace": "patientId: values.patientId!,",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_Patient_SendsOwnPatientIdAndFixed30Minutes"
+  ],
+  "expect_message": "to deeply equal"
+}
