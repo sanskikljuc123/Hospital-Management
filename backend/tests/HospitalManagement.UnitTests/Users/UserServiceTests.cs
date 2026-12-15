@@ -443,6 +443,15 @@ public sealed class UserServiceTests : IDisposable
 
     private const string NurseEmail = "nurse.user@hospital.test";
 
+    /// <summary>An account whose last sign-in had the Nurse role, as the manual nurse link requires (Q-146).</summary>
+    private User AddNurseAccount(string subject, string userName, string? email = NurseEmail)
+    {
+        var user = _db.AddUser(subject, userName, email: email);
+        user.Role = Roles.Nurse;
+        _db.SaveChanges();
+        return user;
+    }
+
     /// <summary>A nurse profile with <paramref name="email"/>; the accounts below carry the same one unless a test says not.</summary>
     private Nurse AddNurse(string lastName, int? userId = null, string? email = NurseEmail)
     {
@@ -459,7 +468,7 @@ public sealed class UserServiceTests : IDisposable
     {
         var first = AddNurse("First");
         var second = AddNurse("Second");
-        var user = _db.AddUser("sub-n", "nurse.user", email: NurseEmail);
+        var user = AddNurseAccount("sub-n", "nurse.user", NurseEmail);
         Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = first.Id })).Status); // rule 18
         _audit.Entries.Clear();
 
@@ -482,7 +491,7 @@ public sealed class UserServiceTests : IDisposable
     {
         var owner = _db.AddUser("sub-owner", "owner.user", email: NurseEmail);
         var taken = AddNurse("Taken", owner.Id);
-        var user = _db.AddUser("sub-n", "nurse.user", email: NurseEmail);
+        var user = AddNurseAccount("sub-n", "nurse.user", NurseEmail);
         var nurseId = target == "unknown nurse" ? 999 : taken.Id;
 
         var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurseId });
@@ -507,7 +516,7 @@ public sealed class UserServiceTests : IDisposable
     {
         _ = what;
         var nurse = AddNurse("Mismatch", email: profileEmail);
-        var user = _db.AddUser("sub-n", "nurse.user", email: accountEmail);
+        var user = AddNurseAccount("sub-n", "nurse.user", accountEmail);
 
         var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurse.Id });
 
@@ -526,12 +535,35 @@ public sealed class UserServiceTests : IDisposable
     public async Task Link_Nurse_EmailsDifferOnlyInLetterCaseOrOuterSpaces_Links(string accountEmail)
     {
         var nurse = AddNurse("Match");
-        var user = _db.AddUser("sub-n", "nurse.user", email: accountEmail);
+        var user = AddNurseAccount("sub-n", "nurse.user", accountEmail);
 
         var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurse.Id });
 
         Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (result.Status, result.Error));
         Assert.Equal<int?>(user.Id, (await _db.Nurses.AsNoTracking().SingleAsync()).UserId);
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Admin)]
+    [InlineData(Roles.Patient)]
+    [InlineData(null)]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.23")]
+    public async Task Link_Nurse_AccountWithoutTheNurseRole_IsConflictWithTheFixedText_AndLinksNothing(string? role)
+    {
+        var nurse = AddNurse("Role");
+        var user = AddNurseAccount("sub-n", "nurse.user"); // same email: only the role differs
+        user.Role = role;
+        _db.SaveChanges();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurse.Id });
+
+        // Positive control (rule 4): Link_Nurse_EmailsDifferOnlyInLetterCaseOrOuterSpaces_Links, with the Nurse role.
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Conflict, "Only an account with the Nurse role can be linked to a nurse."),
+            (result.Status, result.Error));
+        Assert.Null((await _db.Nurses.AsNoTracking().SingleAsync()).UserId);
+        Assert.Empty(_audit.Entries);
     }
 
     [Theory]
@@ -543,7 +575,7 @@ public sealed class UserServiceTests : IDisposable
     [Trait("Scenario", "F-17.22")]
     public async Task Link_ClearingOneKindOfLink_BlocksOnlyThatKindAtSignIn(string kind, bool patientBlocked, bool nurseBlocked)
     {
-        var user = _db.AddUser("sub-n", "nurse.user", email: NurseEmail);
+        var user = AddNurseAccount("sub-n", "nurse.user", NurseEmail);
         var link = kind switch
         {
             "nurse" => new UserLinkDto { NurseId = AddNurse("Blocked").Id },

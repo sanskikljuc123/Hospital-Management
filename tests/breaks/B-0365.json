@@ -1,0 +1,15 @@
+{
+  "id": "B-0365",
+  "control": "Only an account with the Nurse role is linked to a nurse profile (Q-146)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.Role != Roles.Nurse)",
+  "replace": "if (false && user.Role != Roles.Nurse)",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.LinkNurse_DoctorAccount_Returns409WithTheFixedDetail_AndLinksNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

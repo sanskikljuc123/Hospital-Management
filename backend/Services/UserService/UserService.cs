@@ -278,6 +278,9 @@ namespace Services.UserService
                 if (nurse == null) return ServiceResult<UserDto>.Invalid($"Nurse with ID {link.NurseId} not found");
                 if (nurse.UserId.HasValue && nurse.UserId != id)
                     return ServiceResult<UserDto>.Conflict($"Nurse with ID {link.NurseId} is already linked to another user");
+                // Only a nurse's account takes a nurse profile (Q-146, product owner 2026-12-15): the role of its last sign-in.
+                if (user.Role != Roles.Nurse)
+                    return ServiceResult<UserDto>.Conflict(NurseRoleRequired);
                 if (!SameEmail(user.Email, nurse.Email))
                     return ServiceResult<UserDto>.Conflict(NurseEmailMismatch);
             }
@@ -349,6 +352,7 @@ namespace Services.UserService
 
         /// <summary>The 409 detail of a refused nurse link (Q-146).</summary>
         public const string NurseEmailMismatch = "The account's email does not match the nurse's email.";
+        public const string NurseRoleRequired = "Only an account with the Nurse role can be linked to a nurse.";
 
         /// <summary>
         /// Both emails trimmed and in lower case, as patient emails are stored (Q-053). An account without an email never

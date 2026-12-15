@@ -174,6 +174,20 @@ public sealed class TestData
         return (user, nurseId);
     }
 
+    /// <summary>
+    /// Links an account to a nurse profile in the database, as a link made before the API checked the account's role
+    /// (Q-146): the care team must still refuse an account of another role.
+    /// </summary>
+    public async Task LinkNurseInDatabaseAsync(TestUser user, int nurseId)
+    {
+        var userId = await ProvisionAsync(user);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        var nurse = await db.Nurses.SingleAsync(n => n.Id == nurseId);
+        nurse.UserId = userId;
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>The patient's medical records in the database, deleted drafts included: a count no API reader filters.</summary>
     public async Task<int> RecordCountInDbAsync(int patientId)
     {

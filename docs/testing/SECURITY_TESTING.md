@@ -96,7 +96,7 @@ For every endpoint marked **Own**, test with two linked patients A and B and one
 | Unlinked patient lists | Empty list |
 | Unlinked patient requests any ID | 403 |
 | A Patient-only account with a verified email signs in, one active, unlinked patient has its email | Linked to that patient only (`UserAutoLinkTests`, Q-105); not with an unverified email, another role as well, or after an admin removed the link |
-| A Nurse-only account with a verified email signs in, one unlinked nurse profile has its email | Linked to that profile only, `User.AutoLinked` audited with the nurse id (`UserAutoLinkTests`, `UserServiceTests`, Q-146); not with an unverified email, another role as well, a profile or account already linked, or after an admin removed the nurse link; an admin link to a profile with another email is 409 |
+| A Nurse-only account with a verified email signs in, one unlinked nurse profile has its email | Linked to that profile only, `User.AutoLinked` audited with the nurse id (`UserAutoLinkTests`, `UserServiceTests`, Q-146); not with an unverified email, another role as well, a profile or account already linked, or after an admin removed the nurse link; an admin link to a profile with another email, or of an account whose role is not Nurse, is 409 |
 | Staff requests an ID that does not exist | 404 |
 
 "Unchanged" and "not created" are checked by reading the database or by a follow-up request as staff,

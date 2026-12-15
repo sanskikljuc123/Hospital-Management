@@ -251,7 +251,7 @@ public class CareTeamAccessTests : IAsyncLifetime
             _ => TestUser.Doctor()
         };
         if (account == "a doctor account linked only to a nurse profile")
-            await _data.LinkAsync(caller, nurseId: await _data.CreateNurseAsync(_departmentX, caller.Email));
+            await _data.LinkNurseInDatabaseAsync(caller, await _data.CreateNurseAsync(_departmentX, caller.Email));
 
         Assert.Empty(await RecordIdsAsync(caller, $"?patientId={_patientP}"));
         Assert.Equal(EmptyForbidden, await GetAsync(caller, $"/api/MedicalRecord/{_r}"));

@@ -234,6 +234,26 @@ public class UserAutoLinkTests : IAsyncLifetime
         Assert.DoesNotContain("User.Linked", await _data.AuditActionsAsync("User", userId));
     }
 
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.23")]
+    public async Task LinkNurse_DoctorAccount_Returns409WithTheFixedDetail_AndLinksNothing()
+    {
+        var account = TestUser.Doctor();
+        var nurseId = await _data.CreateNurseAsync(null, account.Email); // same email: only the role differs
+        var userId = await _data.ProvisionAsync(account);
+        using var admin = _data.Admin;
+
+        var response = await admin.PutAsJsonAsync($"/api/User/{userId}/link", new { nurseId }, TestData.Json);
+
+        // Positive control (rule 4): CareTeamAccessTests.LinkedNurse_ShowsOnTheAccount_AndTheLinkIsAudited.
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict,
+            [account.Email!]);
+        Assert.Equal("Only an account with the Nurse role can be linked to a nurse.", problem.GetProperty("detail").GetString());
+        Assert.Empty(await _data.UsersLinkedToNurseAsync(nurseId));
+        Assert.DoesNotContain("User.Linked", await _data.AuditActionsAsync("User", userId));
+    }
+
     /// <summary>
     /// Fails the save of the first <c>User.AutoLinked</c> audit entry, after the link itself was saved in the same
     /// transaction: only a rollback removes the link again.
