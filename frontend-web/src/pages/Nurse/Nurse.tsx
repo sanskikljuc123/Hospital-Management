@@ -29,8 +29,8 @@ import AssignmentForm from "./AssignmentForm";
 import NurseForm from "./NurseForm";
 import { assignmentLabel } from "./assignmentEnd";
 
-export const LINKED_PREFIX = "Povezano: ";
-export const WAITING_FOR_SIGN_IN = "Čeka prvu prijavu";
+export const LINKED_PREFIX = "Linked: ";
+export const WAITING_FOR_SIGN_IN = "Waiting for first sign-in";
 export const END_ASSIGNMENT_CONFIRM = "End this assignment? The nurse loses access to that department's patients now.";
 
 type Drawer = { mode: "create" } | { mode: "edit"; nurse: Nurse } | { mode: "assign"; nurse: Nurse } | undefined;
