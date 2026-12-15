@@ -5,8 +5,8 @@
     "R-132"
   ],
   "file": "backend/api/Controllers/DoctorController.cs",
-  "find": "private bool SeesStaffFields => User.IsInRole(Roles.Admin);",
-  "replace": "private bool SeesStaffFields => User.Identity != null;",
+  "find": "(await _authorization.AuthorizeAsync(User, Policies.AdminOnly)).Succeeded;",
+  "replace": "(await _authorization.AuthorizeAsync(User, Policies.AdminOnly)).Succeeded || User.Identity != null;",
   "level": "api",
   "tests": [
     "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesNoEmailNumberOrLinkedUserName"

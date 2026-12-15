@@ -5,7 +5,7 @@
     "R-132"
   ],
   "file": "backend/api/Controllers/DoctorController.cs",
-  "find": "return Ok(SeesStaffFields ? doctor : doctor.WithoutStaffFields());",
+  "find": "return Ok(await SeesStaffFieldsAsync() ? doctor : doctor.WithoutStaffFields());",
   "replace": "return Ok(doctor);",
   "level": "api",
   "tests": [

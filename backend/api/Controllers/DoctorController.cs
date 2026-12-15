@@ -1,6 +1,5 @@
 ﻿using api.Auth;
 using api.Infrastructure;
-using Domain.Constants;
 using Domain.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -16,15 +15,20 @@ namespace api.Controllers
     public class DoctorController : HospitalControllerBase
     {
         private readonly IDoctorService _doctors;
+        private readonly IAuthorizationService _authorization;
 
-        public DoctorController(IDoctorService doctors) => _doctors = doctors;
+        public DoctorController(IDoctorService doctors, IAuthorizationService authorization)
+        {
+            _doctors = doctors;
+            _authorization = authorization;
+        }
 
         [HttpGet]
         [ProducesResponseType<IReadOnlyList<DoctorDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAllDoctors(CancellationToken cancellationToken)
         {
             var doctors = await _doctors.GetAllAsync(cancellationToken);
-            return Ok(SeesStaffFields ? doctors : doctors.Select(d => d.WithoutStaffFields()).ToList());
+            return Ok(await SeesStaffFieldsAsync() ? doctors : doctors.Select(d => d.WithoutStaffFields()).ToList());
         }
 
         [HttpGet("{id}")]
@@ -34,14 +38,16 @@ namespace api.Controllers
         {
             var doctor = await _doctors.GetByIdAsync(id, cancellationToken);
             if (doctor == null) return NotFoundProblem($"Doctor with ID {id} not found");
-            return Ok(SeesStaffFields ? doctor : doctor.WithoutStaffFields());
+            return Ok(await SeesStaffFieldsAsync() ? doctor : doctor.WithoutStaffFields());
         }
 
         /// <summary>
         /// A doctor's email, employee number and account are HR data: administrators only. Patients, doctors and nurses
-        /// see the directory without them (Q-147 1, R-132).
+        /// see the directory without them (Q-147 1, R-132). Decided by the administrators' policy, as every other admin
+        /// right (ARCHITECTURE D-9: controllers do not check roles themselves).
         /// </summary>
-        private bool SeesStaffFields => User.IsInRole(Roles.Admin);
+        private async Task<bool> SeesStaffFieldsAsync() =>
+            (await _authorization.AuthorizeAsync(User, Policies.AdminOnly)).Succeeded;
 
         /// <summary>409 when another doctor or a nurse already has the email or the employee number (Q-147 5).</summary>
         [HttpPost]

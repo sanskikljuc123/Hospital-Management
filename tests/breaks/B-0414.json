@@ -6,7 +6,7 @@
     "R-136"
   ],
   "file": "backend/api/Controllers/DoctorController.cs",
-  "find": "return Ok(SeesStaffFields ? doctors : doctors.Select(d => d.WithoutStaffFields()).ToList());",
+  "find": "return Ok(await SeesStaffFieldsAsync() ? doctors : doctors.Select(d => d.WithoutStaffFields()).ToList());",
   "replace": "return Ok(doctors.Select(d => d.WithoutStaffFields()).ToList());",
   "level": "api",
   "tests": [
