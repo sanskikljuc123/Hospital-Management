@@ -1,0 +1,15 @@
+{
+  "id": "B-1091",
+  "control": "On edit, only an administrator may change a patient's email; others see it read-only (PatientForm, Q-073)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "const emailReadOnly = patient !== undefined && !canChangePatientEmail(getHospitalRoles());",
+  "replace": "const emailReadOnly = patient === undefined && !canChangePatientEmail(getHospitalRoles());",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > $roles sees the stored email read-only when editing and sends it unchanged"
+  ],
+  "expect_message": "readonly"
+}

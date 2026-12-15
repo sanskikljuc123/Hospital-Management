@@ -1,0 +1,18 @@
+{
+  "id": "B-1090",
+  "control": "A late answer to an older list request is dropped (appointmentSlice, fetchAppointments.fulfilled)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/appointment/appointmentSlice.ts",
+  "find": ".addCase(fetchAppointments.fulfilled, (state, action) => {\n        if (action.meta.requestId !== state.requestId) return;",
+  "replace": ".addCase(fetchAppointments.fulfilled, (state, action) => {",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_LateAnswer_KeepsTheNewerList ($name)",
+      "row": "an older list"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1095",
+  "control": "The contract check reports a query parameter the endpoint does not declare; names are compared whole (contract.ts)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "const parameter = accepted.find((p) => p.name.toLowerCase() === key.toLowerCase());",
+  "replace": "const parameter = accepted.find((p) => p.name.toLowerCase().startsWith(key.toLowerCase()));",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports a query parameter the endpoint does not have, which the API would silently ignore"
+  ],
+  "expect_message": "to deeply equal"
+}

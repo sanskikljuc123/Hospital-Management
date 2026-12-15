@@ -1,0 +1,15 @@
+{
+  "id": "B-1089",
+  "control": "A local time is sent with the offset of the chosen day, not of today (localTime.withOffset, R-060)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/localTime.ts",
+  "find": "const offset = offsetMinutes(wallAsUtc - firstGuess * 60_000, timeZone);",
+  "replace": "const offset = offsetMinutes(Date.now(), timeZone);",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_0900Local_SendsThatDaysOffsetAndShows0900 ($timeZone $day)"
+  ],
+  "expect_message": "to deeply equal"
+}

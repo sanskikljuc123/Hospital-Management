@@ -1,0 +1,15 @@
+{
+  "id": "B-1085",
+  "control": "A patient's appointments page never asks for the patient list, which is staff only (Appointment.tsx, SECURITY_TESTING §2)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "if (staffLists) store.dispatch(fetchPatients());",
+  "replace": "store.dispatch(fetchPatients());",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_Patient_SendsNoPatientIdAndShowsNoPatientFilter"
+  ],
+  "expect_message": "to deeply equal"
+}

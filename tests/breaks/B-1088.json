@@ -1,0 +1,15 @@
+{
+  "id": "B-1088",
+  "control": "Cancel is offered only before the appointment starts (appointmentRules.rowActions, Q-102 3)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Appointment/appointmentRules.ts",
+  "find": "cancel: actions.cancel && !isFinal(appointment.status) && !hasStarted(appointment, now),",
+  "replace": "cancel: actions.cancel && !isFinal(appointment.status),",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_RowActions_FollowRoleAndState ($roles)"
+  ],
+  "expect_message": "to deeply equal"
+}
