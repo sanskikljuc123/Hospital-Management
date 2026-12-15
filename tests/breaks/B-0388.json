@@ -11,5 +11,5 @@
   "tests": [
     "UserServiceTests.Link_RemovingDoctorLink_BlocksDoctorAutoLink_UntilAdminLinksADoctorAgain"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "lifts the block"
 }

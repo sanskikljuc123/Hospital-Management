@@ -12,5 +12,5 @@
   "tests": [
     "UserServiceTests.Sync_DoctorProfileLinkedToAnotherUser_KeepsThatLink"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.DoesNotContain() Failure"
 }

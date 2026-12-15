@@ -15,5 +15,5 @@
       "row": "list"
     }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "KeyNotFoundException"
 }

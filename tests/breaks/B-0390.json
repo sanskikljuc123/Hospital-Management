@@ -11,5 +11,5 @@
   "tests": [
     "UserServiceTests.Sync_DoctorNotEligible_DoesNotLink"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.DoesNotContain() Failure"
 }
