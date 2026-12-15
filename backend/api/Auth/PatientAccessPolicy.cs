@@ -102,7 +102,7 @@ namespace api.Auth
             if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;
 
             var own = await _users.GetCurrentPatientIdAsync(cancellationToken);
-            return own == resourcePatientId ? AccessDecision.Allow : AccessDecision.Forbidden;
+            return own.HasValue ? AccessDecision.Allow : AccessDecision.Forbidden;
         }
 
         private bool IsClinicalStaffAsking(StaffScope scope) =>
