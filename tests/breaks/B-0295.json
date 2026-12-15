@@ -1,0 +1,18 @@
+{
+  "id": "B-0295",
+  "control": "Only a role that may list nurses gets the Nurses menu item (Q-139)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/routes/PrivateRoutes.tsx",
+  "find": "(item.key !== \"/nurse\" || mayOpenNurses)",
+  "replace": "(item.key !== \"/nurse\" || true)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/routes/nursesRoute.test.tsx > NursesRoute_OtherRole_ShowsNoMenuItemNoContentAndSendsNoNurseRequest ($name)",
+      "row": "Patient"
+    }
+  ],
+  "expect_message": "the Nurses menu item is shown to a role the matrix refuses"
+}

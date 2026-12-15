@@ -40,6 +40,13 @@ export const ENDPOINT_ROLES = {
   "POST /api/MedicalRecord/{id}/sign": ["Doctor"],
   "DELETE /api/MedicalRecord/{id}": ["Doctor"],
   "GET /api/MedicalRecord/{id}/history": ["Doctor", "Nurse"],
+  // Nurse administration (the Nurses page): Admin only (Q-139, Q-140).
+  "GET /api/Nurse": ["Admin"],
+  "GET /api/Nurse/{id}": ["Admin"],
+  "POST /api/Nurse": ["Admin"],
+  "PUT /api/Nurse/{id}": ["Admin"],
+  "POST /api/Nurse/{id}/assignment": ["Admin"],
+  "DELETE /api/Nurse/{id}/assignment": ["Admin"],
 } as const satisfies Record<string, readonly HospitalRole[]>;
 
 export type Operation = keyof typeof ENDPOINT_ROLES;

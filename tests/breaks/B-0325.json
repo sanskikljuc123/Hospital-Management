@@ -1,0 +1,18 @@
+{
+  "id": "B-0325",
+  "control": "Only a token with the Nurse role alone links a nurse at sign-in (Q-146 2)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| Roles.All.Any(role => role != Roles.Nurse && _currentUser.IsInRole(role))",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
+      "row": "Nurse and Doctor"
+    }
+  ],
+  "expect_message": "Assert.DoesNotContain() Failure"
+}

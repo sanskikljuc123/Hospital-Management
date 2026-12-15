@@ -1,0 +1,18 @@
+{
+  "id": "B-0362",
+  "control": "A failed nurse link save is forgotten, not stored later (R-128)",
+  "risks": [
+    "R-128"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "new { NurseId = nurse.Id }, cancellationToken: cancellationToken);\n                }, cancellationToken);\n            }\n            catch (DbUpdateException)\n            {\n                ForgetFailedAutoLink();\n            }\n            catch (DbException)\n            {\n                ForgetFailedAutoLink(); // e.g. the row lock could not be taken",
+  "replace": "new { NurseId = nurse.Id }, cancellationToken: cancellationToken);\n                }, cancellationToken);\n            }\n            catch (DbUpdateException)\n            {\n                // link not forgotten\n            }\n            catch (DbException)\n            {\n                ForgetFailedAutoLink(); // e.g. the row lock could not be taken",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Sync_NurseAutoLinkSaveFails_StaysUnlinkedWithoutAudit",
+      "row": "update"
+    }
+  ],
+  "expect_message": "Assert.Null() Failure"
+}

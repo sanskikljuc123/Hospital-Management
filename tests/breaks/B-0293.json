@@ -1,0 +1,15 @@
+{
+  "id": "B-0293",
+  "control": "The Nurses page loads the department list for its columns and pickers",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "store.dispatch(fetchDepartments());",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/routes/nursesRoute.test.tsx > NursesRoute_Admin_ShowsTheMenuItemAndLoadsNursesAndDepartmentsOnce"
+  ],
+  "expect_message": "to deeply equal"
+}

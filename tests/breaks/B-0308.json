@@ -1,0 +1,15 @@
+{
+  "id": "B-0308",
+  "control": "A refused nurse save keeps the drawer and shows the API's reason (R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "await store.dispatch(updateNurse({ id: drawer.nurse.id, body })).unwrap();",
+  "replace": "store.dispatch(updateNurse({ id: drawer.nurse.id, body }));",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > SaveNurse_Refused_ShowsTheReasonKeepsTheDrawerAndTheRow ($status)"
+  ],
+  "expect_message": "Unable to find an element with the text"
+}

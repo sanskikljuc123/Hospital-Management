@@ -1,0 +1,15 @@
+{
+  "id": "B-0299",
+  "control": "An active assignment whose department was deleted reads 'Unknown department', not 'No department'",
+  "risks": [
+    "R-125"
+  ],
+  "file": "frontend-web/src/pages/Nurse/assignmentEnd.ts",
+  "find": "nurse.assignedDepartmentId == null\n      ? UNKNOWN_DEPARTMENT\n      :",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > NursesPage_List_KeepsTheApiOrderAndShowsDepartmentsAndTheLocalEnd ($timeZone)"
+  ],
+  "expect_message": "to deeply equal"
+}

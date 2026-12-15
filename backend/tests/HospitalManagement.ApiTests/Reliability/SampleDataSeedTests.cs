@@ -309,6 +309,28 @@ public class SampleDataSeedTests : IAsyncLifetime
                 .OrderBy(x => x.Item1, StringComparer.Ordinal).ToArray());
     }
 
+    // The admin's HR entry of each sample nurse carries her realm user's email (keycloak/realms, Q-146), so the seeded
+    // link is the one the sign-in would make.
+    [Fact]
+    [Trait("Risk", "R-098")]
+    [Trait("Risk", "R-129")]
+    [Trait("Scenario", "F-01.11")]
+    public async Task Seed_FreshDatabase_NursesCarryTheirAccountsEmailAndAnEmployeeNumber()
+    {
+        var cs = await MigratedDatabaseAsync();
+        Assert.Equal(SeedOutcome.Seeded, await SeedAsync(cs, SeedTime));
+
+        await using var db = Context(cs);
+        var nurses = await db.Nurses.AsNoTracking().OrderBy(n => n.LastName)
+            .Select(n => new { n.LastName, n.Email, n.EmployeeNumber, n.User!.UserName, AccountEmail = n.User.Email }).ToListAsync();
+        Assert.Equal(new[]
+            {
+                ("Carter", "emily.carter@hospital.test", "TEST-N0001", "emily.carter", "emily.carter@hospital.test"),
+                ("Whitfield", "james.whitfield@hospital.test", "TEST-N0002", "james.whitfield", "james.whitfield@hospital.test")
+            },
+            nurses.Select(n => (n.LastName, n.Email!, n.EmployeeNumber!, n.UserName, n.AccountEmail!)).ToArray());
+    }
+
     // Lucy's counting visits (completed, confirmed, scheduled) are with Dr Bennett in Cardiology, Henry's with
     // Dr Holloway in General Medicine; the other doctor's visits are cancelled or missed, which do not count (Q-139).
     [Fact]

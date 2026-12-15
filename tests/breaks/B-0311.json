@@ -1,0 +1,18 @@
+{
+  "id": "B-0311",
+  "control": "A nurse without a home department may be assigned to any department (Q-B)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": ".filter((department) => department.id !== nurse.departmentId)",
+  "replace": ".filter((department) => nurse.departmentId != null && department.id !== nurse.departmentId)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_PickerOffersEveryDepartmentExceptHome ($what)",
+      "row": "without a department"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

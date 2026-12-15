@@ -64,7 +64,7 @@ Each has exactly one role, and each sample doctor, nurse and patient is already 
 |---|---|---|
 | Admin | `amelia.hart` (Amelia Hart), `thomas.reed` (Thomas Reed) | – |
 | Doctor | `oliver.bennett` (Dr Oliver Bennett, Cardiology), `grace.holloway` (Dr Grace Holloway, General Medicine) | their own doctor profile |
-| Nurse | `emily.carter` (Emily Carter, Cardiology), `james.whitfield` (James Whitfield, General Medicine) | their own nurse profile |
+| Nurse | `emily.carter` (Emily Carter, Cardiology), `james.whitfield` (James Whitfield, General Medicine) | their own nurse profile (same email; employee numbers `TEST-N0001`, `TEST-N0002`) |
 | Patient | `lucy.fletcher` (Lucy Fletcher), `henry.walsh` (Henry Walsh) | their own patient record (same email) |
 
 The sample data also holds 3 services (Cardiology consultation, General check-up, Blood test; both doctors offer the
@@ -79,11 +79,11 @@ Loading the sample data writes no audit entries; a sample account's first sign-i
 The API decides what each role may do; the full list per endpoint is the role matrix at the end of
 [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md).
 
-| Sign in as | Web frontend (Doctors, Patients, Services pages) | API only (Swagger) |
+| Sign in as | Web frontend (Doctors, Patients, Services, Medical records, Nurses pages) | API only (Swagger) |
 |---|---|---|
-| Admin | Everything: list, add, edit and delete doctors, patients and services | Departments, users and account links, audit log, appointment status corrections and deletes. No medical records |
+| Admin | Everything: list, add, edit and delete doctors, patients and services; the Nurses page: add and edit nurse profiles (name, official email, employee number, department), assign one to another department for at most 14 days and end it, and see whether each profile is linked to an account ("Povezano: <user name>") or waits for the nurse's first sign-in ("Čeka prvu prijavu") | Departments, users and account links, audit log, appointment status corrections and deletes. No medical records |
 | Doctor | List doctors, patients and services. Add and Edit on the Patients page are still shown but refused (403) until the web frontend hides them (R-067) | Appointments (also marking them `Completed`); medical records (the sample doctors are linked; a new doctor account needs an admin link) |
-| Nurse | List doctors, patients and services; add and edit patients (the email of an existing patient only an admin changes) | Appointments; read medical records and their history |
+| Nurse | List doctors, patients and services; add and edit patients (the email of an existing patient only an admin changes) | Appointments; read medical records and their history (a new nurse account is linked at its first sign-in to the nurse profile with the same email) |
 | Patient | List doctors and services. The Patients page stays empty | Own appointments and medical records, once the account is linked to a patient record (at sign-in, by email) |
 
 Things to know when you try the frontend:

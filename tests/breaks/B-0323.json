@@ -1,0 +1,15 @@
+{
+  "id": "B-0323",
+  "control": "The account email is compared trimmed and in lower case at the nurse link at sign-in (Q-146 1)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var nurseEmail = user.Email.Trim().ToLowerInvariant();",
+  "replace": "var nurseEmail = user.Email;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NewSessionVerifiedNurseEmailMatches_LinksTheProfileAndAuditsItsIdOnly"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

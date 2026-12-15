@@ -441,9 +441,21 @@ public sealed class UserServiceTests : IDisposable
 
     // ---------- Nurse profiles (Q-139 1, R-112) ----------
 
-    private Nurse AddNurse(string lastName, int? userId = null)
+    private const string NurseEmail = "nurse.user@hospital.test";
+
+    /// <summary>An account whose last sign-in had the Nurse role, as the manual nurse link requires (Q-146).</summary>
+    private User AddNurseAccount(string subject, string userName, string? email = NurseEmail)
     {
-        var nurse = new Nurse { FirstName = "Test", LastName = lastName, UserId = userId };
+        var user = _db.AddUser(subject, userName, email: email);
+        user.Role = Roles.Nurse;
+        _db.SaveChanges();
+        return user;
+    }
+
+    /// <summary>A nurse profile with <paramref name="email"/>; the accounts below carry the same one unless a test says not.</summary>
+    private Nurse AddNurse(string lastName, int? userId = null, string? email = NurseEmail)
+    {
+        var nurse = new Nurse { FirstName = "Test", LastName = lastName, UserId = userId, Email = email };
         _db.Nurses.Add(nurse);
         _db.SaveChanges();
         return nurse;
@@ -456,7 +468,7 @@ public sealed class UserServiceTests : IDisposable
     {
         var first = AddNurse("First");
         var second = AddNurse("Second");
-        var user = _db.AddUser("sub-n", "nurse.user");
+        var user = AddNurseAccount("sub-n", "nurse.user", NurseEmail);
         Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = first.Id })).Status); // rule 18
         _audit.Entries.Clear();
 
@@ -477,9 +489,9 @@ public sealed class UserServiceTests : IDisposable
     [Trait("Scenario", "F-17.2")]
     public async Task Link_Nurse_UnknownOrLinkedElsewhere_IsRefused_AndChangesNothing(string target, ResultStatus status, string error)
     {
-        var owner = _db.AddUser("sub-owner", "owner.user");
+        var owner = _db.AddUser("sub-owner", "owner.user", email: NurseEmail);
         var taken = AddNurse("Taken", owner.Id);
-        var user = _db.AddUser("sub-n", "nurse.user");
+        var user = AddNurseAccount("sub-n", "nurse.user", NurseEmail);
         var nurseId = target == "unknown nurse" ? 999 : taken.Id;
 
         var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurseId });
@@ -488,6 +500,245 @@ public sealed class UserServiceTests : IDisposable
         Assert.EndsWith(error, result.Error);
         Assert.Equal<int?>(owner.Id, (await _db.Nurses.AsNoTracking().SingleAsync()).UserId);
         Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData("another person", "someone.else@hospital.test", NurseEmail)]
+    [InlineData("one character short", "nurse.user@hospital.tes", NurseEmail)]
+    [InlineData("account without email", null, NurseEmail)]
+    [InlineData("account email blank", "   ", NurseEmail)]
+    [InlineData("older profile without email", NurseEmail, null)]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-17.23")]
+    public async Task Link_Nurse_EmailDiffersOrMissing_IsConflictWithTheFixedText_AndLinksNothing(string what, string? accountEmail,
+        string? profileEmail)
+    {
+        _ = what;
+        var nurse = AddNurse("Mismatch", email: profileEmail);
+        var user = AddNurseAccount("sub-n", "nurse.user", accountEmail);
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurse.Id });
+
+        // Positive control (rule 4): Link_Nurse_EmailsDifferOnlyInLetterCaseOrOuterSpaces_Links.
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Conflict, "The account's email does not match the nurse's email."),
+            (result.Status, result.Error));
+        Assert.Null((await _db.Nurses.AsNoTracking().SingleAsync()).UserId);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData("  Nurse.User@Hospital.Test ")]
+    [InlineData("NURSE.USER@HOSPITAL.TEST")]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.23")]
+    public async Task Link_Nurse_EmailsDifferOnlyInLetterCaseOrOuterSpaces_Links(string accountEmail)
+    {
+        var nurse = AddNurse("Match");
+        var user = AddNurseAccount("sub-n", "nurse.user", accountEmail);
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurse.Id });
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (result.Status, result.Error));
+        Assert.Equal<int?>(user.Id, (await _db.Nurses.AsNoTracking().SingleAsync()).UserId);
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Admin)]
+    [InlineData(Roles.Patient)]
+    [InlineData(null)]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.23")]
+    public async Task Link_Nurse_AccountWithoutTheNurseRole_IsConflictWithTheFixedText_AndLinksNothing(string? role)
+    {
+        var nurse = AddNurse("Role");
+        var user = AddNurseAccount("sub-n", "nurse.user"); // same email: only the role differs
+        user.Role = role;
+        _db.SaveChanges();
+
+        var result = await Service.LinkAsync(user.Id, new UserLinkDto { NurseId = nurse.Id });
+
+        // Positive control (rule 4): Link_Nurse_EmailsDifferOnlyInLetterCaseOrOuterSpaces_Links, with the Nurse role.
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Conflict, "Only an account with the Nurse role can be linked to a nurse."),
+            (result.Status, result.Error));
+        Assert.Null((await _db.Nurses.AsNoTracking().SingleAsync()).UserId);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData("nurse", false, true)]
+    [InlineData("patient", true, false)]
+    [InlineData("doctor", false, false)]
+    [Trait("Risk", "R-126")]
+    [Trait("Risk", "R-091")]
+    [Trait("Scenario", "F-17.22")]
+    public async Task Link_ClearingOneKindOfLink_BlocksOnlyThatKindAtSignIn(string kind, bool patientBlocked, bool nurseBlocked)
+    {
+        var user = AddNurseAccount("sub-n", "nurse.user", NurseEmail);
+        var link = kind switch
+        {
+            "nurse" => new UserLinkDto { NurseId = AddNurse("Blocked").Id },
+            "patient" => new UserLinkDto { PatientId = _db.AddPatient(_db.AddService().Id, email: NurseEmail).Id },
+            _ => new UserLinkDto { DoctorId = _db.AddDoctor("Blocked").Id }
+        };
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(user.Id, link)).Status); // rule 18
+
+        var cleared = await Service.LinkAsync(user.Id, new UserLinkDto());
+
+        Assert.Equal(ResultStatus.Ok, cleared.Status);
+        var stored = await _db.Users.AsNoTracking().SingleAsync();
+        Assert.Equal((patientBlocked, nurseBlocked), (stored.PatientAutoLinkBlocked, stored.NurseAutoLinkBlocked));
+    }
+
+    // ---------- Nurse link at sign-in (Q-146, R-112, R-126, R-128) ----------
+
+    /// <summary>A Nurse-only caller with a verified email, signing in for the first time.</summary>
+    private void SignInAsVerifiedNurse(string? email = NurseEmail)
+    {
+        _caller.As(Roles.Nurse);
+        _caller.Subject = "sub-auto-nurse";
+        _caller.UserName = "auto.nurse";
+        _caller.Email = email;
+        _caller.EmailVerified = true;
+    }
+
+    private int? StoredUserIdOfNurse(int nurseId) => _db.Nurses.AsNoTracking().Single(n => n.Id == nurseId).UserId;
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-128")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_NewSessionVerifiedNurseEmailMatches_LinksTheProfileAndAuditsItsIdOnly()
+    {
+        var nurse = AddNurse("Auto");
+        // Another person's unlinked patient record: only this account's own links may stop the nurse link.
+        _db.AddPatient(_db.AddService().Id, email: "someone.else@hospital.test");
+        SignInAsVerifiedNurse("  Nurse.User@Hospital.TEST "); // other case and outer spaces still match (Q-146 1)
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "an active nurse must be let in");
+
+        Assert.Equal(new[] { "User.Provisioned", "User.Login", "User.AutoLinked" }, _audit.Actions.ToArray());
+        var user = await _db.Users.AsNoTracking().SingleAsync();
+        Assert.Equal(user.Id, StoredUserIdOfNurse(nurse.Id));
+        var linked = _audit.Entries.Single(e => e.Action == "User.AutoLinked");
+        Assert.Equal(("User", user.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), $"{{\"NurseId\":{nurse.Id}}}"),
+            (linked.EntityType, linked.EntityId, linked.Details));
+    }
+
+    /// <summary>Each row changes one input of the linking test above, which is its positive control (rule 4).</summary>
+    private static readonly Dictionary<string, Action<FakeCaller, ApplicationDbContext, Nurse>> NurseNotEligible = new()
+    {
+        ["email not verified"] = (caller, _, _) => caller.EmailVerified = false,
+        ["no email"] = (caller, _, _) => caller.Email = null,
+        ["blank email"] = (caller, _, _) => caller.Email = "   ",
+        ["email one character short"] = (caller, _, _) => caller.Email = "nurse.user@hospital.tes",
+        ["Nurse and Doctor"] = (caller, _, _) => caller.RoleSet.Add(Roles.Doctor),
+        ["Nurse and Admin"] = (caller, _, _) => caller.RoleSet.Add(Roles.Admin),
+        ["Patient only"] = (caller, _, _) => caller.As(Roles.Patient),
+        ["Doctor only"] = (caller, _, _) => caller.As(Roles.Doctor),
+        ["older profile without email"] = (_, db, nurse) =>
+        {
+            nurse.Email = null;
+            db.SaveChanges();
+        },
+        ["account linked to a doctor"] = (caller, db, _) =>
+        {
+            var user = db.AddUser(caller.Subject!, caller.UserName!, email: NurseEmail);
+            db.AddDoctor("Linked").UserId = user.Id;
+            db.SaveChanges();
+        },
+        ["link removed by an admin"] = (caller, db, _) =>
+        {
+            var user = db.AddUser(caller.Subject!, caller.UserName!, email: NurseEmail);
+            user.NurseAutoLinkBlocked = true;
+            db.SaveChanges();
+        },
+    };
+
+    public static TheoryData<string> NurseNotEligibleCases => new(NurseNotEligible.Keys);
+
+    [Theory]
+    [MemberData(nameof(NurseNotEligibleCases))]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-126")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_NurseNotEligible_DoesNotLink(string notEligibleCase)
+    {
+        var nurse = AddNurse("Auto");
+        SignInAsVerifiedNurse();
+        NurseNotEligible[notEligibleCase](_caller, _db, nurse);
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "the sign-in itself must succeed"); // rule 18
+
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+        Assert.Null(StoredUserIdOfNurse(nurse.Id));
+        Assert.Contains("User.Login", _audit.Actions); // the sign-in took the path that tries to link
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_NurseProfileLinkedToAnotherUser_KeepsThatLink()
+    {
+        var owner = _db.AddUser("sub-owner", "owner.user", email: NurseEmail);
+        var nurse = AddNurse("Taken", owner.Id);
+        SignInAsVerifiedNurse();
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "the sign-in itself must succeed");
+
+        // Positive control (rule 4): Sync_NewSessionVerifiedNurseEmailMatches_LinksTheProfileAndAuditsItsIdOnly.
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+        Assert.Equal(owner.Id, StoredUserIdOfNurse(nurse.Id));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_NurseSameSessionThenNewSession_LinksOnlyAtTheNewSession()
+    {
+        SignInAsVerifiedNurse();
+        Assert.True(await Service.SyncCurrentUserAsync(), "first sign-in"); // no profile yet: nothing to link
+        var nurse = AddNurse("Later"); // created by the admin during the session (Q-146 5)
+        _audit.Entries.Clear();
+
+        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+            "same session");
+        Assert.Null(StoredUserIdOfNurse(nurse.Id));
+        Assert.Empty(_audit.Entries);
+
+        _caller.SessionId = "session-2";
+        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+            "new session");
+
+        Assert.Equal(new[] { "User.Login", "User.AutoLinked" }, _audit.Actions.ToArray());
+        Assert.Equal((await _db.Users.AsNoTracking().SingleAsync()).Id, StoredUserIdOfNurse(nurse.Id));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-126")]
+    [Trait("Risk", "R-083")]
+    [Trait("Scenario", "F-17.22")]
+    public async Task Link_RemovingNurseLink_BlocksNurseAutoLink_UntilAdminLinksANurseAgain()
+    {
+        var nurse = AddNurse("Removed");
+        SignInAsVerifiedNurse();
+        Assert.True(await Service.SyncCurrentUserAsync(), "first sign-in links"); // rule 18
+        var userId = (await _db.Users.AsNoTracking().SingleAsync()).Id;
+        Assert.Equal(userId, StoredUserIdOfNurse(nurse.Id));
+
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(userId, new UserLinkDto())).Status);
+        _caller.SessionId = "session-2";
+        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+            "second sign-in");
+
+        Assert.Null(StoredUserIdOfNurse(nurse.Id));
+        Assert.True((await _db.Users.AsNoTracking().SingleAsync()).NurseAutoLinkBlocked, "a removed nurse link must block the sign-in link");
+
+        Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(userId, new UserLinkDto { NurseId = nurse.Id })).Status);
+        Assert.False((await _db.Users.AsNoTracking().SingleAsync()).NurseAutoLinkBlocked, "an admin's new nurse link lifts the block");
+        Assert.Equal(userId, StoredUserIdOfNurse(nurse.Id));
     }
 
     [Fact]
@@ -843,6 +1094,80 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
         Assert.Equal(otherRequest.ProfileId, request.Patients.AsNoTracking().Single(p => p.Id == patient.Id).UserId);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-128")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_ConcurrentFirstSignIn_NurseRequestThatLosesTheProfileInsertAlsoLinks()
+    {
+        // As the patient test above: another request of the same sign-in creates the profile first.
+        var store = "unit-" + Guid.NewGuid();
+        DbContextOptions<ApplicationDbContext> Options(params Microsoft.EntityFrameworkCore.Diagnostics.IInterceptor[] interceptors) =>
+            new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseInMemoryDatabase(store)
+                .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+                .AddInterceptors(interceptors)
+                .Options;
+        var otherRequest = new ProfileCreatedByAnotherRequestFirst(() => new ApplicationDbContext(Options()));
+        await using var request = new ApplicationDbContext(Options(otherRequest));
+        var nurse = new Nurse { FirstName = "Test", LastName = "Concurrent", Email = NurseEmail };
+        request.Nurses.Add(nurse);
+        request.SaveChanges();
+        SignInAsVerifiedNurse();
+
+        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
+        Assert.True(otherRequest.Created, "the other request must have created the profile first"); // rule 18
+
+        Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
+        Assert.Equal(otherRequest.ProfileId, request.Nurses.AsNoTracking().Single(n => n.Id == nurse.Id).UserId);
+    }
+
+    [Theory]
+    [InlineData("update")]
+    [InlineData("database")]
+    [Trait("Risk", "R-128")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task Sync_NurseAutoLinkSaveFails_StaysUnlinkedWithoutAudit(string failure)
+    {
+        var failOnce = new FailNurseSaveOnce(failure);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase("unit-" + Guid.NewGuid())
+            .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning))
+            .AddInterceptors(failOnce)
+            .Options;
+        await using var db = new ApplicationDbContext(options);
+        var nurse = new Nurse { FirstName = "Test", LastName = "Failing", Email = NurseEmail };
+        db.Nurses.Add(nurse);
+        db.SaveChanges();
+        SignInAsVerifiedNurse();
+
+        Assert.True(await new UserService(db, _caller, _audit, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
+        Assert.True(failOnce.Failed, "the link save must have been attempted and failed"); // rule 18
+        await db.SaveChangesAsync(); // a later save of the same request must not store the failed link
+
+        Assert.Null(db.Nurses.AsNoTracking().Single(n => n.Id == nurse.Id).UserId);
+        Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
+    }
+
+    /// <summary>Fails the first save that links a nurse, as a lost lock or a unique index would.</summary>
+    private sealed class FailNurseSaveOnce(string failure) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+    {
+        public bool Failed { get; private set; }
+
+        public override ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int>> SavingChangesAsync(
+            Microsoft.EntityFrameworkCore.Diagnostics.DbContextEventData eventData,
+            Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var linksANurse = eventData.Context!.ChangeTracker.Entries<Nurse>()
+                .Any(e => e.State == EntityState.Modified && e.Entity.UserId != null);
+            if (Failed || !linksANurse) return ValueTask.FromResult(result);
+            Failed = true;
+            throw failure == "update"
+                ? new DbUpdateException("link failed")
+                : new Npgsql.PostgresException("lock not available", "ERROR", "ERROR", "55P03");
+        }
     }
 
     /// <summary>Before the first profile insert, saves the same profile from another context and fails the insert.</summary>

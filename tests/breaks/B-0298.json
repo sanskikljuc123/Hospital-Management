@@ -1,0 +1,19 @@
+{
+  "id": "B-0298",
+  "control": "The end is read with the offset of its own moment, not as UTC (R-124)",
+  "risks": [
+    "R-124",
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Nurse/assignmentEnd.ts",
+  "find": "const end = Date.parse(withOffset(date, time));",
+  "replace": "const end = Date.parse(`${date}T${time}:00Z`);",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/assignmentEnd.test.ts > AssignmentEnd_$what ($timeZone $date $time)",
+      "row": "one minute too late across US spring"
+    }
+  ],
+  "expect_message": "to be 'An assignment ends at most 14 days"
+}

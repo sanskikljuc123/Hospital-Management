@@ -1,0 +1,23 @@
+{
+  "id": "B-0324",
+  "control": "Only a verified email, and no link an admin removed, links a nurse at sign-in (Q-146 2, 3)",
+  "risks": [
+    "R-112",
+    "R-126"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.NurseAutoLinkBlocked || !_currentUser.EmailVerified) return;",
+  "replace": "if (false && (user.NurseAutoLinkBlocked || !_currentUser.EmailVerified)) return;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
+      "row": "email not verified"
+    },
+    {
+      "test": "UserServiceTests.Sync_NurseNotEligible_DoesNotLink",
+      "row": "link removed by an admin"
+    }
+  ],
+  "expect_message": "Assert.DoesNotContain() Failure"
+}
