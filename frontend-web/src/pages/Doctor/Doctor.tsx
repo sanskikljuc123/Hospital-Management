@@ -95,7 +95,7 @@ const Doctorc: React.FC = () => {
                 // The drawer closes only when the API saved the doctor; otherwise it stays open with the
                 // user's input, and the form shows the API's reason at its field or as a message (UI_TEST_DESIGN D-6).
                 if (drawerContent === "create") await store.dispatch(addDoctor(doctor)).unwrap();
-                else if (drawerContent === "update") await store.dispatch(updateDoctor(doctor)).unwrap();
+                else await store.dispatch(updateDoctor(doctor)).unwrap();
                 message.success(drawerContent === "create" ? "Doctor created" : "Doctor saved");
                 setIsDrawerOpen(false);
               }}

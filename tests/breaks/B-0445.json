@@ -1,0 +1,18 @@
+{
+  "id": "B-0445",
+  "control": "Doctor.Updated lists a changed birthday (R-013)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (doctor.Birthday != dto.Birthday) fields.Add(nameof(Doctor.Birthday));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DoctorServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+      "row": "change: \"birthday\""
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -49,7 +49,25 @@ public class DbUpdateExceptionHandlerTests
             (handled, status, detail));
     }
 
-    /// <summary>Positive control for the two above: an error that is neither a database update nor a deadlock is left to the 500 handler.</summary>
+    [Theory]
+    [InlineData("IX_Nurses_Email", "An employee with this email already exists.")]
+    [InlineData("IX_Doctors_Email", "An employee with this email already exists.")]
+    [InlineData("IX_Nurses_EmployeeNumber", "An employee with this employee number already exists.")]
+    [InlineData("IX_Doctors_EmployeeNumber", "An employee with this employee number already exists.")]
+    [Trait("Risk", "R-133")]
+    [Trait("Risk", "R-127")]
+    public async Task StaffRegisterIndexRefusal_Is409_WithTheRegistersText(string index, string expected)
+    {
+        // Two saves of one email or number that both passed the service's check (Q-146 1, Q-147 5).
+        var error = new DbUpdateException("Simulated", new PostgresException("duplicate key value violates unique constraint",
+            "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: index));
+
+        var (handled, status, detail) = await HandleAsync(error);
+
+        Assert.Equal((true, 409, expected), (handled, status, detail));
+    }
+
+    /// <summary>Positive control for the tests above: an error that is neither a database update nor a deadlock is left to the 500 handler.</summary>
     [Fact]
     [Trait("Risk", "R-117")]
     public async Task OtherError_IsNotHandled_AndNothingIsWritten()

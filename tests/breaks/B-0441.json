@@ -1,0 +1,15 @@
+{
+  "id": "B-0441",
+  "control": "An edited doctor's services are loaded before they are replaced (R-134)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "await _context.Entry(doctor).Collection(d => d.DoctorServices).LoadAsync(cancellationToken);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Update_ServicesNotLoadedBefore_AreReplaced_NotAddedTo"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

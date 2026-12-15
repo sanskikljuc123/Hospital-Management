@@ -1,0 +1,15 @@
+{
+  "id": "B-0444",
+  "control": "An unknown doctor read with a lock is a 404, not a server error (R-134)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Data/DoctorLocking.cs",
+  "find": "return rows.SingleOrDefault();",
+  "replace": "return rows.Single();",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.PutDoctor_UnknownId_Returns404WithTheReason_AndCreatesNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

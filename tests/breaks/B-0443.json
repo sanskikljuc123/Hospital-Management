@@ -1,0 +1,18 @@
+{
+  "id": "B-0443",
+  "control": "A doctor employee number refused by the unique index gets the register's text (Q-147 5)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": "ConstraintName: NurseEmployeeNumber or DoctorEmployeeNumber",
+  "replace": "ConstraintName: NurseEmployeeNumber",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DbUpdateExceptionHandlerTests.StaffRegisterIndexRefusal_Is409_WithTheRegistersText",
+      "row": "IX_Doctors_EmployeeNumber"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

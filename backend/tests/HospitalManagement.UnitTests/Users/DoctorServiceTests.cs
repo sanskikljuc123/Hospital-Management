@@ -215,6 +215,7 @@ public sealed class DoctorServiceTests : IDisposable
     [InlineData("first name", "[\"FirstName\"]")]
     [InlineData("last name", "[\"LastName\"]")]
     [InlineData("address", "[\"Address\"]")]
+    [InlineData("birthday", "[\"Birthday\"]")]
     [InlineData("email", "[\"Email\"]")]
     [InlineData("employee number", "[\"EmployeeNumber\"]")]
     [InlineData("only case and spaces", "[]")]
@@ -231,6 +232,11 @@ public sealed class DoctorServiceTests : IDisposable
             {
                 FirstName = "Test", LastName = "Bennett", Address = "1 Test Street", Email = BennettEmail, EmployeeNumber = "TEST-D0001"
             },
+            "birthday" => new DoctorCreationDto
+            {
+                FirstName = "Test", LastName = "Bennett", Birthday = new DateTime(1980, 5, 20, 0, 0, 0, DateTimeKind.Utc),
+                Email = BennettEmail, EmployeeNumber = "TEST-D0001"
+            },
             "email" => Save("new.unit@hospital.test", "TEST-D0001"),
             "employee number" => Save(BennettEmail, "TEST-D0007"),
             _ => Save(" BENNETT.unit@hospital.test ", " TEST-D0001 ")
@@ -242,6 +248,27 @@ public sealed class DoctorServiceTests : IDisposable
         var entry = Assert.Single(_audit.Entries);
         Assert.Equal(("Doctor.Updated", $"{{\"DepartmentId\":null,\"ServiceIds\":[],\"ChangedFields\":{fields}}}"),
             (entry.Action, entry.Details));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-134")]
+    [Trait("Scenario", "F-18.3")]
+    public async Task Update_ServicesNotLoadedBefore_AreReplaced_NotAddedTo()
+    {
+        // The row is read with a lock (FindDoctorForUpdateAsync) and arrives without its services, as in a new request.
+        var oldService = _db.AddService("Old service");
+        var newService = _db.AddService("New service");
+        _db.DoctorServices.Add(new Domain.Entities.DoctorService { DoctorId = _doctorId, ServiceId = oldService.Id });
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Clear();
+        var dto = Save(BennettEmail, "TEST-D0001");
+        dto.ServiceIds = new[] { newService.Id };
+
+        var result = await _service.UpdateAsync(_doctorId, dto);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(new[] { newService.Id },
+            _db.DoctorServices.AsNoTracking().Where(ds => ds.DoctorId == _doctorId).Select(ds => ds.ServiceId).ToArray());
     }
 
     [Fact]

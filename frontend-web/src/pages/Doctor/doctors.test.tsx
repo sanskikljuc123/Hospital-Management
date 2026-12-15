@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { API, server } from "../../test/server";
 import { renderWithStore } from "../../test/render";
 import { getHospitalRoles, type HospitalRole } from "../../auth/keycloak";
+import { heldAnswer } from "../../test/nurseTestKit";
 import Doctor from "./Doctor";
 
 // The doctors' HR data (RISK_REGISTER Q-147): an administrator enters each doctor's official email and employee
@@ -41,7 +42,15 @@ const publicView = ({ email: _e, employeeNumber: _n, linkedUserName: _l, ...rest
 type Sent = { request: string; body?: unknown };
 
 /** Answers the list, GET /api/Doctor/{id} only when `byId` is given, and the PUT; keeps every request in order. */
-function answerDoctors({ list, byId, save }: { list: Row[]; byId?: (id: number) => Response; save?: () => Response }) {
+function answerDoctors({
+  list,
+  byId,
+  save,
+}: {
+  list: Row[];
+  byId?: (id: number) => Response;
+  save?: () => Response | Promise<Response>;
+}) {
   const requests: Sent[] = [];
   const keep = async (request: Request) => {
     const text = await request.clone().text();
@@ -82,7 +91,7 @@ const problem = (status: number, detail: string) =>
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
-describe("Doctors page, HR data @R-130 @R-132 @R-135 @R-136", () => {
+describe("Doctors page, HR data @R-130 @R-132 @R-133 @R-135 @R-136", () => {
   const headerRows: { role: HospitalRole; headers: string[] }[] = [
     {
       role: "Admin",
@@ -147,15 +156,21 @@ describe("Doctors page, HR data @R-130 @R-132 @R-135 @R-136", () => {
   it("EditDoctor_ReloadsTheDoctorFirst_SendsTheStoredValuesUnchanged", async () => {
     // The row is older than what is stored now: another admin changed the last name and the number since.
     const stored = doctor(5, { lastName: "Adams Current", employeeNumber: "TEST-D0555" });
+    const answer = heldAnswer(() => HttpResponse.json(stored));
     const requests = answerDoctors({
       list: [doctor(5, { lastName: "Adams" })],
       byId: () => HttpResponse.json(stored),
-      save: () => HttpResponse.json(stored),
+      save: answer.held,
     });
     const { user } = renderWithStore(<Doctor />);
 
     await user.click(within(await findDoctorRow("Adams")).getByRole("button", { name: "Edit" }));
-    await user.click(await screen.findByRole("button", { name: "Update Doctor" }));
+    expect(await screen.findByText("Edit doctor")).toBeInTheDocument(); // the drawer's title
+    const update = await screen.findByRole("button", { name: "Update Doctor" });
+    await user.click(update);
+    // Busy while the API saves; antd ignores clicks while it loads, so the save is not sent twice.
+    await waitFor(() => expect(update).toHaveClass("ant-btn-loading"));
+    await act(async () => answer.release());
 
     expect(await screen.findByText("Doctor saved")).toBeInTheDocument();
     expect(requests).toEqual([

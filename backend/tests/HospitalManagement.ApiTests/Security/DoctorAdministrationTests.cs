@@ -252,6 +252,25 @@ public class DoctorAdministrationTests
     }
 
     [Fact]
+    [Trait("Risk", "R-134")]
+    [Trait("Scenario", "F-18.3")]
+    public async Task PutDoctor_UnknownId_Returns404WithTheReason_AndCreatesNothing()
+    {
+        // The row is read with a lock (FOR UPDATE); an id with no row is a 404, not a server error.
+        const int unknownId = int.MaxValue;
+        var lastName = "Missing " + Guid.NewGuid().ToString("N")[..8];
+        using var admin = _data.Admin;
+
+        var response = await admin.PutAsJsonAsync($"/api/Doctor/{unknownId}", Body(lastName, UniqueEmail(), UniqueNumber()),
+            TestData.Json);
+
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.NotFound, []);
+        Assert.Equal($"Doctor with ID {unknownId} not found", problem.GetProperty("detail").GetString());
+        var doctors = await admin.GetFromJsonAsync<JsonElement>("/api/Doctor", TestData.Json);
+        Assert.DoesNotContain(doctors.EnumerateArray(), d => d.GetProperty("lastName").GetString() == lastName);
+    }
+
+    [Fact]
     [Trait("Risk", "R-130")]
     [Trait("Scenario", "F-18.3")]
     public async Task PutDoctor_NewEmailOfALinkedDoctor_Returns409WithTheFixedDetail_AndChangesNothing()
