@@ -265,8 +265,13 @@ public class NurseAdministrationTests
 
         var nurses = await admin.GetFromJsonAsync<JsonElement>("/api/Nurse", TestData.Json);
 
-        string? UserNameOf(int id) =>
-            Assert.Single(nurses.EnumerateArray(), n => n.GetProperty("id").GetInt32() == id).GetProperty("linkedUserName").GetString();
-        Assert.Equal<(string?, string?)>((account.UserName, null), (UserNameOf(linkedId), UserNameOf(waitingId)));
+        JsonElement LinkedUserNameOf(int id) =>
+            Assert.Single(nurses.EnumerateArray(), n => n.GetProperty("id").GetInt32() == id).GetProperty("linkedUserName");
+        var linked = LinkedUserNameOf(linkedId);
+        var waiting = LinkedUserNameOf(waitingId);
+        // The linked nurse shows her account's user name; the waiting one a JSON null, not an empty text or a missing field.
+        Assert.Equal<(JsonValueKind, string?, JsonValueKind)>(
+            (JsonValueKind.String, account.UserName, JsonValueKind.Null),
+            (linked.ValueKind, linked.GetString(), waiting.ValueKind));
     }
 }
