@@ -1,0 +1,15 @@
+{
+  "id": "B-1006",
+  "control": "A patient asking for a missing ID gets Forbidden, not NotFound (PatientAccessPolicy.CheckAsync)",
+  "risks": [
+    "R-004"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "if (IsRegistryStaffAsking(scope)) return resourcePatientId.HasValue ? AccessDecision.Allow : AccessDecision.NotFound;\n            if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;",
+  "replace": "if (IsRegistryStaffAsking(scope)) return resourcePatientId.HasValue ? AccessDecision.Allow : AccessDecision.NotFound;\n            if (!resourcePatientId.HasValue) return AccessDecision.NotFound;",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.LinkedPatient_ReachesOnlyOwnRecord_AndMissingLooksLikeForeign"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1060",
+  "control": "A patient with a future appointment cannot be archived, seen through the API (PatientServiceImp.ArchiveAsync)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "a.PatientId == id && a.ScheduledAt > now",
+  "replace": "a.PatientId == id && a.ScheduledAt < now",
+  "level": "api",
+  "tests": [
+    "CatalogTests.DeletePatient_WithFutureAppointment_Returns409_AndChangesNothing"
+  ],
+  "expect_message": "Expected: Conflict"
+}

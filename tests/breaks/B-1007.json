@@ -1,0 +1,17 @@
+{
+  "id": "B-1007",
+  "control": "A patient account linked to no patient record reaches nobody's data (PatientAccessPolicy.CheckAsync)",
+  "risks": [
+    "R-001",
+    "R-002"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return own == resourcePatientId ? AccessDecision.Allow",
+  "replace": "return own == null || own == resourcePatientId ? AccessDecision.Allow",
+  "level": "api",
+  "tests": [
+    "BolaTests.UnlinkedPatient_CancelsAnAppointment_Returns403_AndLeavesItUnchanged",
+    "BolaTests.UnlinkedPatient_ReadsAPatientsItem_Returns403_AndNothingLeaks"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

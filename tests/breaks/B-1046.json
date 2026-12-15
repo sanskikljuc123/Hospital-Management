@@ -1,0 +1,15 @@
+{
+  "id": "B-1046",
+  "control": "A record's history lists its versions oldest first (MedicalRecordService.GetHistoryAsync)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": ".OrderBy(r => r.Revision)",
+  "replace": ".OrderByDescending(r => r.Revision)",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.History_ListsEveryVersionOldestFirst_AndIsNullForUnknownRecord"
+  ],
+  "expect_message": "Expected: [\"v1\", \"v2\", \"v3\"]"
+}

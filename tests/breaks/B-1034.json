@@ -1,0 +1,15 @@
+{
+  "id": "B-1034",
+  "control": "A record for another doctor's appointment is refused with 400 (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-010"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != doctorId)",
+  "replace": "if (appointment == null || appointment.PatientId != dto.PatientId)",
+  "level": "api",
+  "tests": [
+    "RecordAuthorTests.CreateRecord_ForAnotherDoctorsAppointment_Returns400_AndCreatesNothing"
+  ],
+  "expect_message": "Expected: BadRequest"
+}

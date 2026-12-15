@@ -1,0 +1,16 @@
+{
+  "id": "B-1010",
+  "control": "A linked patient's list holds their own appointments and records (PatientAccessPolicy.ListScopeAsync)",
+  "risks": [
+    "R-001",
+    "R-002"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return own.HasValue ? PatientScope.Only(own.Value) : PatientScope.Nobody;",
+  "replace": "return PatientScope.Nobody;",
+  "level": "api",
+  "tests": [
+    "BolaTests.Patient_ListsItems_SeesOnlyOwn_EvenWhenAskingForAnotherPatient"
+  ],
+  "expect_message": "Assert.NotEmpty() Failure"
+}

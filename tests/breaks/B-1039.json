@@ -1,0 +1,15 @@
+{
+  "id": "B-1039",
+  "control": "An edit's revision names the doctor who made it (MedicalRecordService.NewRevision)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "EditedByDoctorId = doctorId,",
+  "replace": "EditedByDoctorId = record.DoctorId,",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Update_ByAnotherDoctor_AddsRevisionWithEditorAndChangedFields"
+  ],
+  "expect_message": "Expected: Tuple (2, \"Pneumonia\", 2, \"doctor.two\""
+}

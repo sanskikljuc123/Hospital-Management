@@ -1,0 +1,15 @@
+{
+  "id": "B-1028",
+  "control": "A cancelled appointment frees its slot (AppointmentService.ValidateSlotAsync)",
+  "risks": [
+    "R-009"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "                    && a.Status != AppointmentStatus.Cancelled\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.Book_SlotOfCancelledAppointment_IsAccepted"
+  ],
+  "expect_message": "already has an appointment in that time slot"
+}

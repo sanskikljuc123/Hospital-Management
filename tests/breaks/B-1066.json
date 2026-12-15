@@ -1,0 +1,18 @@
+{
+  "id": "B-1066",
+  "control": "A token for another audience is refused (ValidateAudience)",
+  "risks": [
+    "R-006"
+  ],
+  "file": "backend/api/Auth/AuthenticationExtensions.cs",
+  "find": "ValidateAudience = true,",
+  "replace": "ValidateAudience = false,",
+  "level": "api",
+  "tests": [
+    {
+      "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
+      "row": "_: \"wrong audience\""
+    }
+  ],
+  "expect_message": "Expected: Unauthorized"
+}

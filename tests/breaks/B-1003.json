@@ -1,0 +1,19 @@
+{
+  "id": "B-1003",
+  "control": "A linked patient reaches only their own patient's data, not another patient's (PatientAccessPolicy.CheckAsync)",
+  "risks": [
+    "R-001",
+    "R-002",
+    "R-003"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return own == resourcePatientId ? AccessDecision.Allow : AccessDecision.Forbidden;",
+  "replace": "return AccessDecision.Allow;",
+  "level": "api",
+  "tests": [
+    "BolaTests.Patient_BooksForAnotherPatient_Returns403_AndCreatesNothing",
+    "BolaTests.Patient_CancelsAnotherPatientsAppointment_Returns403_AndLeavesItUnchanged",
+    "BolaTests.Patient_ReadsOtherPatientsItem_Returns403"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

@@ -490,7 +490,8 @@ break's `file` (a policy, a shared helper). A break should replace the control w
 role check by an ownership check, an exact detail by another detail), not only delete it: a deleted check is often
 refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
 scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
-#100.
+#100. The back-fill for the existing unit and API tests of the Critical and High risks is `B-1001` and
+up (Q-099 (4), RED_EVIDENCE.md 2026-12-08); a new break takes the next free number below `B-1001`.
 
 ## 11. Mutation testing
 

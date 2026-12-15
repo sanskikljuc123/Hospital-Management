@@ -1,0 +1,18 @@
+{
+  "id": "B-1044",
+  "control": "Revision 1 is stored with the record, seen through the API (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "record.Revisions.Add(NewRevision(1, record, Array.Empty<string>(), doctorId, now));",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "RecordAuthorTests.AnotherDoctorAmendsRecord_EditorAndRevisionAreRecorded",
+      "expect_message": "Expected: 2"
+    }
+  ],
+  "expect_message": "Expected: 2"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1059",
+  "control": "A patient with a future appointment cannot be archived (PatientServiceImp.ArchiveAsync, Q-094)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "a.PatientId == id && a.ScheduledAt > now",
+  "replace": "a.PatientId == id && a.ScheduledAt < now",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Archive_WithAFutureAppointment_IsConflict_AndChangesNothing"
+  ],
+  "expect_message": "Expected: Tuple (Conflict, \"The patient has future appointments"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1037",
+  "control": "A record's author is the calling doctor, whatever the body names (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-010"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "DoctorId = doctorId,\n                AppointmentId = appointmentId,",
+  "replace": "DoctorId = _context.Doctors.Max(d => d.Id),\n                AppointmentId = appointmentId,",
+  "level": "api",
+  "tests": [
+    "RecordAuthorTests.CreateRecord_BodyNamesAnotherDoctor_AuthorIsTheCaller"
+  ],
+  "expect_message": "Values differ"
+}

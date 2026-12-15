@@ -1,0 +1,15 @@
+{
+  "id": "B-1053",
+  "control": "A phone has at most 15 digits after the + (PhoneNumber.E164Pattern)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Domain/Constants/PhoneNumber.cs",
+  "find": "@\"^\\+[1-9][0-9]{7,14}$\"",
+  "replace": "@\"^\\+[1-9][0-9]{7,15}$\"",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Create_PhoneNotE164_IsInvalid_AndStoresNothing"
+  ],
+  "expect_message": "Expected: Tuple (Invalid, \"Enter the phone in international form"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1019",
+  "control": "A reactivation is audited as an activation, not a deactivation (UserService.SetActiveAsync)",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await _audit.LogAsync(isActive ? AuditActions.UserActivated : AuditActions.UserDeactivated,",
+  "replace": "                await _audit.LogAsync(AuditActions.UserDeactivated,",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Reactivate_IsAuditedAsActivation"
+  ],
+  "expect_message": "Expected: [\"User.Activated\"]"
+}

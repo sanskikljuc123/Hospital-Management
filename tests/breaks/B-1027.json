@@ -1,0 +1,15 @@
+{
+  "id": "B-1027",
+  "control": "Only the same doctor's appointments block a slot (AppointmentService.ValidateSlotAsync)",
+  "risks": [
+    "R-009"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": ".Where(a => a.DoctorId == doctorId\n                    && a.Id != appointmentId",
+  "replace": ".Where(a => a.Id != appointmentId",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.Book_SameTimeOtherDoctor_IsAccepted"
+  ],
+  "expect_message": "already has an appointment in that time slot"
+}

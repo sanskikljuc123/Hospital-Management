@@ -1,0 +1,17 @@
+{
+  "id": "B-1009",
+  "control": "A linked patient reaches their own patient's data (PatientAccessPolicy.CheckAsync allows the own patient)",
+  "risks": [
+    "R-001",
+    "R-002",
+    "R-003"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return own == resourcePatientId ? AccessDecision.Allow : AccessDecision.Forbidden;",
+  "replace": "return own != resourcePatientId ? AccessDecision.Allow : AccessDecision.Forbidden;",
+  "level": "api",
+  "tests": [
+    "BolaTests.Patient_ReadsOwnItem_Returns200"
+  ],
+  "expect_message": "Expected: OK"
+}

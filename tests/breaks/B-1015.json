@@ -1,0 +1,16 @@
+{
+  "id": "B-1015",
+  "control": "A deactivated account is refused at its next sync (UserService.SyncCurrentUserAsync)",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "            else if (!user.IsActive)\n            {\n                return false;\n            }\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Deactivate_TakesEffectAtOnceOnThisInstance_AndIsAudited",
+    "UserServiceTests.DeactivatedUser_SyncFails"
+  ],
+  "expect_message": "deactivated user must be refused"
+}

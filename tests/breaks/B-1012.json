@@ -1,0 +1,25 @@
+{
+  "id": "B-1012",
+  "control": "The PatientRegistration policy refuses a doctor (Policies.Configure, Q-036)",
+  "risks": [
+    "R-069"
+  ],
+  "file": "backend/api/Auth/Policies.cs",
+  "find": "options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin, Roles.Nurse));",
+  "replace": "options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin, Roles.Nurse, Roles.Doctor));",
+  "level": "api",
+  "tests": [
+    "PatientWriteAccessTests.CreatePatient_AsDoctor_ValidBody_Returns403_AndCreatesNothing",
+    "PatientWriteAccessTests.UpdatePatient_AsDoctor_ExistingPatient_Returns403_AndChangesNothing",
+    {
+      "test": "PatientWriteAccessTests.CreatePatient_AsRefusedRole_RegisteredEmail_Returns403LikeANewEmail_AndCreatesNothing",
+      "row": "kind: \"linkedDoctor\""
+    },
+    "PatientWriteAccessTests.UpdatePatient_AsDoctor_MissingId_Returns403LikeAnExistingId",
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus",
+      "row": "method: \"PUT\", template: \"/api/Patient/{id}\", identity: \"Doctor\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

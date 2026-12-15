@@ -1,0 +1,18 @@
+{
+  "id": "B-1050",
+  "control": "A name of exactly 100 characters after trimming is accepted (PatientServiceImp.Validate)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (trimmed.Length > PatientRules.MaxNameLength)",
+  "replace": "if (trimmed.Length >= PatientRules.MaxNameLength)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientModelTests.Create_Names_AtMost100CharactersAfterTrimming",
+      "row": "length: 100"
+    }
+  ],
+  "expect_message": "must be at most 100 characters"
+}

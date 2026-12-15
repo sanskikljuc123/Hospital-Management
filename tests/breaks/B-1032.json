@@ -1,0 +1,15 @@
+{
+  "id": "B-1032",
+  "control": "A changed time without a time zone is refused (AppointmentService.UpdateAsync)",
+  "risks": [
+    "R-051"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            if (dto.ScheduledAt.Kind == DateTimeKind.Unspecified) return MissingTimeZone();\n            var scheduledAt = dto.ScheduledAt.ToUniversalTime();\n            var now = UtcNow;",
+  "replace": "            var scheduledAt = dto.ScheduledAt.ToUniversalTime();\n            var now = UtcNow;",
+  "level": "unit",
+  "tests": [
+    "AppointmentBoundaryTests.Update_TimeWithoutTimeZone_IsInvalid_AndNothingChanges"
+  ],
+  "expect_message": "Expected: Invalid"
+}

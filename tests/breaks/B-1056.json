@@ -1,0 +1,50 @@
+{
+  "id": "B-1056",
+  "control": "A patient's email is compared and stored in lower case, independent of the server's culture (PatientServiceImp.NormaliseEmail, Q-053)",
+  "risks": [
+    "R-049"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "email!.Trim().ToLowerInvariant();",
+  "replace": "email!.Trim();",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientDuplicateEmailTests.Create_EmailInOtherCase_UnderTurkishCulture_IsConflict",
+      "expect_message": "Expected: Tuple (Conflict"
+    },
+    {
+      "test": "PatientDuplicateEmailTests.Create_EmailOfAnotherPatient_IsConflict_StoresNothing_AndAuditsNothing",
+      "expect_message": "Expected: Tuple (Conflict"
+    },
+    {
+      "test": "PatientDuplicateEmailTests.Create_NewEmail_IsStoredTrimmedAndLowerCased_AndAudited",
+      "expect_message": "Expected: \"new.person@hospital.test\""
+    },
+    {
+      "test": "PatientDuplicateEmailTests.Create_UnderTurkishCulture_LowerCasesTheEmailInvariantly",
+      "expect_message": "Expected: \"iris@hospital.test\""
+    },
+    {
+      "test": "PatientDuplicateEmailTests.Update_KeepingOwnEmail_IsOk_AndEmailIsNotListedAsChanged",
+      "expect_message": "\"ana@hospital.test\""
+    },
+    {
+      "test": "PatientDuplicateEmailTests.Update_ToANewEmail_IsOk_AndStoredNormalised_AndEmailIsListedAsChanged",
+      "expect_message": "Expected: \"ben.new@hospital.test\""
+    },
+    {
+      "test": "PatientDuplicateEmailTests.Update_ToAnotherPatientsEmail_IsConflict_AndChangesNothing",
+      "expect_message": "Expected: Tuple (Conflict"
+    },
+    {
+      "test": "PatientEmailChangeTests.Update_NurseKeepsTheEmailInAnyCaseOrSpaces_IsOk_AndListsOnlyTheName",
+      "expect_message": "Expected: Ok"
+    },
+    {
+      "test": "PatientModelTests.Create_WithAnArchivedPatientsEmail_IsConflict",
+      "expect_message": "Expected: Tuple (Conflict"
+    }
+  ],
+  "expect_message": "Expected"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-1077",
+  "control": "The token's clock skew is 30 s, not the library's default of 5 minutes (AuthenticationExtensions, R-006)",
+  "risks": [
+    "R-006"
+  ],
+  "file": "backend/api/Auth/AuthenticationExtensions.cs",
+  "find": "ClockSkew = TimeSpan.FromSeconds(30),",
+  "replace": "ClockSkew = TimeSpan.FromMinutes(5),",
+  "level": "api",
+  "tests": [
+    {
+      "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
+      "row": "_: \"expired 60 s ago"
+    }
+  ],
+  "expect_message": "Expected: Unauthorized"
+}

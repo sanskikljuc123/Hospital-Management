@@ -156,16 +156,20 @@ public class PatientWriteAccessTests
         Assert.Empty(created.EnumerateArray());
     }
 
-    /// <summary>A refused update of an existing patient: 403, empty body, the stored patient unchanged, only its creation audited.</summary>
+    /// <summary>A refused update of an existing patient: 403, empty body, the stored patient unchanged, only its creation audited.
+    /// The body keeps the patient's email: a changed email is refused to every role but Admin by the service (R-082),
+    /// which would hide a role policy that lets the caller in (rule 21).</summary>
     private async Task AssertUpdateRefusedAsync(TestUser user)
     {
         var patientId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
-        var before = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetRawText();
+        var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
+        var before = stored.GetRawText();
+        var email = stored.GetProperty("email").GetString()!;
         using var client = _factory.ClientFor(user);
 
         var response = await client.PutAsJsonAsync($"/api/Patient/{patientId}",
-            await BodyAsync("Changed By A Refused Role", "changed.refused@hospital.test"), TestData.Json);
+            await BodyAsync("Changed By A Refused Role", email), TestData.Json);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());

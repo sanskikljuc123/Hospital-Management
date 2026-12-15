@@ -1,0 +1,15 @@
+{
+  "id": "B-1049",
+  "control": "A patient's first and last name are required, also when only spaces are sent (PatientServiceImp.Validate)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "                if (trimmed.Length == 0) return $\"{field} is required\";\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Create_BlankName_IsInvalid_AndStoresNothing"
+  ],
+  "expect_message": "is required"
+}

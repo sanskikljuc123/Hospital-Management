@@ -1,0 +1,15 @@
+{
+  "id": "B-1071",
+  "control": "A service offered by a doctor cannot be deleted (ServiceServiceImp.DeleteAsync)",
+  "risks": [
+    "R-057"
+  ],
+  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
+  "find": "\n                || await _context.DoctorServices.AnyAsync(ds => ds.ServiceId == id, cancellationToken))",
+  "replace": ")",
+  "level": "unit",
+  "tests": [
+    "CatalogServiceTests.Service_OfferedByADoctor_CannotBeDeleted"
+  ],
+  "expect_message": "Expected: Conflict"
+}

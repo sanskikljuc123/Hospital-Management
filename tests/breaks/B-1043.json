@@ -1,0 +1,22 @@
+{
+  "id": "B-1043",
+  "control": "Revision 1 is stored with the record when it is created (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "record.Revisions.Add(NewRevision(1, record, Array.Empty<string>(), doctorId, now));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "MedicalRecordServiceTests.Create_AuthorIsTheGivenDoctor_AndRevisionOneIsStored",
+      "expect_message": "Assert.Single() Failure"
+    },
+    {
+      "test": "MedicalRecordServiceTests.History_ListsEveryVersionOldestFirst_AndIsNullForUnknownRecord",
+      "expect_message": "Expected: [\"v1\", \"v2\", \"v3\"]"
+    }
+  ],
+  "expect_message": "Failure"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "B-1011",
+  "control": "The AdminOnly policy admits only the Admin role, not a nurse (Policies.Configure)",
+  "risks": [
+    "R-005"
+  ],
+  "file": "backend/api/Auth/Policies.cs",
+  "find": "options.AddPolicy(AdminOnly, p => p.RequireRole(Roles.Admin));",
+  "replace": "options.AddPolicy(AdminOnly, p => p.RequireRole(Roles.Admin, Roles.Nurse));",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AppointmentWriteAccessTests.CorrectStatus_AsNonAdmin_Returns403_AndChangesNothing",
+      "row": "role: \"Nurse\""
+    },
+    {
+      "test": "AuditLogAccessTests.GetAuditLog_AsNonAdmin_Returns403_WithEmptyBody",
+      "row": "role: \"Nurse\""
+    },
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus",
+      "row": "method: \"PUT\", template: \"/api/Department/{id}\", identity: \"Nurse\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

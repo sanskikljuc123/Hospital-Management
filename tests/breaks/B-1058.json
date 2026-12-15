@@ -1,0 +1,15 @@
+{
+  "id": "B-1058",
+  "control": "An archived patient's email stays taken (PatientServiceImp.CreateAsync, Q-094)",
+  "risks": [
+    "R-049"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "AnyAsync(p => p.Email == email, cancellationToken))",
+  "replace": "AnyAsync(p => p.Email == email && p.ArchivedAt == null, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Create_WithAnArchivedPatientsEmail_IsConflict"
+  ],
+  "expect_message": "Expected: Tuple (Conflict"
+}

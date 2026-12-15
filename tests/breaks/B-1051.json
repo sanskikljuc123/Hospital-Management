@@ -1,0 +1,23 @@
+{
+  "id": "B-1051",
+  "control": "A date of birth in the future is refused (PatientServiceImp.Validate)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (dateOfBirth > today) return",
+  "replace": "if (dateOfBirth > today.AddDays(1)) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientModelTests.Create_DateOfBirth_Refusals_SayWhichLimit",
+      "expect_message": "\"DateOfBirth cannot be in the future\""
+    },
+    {
+      "test": "PatientModelTests.Create_DateOfBirth_TodayAndExactly130YearsBackAreTheLimits",
+      "expect_message": "Expected: False",
+      "row": "dateOfBirth: \"2026-03-11\""
+    }
+  ],
+  "expect_message": "Expected"
+}

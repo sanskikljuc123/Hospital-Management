@@ -1,0 +1,32 @@
+{
+  "id": "B-1013",
+  "control": "The PatientRegistration policy admits a nurse (Policies.Configure, Q-036)",
+  "risks": [
+    "R-069"
+  ],
+  "file": "backend/api/Auth/Policies.cs",
+  "find": "options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin, Roles.Nurse));",
+  "replace": "options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin));",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_PassesAuthorization",
+      "expect_message": "must pass authorization",
+      "row": "method: \"POST\", template: \"/api/Patient\", identity: \"Nurse\""
+    },
+    {
+      "test": "PatientEmailChangeTests.UpdatePatient_AsNurse_KeepingTheEmail_ChangesNamePhoneAndService_Returns200_AndAuditListsNoEmail",
+      "expect_message": "Expected: OK"
+    },
+    {
+      "test": "PatientWriteAccessTests.CreatePatient_AsAdminOrNurse_Returns201_AndStoresThePatient",
+      "expect_message": "Expected: Created",
+      "row": "role: \"Nurse\""
+    },
+    {
+      "test": "PatientWriteAccessTests.UpdatePatient_AsNurse_KeepingTheEmail_Returns200_AndStoresTheChange",
+      "expect_message": "Expected: OK"
+    }
+  ],
+  "expect_message": "Expected: OK"
+}

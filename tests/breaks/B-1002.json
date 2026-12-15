@@ -1,0 +1,18 @@
+{
+  "id": "B-1002",
+  "control": "Only staff of the scope list every patient; a patient lists only their own (PatientAccessPolicy.ListScopeAsync)",
+  "risks": [
+    "R-001",
+    "R-002",
+    "R-003"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return own.HasValue ? PatientScope.Only(own.Value) : PatientScope.Nobody;",
+  "replace": "return PatientScope.All;",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.LinkedPatient_ReachesOnlyOwnRecord_AndMissingLooksLikeForeign",
+    "PatientAccessPolicyTests.UnlinkedPatient_ReachesNothing"
+  ],
+  "expect_message": "AllPatients = True"
+}
