@@ -363,28 +363,28 @@ now first proves the record exists and belongs to the other patient (R-001). Bot
 ## 2026-12-08: break catalog back-fill for the Critical and High risks (Q-099 (4)), local, then G11 in CI
 
 Not a status change. Q-099 (4): once G11 worked, the existing unit and API tests of the Critical and High risks get
-breaks in the catalog. The 77 breaks are `tests/breaks/B-1001.json` … `B-1077.json` (the B-1xxx range keeps them apart
-from the breaks other branches add below it). Some also name tests of Medium or Low risks that fail on the same control
-(R-013, R-020, R-082). Each was found by applying a candidate break and running every test that
+breaks in the catalog. The 76 breaks are `tests/breaks/B-1001.json` … `B-1077.json`, without B-1008 (dropped, below); the B-1xxx range keeps them apart
+from the breaks other branches add below it. Some also name tests of Medium or Low risks that fail on the same control
+(R-013, R-017, R-020, R-082). Each was found by applying a candidate break and running every test that
 carries its risks, then kept only for the tests that failed on it for the control's own reason; then every break ran
-through `scripts/red_evidence.py` locally (all 77 failed as expected, after a baseline on the unchanged code) and runs
+through `scripts/red_evidence.py` locally (all 76 failed, again after merging `master` on 2026-12-15 as expected, after a baseline on the unchanged code) and runs
 again in G11 on the pull request. Component tests (R-059 … R-062, R-087, R-095) are the next step.
 
 | Area | Breaks | Production file |
 |---|---|---|
-| Patient access (R-001 … R-004, R-020) | B-1001 … B-1010 | `backend/api/Auth/PatientAccessPolicy.cs` |
+| Patient access (R-001 … R-004) | B-1001 … B-1010 (no B-1008) | `backend/api/Auth/PatientAccessPolicy.cs` |
 | Role policies (R-002, R-005, R-069) | B-1011 … B-1014, B-1074 | `backend/api/Auth/Policies.cs` |
 | Accounts and patient links (R-007, R-091) | B-1015 … B-1024 | `backend/Services/UserService/UserService.cs` |
 | Booking (R-009, R-013, R-051, R-087) | B-1025 … B-1032, B-1073 | `backend/Services/AppointmentService/AppointmentService.cs` |
 | Medical records (R-010, R-011) | B-1033 … B-1048 | `backend/Services/MedicalRecordService/MedicalRecordService.cs` |
-| Patients (R-044, R-049, R-069, R-082) | B-1049 … B-1064, B-1075, B-1076 | `backend/Services/PatientService/PatientServiceImp.cs`, `backend/Domain/Constants/PhoneNumber.cs` (B-1053) |
+| Patients (R-013, R-017, R-044, R-049, R-069, R-082) | B-1049 … B-1064, B-1075, B-1076 | `backend/Services/PatientService/PatientServiceImp.cs`, `backend/Domain/Constants/PhoneNumber.cs` (B-1053) |
 | Tokens, error shape, catalog (R-006, R-057, R-061) | B-1065 … B-1072, B-1077 | `AuthenticationExtensions.cs`, `HospitalControllerBase.cs`, `ServiceServiceImp.cs` |
 
 **Fixed while back-filling.** `PatientWriteAccessTests.UpdatePatient_AsDoctor_ExistingPatient_Returns403_AndChangesNothing`
 and `UpdatePatient_AsPatientOrNoRole_ExistingPatient_Returns403_AndChangesNothing` (R-069) stayed green when the
 `PatientRegistration` policy let a doctor or a patient in: their body changed the patient's email, and the service
 refuses an email change to every role but Admin (R-082) with the same empty 403. The body now keeps the email; the
-test of the email rule (`UpdatePatient_AsDoctorAndNurse_ChangedEmail_…`) still changes it. Both now fail on B-1012 and
+email rule has its own tests (`PatientEmailChangeTests`, B-1075, B-1076). Both now fail on B-1012 and
 B-1074.
 
 **Findings, not fixed here** (each needs a decision or its own change):
@@ -406,13 +406,15 @@ B-1074.
 - R-009, R-049: the service's overlap and duplicate-email checks are held a second time by the database (exclusion
   constraint, unique index), so their breaks name unit tests only; the API tests see the database control (RED_EVIDENCE
   R-057 above has the same shape).
-- R-005, R-020: letting Admin into `ClinicalStaff` in `PatientAccessPolicy` fails no API test, because the controller's
-  own attribute already refuses Admin; the unit test sees it.
+- R-005, R-020: letting Admin into `ClinicalStaff` in `PatientAccessPolicy` fails no test since the care teams
+  (Q-139, Q-140): the controller's own attribute refuses Admin, and an admin has no care team, so
+  `PatientAccessPolicyTests.Admin_IsNotClinicalStaff` stays green as well. That break (B-1008) was dropped; the role check
+  inside the policy has no test that sees it alone.
 - R-061: 39 API assertions read `problem.GetProperty("detail")`, so a missing `detail` fails with a
   `KeyNotFoundException` instead of a message that names the control (`ErrorContractTests.MissingRecord_…` and
   `BusinessRuleBroken_…` fail like that). `DataExposureTests` token and log tests fail on these breaks only by the way
   ("Collections differ"); their own control needs a break that writes a token to the log.
-- 61 unit and API tests of Critical and High risks have no break yet: list and order tests, the archive and restore
+- 68 unit and API tests of Critical and High risks have no break yet (2026-12-15): list and order tests, the archive and restore
   tests of R-044, the migrations, the R-054 DTO tests, the R-061 contract tests, `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`
   and the matrix meta-tests among them. They are reported only (G11 asks for a break or a `Break exception` when a test
   is added or changed).
