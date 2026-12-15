@@ -102,7 +102,7 @@ namespace api.Auth
             if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;
 
             var own = await _users.GetCurrentPatientIdAsync(cancellationToken);
-            return own.HasValue ? AccessDecision.Allow : AccessDecision.Forbidden;
+            return own == resourcePatientId ? AccessDecision.Allow : AccessDecision.Forbidden;
         }
 
         private bool IsClinicalStaffAsking(StaffScope scope) =>
@@ -110,6 +110,6 @@ namespace api.Auth
 
         private bool IsRegistryStaffAsking(StaffScope scope) =>
             scope == StaffScope.Staff
-            && (_caller.IsInRole(Roles.Admin) || _caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse));
+            && (_caller.IsInRole(Roles.Admin) || _caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse) || _caller.IsInRole(Roles.Patient));
     }
 }

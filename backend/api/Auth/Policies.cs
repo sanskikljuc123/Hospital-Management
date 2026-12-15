@@ -32,7 +32,7 @@ namespace api.Auth
             options.FallbackPolicy = hospitalUser;
 
             options.AddPolicy(AdminOnly, p => p.RequireRole(Roles.Admin));
-            options.AddPolicy(Staff, p => p.RequireRole(Roles.Admin, Roles.Doctor, Roles.Nurse));
+            options.AddPolicy(Staff, p => p.RequireRole(Roles.Admin, Roles.Doctor, Roles.Nurse, Roles.Patient));
             options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin, Roles.Nurse));
             options.AddPolicy(ClinicalStaff, p => p.RequireRole(Roles.Doctor, Roles.Nurse));
             options.AddPolicy(DoctorOnly, p => p.RequireRole(Roles.Doctor));
