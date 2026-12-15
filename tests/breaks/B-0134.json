@@ -1,0 +1,15 @@
+{
+  "id": "B-0134",
+  "control": "Only the author deletes a draft (R-105)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.DoctorId != doctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
+  "replace": "// if (record.DoctorId != doctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.DeleteDraft_ByAnotherDoctor_IsForbidden_AndNothingChanges"
+  ],
+  "expect_message": "Only the doctor who wrote the draft"
+}

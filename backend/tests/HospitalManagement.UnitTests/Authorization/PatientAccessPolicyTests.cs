@@ -2,6 +2,7 @@ using api.Auth;
 using Domain.Constants;
 using Domain.Dtos;
 using HospitalManagement.UnitTests.Appointments;
+using Services.CareTeamService;
 using Services.Common;
 using Services.UserService;
 
@@ -18,26 +19,70 @@ public class PatientAccessPolicyTests
 
     private readonly AppointmentTestBed.FakeUser _caller = new();
     private readonly FakeUsers _users = new();
-    private PatientAccessPolicy Policy => new(_caller, _users);
+    private readonly FakeCareTeams _careTeams = new();
+    private PatientAccessPolicy Policy => new(_caller, _users, _careTeams);
 
+    // Break exception: only the clinical rows moved to the care-team tests below (Q-140); the registry rows assert as before and B-0005 still applies.
     [Theory]
-    [InlineData(Roles.Admin, StaffScope.Staff)]
-    [InlineData(Roles.Doctor, StaffScope.Staff)]
-    [InlineData(Roles.Nurse, StaffScope.Staff)]
-    [InlineData(Roles.Doctor, StaffScope.ClinicalStaff)]
-    [InlineData(Roles.Nurse, StaffScope.ClinicalStaff)]
+    [InlineData(Roles.Admin)]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-004")]
-    public async Task Staff_ReachEveryPatient_AndGetNotFoundForMissing(string role, StaffScope scope)
+    public async Task Staff_ReachEveryPatient_AndGetNotFoundForMissing(string role)
     {
         _caller.ActAs(role);
 
         // Compared with literal values, not with PatientScope.All: a broken factory would change both sides.
-        var list = await Policy.ListScopeAsync(scope);
+        var list = await Policy.ListScopeAsync(StaffScope.Staff);
         Assert.Equal(new PatientScope(AllPatients: true, OnlyPatientId: null), list);
         Assert.False(list.IsEmpty, "staff reach every patient, so the scope is not empty");
-        Assert.Equal(AccessDecision.Allow, await Policy.CheckAsync(OtherPatient, scope));
-        Assert.Equal(AccessDecision.NotFound, await Policy.CheckAsync(null, scope));
+        Assert.Equal(AccessDecision.Allow, await Policy.CheckAsync(OtherPatient, StaffScope.Staff));
+        Assert.Equal(AccessDecision.NotFound, await Policy.CheckAsync(null, StaffScope.Staff));
+        Assert.Empty(_careTeams.Asked);
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
+    [Trait("Risk", "R-107")]
+    [Trait("Risk", "R-111")]
+    [Trait("Scenario", "F-17.4")]
+    [Trait("Scenario", "F-17.6")]
+    public async Task ClinicalStaff_WithACareTeam_ListTheTeam_AndReachOnlyItsPatients(string role)
+    {
+        _caller.ActAs(role);
+        _careTeams.Current = new CareTeam(5, new[] { 3 });
+        _careTeams.Members.Add(OwnPatient);
+
+        // A team, never "all patients" (Q-140): compared with literal values.
+        var list = await Policy.ListScopeAsync(StaffScope.ClinicalStaff);
+        Assert.Equal(new PatientScope(AllPatients: false, OnlyPatientId: null, Team: new CareTeam(5, new[] { 3 })), list);
+        Assert.False(list.IsEmpty, "a doctor or nurse with a care team reaches its patients");
+        Assert.Equal(AccessDecision.Allow, await Policy.CheckAsync(OwnPatient, StaffScope.ClinicalStaff));
+        // Outside the team and an unknown record get the same answer, so ids cannot be probed (Q-140 4).
+        Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(OtherPatient, StaffScope.ClinicalStaff));
+        Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(null, StaffScope.ClinicalStaff));
+        Assert.Equal(new[] { OwnPatient, OtherPatient }, _careTeams.Asked);
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
+    [Trait("Risk", "R-107")]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.6")]
+    public async Task ClinicalStaff_WithoutACareTeam_ReachNoPatient(string role)
+    {
+        _caller.ActAs(role);
+        _careTeams.Current = null;
+        _careTeams.Members.Add(OwnPatient);
+
+        var list = await Policy.ListScopeAsync(StaffScope.ClinicalStaff);
+        Assert.Equal(new PatientScope(AllPatients: false, OnlyPatientId: null, Team: null), list);
+        Assert.True(list.IsEmpty, "a doctor or nurse without a profile or department reaches no record (Q-140 4)");
+        Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(OwnPatient, StaffScope.ClinicalStaff));
+        Assert.Empty(_careTeams.Asked);
     }
 
     [Fact]
@@ -70,6 +115,8 @@ public class PatientAccessPolicyTests
         Assert.Equal(AccessDecision.Allow, await Policy.CheckAsync(OwnPatient, scope));
         Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(OtherPatient, scope));
         Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(null, scope));
+        // A patient is never judged by a care team (R-101).
+        Assert.Equal(0, _careTeams.CurrentCalls);
     }
 
     [Fact]
@@ -84,6 +131,27 @@ public class PatientAccessPolicyTests
         Assert.Equal(new PatientScope(AllPatients: false, OnlyPatientId: null), list);
         Assert.True(list.IsEmpty, "an unlinked patient reaches nothing, so the scope is empty");
         Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(OwnPatient, StaffScope.Staff));
+    }
+
+    /// <summary>The caller's care team and its patients, set by the test; records which patients it was asked about.</summary>
+    private sealed class FakeCareTeams : ICareTeamService
+    {
+        public CareTeam? Current { get; set; }
+        public HashSet<int> Members { get; } = new();
+        public List<int> Asked { get; } = new();
+        public int CurrentCalls { get; private set; }
+
+        public Task<CareTeam?> GetCurrentAsync(CancellationToken cancellationToken = default)
+        {
+            CurrentCalls++;
+            return Task.FromResult(Current);
+        }
+
+        public Task<bool> IncludesPatientAsync(CareTeam team, int patientId, CancellationToken cancellationToken = default)
+        {
+            Asked.Add(patientId);
+            return Task.FromResult(team == Current && Members.Contains(patientId));
+        }
     }
 
     private sealed class FakeUsers : IUserService

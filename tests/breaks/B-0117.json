@@ -1,0 +1,15 @@
+{
+  "id": "B-0117",
+  "control": "A second seed run on a seeded database writes nothing",
+  "risks": [
+    "R-097"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "if (!await DatabaseIsEmptyAsync(cancellationToken)) return SeedOutcome.SkippedNotEmpty;",
+  "replace": "_ = await DatabaseIsEmptyAsync(cancellationToken);",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_RunTwice_SecondRunChangesNothing"
+  ],
+  "expect_message": "duplicate key value violates unique constraint"
+}

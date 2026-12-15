@@ -1,0 +1,16 @@
+{
+  "id": "B-0227",
+  "control": "A doctor or nurse without a care team lists no record (Q-140 4)",
+  "risks": [
+    "R-107",
+    "R-112"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return team is null ? PatientScope.Nobody : PatientScope.InTeam(team);",
+  "replace": "return team is null ? PatientScope.All : PatientScope.InTeam(team);",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.ClinicalStaff_WithoutACareTeam_ReachNoPatient"
+  ],
+  "expect_message": "AllPatients = True"
+}

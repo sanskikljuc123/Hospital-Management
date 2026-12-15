@@ -1,0 +1,15 @@
+{
+  "id": "B-0119",
+  "control": "Database:SeedOnStartup loads the sample data at start-up",
+  "risks": [
+    "R-097"
+  ],
+  "file": "backend/api/Infrastructure/DatabaseInitializer.cs",
+  "find": "var seed = forceSeed || app.Configuration.GetValue(\"Database:SeedOnStartup\", false);",
+  "replace": "var seed = forceSeed;",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.ApiStart_SeedOnAndFreshDatabase_StartsWithTheSampleData"
+  ],
+  "expect_message": "(8, 10)"
+}

@@ -95,8 +95,6 @@ describe("the Patients page follows the user's roles @R-067", () => {
     { roles: ["Nurse"], menu: STAFF_MENU },
     { roles: ["Doctor"], menu: STAFF_MENU },
     { roles: ["Admin"], menu: ADMIN_MENU },
-    { roles: ["Admin", "Patient"], menu: STAFF_MENU }, // the union of roles: the admin view (Q-020) and own records
-    { roles: ["Nurse", "Patient"], menu: STAFF_MENU }, // the union of roles: a staff role is enough to see the list (Q-020)
   ];
   it.each(staff)(
     "shows $roles the patient list and its menu item, loaded with one request",

@@ -44,11 +44,14 @@ public sealed class CataloguePage
     /// <summary>A field of the open form, found by its label.</summary>
     public ILocator Field(string label) => _page.GetByLabel(label, new() { Exact = true });
 
-    /// <summary>Types a date into an antd date picker and confirms it.</summary>
+    /// <summary>
+    /// Types a date into an antd date picker and confirms it by leaving the field. Not with Enter: when no other
+    /// required field is empty (the doctor form since RISK_REGISTER Q-137), Enter submits the form.
+    /// </summary>
     public async Task PickDateAsync(string label, string isoDate)
     {
         await Field(label).FillAsync(isoDate);
-        await Field(label).PressAsync("Enter");
+        await Field(label).PressAsync("Tab");
     }
 
     /// <summary>

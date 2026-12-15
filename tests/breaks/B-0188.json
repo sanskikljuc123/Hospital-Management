@@ -1,0 +1,18 @@
+{
+  "id": "B-0188",
+  "control": "Only a doctor account takes a doctor's care team; a nurse account never does (R-112)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "if (_caller.IsInRole(Roles.Doctor)) return await DoctorTeamAsync(subject, cancellationToken);",
+  "replace": "if (_caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse)) return await DoctorTeamAsync(subject, cancellationToken);",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.NoProfileOrWrongRole_HasNoCareTeam",
+      "row": "nurse account linked only to a doctor profile"
+    }
+  ],
+  "expect_message": "Value is not null"
+}

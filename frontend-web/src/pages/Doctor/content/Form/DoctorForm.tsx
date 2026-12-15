@@ -6,6 +6,7 @@ import { fetchServices, selectServices } from "../../../../features/service/serv
 import { useSelector } from "react-redux";
 import { Doctor } from "../../../../types/Dctor";
 import DepartmentField from "../../../DepartmentField";
+import { blankToNull } from "../../../optionalText";
 
 interface DoctorFormProps {
   doctor?: Doctor;
@@ -30,6 +31,10 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
     onSubmit({
       ...values,
       birthday: values.birthday ? values.birthday.format("YYYY-MM-DD") : null,
+      // Empty or only spaces is no address (Q-137).
+      address: blankToNull(values.address),
+      // No services picked: an empty list, never null (the API reads the list, Q-137).
+      serviceIds: values.serviceIds ?? [],
       // A cleared picker sends null, never leaves the field out (Q-116).
       departmentId: values.departmentId ?? null,
     } as unknown as Doctor);
@@ -43,42 +48,41 @@ const DoctorForm: React.FC<DoctorFormProps> = ({ doctor, onSubmit }) => {
           <Input type='hidden' />
         </Form.Item>
       )}
+      {/* The API's rules (DoctorCreationDto.cs): only the two names are required; address, birthday and services are
+          optional (RISK_REGISTER Q-137). */}
       <Form.Item
         label='Doctor First Name'
         name='firstName'
-        rules={[{ required: true, message: "Please enter the doctor name" }]}
+        rules={[
+          { required: true, whitespace: true, message: "Please enter the doctor's first name" },
+          { max: 100, message: "The first name can have at most 100 characters" },
+        ]}
       >
         <Input />
       </Form.Item>
       <Form.Item
         label='Doctor Last Name'
         name='lastName'
-        rules={[{ required: true, message: "Please enter the doctor name" }]}
+        rules={[
+          { required: true, whitespace: true, message: "Please enter the doctor's last name" },
+          { max: 100, message: "The last name can have at most 100 characters" },
+        ]}
       >
         <Input />
       </Form.Item>
       <Form.Item
         label='Doctor Address'
         name='address'
-        rules={[{ required: true, message: "Please enter the doctor address" }]}
+        rules={[{ max: 300, message: "The address can have at most 300 characters" }]}
       >
         <Input />
       </Form.Item>
-      {/* Shown when editing too: otherwise the birthday is not sent and PUT clears it. Required only for
-          new doctors, so a doctor stored without a birthday can still be edited. */}
-      <Form.Item
-        label='Doctor Birthday'
-        name='birthday'
-        rules={[{ required: !doctor, message: "Please enter the doctor birthday" }]}
-      >
+      {/* Shown when editing too: otherwise the birthday is not sent and PUT clears it. */}
+      <Form.Item label='Doctor Birthday' name='birthday'>
         <DatePicker format='YYYY-MM-DD' />
       </Form.Item>
 
-      <Form.Item
-        label='Select Service'
-        name='serviceIds'
-        rules={[{ required: true, message: "Please select services" }]}
-      >
+      <Form.Item label='Select Service' name='serviceIds'>
         <Select mode='multiple'>
           {services.map((service) => (
             <Select.Option key={service.id} value={service.id}>

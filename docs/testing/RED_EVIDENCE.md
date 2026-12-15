@@ -416,3 +416,26 @@ B-1074.
   tests of R-044, the migrations, the R-054 DTO tests, the R-061 contract tests, `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`
   and the matrix meta-tests among them. They are reported only (G11 asks for a break or a `Break exception` when a test
   is added or changed).
+
+## 2026-12-14: order-dependent component tests and the double-submit guard (R-062, R-064, R-071, R-122), local, not CI
+
+Issue #112: the nightly shuffled component run (`flaky.yml`) failed on seeds 1241700121 and 1522416257.
+`AppointmentsPage_ListPending_ShowsItIsLoading` failed alone (it asserted before antd Spin set `aria-busy`, one timer
+tick after the loading prop). `BookAppointment_DoubleClick_SendsOnePost` failed in the shuffled order because the
+page really sent two POSTs: the booking, correction and record forms guarded a second submit with React state only.
+The rows above for `AppointmentForm.tsx` and `CorrectStatusForm.tsx` (2026-12-07) describe that older guard; the
+guard is now a ref, and removing `loading` fails only the tests' "loading" precondition (B-0060, B-0290, B-0291).
+
+Each break below failed its test alone, in file order, and through `scripts/red_evidence.py`; the double-click guard
+breaks also under seed 1522416257. With no break, the whole frontend suite passed under seeds 1241700121,
+1522416257, 11, 4242 and 987654321 (391 of 391).
+
+| Break | Failed |
+|---|---|
+| B-0282 `Appointment.tsx`: the table never busy while the list loads (R-064) | `AppointmentsPage_ListPending_ShowsItIsLoading`: length 1 expected, 0 |
+| B-0283 `Appointment.tsx`: the table never stops being busy (R-064) | `AppointmentsPage_ListPending_ShowsItIsLoading`: length 0 expected, 1 |
+| B-0284 `AppointmentForm.tsx`: the state-only guard back (R-122) | `BookAppointment_DoubleClick_SendsOnePost`: two POSTs |
+| B-0285 `CorrectStatusForm.tsx`: the state-only guard back (R-122) | `CorrectStatus_DoubleClick_SendsOnePost`: two POSTs |
+| B-0286 `MedicalRecordForm.tsx`: the state-only guard back (R-122) | `CreateRecord_DoubleClick_SendsOnePost`: two POSTs |
+| B-0287 … B-0289: the guard not released after a refusal (R-122) | the three retry-after-refusal tests: no second request |
+| B-0060, B-0290, B-0291: the save button not set loading | the three double-click tests: `ant-btn-loading` missing |

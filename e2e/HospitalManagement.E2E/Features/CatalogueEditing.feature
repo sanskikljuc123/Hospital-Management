@@ -3,7 +3,7 @@ Feature: Editing the catalogue in the web application keeps what the form does n
   every field, so the form must send back what it does not show. Every check compares the web application with
   what the API stored. Data is synthetic and created for each scenario (BUSINESS_FLOWS §4).
 
-  To repeat a scenario by hand: sign in as admin.user and create the department, service, doctor or patient named in
+  To repeat a scenario by hand: sign in as amelia.hart (Admin) and create the department, service, doctor or patient named in
   the Given through the API (POST /api/Department, /api/Service, /api/Doctor, /api/Patient) with the administrator's
   token, and note each record's GET /api/<Type>/:id before the edit. Open the browser's developer tools on the
   Network tab before you save. The tests open each page by typing its address; the menu leads to the same page. For

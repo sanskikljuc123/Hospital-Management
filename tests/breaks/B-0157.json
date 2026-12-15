@@ -1,0 +1,15 @@
+{
+  "id": "B-0157",
+  "control": "Deleting an unknown appointment names it (R-013)",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (appointment == null) return ServiceResult<bool>.NotFound($\"Appointment with ID {id} not found\");",
+  "replace": "if (appointment == null) return ServiceResult<bool>.NotFound($\"Appointment {id} not found\");",
+  "level": "unit",
+  "tests": [
+    "AppointmentBoundaryTests.Delete_RemovesAndAudits_UnknownIsNotFound"
+  ],
+  "expect_message": "Appointment with ID"
+}

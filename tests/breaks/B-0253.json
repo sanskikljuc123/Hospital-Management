@@ -1,0 +1,19 @@
+{
+  "id": "B-0253",
+  "control": "Deleting checks the care team before anything else, so an outsider learns nothing and changes nothing (Q-140 4)",
+  "risks": [
+    "R-111",
+    "R-107"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "DeleteMedicalRecord([FromRoute] int id, CancellationToken cancellationToken)\n        {\n            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);\n            if (refused != null) return refused;\n",
+  "replace": "DeleteMedicalRecord([FromRoute] int id, CancellationToken cancellationToken)\n        {\n",
+  "level": "api",
+  "tests": [
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "DELETE"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

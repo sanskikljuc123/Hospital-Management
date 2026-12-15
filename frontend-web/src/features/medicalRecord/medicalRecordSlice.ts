@@ -6,6 +6,7 @@ import type {
   MedicalRecord,
   MedicalRecordCreate,
   MedicalRecordRevision,
+  MedicalRecordSign,
   MedicalRecordUpdate,
 } from "../../types/MedicalRecord";
 
@@ -84,6 +85,32 @@ export const updateMedicalRecord = createAsyncThunk<
   }
 });
 
+/** The doctor of the record's visit signs the revision they saw (Q-136); from then on it never changes (R-100). */
+export const signMedicalRecord = createAsyncThunk<
+  MedicalRecord,
+  { id: number; body: MedicalRecordSign },
+  { rejectValue: string }
+>("medicalRecords/signMedicalRecord", async ({ id, body }, { rejectWithValue }) => {
+  try {
+    return (await api.post(`/MedicalRecord/${id}/sign`, body)).data as MedicalRecord;
+  } catch (error) {
+    return reject(rejectWithValue, error);
+  }
+});
+
+/** The author deletes a draft written by mistake; the API hides it and keeps its history (Q-135). */
+export const deleteMedicalRecord = createAsyncThunk<number, number, { rejectValue: string }>(
+  "medicalRecords/deleteMedicalRecord",
+  async (id, { rejectWithValue }) => {
+    try {
+      await api.delete(`/MedicalRecord/${id}`);
+      return id;
+    } catch (error) {
+      return reject(rejectWithValue, error);
+    }
+  },
+);
+
 const medicalRecordSlice = createSlice({
   name: "medicalRecord",
   initialState,
@@ -114,6 +141,12 @@ const medicalRecordSlice = createSlice({
       .addCase(updateMedicalRecord.fulfilled, (state, action) => {
         // The row takes what the API answered, never what the form sent.
         state.records = state.records.map((record) => (record.id === action.payload.id ? action.payload : record));
+      })
+      .addCase(signMedicalRecord.fulfilled, (state, action) => {
+        state.records = state.records.map((record) => (record.id === action.payload.id ? action.payload : record));
+      })
+      .addCase(deleteMedicalRecord.fulfilled, (state, action) => {
+        state.records = state.records.filter((record) => record.id !== action.payload);
       });
   },
 });

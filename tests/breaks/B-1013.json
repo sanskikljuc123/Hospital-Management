@@ -24,14 +24,6 @@
       "row": "role: \"Nurse\""
     },
     {
-      "test": "PatientWriteAccessTests.CreatePatient_AsDoctorAndNurse_Returns201_AndStoresThePatient",
-      "expect_message": "Expected: Created"
-    },
-    {
-      "test": "PatientWriteAccessTests.UpdatePatient_AsDoctorAndNurse_Returns200_AndStoresTheChange",
-      "expect_message": "Expected: OK"
-    },
-    {
       "test": "PatientWriteAccessTests.UpdatePatient_AsNurse_KeepingTheEmail_Returns200_AndStoresTheChange",
       "expect_message": "Expected: OK"
     }

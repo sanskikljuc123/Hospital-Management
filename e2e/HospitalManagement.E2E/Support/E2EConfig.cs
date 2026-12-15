@@ -11,7 +11,7 @@ public static class E2EConfig
     public static string KeycloakUrl => Env("E2E_KEYCLOAK_URL") ?? "http://localhost:8080";
     public const string Realm = "HospitalRealm";
 
-    /// <summary>Password of the four sample users (DEV_USERS_PASSWORD of the stack).</summary>
+    /// <summary>Password of the eight sample users (DEV_USERS_PASSWORD of the stack).</summary>
     public static string UsersPassword => Env("E2E_USERS_PASSWORD") ?? Env("DEV_USERS_PASSWORD")
         ?? throw new InvalidOperationException(
             "Set E2E_USERS_PASSWORD (or DEV_USERS_PASSWORD) to the sample users' password of the running stack.");

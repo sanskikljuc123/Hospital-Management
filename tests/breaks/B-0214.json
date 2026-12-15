@@ -1,0 +1,18 @@
+{
+  "id": "B-0214",
+  "control": "An unknown nurse profile is not linked (R-112)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (nurse == null) return ServiceResult<UserDto>.Invalid($\"Nurse with ID {link.NurseId} not found\");",
+  "replace": "nurse ??= null!;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Link_Nurse_UnknownOrLinkedElsewhere_IsRefused_AndChangesNothing",
+      "row": "unknown nurse"
+    }
+  ],
+  "expect_message": "NullReferenceException"
+}

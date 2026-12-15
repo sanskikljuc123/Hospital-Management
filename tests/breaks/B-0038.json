@@ -5,8 +5,8 @@
     "R-061"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
-  "find": "appointmentId: values.appointmentId ?? null,",
-  "replace": "appointmentId: null,",
+  "find": "appointmentId: values.appointmentId!,",
+  "replace": "appointmentId: 0,",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_Doctor_SendsPatientAppointmentAndTexts"

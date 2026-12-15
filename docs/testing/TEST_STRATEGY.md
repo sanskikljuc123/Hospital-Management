@@ -88,12 +88,22 @@ in a row since.
 | Does a real Keycloak token for a real sample user work against the deployed API? | E2E |
 | Does the API reject a token with the wrong issuer, audience, signature or expiry? | API |
 
+**When a property test is used (Q-141 10).** `qe-test-designer` proposes a property test (§4, *Property tests*), and the
+test owner approves it, only when all three hold; otherwise the check stays a `[Fact]` or `[Theory]` with examples:
+
+1. a rule must hold for **every** input ("nobody outside the care team sees a record"), not for one concrete example;
+2. the combinations of inputs are too many for written examples (roles × departments × dates × states);
+3. the risk is at least High, or a defect has already slipped past the written examples.
+
+A property test runs at the level the rule needs, as any other test, and adds to the example tests of that rule.
+
 ## 3. Tools
 
 | Purpose | Tool |
 |---|---|
 | Test framework | xUnit |
 | Assertions | xUnit `Assert` (no extra assertion library unless the team agrees) |
+| Property-based tests | FsCheck 3.x (`FsCheck.Fluent`), API test project only, inside xUnit `[Fact]` / `[Theory]` (§4, *Property tests*; ARCHITECTURE D-17). No fast-check: the web frontend has no care-team rule |
 | In-process API host | `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory<Program>`) |
 | Real database | `Testcontainers.PostgreSql` (same major version as `docker-compose.yml`: PostgreSQL 17) |
 | Test tokens | `System.IdentityModel.Tokens.Jwt` with an RSA key generated per test run |
@@ -148,10 +158,8 @@ assertion review on 2026-11-27 found such tests in this repository; the examples
 How they are enforced:
 
 - **Gate G4 (g)**, on every pull request: `scripts/check_assertion_rules.py` fails the build on the rules a script can
-  see in the text, 7, 12, 15, 16 and 19, and on the simplest case of 13, a test with no assertion (QUALITY_GATES §1); in
-  the API and E2E tests also on the simplest cases of 21 (a refusal asserted by its status alone), 5 (in a `[Fact]` or
-  `[Theory]`, a refused write with nothing read again after it), 18 (an HTTP status thrown away) and 16 (part of an error message). Same result on
-  every run; it blocks the merge. It is a text heuristic with known limits, listed at the top of the script.
+  see in the text (which ones: QUALITY_GATES §1, G4 checks). Same result on every run; it blocks the merge. It is a
+  text heuristic; the exact patterns and known limits are listed at the top of the script.
 - **Review**, for the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20, 21): `qe-reviewer` checks every rule in a
   change review (mode 1, item 11), also as the advisory CI job *Assertion review* when the repository has an API key;
   its findings are proposals. The code owner decides at the merge (G8).
@@ -185,6 +193,45 @@ after it. A deviation without that comment is a finding.
 | 20 | **Concurrency invariants** | In a race or parallel test, assert the invariant on the stored state after all requests have finished (exactly one booking, record XOR NoShow), not only the status codes. | A race test that trusted 201/409 without reading what was saved. |
 | 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the break is a file in `tests/breaks/`, and the job `Red evidence (G11)` saw the test fail on it with the expected message (unit, API and component tests; an E2E step's break and failure are still in the pull request); (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
 
+### Property tests
+
+A property test states a rule that must hold in **every** world of a kind, and FsCheck builds many such worlds at
+random and checks the rule in each (RISK_REGISTER Q-141, ARCHITECTURE D-17). When a world breaks the rule, FsCheck
+shrinks it to a smaller one that still breaks it and prints both. They add to the example tests, never replace
+them: an example pins one decided case, a property looks for the mixes nobody wrote down (several visits of one
+patient with mixed statuses and departments, a doctor who moved, an assignment at its exact end). Today they cover
+the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111). Every property also keeps
+the assertion rules above, and these, against R-113 (a property that passes for the wrong reason):
+
+1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts, the risk and scenario traits
+   and red evidence see a property as any other test. No `[Property]` attribute.
+2. **The expected answer is written down when the world is built**, from the requirement (`Link` and
+   `CareTeamWorlds.InTeam` from Q-140), never computed from the generated rows: a second copy of the production rule
+   would pass with the same mistake (rule 2). Rules that need no expected answer compare two answers of the system
+   with each other: the list with the record and its history (P3), an existing record with an unknown id (P7), the
+   answers before and after a change that must change nothing (P4, P5).
+3. **Every world holds every risky case of its kind**, and the property asserts that it does (P1, P2, P4, P5: every
+   link of the caller kind; P3: every allowed answer; P7: every kind of outsider, in every case); random cases come on
+   top. The shrinker removes only those extras, never a required case.
+4. **One rule per property and caller kind**, as `[Theory]` rows: no `if` on "in the team ? 200 : 403" (rule 15).
+   A property that asserts an absence also asserts, in the same world, that the same query finds the team's own case
+   (rule 4), and P4 and P5 end with a control change that must change exactly one answer.
+5. **Seed:** `HM_PROPERTY_SEED`, default `20261210`. Pull requests and G11 always replay the same cases (Stryker leaves
+   the properties out with `test-case-filter`, because they would run again for every mutant); the
+   nightly job `property-seeds` (`flaky.yml`) picks a new seed and writes it to the log and the job summary. A
+   failure names the seed and the command that repeats it, and prints the original and the shrunk world through the
+   world's own `ToString` (rule 19). A text that is not a whole number fails at once.
+6. **Worlds are real:** the care-team worlds run on the API tests' PostgreSQL, so the rule runs as SQL; each world
+   is built in a transaction that is rolled back (`ServiceWorld`). What decides the team goes through the services:
+   visits are booked, given away, confirmed, cancelled and closed through `AppointmentService` (which stores the
+   department) and assignments are made and ended through `NurseService`. The rest is inserted as the services would
+   store it: departments, staff, accounts and patients (catalogue rows), a doctor's move (the `DepartmentId` that
+   `DoctorServiceImp` sets) and the records (only their patient, status and deletion matter to the team). P3 and P7
+   run over HTTP, where the empty 403 is made, with data created through the API.
+7. **Small counts:** on pull requests P1 and P2 build 6 worlds per row, P3 and P4 8, P5 and P7 4 (about 40 s
+   for all of them). A failing nightly seed is not a flaky test, because it repeats: the shrunk world becomes a new
+   example test.
+
 ## 5. Test identities
 
 | Identity | Used at | How |
@@ -193,13 +240,16 @@ after it. A deviation without that comment is a finding.
 | No role | API | Valid token with no realm roles |
 | Admin, Doctor, Nurse | API | Valid token with that realm role in `realm_access.roles` |
 | Doctor D1, Doctor D2 | API | `Doctor` role, each linked to a different doctor profile (record author and editor, R-010, R-011) |
-| Unlinked doctor | API | `Doctor` role, no doctor profile linked (R-021) |
+| Unlinked doctor | API | `Doctor` role, no doctor profile linked (R-021); no care team, so every record by id is an empty 403 (R-107) |
+| Care-team doctors and nurses | API | `Doctor` or `Nurse` role, linked to a doctor or nurse profile in a department each test creates, so only that test's patients are in their care team (Q-139, Q-140, `CareTeamAccessTests`) |
+| Unlinked nurse | API | `Nurse` role, no nurse profile linked: reaches no medical record (R-112) |
 | Patient A, Patient B | API | Valid token with `Patient` role, each linked to a different patient record |
 | Unlinked patient | API | `Patient` role, no patient record linked |
 | Deactivated user | API | Valid token for a user whose account status is inactive |
 | Tampered tokens | API | Wrong issuer, wrong audience, expired, bad signature, `alg: none` |
-| `admin.user`, `doctor.user`, `nurse.user`, `patient.user` | E2E | Real Keycloak sample users; password from `DEV_USERS_PASSWORD` in `.env` |
+| Named sample users (`amelia.hart` Admin, `emily.carter` Nurse of Cardiology, `james.whitfield` Nurse of General Medicine, and the other five of the realm file) | E2E | Real Keycloak sample users, one role each; password from `DEV_USERS_PASSWORD` in `.env`. Scenarios never change their links (Q-128); the scenario doctor works in Cardiology, so `emily.carter` is in its patients' care team and `james.whitfield` is not |
 | A temporary patient account per scenario | E2E | Created through the Keycloak admin API with the Patient role and the email of the scenario's new patient record, because a patient link needs matching emails (R-008, Q-070); deleted at the end of the scenario (`ScenarioAccounts`) |
+| A temporary doctor account per scenario | E2E | Created through the Keycloak admin API with the Doctor role and linked by the administrator to the scenario's new doctor profile, so no scenario moves a sample doctor's link (Q-128, R-072); deleted at the end of the scenario (`ScenarioAccounts`) |
 
 The API validates issuer, audience, lifetime (30 s clock skew) and signature, and reads roles from
 `realm_access` (`backend/api/Auth/AuthenticationExtensions.cs:31-38`, `:56-74`). The test token issuer
@@ -215,7 +265,9 @@ must produce the same shape, and the test host must trust only the test key.
   Frontend component tests carry no scenario ID, only their risk tag: with a mocked API they cannot prove a scenario,
   and `scripts/check_test_gates.py` would count the ID as the scenario being named (RISK_REGISTER Q-032).
 - **Created by the test** through the API as an authorized identity (`TestData` in the API tests) or
-  directly in an in-memory database (unit tests). The seed data (`Database:SeedOnStartup`) is not relied on.
+  directly in an in-memory database (unit tests). The one exception is the property tests' `ServiceWorld` (§4,
+  *Property tests*): it builds each world on the API tests' database, visits and assignments through the services and
+  the rest as direct rows, inside a transaction that is rolled back, so nothing it creates is ever committed. The seed data (`Database:SeedOnStartup`) is not relied on; only `SampleDataSeedTests` checks it, each test on a database of its own (R-097 … R-099).
 - **Isolation by data:** one PostgreSQL container and one API host per test run; every test creates its own
   users, patients, doctors and appointments with unique values and asserts only on what it created. Tests
   never depend on IDs or rows created by another test. A "not found" or unknown reference uses `TestData.MissingId`
@@ -264,7 +316,7 @@ Every test:
    - `src/test/isolation.test.tsx` runs its test pairs in file order (`shuffle: false`). The first test of each pair
      leaves state behind on purpose, and the second checks that the setup removed it.
    - The E2E scenarios share one stack and the Keycloak sample users, so they run one at a time
-     (`xunit.runner.json`). Each scenario links `doctor.user` and its own temporary patient account to new profiles
+     (`xunit.runner.json`). Each scenario links its own temporary doctor and patient accounts to new profiles
      in its own `Background`, so no scenario depends on what an earlier one linked.
 
 **How the tests run today:**
@@ -275,6 +327,10 @@ Every test:
 | API | One at a time: every class is in the collection `api` (`PostgresFixture.cs:39`), which shares one database and one host | Pull requests: fixed by xUnit, the same in every run. Nightly: shuffled with a seed (below) |
 | Component | Test files run in parallel, each in its own environment (Vitest defaults, not set in `vitest.config.ts`); the tests of one file run one at a time | Files: Vitest's own order. Tests in a file: as written |
 | E2E | One at a time (`xunit.runner.json`) | Fixed by xUnit, the same in every run |
+
+**Property seeds (Q-141).** Every night `flaky.yml` also runs the property tests once with a new `HM_PROPERTY_SEED`
+(job `property-seeds`), the seed in the log before the run and in the job summary with the result. Repeat a failure
+with `HM_PROPERTY_SEED=<seed> dotnet test backend/tests/HospitalManagement.ApiTests --filter Category=Property`.
 
 **Shuffled runs (Q-042, Q-044, Q-048).** Every night `flaky.yml` runs the component tests three times in a shuffled
 order (job `shuffled-components`) and the unit and API tests three times each (job `shuffled-backend`), each run with
@@ -398,8 +454,8 @@ How they run:
   server — faster, and what users get.
 - **Sequentially** (`xunit.runner.json`): all scenarios share one stack.
 - **Fresh synthetic data per scenario:** the administrator creates a new patient and a new doctor profile
-  and links `doctor.user` and a temporary Keycloak patient account, created with the new patient's email (R-008,
-  Q-070), to them; that account and a temporary role-less one are created and deleted by the scenario that needs
+  and links a temporary Keycloak doctor account and a temporary patient account, created with the new patient's
+  email (R-008, Q-070), to them; that account and a temporary role-less one are created and deleted by the scenario that needs
   them.
 - **No fixed waits, no retries:** Playwright waits on URLs, elements and requests; a failed scenario saves a
   Playwright trace (`TestResults/traces`).
@@ -420,17 +476,20 @@ the run where the test failed (red evidence, QUALITY_GATES §2). For the risks s
 breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.md).
 
 **The break catalog (G11, since 2026-12-08).** One JSON file per break in `tests/breaks/` (`B-0001.json`): the
-control it removes, its risks, the file, the exact text it finds (exactly once) and what replaces it, the level
-(`unit`, `api` or `component`), the tests that must fail and the text their failure message must contain. The format is
-described at the top of `scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must
-pass), applies the break, runs them again (each must fail with that message) and restores the file. On a pull request it
-runs the breaks the pull request adds or changes and those that name a test it adds or changes, and it requires every
-unit, API or component test the pull request adds or changes to be named by a break, or to carry
-`// Break exception: <reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every
-break, so an old test that stops protecting its control shows up. A break should replace the control with the nearest
-wrong rule (a role check by an ownership check, an exact detail by another detail), not only delete it: a deleted
-check is often refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps
-and scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
+control it removes, its risks, the file, the code text it finds (exactly once; whitespace is loosened, so
+reformatting the file does not stale the break) and what replaces it, the level (`unit`, `api` or `component`), the
+tests that must fail and the text their failure message must contain. The format is described at the top of
+`scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must pass), applies the
+break, runs them again (each must fail with that message) and restores the file. On a pull request it runs the
+breaks the pull request adds or changes, those that name a test it adds or changes and those whose `file` it
+changes (each once; the summary says why it was selected), and it requires every unit,
+API or component test the pull request adds or changes to be named by a break, or to carry `// Break exception:
+<reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every break, so an old
+test that stops protecting its control shows up, also when a pull request weakened it through a file that is not the
+break's `file` (a policy, a shared helper). A break should replace the control with the nearest wrong rule (a
+role check by an ownership check, an exact detail by another detail), not only delete it: a deleted check is often
+refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
+scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
 #100. The back-fill for the existing unit and API tests of the Critical and High risks is `B-1001` and
 up (Q-099 (4), RED_EVIDENCE.md 2026-12-08); a new break takes the next free number below `B-1001`.
 
@@ -441,10 +500,10 @@ some unit test fails. A change that no test notices is a test that is missing.
 
 | | |
 |---|---|
-| Scope | `AppointmentService`, `MedicalRecordService`, `OutboxProcessor`, `UserService` — the business, access-identity and reliability rules; `PatientAccessPolicy` — which patient's data a caller reaches (BOLA, R-001 … R-004); every other file of `backend/api/Auth/` (`Policies`, `AuthenticationExtensions`, `UserSyncMiddleware`, `HttpCurrentUserContext`, `KeycloakOptions`) — who may call what (R-005, R-006, R-007, R-015, R-069), mutated against the API tests because they have no unit tests |
-| Config | `backend/tests/HospitalManagement.UnitTests/stryker-config.json` (services) and `stryker-config.api.json` (access policy, `--config-file`); `backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json` (the rest of `backend/api/Auth/`, against the API tests); tool pinned in `dotnet-tools.json`. Frontend: `frontend-web/stryker.config.mjs` |
+| Scope | Every file of `backend/Services/` but `ServiceCollectionExtensions.cs` (`"mutate": [ "**/*.cs", "!**/ServiceCollectionExtensions.cs" ]`, since 2026-12-10; the registrations are resolved by the API host, Q-142), so a new service is in the nightly run without anyone adding it: before, only `AppointmentService`, `MedicalRecordService`, `OutboxProcessor` and `UserService` were, and `NurseService` and `CareTeamService` (R-107, R-109) were mutated only on the pull requests that changed them; `PatientAccessPolicy` — which patient's data a caller reaches (BOLA, R-001 … R-004); every other file of `backend/api/Auth/` (`Policies`, `AuthenticationExtensions`, `UserSyncMiddleware`, `HttpCurrentUserContext`, `KeycloakOptions`) — who may call what (R-005, R-006, R-007, R-015, R-069), mutated against the API tests because they have no unit tests |
+| Config | `backend/tests/HospitalManagement.UnitTests/stryker-config.json` (services) and `stryker-config.api.json` (access policy, `--config-file`); `backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json` (the rest of `backend/api/Auth/`, against the API tests); tool pinned in `dotnet-tools.json`. Frontend: `frontend-web/stryker.config.mjs`. The API configuration leaves out the property tests (`test-case-filter`: `Category!=Property`, Q-141): they would build their generated worlds again for every mutant, and the example tests of `backend/api/Auth/` stay in. |
 | Run locally | `dotnet tool restore`, then `dotnet tool run dotnet-stryker --concurrency 2` in that folder (about 25 minutes; report in `StrykerOutput/`) |
-| CI | `.github/workflows/mutation.yml`: the four services, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request, and again on every merge to `master` against the commit before it: only what it changed (G9, below) |
+| CI | `.github/workflows/mutation.yml`: every service, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. On every pull request, and again on every merge to `master` against the commit before it: only what it changed (G9, below) |
 | Threshold | The run fails below **90 %** (`break`); the rest of `backend/api/Auth/` below **80 %** for now: its first run on 2026-11-27 scored 82.61 % (34 killed, 4 timeout, 2 survived, 6 without coverage, below; the three `KeycloakOptions` mutants time out, which Stryker counts as detected), and the threshold is raised to 90 % once those have tests |
 | Authorization attributes | Stryker.NET does not mutate attributes, and the controllers are outside its scope. `scripts/authz_mutants.py` does it: every `[Authorize]` with a policy or roles in `backend/api/Controllers/` is removed (`removed`), lets in one role it refuses (`role+:<role>`, one mutant per refused role, so each refused role needs its own test; on a method only the roles its class lets in, since ASP.NET Core requires both attributes) and, on a class, loses one role (`role-:<role>`), one mutant at a time against the API tests, after a baseline run on the unchanged code that must pass; a mutant that survives fails the run. Nightly and on demand for every controller (job *Authorization attribute mutants*, about 100 mutants of a minute or so each); on every pull request for the controllers it changes (G9); a pull request that changes only the API tests or `Domain/Constants/Roles.cs` is checked by the nightly run, not by G9. A bare `[Authorize]` is not mutated: the fallback policy is the same policy. An equivalent mutant is accepted with `// Authorization mutant accepted: <id> : <reason>` directly above the attribute, reviewed in the diff (Q-099) |
 | SDK | Pinned to 10.0.x in `global.json`. The GitHub runner also has a newer SDK preinstalled; built with it, the VSTest that Stryker 4.16 ships aborts test discovery (`NullReferenceException` in `GetTestHostPath`, 0 tests found), while `dotnet test` itself still works. The same pin keeps local and CI builds on one SDK |
@@ -452,7 +511,7 @@ some unit test fails. A change that no test notices is a test that is missing.
 ### Mutation testing of changed code (G9)
 
 On every pull request the job mutates only what the pull request changed, in five areas: the files changed in
-`backend/Services/` (`--since`, any service, not only the four above), `PatientAccessPolicy.cs` when it changed
+`backend/Services/` (`--since`), `PatientAccessPolicy.cs` when it changed
 (`--since`, unit tests), the other files of `backend/api/Auth/` when they changed (`--since`, API tests, with
 `stryker-config.auth.json`; minutes per file, because a mutant of start-up code is covered by every API test), and the
 changed lines of `frontend-web/src/` outside the tests (StrykerJS gets them as

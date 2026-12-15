@@ -1,0 +1,18 @@
+{
+  "id": "B-0203",
+  "control": "An assignment must end after now (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (endsAt <= now)",
+  "replace": "if (endsAt < now)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Assign_TheEndIsInTheFuture_AndAtMostExactly14DaysAway",
+      "row": "\"now\""
+    }
+  ],
+  "expect_message": "An assignment must end in the future"
+}

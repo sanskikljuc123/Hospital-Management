@@ -1,0 +1,15 @@
+{
+  "id": "B-0112",
+  "control": "A seeded amendment names exactly the fields it changed, as the API does",
+  "risks": [
+    "R-098"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "ChangedFields = \"Treatment,Notes\"",
+  "replace": "ChangedFields = \"Treatment\"",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_MedicalRecordsLookAsIfWrittenAndAmendedThroughTheApi"
+  ],
+  "expect_message": "Treatment,Notes"
+}

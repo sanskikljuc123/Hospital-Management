@@ -5,8 +5,8 @@
     "R-004"
   ],
   "file": "backend/api/Auth/PatientAccessPolicy.cs",
-  "find": "if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;",
-  "replace": "if (!resourcePatientId.HasValue) return AccessDecision.NotFound;",
+  "find": "if (IsRegistryStaffAsking(scope)) return resourcePatientId.HasValue ? AccessDecision.Allow : AccessDecision.NotFound;\n            if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;",
+  "replace": "if (IsRegistryStaffAsking(scope)) return resourcePatientId.HasValue ? AccessDecision.Allow : AccessDecision.NotFound;\n            if (!resourcePatientId.HasValue) return AccessDecision.NotFound;",
   "level": "api",
   "tests": [
     "BolaTests.Patient_ReadsMissingId_Returns403LikeOtherPatientsId",

@@ -1,0 +1,16 @@
+{
+  "id": "B-0281",
+  "control": "A change to an appointment that does not exist answers 404, not 500 (row-locked lookup)",
+  "risks": [
+    "R-061",
+    "R-017"
+  ],
+  "file": "backend/Services/Common/AppointmentLocking.cs",
+  "find": "return rows.SingleOrDefault();",
+  "replace": "return rows.Single();",
+  "level": "api",
+  "tests": [
+    "ErrorContractTests.PutMissingAppointment_Returns404ProblemDetails_WithMessage"
+  ],
+  "expect_message": "NotFound"
+}

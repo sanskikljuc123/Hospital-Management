@@ -1,0 +1,23 @@
+{
+  "id": "B-0218",
+  "control": "A record by id is refused outside the care team (Q-140 4)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "            var refused = await RefuseOutsideCareTeamAsync(id, staffView, cancellationToken);\n            if (refused != null) return refused;\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CareTeamAccessTests.OutsideTheCareTeam_TheListLeavesTheRecordsOut_AndEveryReadIsAnEmpty403",
+      "row": "D2"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "GET",
+      "expect_message": "Collections differ"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

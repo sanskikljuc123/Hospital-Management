@@ -95,12 +95,12 @@ moment, with the same detail.
 
 ```jsonc
 // PatientCreationDto (every field is required)
-{ "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
-  "email": "patient@hospital.local", "serviceId": 1 }
+{ "firstName": "Lucy", "lastName": "Fletcher", "dateOfBirth": "1988-04-12", "phone": "+447700900101",
+  "email": "lucy.fletcher@hospital.test", "serviceId": 1 }
 
 // PatientDto — archivedAt is null for an active patient
-{ "id": 1, "firstName": "Patient", "lastName": "One", "dateOfBirth": "1980-01-01", "phone": "+447700900001",
-  "email": "patient@hospital.local", "serviceId": 1, "serviceName": "Cardiac consultation", "archivedAt": null }
+{ "id": 1, "firstName": "Lucy", "lastName": "Fletcher", "dateOfBirth": "1988-04-12", "phone": "+447700900101",
+  "email": "lucy.fletcher@hospital.test", "serviceId": 1, "serviceName": "Cardiology consultation", "archivedAt": null }
 ```
 
 ## Services — `/api/Service`
@@ -203,23 +203,29 @@ patient is notified.
   "status": "Confirmed", "reason": "Checkup", "notes": "Bring previous results" }
 
 // AppointmentDto — status: Scheduled | Confirmed | Completed | Cancelled | NoShow
-{ "id": 1, "patientId": 1, "patientName": "Patient One", "doctorId": 1, "doctorName": "John Doe",
-  "serviceId": 1, "serviceName": "Service1", "scheduledAt": "2027-03-01T09:00:00Z",
+{ "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "doctorId": 1, "doctorName": "Oliver Bennett",
+  "serviceId": 1, "serviceName": "Cardiology consultation", "scheduledAt": "2027-03-01T09:00:00Z",
   "durationMinutes": 30, "status": "Scheduled", "reason": "Checkup", "notes": null,
   "createdAt": "2026-11-12T12:45:43Z", "updatedAt": null }
 ```
 
 ## Medical records — `/api/MedicalRecord`
 
-Admins have no access to clinical content.
+Admins have no access to clinical content. A doctor or nurse reaches only the records of patients in their **care
+team** (RISK_REGISTER Q-139, Q-140): the doctor of each of the patient's `Scheduled`, `Confirmed` or `Completed`
+appointments, and the doctors and nurses of the department stored on it (the doctor's department when it was booked;
+a nurse's department includes an active temporary assignment, see Nurses). The care team is checked first on every
+endpoint below: outside it, and for an id that does not exist, the answer is 403 with an empty body and nothing
+changes; a list simply leaves the record out. A doctor or nurse without a linked profile, or a nurse without a
+department, reaches no record.
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/MedicalRecord` | List records | Doctor, Nurse (all); Patient (own only) | Query: `patientId` (optional; forced for patients) | `MedicalRecordDto[]` |
-| GET | `/api/MedicalRecord/{id}` | Get one record | Doctor, Nurse; Patient (own only) | – | `MedicalRecordDto` |
+| GET | `/api/MedicalRecord` | List records, drafts included for the care team | Doctor, Nurse (care team); Patient (own signed records only) | Query: `patientId` (optional; forced for patients) | `MedicalRecordDto[]` |
+| GET | `/api/MedicalRecord/{id}` | Get one record | Doctor, Nurse (care team); Patient (own signed records only) | – | `MedicalRecordDto` |
 | POST | `/api/MedicalRecord` | Create a record. The author is the caller's linked doctor | Doctor (linked) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
-| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes. Any doctor may edit any record; every change becomes a new revision | Doctor (linked) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
-| GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when | Doctor, Nurse | – | `MedicalRecordRevisionDto[]` |
+| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes. Any doctor of the care team may edit a draft; every change becomes a new revision | Doctor (linked, care team) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
+| GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when, also of a deleted draft | Doctor, Nurse (care team) | – | `MedicalRecordRevisionDto[]` |
 
 - **Author.** The record's `doctorId` is the doctor linked to the caller's account; a `doctorId` sent in the
   body is ignored. `appointmentId` is optional and must be an appointment of the same patient **and** the
@@ -242,7 +248,7 @@ Admins have no access to clinical content.
 { "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg", "notes": "Dose increased" }
 
 // MedicalRecordDto — revision is the current version number (1 = never edited)
-{ "id": 1, "patientId": 1, "patientName": "Patient One", "doctorId": 1, "doctorName": "John Doe",
+{ "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "doctorId": 1, "doctorName": "Oliver Bennett",
   "appointmentId": 1, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg",
   "notes": "Dose increased", "createdAt": "2026-11-12T12:45:44Z", "updatedAt": "2026-11-14T09:10:00Z",
   "lastEditedByDoctorId": 2, "lastEditedByDoctorName": "Jane Smith", "revision": 2 }
@@ -251,6 +257,36 @@ Admins have no access to clinical content.
 { "revision": 2, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg", "notes": "Dose increased",
   "changedFields": ["Treatment", "Notes"], "editedByDoctorId": 2, "editedByDoctorName": "Jane Smith",
   "editedByUserName": "jane.smith", "editedAt": "2026-11-14T09:10:00Z" }
+```
+
+## Nurses — `/api/Nurse`
+
+Nurse profiles and their temporary assignments to another department (RISK_REGISTER Q-139, Q-140). A nurse account
+reaches medical records only once an administrator has linked it to a profile (`PUT /api/User/{id}/link` with
+`nurseId`), and only for its care team.
+
+| Method | Path | Purpose | Roles | Input | Output |
+|---|---|---|---|---|---|
+| GET | `/api/Nurse` | List nurse profiles, each with the department and end of its active assignment | Admin | – | `NurseDto[]` |
+| GET | `/api/Nurse/{id}` | Get one nurse profile (404 if missing) | Admin | – | `NurseDto` |
+| POST | `/api/Nurse` | Create a nurse profile (400 for a blank or too long name, or an unknown department) | Admin | `NurseSaveDto` | 201 + `NurseDto` |
+| PUT | `/api/Nurse/{id}` | Update a nurse profile (400 as for POST, 404 if missing) | Admin | `NurseSaveDto` | `NurseDto` |
+| POST | `/api/Nurse/{id}/assignment` | Assign the nurse to another department from now until `endsAt`, at most 14 × 24 hours away. 400 for a missing department or end, an end without a time zone, in the past or too far away, an unknown department or the nurse's own; 409 while an assignment is active; 404 for an unknown nurse | Admin | `NurseAssignmentCreateDto` | 201 + `NurseAssignmentDto` |
+| DELETE | `/api/Nurse/{id}/assignment` | End the active assignment now (404 if there is none) | Admin | – | 204 |
+
+Creating, editing, assigning and ending are audited (`Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
+`Nurse.AssignmentEnded`) with ids, the department and the end only.
+
+```jsonc
+// NurseSaveDto: names at most 100 characters
+{ "firstName": "Emily", "lastName": "Carter", "departmentId": 1 }
+// NurseDto
+{ "id": 1, "firstName": "Emily", "lastName": "Carter", "departmentId": 1,
+  "assignedDepartmentId": 2, "assignmentEndsAt": "2027-03-05T08:00:00Z" }
+// NurseAssignmentCreateDto: endsAt must end with Z or an offset
+{ "departmentId": 2, "endsAt": "2027-03-05T10:00:00+02:00" }
+// NurseAssignmentDto
+{ "id": 1, "nurseId": 1, "departmentId": 2, "startsAt": "2027-03-01T08:00:00Z", "endsAt": "2027-03-05T08:00:00Z" }
 ```
 
 ## Users — `/api/User`
@@ -264,16 +300,16 @@ Passwords and role assignments are managed in the Keycloak admin console, not he
 | GET | `/api/User` | List users | Admin | – | `UserDto[]` |
 | GET | `/api/User/{id}` | Get one user | Admin | – | `UserDto` |
 | PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself | Admin | `{ "isActive": false }` | `UserDto` |
-| PUT | `/api/User/{id}/link` | Link the account to a doctor and/or patient record; `null` clears a link. Clearing a patient link stops the link at sign-in until a patient is linked here again (Q-105). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065) | Admin | `{ "doctorId": null, "patientId": 1 }` | `UserDto` |
+| PUT | `/api/User/{id}/link` | Link the account to a doctor, nurse and/or patient record; `null` clears a link. Clearing a patient link stops the link at sign-in until a patient is linked here again (Q-105). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065) | Admin | `{ "doctorId": null, "nurseId": null, "patientId": 1 }` | `UserDto` |
 
 Status changes and links are audited.
 
 ```jsonc
 // UserDto
-{ "id": 1, "keycloakId": "695843e9-...", "userName": "patient.user", "email": "patient@hospital.local",
-  "firstName": "Pat", "lastName": "Patient", "role": "Patient", "isActive": true,
+{ "id": 1, "keycloakId": "6f1c0a10-...", "userName": "lucy.fletcher", "email": "lucy.fletcher@hospital.test",
+  "firstName": "Lucy", "lastName": "Fletcher", "role": "Patient", "isActive": true,
   "createdAt": "2026-11-12T12:45:19Z", "lastLoginAt": "2026-11-12T12:45:43Z",
-  "doctorId": null, "patientId": 1 }
+  "doctorId": null, "nurseId": null, "patientId": 1 }
 ```
 
 ## Audit log — `/api/AuditLog`
@@ -285,7 +321,7 @@ Status changes and links are audited.
 ```jsonc
 // AuditLogDto — details is a JSON string
 { "id": 12, "timestamp": "2026-11-12T12:45:45Z", "action": "MedicalRecord.Updated",
-  "entityType": "MedicalRecord", "entityId": "1", "userId": "f3a1...", "userName": "doctor.user",
+  "entityType": "MedicalRecord", "entityId": "1", "userId": "6f1c0a10-...", "userName": "oliver.bennett",
   "ipAddress": "172.18.0.1",
   "details": "{\"PatientId\":1,\"Revision\":2,\"ChangedFields\":[\"Treatment\"],\"EditedByDoctorId\":1}",
   "success": true }
@@ -295,11 +331,12 @@ Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`,
 `Appointment.Created`, `Appointment.Updated`, `Appointment.StatusCorrected`, `Appointment.Deleted`,
 `MedicalRecord.Created`, `MedicalRecord.Updated`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`,
 `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted`, `Service.Created`, `Service.Updated`, `Service.Deleted`,
-`Department.Created`, `Department.Updated`, `Department.Deleted`.
+`Department.Created`, `Department.Updated`, `Department.Deleted`, `Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
+`Nurse.AssignmentEnded`.
 
 ## Role matrix
 
-Who may call which endpoint, endpoint by endpoint, with the per-record rules (*Own*, *Linked*) and the answer for
+Who may call which endpoint, endpoint by endpoint, with the per-record rules (*Own*, *Linked*, *Team*) and the answer for
 a token without a hospital role: [SECURITY_TESTING.md §2](testing/SECURITY_TESTING.md#2-role-by-endpoint-matrix).
 It is kept there only, next to the test that checks it (`AuthorizationMatrix.cs`), so the two cannot drift apart.
 What each sample user can do in the web frontend: the root [Readme](../Readme.md).

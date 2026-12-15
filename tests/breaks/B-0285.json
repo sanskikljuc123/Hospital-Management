@@ -1,0 +1,16 @@
+{
+  "id": "B-0285",
+  "control": "One correction per double click: the synchronous guard in CorrectStatusForm blocks a second submit before a render",
+  "risks": [
+    "R-122",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/CorrectStatusForm.tsx",
+  "find": "if (saving.current) return;",
+  "replace": "if (isSaving) return;",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CorrectStatus_DoubleClick_SendsOnePost"
+  ],
+  "expect_message": "one correction request per double click"
+}

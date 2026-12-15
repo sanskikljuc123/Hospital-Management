@@ -1,0 +1,16 @@
+{
+  "id": "B-0182",
+  "control": "A new doctor with no services sends an empty list, never null (Q-137)",
+  "risks": [
+    "R-059",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "serviceIds: values.serviceIds ?? [],",
+  "replace": "serviceIds: values.serviceIds ?? null,",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorCreate_OnlyNames_SendsNoAddressBirthdayOrServices"
+  ],
+  "expect_message": "to deeply equal"
+}

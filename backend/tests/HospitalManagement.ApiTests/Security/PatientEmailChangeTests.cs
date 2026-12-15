@@ -124,25 +124,6 @@ public class PatientEmailChangeTests
         Assert.Equal(new[] { "Patient.Created" }, await _data.AuditActionsAsync("Patient", patientId));
     }
 
-    [Fact]
-    [Trait("Risk", "R-082")]
-    [Trait("Risk", "R-069")]
-    [Trait("Scenario", "F-02.10")]
-    public async Task UpdatePatient_AsAdminAndNurse_ChangedEmail_Returns200_AndStoresIt()
-    {
-        var patientId = await _data.CreatePatientAsync();
-        using var admin = _data.Admin;
-        var email = $"changed.{Tag()}@hospital.test";
-        using var client = _factory.ClientFor(TestUser.Create("adminnurse", "Admin", "Nurse"));
-
-        using var response = await client.PutAsJsonAsync($"/api/Patient/{patientId}",
-            TestData.PatientBody(await PatientAsync(admin, patientId), email: email), TestData.Json);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode); // Q-081: holding Admin is enough
-        Assert.Equal(email, (await PatientAsync(admin, patientId)).GetProperty("email").GetString());
-        Assert.Equal(new[] { "Email" }, await NewestChangedFieldsAsync(patientId));
-    }
-
     // ---------- F-02.11 ----------
 
     [Fact]

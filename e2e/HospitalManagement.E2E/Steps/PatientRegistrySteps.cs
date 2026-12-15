@@ -35,7 +35,7 @@ public sealed class PatientRegistrySteps : IDisposable
     [Given("another patient is registered")]
     public async Task AnotherPatientRegistered()
     {
-        await SignInAsync("admin.user");
+        await SignInAsync(Accounts.Admin);
         _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
         var (serviceStatus, service) = await _admin.PostAsync("/api/Service", new { name = $"E2E service {_tag}", description = "E2E" });
         Assert.Equal(HttpStatusCode.Created, serviceStatus);
@@ -47,7 +47,7 @@ public sealed class PatientRegistrySteps : IDisposable
     }
 
     // Not "{string} calls the API with the token from their own Keycloak sign-in" (ClinicalJourneySteps.SignedIn): that
-    // step only picks an API client, and after the Background the browser is signed in as admin.user
+    // step only picks an API client, and after the Background the browser is signed in as amelia.hart
     // (AnotherPatientRegistered).
     [Given("{string} has signed in to the web application through the Keycloak login page")]
     public async Task WorksInTheWebApplication(string user)

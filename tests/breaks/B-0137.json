@@ -1,0 +1,15 @@
+{
+  "id": "B-0137",
+  "control": "Deleting a draft is audited as such (R-105)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "await _audit.LogAsync(AuditActions.MedicalRecordDraftDeleted,",
+  "replace": "await _audit.LogAsync(AuditActions.MedicalRecordUpdated,",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.DeleteDraft_ByAuthor_HidesIt_KeepsHistory_AndIsAudited"
+  ],
+  "expect_message": "MedicalRecord.DraftDeleted"
+}

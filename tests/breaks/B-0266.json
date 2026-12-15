@@ -1,0 +1,15 @@
+{
+  "id": "B-0266",
+  "control": "A department cannot take another department's name (Q-142 3)",
+  "risks": [
+    "R-115"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": "d.Name == dto.Name && d.Id != id",
+  "replace": "d.Name == dto.Name && d.Id == id",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Department_RenamedToAnotherDepartmentsName_IsConflict_AndChangesNothing"
+  ],
+  "expect_message": "Values differ"
+}

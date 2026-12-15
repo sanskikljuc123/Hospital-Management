@@ -23,7 +23,7 @@ change. Risks are in [RISK_REGISTER.md](RISK_REGISTER.md); access rules in
 |---|---|---|
 | Administrator | `Admin` | – (no clinical access) |
 | Doctor | `Doctor` | A doctor profile (required to write records) |
-| Nurse | `Nurse` | – |
+| Nurse | `Nurse` | A nurse profile in a department (required to read records, Q-139 1) |
 | Patient | `Patient` | A patient record (required to see own data) |
 | Unprivileged user | none | – (valid Keycloak account without a hospital role) |
 
@@ -55,6 +55,7 @@ API ✅ · UI ❌ (accounts in the Keycloak console, admin linking only through 
 | F-01.8 | Link an account to a patient whose email differs from the account's email, or an account with no email | 409 "The account's email does not match the patient's email.", no email in the answer, nothing changed, no audit entry (Q-065 … Q-069) | R-008 |
 | F-01.9 | A patient signs in for the first time (or in a new session) and one active, unlinked patient carries the account's email | The account is linked to that patient (email compared trimmed and in lower case) and `User.AutoLinked` is audited with the patient id and no email; the person sees their own data at once. Nothing is linked when the email is not verified, the token has a role besides Patient, the account already has a patient link, or the patient is archived or linked to another account (Q-105) | R-091, R-092, R-093, R-094, R-008 |
 | F-01.10 | An admin removes an account's patient link (F-01.5 or by mistake, R-083), and the person signs in again before the wrong patient's email is corrected | No new link at sign-in: the account stays unlinked until an admin links a patient again (Q-105 A) | R-091 |
+| F-01.11 | A sample account (local development, the seed ran on an empty database) signs in for the first time | The seeded profile with the same Keycloak id is used, no second one is created; only `User.Login` is audited (no `User.Provisioned`, no `User.AutoLinked`); a sample patient sees their own appointments and a sample doctor writes records at once, with no admin link (Q-128) | R-013, R-008, R-099 |
 
 ### F-02 Patient registration
 
@@ -79,6 +80,7 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.12 | An archived patient: staff list patients, read the patient, edit them, book them, add a new medical record, link a new account | Left out of the list (an Admin lists them with `?archived=true`, others get 403); read with `archivedAt`; edit, booking, new record, new link and reopening a cancelled appointment get 409 "The patient is archived."; an existing link stays (Q-095 C–E, J, Q-096) | R-085, R-084 |
 | F-02.13 | An Admin restores an archived patient | 200 with the patient, listed and bookable again, `Patient.Restored` audited; 409 "The patient is not archived." for an active one; 404 for a missing one (Q-095 A) | R-044 |
 | F-02.14 | An archive and a booking of the same patient at the same moment | Never both: either archived with no future appointment, or booked and still active (Q-096) | R-084 |
+| F-02.15 | Staff enter a date of birth after today, or more than 130 years before it, in the patient form; today is the UTC date, not the browser's | Refused at the field with "The date of birth cannot be in the future" or "…more than 130 years ago", before any request; today and exactly 130 years back are saved (Q-137, Q-095 F) | R-044, R-060, R-061 |
 
 ### F-03 Booking an appointment
 
@@ -97,7 +99,7 @@ API ✅ · UI ✅ (Appointments page, Q-102); a patient picks doctor, service, t
 | F-03.8 | Patient books for another patient | 403, nothing created | R-002 |
 | F-03.9 | Two or more bookings for the same or overlapping slot of one doctor at the same moment | Exactly one is saved (201); every other gets 409 and nothing is saved. Decided by the database, not by timing | R-048 |
 | F-03.10 | Time sent without a time zone, or with an offset (e.g. across a daylight-saving change) | Without a time zone: 400, nothing booked or changed (also on `PUT`). With `Z` or an offset: stored as the same instant in UTC (`09:00+01:00` → `08:00Z`) | R-051 |
-| F-03.11 | Web page: Book is double-clicked | Exactly one booking request (Q-103 1); component tests, no scenario test (Q-103 5) | R-062 |
+| F-03.11 | Web page: Book is double-clicked | Exactly one booking request (Q-103 1); component tests, no scenario test (Q-103 5) | R-122, R-062 |
 | F-03.12 | Web page: 09:00 local is picked, on either side of a daylight-saving change | Sent with that day's offset and shown as 09:00 again (Q-102); component tests, no scenario test (Q-103 5) | R-060, R-065 |
 
 ### F-04 Confirmation
@@ -150,29 +152,29 @@ Steps: at or after the start, the doctor marks `Completed`, or staff mark `NoSho
 
 ### F-08 Writing a medical record
 
-Steps: the doctor writes diagnosis, treatment and notes, optionally for an appointment. API ✅ · UI ✅ (Medical records page, Q-106 … Q-113)
+Steps: the doctor writes diagnosis, treatment and notes for one of their appointments (required since Q-131); the record starts as a draft (F-16). API ✅ · UI ✅ (Medical records page, Q-106 … Q-113)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-08.1 | Linked doctor writes a record | 201, author = that doctor, revision 1, audited without clinical content | R-010, R-011 |
+| F-08.1 | Linked doctor writes a record | 201, author = that doctor, status `Draft`, revision 1, audited without clinical content | R-010, R-011, R-100 |
 | F-08.2 | Request names another doctor as author | Ignored; author = caller | R-010 |
 | F-08.3 | Attach to another doctor's or another patient's appointment | 400, nothing written | R-010 |
 | F-08.4 | Attach to an own appointment that cannot have taken place (not started yet, `Cancelled`, `NoShow`) | 409, nothing written. Allowed: started and `Scheduled`, `Confirmed` or `Completed` (the doctor may write during the visit) | R-053 |
 | F-08.5 | Nurse, admin or patient tries to write | 403 | R-010, R-020 (Q-063) |
-| F-08.6 | Diagnosis missing or over the length limit | 400 | – |
+| F-08.6 | Diagnosis, treatment or notes over the length limit; no appointment (Q-131) | 400. A missing diagnosis is allowed on a draft (F-16.1) | – |
 | F-08.7 | Web page: a doctor whose account is not linked to a doctor profile opens Medical records | Reads the chosen patient's records; "Your account is not linked to a doctor profile. Ask an administrator to link it."; no Create or Edit (Q-108); component tests, no scenario test (as Q-103 5) | R-067 |
 | F-08.8 | Web page: the doctor picks the appointment of a new record | Only this doctor's appointments with this patient that have started and are not `Cancelled` or `NoShow` are offered (Q-111, Q-114 1); component tests | R-053 |
 
 ### F-09 Amending a record
 
-Steps: any linked doctor edits; every change becomes a revision. API ✅ · UI ✅ (Medical records page, Q-109, Q-110, Q-112)
+Steps: any doctor of the patient's care team (F-17) edits a draft (a signed record never changes, F-16.6); every change becomes a revision. API ✅ · UI ✅ (Medical records page, Q-109, Q-110, Q-112)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-09.1 | Another doctor amends the record | 200, `lastEditedBy` = editor, new revision with changed fields | R-011 |
 | F-09.2 | Edit that changes nothing | 200, no revision, no audit entry | R-011 |
-| F-09.3 | Two doctors edit the same record; the second saves after the first | **Gap:** the second save overwrites the first without warning (no version check); the history keeps both, but the second doctor never saw the first change. Saves at the very same moment: one gets 409 (unique revision number) | R-056 |
-| F-09.4 | Doctor or nurse reads the history | All revisions in order with editors | R-011 |
+| F-09.3 | Two doctors edit the same draft; the second saves after the first | 409 "Someone else saved this medical record in the meantime. Reload it and try again." (Q-136); the first save stays. Saves at the very same moment: one is stored, the other gets 409 (F-16.3) | R-056 |
+| F-09.4 | A doctor or nurse of the patient's care team reads the history | All revisions in order with editors; outside the team an empty 403 (F-17.6) | R-011, R-107 |
 | F-09.5 | Patient or admin reads the history | 403 | R-020 |
 | F-09.6 | Web page: a doctor or nurse opens Medical records | No record request until a patient is chosen; then one request with that patient's id, never an unfiltered list (Q-107); component tests | R-095 |
 | F-09.7 | Web page: a doctor or nurse opens a record's history | Every version, newest first, with its changed fields, its editor and the local time (Q-110); component tests | R-065 |
@@ -203,6 +205,7 @@ Steps: an administrator corrects a final status set by mistake, with a reason. A
 | F-11.4 | Reason missing or shorter than 10 characters, counted as typed (Q-062) | 400 | R-022 |
 | F-11.5 | Non-admin tries | 403 | R-005 |
 | F-11.6 | `Completed` → `NoShow` while a medical record is linked to the appointment | 409, stays `Completed`, no audit entry, no notification. Without a linked record the correction is applied | R-022, R-053 |
+| F-11.7 | Web page: Correct is double-clicked | Exactly one correction request (Q-144); component tests, no scenario test | R-122, R-062 |
 
 ### F-12 Offboarding
 
@@ -250,17 +253,63 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.7 | Admin deletes a department through Swagger | Its doctors and services lose it; the audit names only the department (not tested yet) | R-096 |
 | F-15.8 | A non-admin creates, changes or deletes a department | 403 | R-005 |
 | F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
+| F-15.10 | Admin saves a doctor with only first and last name, or a service with only a name; or clears a doctor's address or a service's description, or leaves only spaces in it | Saved: address, birthday and description sent as `null`, services as none; every other field unchanged (Q-137) | R-059, R-106 |
+| F-15.11 | Admin types a doctor name over 100 characters or only spaces, an address over 300, a service name over 200 or only spaces, or a description over 1000 | Refused at that field with its message, before any request; at exactly the limit the save goes through (Q-137) | R-061 |
+
+### F-16 Signing a medical record
+
+Steps: a doctor writes a draft on a visit of theirs; doctors edit it, naming the revision they saw; the doctor of the visit
+signs it; from then on it never changes, and only then does the patient see it (RISK_REGISTER Q-129 … Q-136). API ✅ ·
+UI ✅ (Medical records page: status column, Sign and Delete draft for the draft's own doctor)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-16.1 | A linked doctor writes a record on a started visit of theirs, with or without a diagnosis; without an appointment | Draft, revision 1, no signer; without an appointment 400 and nothing stored | R-100, R-053 |
+| F-16.2 | The patient lists their records and reads their own draft by id | Only signed records are listed; the draft gets the same empty 403 as an unknown id | R-101 |
+| F-16.3 | A doctor saves a draft with the revision they saw; with an older or newer one; two saves at once | 200 and the next revision; otherwise 409 "Someone else saved this medical record in the meantime. Reload it and try again." and nothing changes; at once: exactly one stored | R-056 |
+| F-16.4 | The doctor of the visit signs at the current revision | 200, `Signed`, signer and time stored, `MedicalRecord.Signed` audited without clinical content; no new revision | R-100 |
+| F-16.5 | Another linked doctor signs; a nurse, admin or patient signs; signing twice, at a stale revision or without a diagnosis | 403 with "Only the doctor of the record's appointment can sign it"; empty 403; 409 "This medical record is already signed"; 409 (stale); 400 "A diagnosis is required to sign the medical record". Still a draft | R-100 |
+| F-16.6 | Anyone saves a signed record | 409 "A signed medical record cannot be changed; corrections are added as an addendum"; content, history and audit unchanged | R-100 |
+| F-16.7 | The author deletes their draft | 204; gone from lists and reads (404 for the care team), history still readable for the doctors and nurses of the care team, `MedicalRecord.DraftDeleted` audited (Q-135) | R-105 |
+| F-16.8 | Another doctor deletes the draft; a nurse, admin or patient deletes; anyone deletes a signed record; a deleted draft is saved, signed or deleted again | 403 "Only the doctor who wrote the draft can delete it"; empty 403; 409 "A signed medical record cannot be deleted"; 404. Nothing changes | R-105, R-100 |
+| F-16.9 | The administrator deletes an appointment a record points to (signed or deleted draft) | 409 "This appointment has medical records and cannot be deleted; cancel it instead if it has not started"; both stay (Q-134) | R-058, R-100 |
+| F-16.10 | Web page: Create is double-clicked | Exactly one record request, so no second draft for the visit (Q-144); component tests, no scenario test | R-122, R-062 |
+
+### F-17 Care team access to medical records
+
+Steps: an administrator keeps the nurse profiles, each in a department, and links each to the nurse's account; a
+patient's care team is the doctor of each counting appointment (`Scheduled`, `Confirmed` or `Completed`) and the doctors
+and nurses of the department stored on it, the one its doctor worked in when it was booked; only the care team reaches
+the patient's records; an administrator may assign a nurse to another department for at most 14 days (RISK_REGISTER
+Q-139, Q-140). API ✅ · UI – (no nurse administration page yet; the API and Swagger only)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-17.1 | The administrator creates or edits a nurse profile, with or without a department; a name blank or over 100 characters; an unknown department | 201 / 200, names stored trimmed, `Nurse.Created` / `Nurse.Updated` audited with the department only; 400 at the field; 400 "Department with ID … not found" and nothing stored | R-112 |
+| F-17.2 | The administrator links a nurse account to a nurse profile; an unknown profile; one linked to another account | 200, `nurseId` on the account, the old nurse link dropped, `User.Linked` audited with the ids; 400 "Nurse with ID … not found"; 409 "… is already linked to another user" | R-112 |
+| F-17.3 | The administrator lists the nurses or reads one | Each with their department and, while one is active, the department and end of their assignment | R-109 |
+| F-17.4 | A doctor reads the records of a patient they have a counting appointment with, or one booked in their department | The list holds that patient's records, drafts included; reads by id and the history answer 200 | R-107 |
+| F-17.5 | A nurse reads the records of a patient with a counting appointment booked in her department | As F-17.4 | R-107 |
+| F-17.6 | A doctor or nurse outside the care team, or without a profile of their role or a department, lists or reads a patient's records | The list leaves them out; by id and history an empty 403, the same as for an unknown id; the patient and their appointments stay readable | R-107, R-111, R-112 |
+| F-17.7 | A doctor of the department, without an own appointment with the patient, amends a draft | 200 and a new revision with that doctor as editor | R-107 |
+| F-17.8 | The administrator assigns a nurse to another department until an end at most 14 days away | 201; it starts at once; the nurse reaches the other department's patients until just before the end; `Nurse.Assigned` audited with the ids and the end | R-109 |
+| F-17.9 | An assignment without a department or end, an end without a time zone, in the past or more than 14 × 24 hours away, to the nurse's own department, or while one is active | 400 with the field or the reason; 409 "The nurse already has an active assignment; end it before making a new one"; nothing stored | R-109 |
+| F-17.10 | The administrator ends an assignment early; ends one when none is active | 204, the access ends at once, `Nurse.AssignmentEnded` audited; 404 "The nurse has no active assignment" | R-109 |
+| F-17.11 | A doctor outside the care team saves, signs or deletes a record: a draft, a signed record, a deleted draft or an unknown id | The same empty 403 for each; nothing changes, nothing is audited | R-107, R-111 |
+| F-17.12 | A deleted draft is read by the care team and by others | 404 by id and the history still readable for the team; an empty 403 for others | R-105, R-107 |
+| F-17.13 | Staff book an appointment for a patient, and later cancel it | The booking puts the patient in the booker's team and is audited with who booked; a cancelled or missed appointment no longer counts (Q-140 1, accepted) | R-108 |
+| F-17.14 | A doctor moves to another department; a department is deleted; an appointment is given to another doctor | Appointments keep the department they were booked in; a deleted department's nurses lose access and its doctors keep their own patients; an appointment given to another doctor takes that doctor's department | R-110 |
 
 ## 4. Synthetic data rules
 
 | Rule | Why |
 |---|---|
-| Sample data comes from a **deterministic** generator (fixed seed): the same seed always gives the same data. Automated tests do not use it: each test creates its own data with unique values (TEST_STRATEGY §6) | Bug reports against the sample data are reproducible |
-| **Realistic variety and volume**: several departments, 10–20 doctors and nurses, hundreds of patients, appointments over past and future weeks in every status, records with several revisions | Flows, paging and performance behave as in production |
+| Sample data is **deterministic**: the same seed day always gives the same data (dates are relative to the day the database is created, UTC). Automated tests do not use it: each test creates its own data with unique values (TEST_STRATEGY §6) | Bug reports against the sample data are reproducible |
+| **Small and named, every case at least twice** (product owner, 2026-12-08, Q-128): 2 departments, 3 services, 2 doctors, 2 nurses, 2 patients and 2 admins, each patient with one appointment in every status over past and future days, and 2 medical records, one with a later revision. Paging and performance need a separate, larger data set | Manual testers can tell the people apart and try every state; each case has a second one to compare with |
 | **Identifiers that cannot be real**: record numbers `TEST-000123`, e-mail on the reserved `.test` domain, phone numbers from a reserved fictional range, no national ID numbers | No synthetic record can match a real person |
-| Names and addresses come from a generator, never from a real list of people | Same |
+| Names and addresses come from a generator, never from a real list of people. Exception: the eight named sample accounts and their profiles are a fixed, hand-picked set of common English names (Q-128) | Same |
 | No value has the form of a documentation ID (R, A or Q, a hyphen and three digits; Q, a hyphen and one letter; D, F or G with a number; UI-HP and the like): use `TEST-` numbers instead | Gate G4 (e) reads every line of the tests and would take it for a reference (Q-039) |
-| The Keycloak sample users are not linked on import. Where the seed runs (local development), the first sample patient carries `patient@hospital.local`, so `patient.user` is linked at its first sign-in; an administrator links `doctor.user` (Q-070, Q-105) | R-008 |
+| The Keycloak sample users have fixed ids, one role each. Where the seed runs (local development, the E2E stack), it creates their local profiles with those ids and links each sample doctor and patient to their own account, a patient only to an account with the same email (Q-128, F-01.11). It writes only into an empty database and writes no audit entries. E2E scenarios never change a sample account's link: they create temporary accounts (TEST_STRATEGY §5) | R-008, R-097, R-098, R-099 |
 | Production-like configuration loads **no** sample data; the generator runs only in development and test environments | R-029 |
 
 ## 5. Leakage checklist

@@ -1,0 +1,15 @@
+{
+  "id": "B-0122",
+  "control": "A signed record cannot be saved (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(SignedCannotChange);",
+  "replace": "// if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(SignedCannotChange);",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Update_SignedRecord_IsConflict_AndAddsNoRevisionOrAudit"
+  ],
+  "expect_message": "A signed medical record cannot be changed"
+}

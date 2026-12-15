@@ -1,0 +1,15 @@
+{
+  "id": "B-0126",
+  "control": "A signed record is not signed again (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(AlreadySigned);",
+  "replace": "// already signed: not checked",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Sign_AlreadySigned_IsConflict_SignerAndTimeUnchanged"
+  ],
+  "expect_message": "already signed"
+}

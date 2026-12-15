@@ -1,0 +1,16 @@
+{
+  "id": "B-0145",
+  "control": "An edit sends the revision it was loaded at (R-056)",
+  "risks": [
+    "R-056"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "revision: props.record.revision,",
+  "replace": "revision: 0,",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_DiagnosisChanged_SendsTreatmentAndNotesUnchanged",
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Fields_SendClearedAsNullAndUntouchedNullAsNull"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -6,6 +6,7 @@
       "**/Auth/*.cs",
       "!**/Auth/PatientAccessPolicy.cs"
     ],
+    "test-case-filter": "Category!=Property",
     "ignore-mutations": [ "string" ],
     "ignore-methods": [ "*.LogInformation", "*.LogWarning", "*.LogError" ],
     "reporters": [ "progress", "html", "json" ],

@@ -1,0 +1,15 @@
+{
+  "id": "B-0148",
+  "control": "The signing time is the clock's time, not the draft's (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "record.SignedAt = now;",
+  "replace": "record.SignedAt = record.CreatedAt;",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Sign_DraftByAppointmentDoctor_IsSigned_SignerAndClockTime"
+  ],
+  "expect_message": "10:30:00"
+}

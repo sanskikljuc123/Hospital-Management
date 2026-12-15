@@ -1,0 +1,20 @@
+{
+  "id": "B-0234",
+  "control": "Ending an assignment early cuts the access at once (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "            assignment.EndsAt = now;\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.Assignment_GivesTheOtherDepartmentsRecords_AndEndingItEarlyCutsThemAtOnce",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "NurseAfterAssignmentEndedEarly",
+      "expect_message": "InEndedAssignmentDepartment"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

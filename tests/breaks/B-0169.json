@@ -1,0 +1,18 @@
+{
+  "id": "B-0169",
+  "control": "A doctor's last name is at most 100 characters",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "{ max: 100, message: \"The last name can have at most 100 characters\" }",
+  "replace": "{ max: 101, message: \"The last name can have at most 100 characters\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorSave_FieldOutsideTheApiRule_IsRefusedAtTheField: $label $what",
+      "row": "'Doctor Last Name' '101 characters'"
+    }
+  ],
+  "expect_message": "to have accessible description"
+}

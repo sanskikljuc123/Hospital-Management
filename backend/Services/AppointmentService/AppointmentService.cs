@@ -66,6 +66,8 @@ namespace Services.AppointmentService
             {
                 PatientId = dto.PatientId,
                 DoctorId = dto.DoctorId,
+                // The patient joins this department's care team (Q-140 3).
+                DepartmentId = await DoctorDepartmentAsync(dto.DoctorId, cancellationToken),
                 ServiceId = dto.ServiceId,
                 ScheduledAt = scheduledAt,
                 DurationMinutes = dto.DurationMinutes,
@@ -133,6 +135,10 @@ namespace Services.AppointmentService
                 if (slotError != null) return slotError;
             }
 
+            // Given to another doctor: the appointment moves to that doctor's department; otherwise it keeps the one it
+            // was booked in, even if its doctor has moved since (Q-140 3).
+            if (appointment.DoctorId != dto.DoctorId)
+                appointment.DepartmentId = await DoctorDepartmentAsync(dto.DoctorId, cancellationToken);
             appointment.DoctorId = dto.DoctorId;
             appointment.ServiceId = dto.ServiceId;
             appointment.ScheduledAt = scheduledAt;
@@ -244,16 +250,23 @@ namespace Services.AppointmentService
             return await SaveUpdateAsync(appointment, before, cancellationToken);
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public const string HasMedicalRecords =
+            "This appointment has medical records and cannot be deleted; cancel it instead if it has not started";
+
+        public async Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var appointment = await _context.Appointments.FindAsync(new object[] { id }, cancellationToken);
-            if (appointment == null) return false;
+            // Locked like record creation, so a record written at the same moment is either seen here or waits.
+            var appointment = await _context.FindAppointmentForUpdateAsync(id, cancellationToken);
+            if (appointment == null) return ServiceResult<bool>.NotFound($"Appointment with ID {id} not found");
+            // A record keeps the visit it documents, a deleted draft included (Q-134, R-058).
+            if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))
+                return ServiceResult<bool>.Conflict(HasMedicalRecords);
 
             _context.Appointments.Remove(appointment);
             await _context.SaveChangesAsync(cancellationToken);
             await _audit.LogAsync(AuditActions.AppointmentDeleted, nameof(Appointment), id,
                 new { appointment.PatientId, appointment.DoctorId, appointment.ScheduledAt }, cancellationToken: cancellationToken);
-            return true;
+            return ServiceResult<bool>.Ok(true);
         }
 
         private async Task<ServiceResult<AppointmentDto>> SaveUpdateAsync(Appointment appointment, object before, CancellationToken cancellationToken)
@@ -272,6 +285,10 @@ namespace Services.AppointmentService
             return ServiceResult<AppointmentDto>.Ok((await GetByIdAsync(appointment.Id, cancellationToken))!);
         }
 
+        /// <summary>The doctor's department now; null when the doctor has none.</summary>
+        private async Task<int?> DoctorDepartmentAsync(int doctorId, CancellationToken cancellationToken) =>
+            await _context.Doctors.Where(d => d.Id == doctorId).Select(d => d.DepartmentId).FirstOrDefaultAsync(cancellationToken);
+
         /// <summary>Checks the doctor and service exist and the doctor is free for the whole slot.</summary>
         private async Task<ServiceResult<AppointmentDto>?> ValidateSlotAsync(int? appointmentId, int doctorId, int? serviceId,
             DateTime start, int durationMinutes, CancellationToken cancellationToken)
@@ -287,6 +304,7 @@ namespace Services.AppointmentService
                 .Where(a => a.DoctorId == doctorId
                     && a.Id != appointmentId
                     && a.Status != AppointmentStatus.Cancelled
+                    // Stryker disable once Equality : equivalent pre-filter boundary (TEST_STRATEGY §11): an appointment starting exactly MaxDurationMinutes earlier ends at or before start, so the check below drops it (durations are at most MaxDurationMinutes, AppointmentDtos)
                     && a.ScheduledAt > windowStart
                     && a.ScheduledAt < end)
                 .Select(a => new { a.ScheduledAt, a.DurationMinutes })

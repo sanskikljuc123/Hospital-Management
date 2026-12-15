@@ -1,0 +1,15 @@
+{
+  "id": "B-0133",
+  "control": "A patient's list holds signed records only (R-101)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "await Project(Visible(includeDrafts: false).Where(m => m.PatientId == patientId)",
+  "replace": "await Project(Visible(includeDrafts: true).Where(m => m.PatientId == patientId)",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.Patient_ListsOwnRecords_SeesOnlySigned"
+  ],
+  "expect_message": "Assert."
+}

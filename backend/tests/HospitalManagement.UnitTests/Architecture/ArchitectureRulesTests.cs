@@ -100,6 +100,7 @@ public class ArchitectureRulesTests
     /// database (SaveChangesAsync, itself or through a private helper of its class) calls IAuditService.LogAsync, itself
     /// or through such a helper; whatever its name or return type. A LogAsync in one branch only is not seen (known limit).
     /// </summary>
+    // Break exception: only the expected count changed, for the four nurse writes this PR adds (create, update, assign, end); the offenders check is unchanged, and the nurse audit tests break their audits.
     [Fact]
     [Trait("Risk", "R-013")]
     public void ServiceWrites_AreAudited()
@@ -129,12 +130,14 @@ public class ArchitectureRulesTests
 
         Assert.Contains("AppointmentService.cs: CancelAsync", writes); // positive control: the scan finds the writes
         // The service methods that save, on 2026-11-30, and on 2026-12-07 the patient's delete replaced by archive and
-        // restore (both audited, Q-095 I). A new one changes this number on purpose: review its audit.
-        Assert.Equal(WritesOn20261130, writes.Count);
+        // restore (both audited, Q-095 I), and on 2026-12-09 signing a medical record and deleting a draft (both
+        // audited, R-100, R-105), and on 2026-12-10 a nurse's profile and her assignments (all audited, R-109, R-112). A
+        // new one changes this number on purpose: review its audit.
+        Assert.Equal(ServiceWrites, writes.Count);
         Assert.True(offenders.Count == 0, "Service writes without an audit entry:\n" + string.Join("\n", offenders));
     }
 
-    private const int WritesOn20261130 = 23;
+    private const int ServiceWrites = 29;
 
     /// <summary>
     /// The classes of a C# file: name, header (with a primary constructor's parameters), base list, body and the whole

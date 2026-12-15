@@ -1,0 +1,17 @@
+{
+  "id": "B-0222",
+  "control": "Seeded visits store their doctor's department (Q-140 3)",
+  "risks": [
+    "R-098",
+    "R-110"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "                appointment.DepartmentId = appointment.Doctor!.DepartmentId;",
+  "replace": "                appointment.DepartmentId = null;",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_NursesWorkInADepartmentEach_AndVisitsStoreTheirDoctorsDepartment",
+    "SampleDataSeedTests.SampleStaff_EachDoctorAndNurse_ListsTheRecordsOfOnePatient"
+  ],
+  "expect_message": "Assert."
+}

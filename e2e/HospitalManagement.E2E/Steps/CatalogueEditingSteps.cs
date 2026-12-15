@@ -34,7 +34,7 @@ public sealed class CatalogueEditingSteps : IDisposable
     [Given("the administrator has signed in to the web application through the Keycloak login page")]
     public async Task AdministratorSignedIn()
     {
-        await _browser.SignInFromStartAsync("admin.user", E2EConfig.UsersPassword);
+        await _browser.SignInFromStartAsync(Accounts.Admin, E2EConfig.UsersPassword);
         _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
     }
 

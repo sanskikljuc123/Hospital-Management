@@ -1,0 +1,15 @@
+{
+  "id": "B-0212",
+  "control": "A nurse's names are stored trimmed",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "nurse.FirstName = dto.FirstName!.Trim();",
+  "replace": "nurse.FirstName = dto.FirstName!;",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.CreateAndUpdate_StoreTheProfile_AndAuditOnlyTheDepartment"
+  ],
+  "expect_message": "James"
+}

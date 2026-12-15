@@ -1,0 +1,15 @@
+{
+  "id": "B-0131",
+  "control": "Without drafts, the service returns signed records only (R-101)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "return includeDrafts ? query : query.Where(m => m.Status == MedicalRecordStatus.Signed);",
+  "replace": "return query;",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.WithoutDrafts_ListAndGetById_ReturnOnlySignedRecords"
+  ],
+  "expect_message": "Assert."
+}

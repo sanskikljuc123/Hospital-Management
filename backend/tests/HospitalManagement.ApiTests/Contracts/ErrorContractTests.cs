@@ -51,6 +51,29 @@ public class ErrorContractTests : IAsyncLifetime
         Assert.Equal(detail, problem.GetProperty("detail").GetString()); // the exact message names the entity and id (rule 16)
     }
 
+    // The update reads the appointment with a row lock (AppointmentLocking, PostgreSQL only): no row is not found, not
+    // a server error.
+    [Fact]
+    [Trait("Risk", "R-061")]
+    [Trait("Risk", "R-017")]
+    public async Task PutMissingAppointment_Returns404ProblemDetails_WithMessage()
+    {
+        var doctorId = await _data.CreateDoctorAsync();
+        using var admin = _data.Admin;
+
+        var response = await admin.PutAsJsonAsync($"/api/Appointment/{Missing}", new
+        {
+            doctorId, serviceId = default(int?), scheduledAt = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-ddT09:00:00Z", CultureInfo.InvariantCulture),
+            durationMinutes = 30, status = "Confirmed", reason = "Synthetic check-up", notes = default(string)
+        }, TestData.Json);
+
+        var problem = await AssertProblemAsync(response, HttpStatusCode.NotFound);
+        Assert.Equal("Appointment with ID 2147483647 not found", problem.GetProperty("detail").GetString());
+        // Nothing was created under that id (rule 5).
+        var stillMissing = await AssertProblemAsync(await admin.GetAsync($"/api/Appointment/{Missing}"), HttpStatusCode.NotFound);
+        Assert.Equal("Appointment with ID 2147483647 not found", stillMissing.GetProperty("detail").GetString());
+    }
+
     [Fact]
     [Trait("Risk", "R-061")]
     [Trait("Risk", "R-017")]
@@ -112,10 +135,13 @@ public class ErrorContractTests : IAsyncLifetime
     public async Task UnlinkedDoctorWritesRecord_Returns403ProblemDetails_WithReason()
     {
         var patientId = await _data.CreatePatientAsync();
+        // A complete body (a started visit), so model validation passes and the refusal is the missing link.
+        var (_, linkedDoctorId) = await _data.LinkedDoctorAsync();
+        var visit = await _data.StartedAppointmentAsync(patientId, linkedDoctorId);
         using var doctor = _factory.ClientFor(TestUser.Doctor());
 
         var response = await doctor.PostAsJsonAsync("/api/MedicalRecord",
-            new { patientId, diagnosis = "Synthetic" }, TestData.Json);
+            new { patientId, appointmentId = visit, diagnosis = "Synthetic" }, TestData.Json);
 
         // Assertion rule 5 exception: this test is about the error contract; RecordAuthorTests.UnlinkedDoctor_CreatesRecord_Returns403 asserts that nothing is stored.
         var problem = await AssertProblemAsync(response, HttpStatusCode.Forbidden);

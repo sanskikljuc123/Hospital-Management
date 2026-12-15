@@ -1,0 +1,19 @@
+{
+  "id": "B-0198",
+  "control": "Staff find the patient of a draft and of a deleted draft, so the team gets 404 and its history (Q-135, Q-140 4)",
+  "risks": [
+    "R-105",
+    "R-111"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "                ? _context.MedicalRecords.AsNoTracking()\n",
+  "replace": "                ? Visible(includeDrafts: true)\n",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "MedicalRecordServiceTests.PatientOfARecord_StaffSeeDraftsAndDeletedDrafts_PatientsOnlySignedRecords",
+      "row": "\"deleted draft\", staffView: True"
+    }
+  ],
+  "expect_message": "Values differ"
+}

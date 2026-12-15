@@ -1,0 +1,15 @@
+{
+  "id": "B-0261",
+  "control": "Page 2 of the audit search continues where page 1 stopped",
+  "risks": [
+    "R-114"
+  ],
+  "file": "backend/Services/AuditService/AuditService.cs",
+  "find": ".Skip((page - 1) * pageSize)",
+  "replace": ".Skip(page * pageSize)",
+  "level": "unit",
+  "tests": [
+    "AuditServiceTests.QueryAsync_PageTwo_ContinuesWherePageOneStopped_AndPageZeroIsPageOne"
+  ],
+  "expect_message": "Collections differ"
+}

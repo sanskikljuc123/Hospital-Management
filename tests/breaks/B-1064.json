@@ -1,16 +1,16 @@
 {
   "id": "B-1064",
-  "control": "A changed email is listed among the changed fields, seen through the API (PatientServiceImp.ChangedFields)",
+  "control": "A changed email is listed among the changed fields of the audit entry, seen through the API (PatientServiceImp.ChangedFields)",
   "risks": [
-    "R-049",
-    "R-069"
+    "R-013",
+    "R-017"
   ],
   "file": "backend/Services/PatientService/PatientServiceImp.cs",
   "find": "if (patient.Email != NormaliseEmail(dto.Email)) fields.Add(nameof(Patient.Email));",
   "replace": "",
   "level": "api",
   "tests": [
-    "PatientEmailChangeTests.UpdatePatient_AsAdminAndNurse_ChangedEmail_Returns200_AndStoresIt"
+    "PatientEmailChangeTests.UpdatePatient_AsAdmin_ChangedEmail_AuditNamesTheFieldButHoldsNoAddress"
   ],
-  "expect_message": "Expected: [\"Email\"]"
+  "expect_message": "[\"Email\"]"
 }

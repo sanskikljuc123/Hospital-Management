@@ -1,0 +1,15 @@
+{
+  "id": "B-0196",
+  "control": "The care team's list holds only the team's patients (Q-140)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "            var query = Visible(includeDrafts: true)\n                .Where(m => teamAppointments.Any(a => a.PatientId == m.PatientId));",
+  "replace": "            var query = Visible(includeDrafts: true);",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.CareTeamList_HoldsOnlyTheTeamsPatients_DraftsIncluded_DeletedLeftOut"
+  ],
+  "expect_message": "Collections differ"
+}

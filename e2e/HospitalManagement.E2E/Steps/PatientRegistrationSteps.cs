@@ -30,7 +30,7 @@ public sealed class PatientRegistrationSteps : IDisposable
     public async Task AServiceExists()
     {
         await _browser.Page.Context.ClearCookiesAsync();
-        await _browser.SignInFromStartAsync("admin.user", E2EConfig.UsersPassword);
+        await _browser.SignInFromStartAsync(Accounts.Admin, E2EConfig.UsersPassword);
         _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
         var (status, service) = await _admin.PostAsync("/api/Service", new { name = ServiceName, description = "E2E" });
         Assert.Equal(HttpStatusCode.Created, status);

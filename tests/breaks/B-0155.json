@@ -1,0 +1,15 @@
+{
+  "id": "B-0155",
+  "control": "A new record needs an appointment, also when the service is called directly (Q-131)",
+  "risks": [
+    "R-053"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (dto.AppointmentId is not { } appointmentId)",
+  "replace": "var appointmentId = dto.AppointmentId ?? 0;\n            if (appointmentId < 0)",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Create_WithoutAppointment_IsInvalid_AndStoresNothing"
+  ],
+  "expect_message": "An appointment is required"
+}

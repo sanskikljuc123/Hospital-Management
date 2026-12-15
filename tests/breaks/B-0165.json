@@ -1,0 +1,16 @@
+{
+  "id": "B-0165",
+  "control": "A doctor may have no services (Q-137)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "<Form.Item label='Select Service' name='serviceIds'>",
+  "replace": "<Form.Item label='Select Service' name='serviceIds' rules={[{ required: true, message: \"Please select services\" }]}>",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorCreate_OnlyNames_SendsNoAddressBirthdayOrServices",
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorEdit_AllServicesRemoved_SendsAnEmptyList"
+  ],
+  "expect_message": "Please select services"
+}

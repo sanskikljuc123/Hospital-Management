@@ -52,8 +52,6 @@ accepts a `CancellationToken`, validates references instead of ignoring them, do
 and writes an audit entry for every change (ids and field names, never personal or clinical content).
 Controllers return 201 with the created DTO and 204 for deletes.
 
-The `backend/Service` folder (`Servicest.csproj`) is leftover scaffolding that is not part of the solution.
-
 ### Cross-cutting behaviour
 
 | Concern | Where | Notes |
@@ -133,17 +131,21 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    | `AdminOnly` | Admin | Master data writes, user management, audit log, hard deletes |
    | `Staff` | Admin, Doctor, Nurse | Reading patients, appointment updates |
    | `PatientRegistration` | Admin, Nurse | Registering and editing patients (BUSINESS_FLOWS F-02; a doctor may not, RISK_REGISTER Q-017) |
-   | `ClinicalStaff` | Doctor, Nurse | Medical record history |
+   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history (each only in their care team, below) |
    | `DoctorOnly` | Doctor | Writing medical records |
 
 3. **Ownership: `IPatientAccessPolicy`** (`api/Auth/PatientAccessPolicy.cs`). The only place that decides
-   *which patient's data* a caller may reach. Staff in the resource's scope (`Staff` = Admin, Doctor, Nurse;
-   `ClinicalStaff` = Doctor, Nurse) reach every patient; anyone else reaches only the patient record linked to
-   their account, and gets 403 both for someone else's id and for an id that does not exist.
+   *which patient's data* a caller may reach. For the patient registry and appointments (`Staff` = Admin, Doctor,
+   Nurse) staff reach every patient. For clinical content (`ClinicalStaff` = Doctor, Nurse) a doctor or nurse reaches
+   only the patients of their care team (`ICareTeamService`, RISK_REGISTER Q-139, Q-140): the doctor of each
+   counting appointment (`Scheduled`, `Confirmed`, `Completed`) and the doctors and nurses of the department stored on
+   it, a nurse's department including an active temporary assignment; outside the team, and for an unknown id, they
+   get 403 with an empty body. Anyone else reaches only the patient record linked to their account, and gets 403
+   both for someone else's id and for an id that does not exist.
 
    | Controller asks | Policy answers | Controller returns |
    |---|---|---|
-   | `ListScopeAsync(scope)` | all patients / only patient *n* / nobody | the list filtered accordingly (empty for nobody) |
+   | `ListScopeAsync(scope)` | all patients / the patients of care team *t* / only patient *n* / nobody | the list filtered accordingly (empty for nobody) |
    | `CheckAsync(patientIdOfResource or null, scope)` | `Allow` / `NotFound` / `Forbidden` | the resource / 404 / 403 (`HospitalControllerBase.Denied`) |
 
    Controllers never resolve ownership themselves: an architecture test (`ArchitectureRulesTests`) fails the
@@ -198,17 +200,19 @@ leave only **Admin** (Who can view keeps **User** and **Admin**); save. Aspire h
 file on every run.
 
 **Checking A-008 (product owner, Q-077).** After the change above, open `http://localhost:8080/realms/HospitalRealm/account`
-in a private window, sign in as `patient.user`, open **Personal info**: the Email field shows `patient@hospital.local`
+in a private window, sign in as `lucy.fletcher`, open **Personal info**: the Email field shows `lucy.fletcher@hospital.test`
 and cannot be edited, while First name and Last name still can; saving the page leaves the email as it was (reload to
-see). As a control, the same field of `patient.user` is editable for the administrator under **Users → patient.user →
+see). As a control, the same field of `lucy.fletcher` is editable for the administrator under **Users → lucy.fletcher →
 Details** (do not save). Doing the check once before applying the change shows that it can fail: the field is then
 editable. Record the date and result in A-008.
 
-Sample users: `admin.user`, `doctor.user`, `nurse.user`, `patient.user`. The realm file holds no
+Sample users: eight named accounts, two per role, each with exactly one role and a fixed `id` (product owner,
+2026-12-08, RISK_REGISTER Q-128; listed in the Readme). The realm file holds no
 password: it contains the placeholder `${DEV_USERS_PASSWORD}`, which Keycloak replaces with the
 environment variable of that name when it first imports the realm. docker-compose takes the value from
-`.env`; Aspire takes it from the `dev-users-password` parameter (user secrets). Where the seed runs, the first
-sample patient carries `patient@hospital.local`, so `patient.user` is linked to it at its first sign-in (Q-105).
+`.env`; Aspire takes it from the `dev-users-password` parameter (user secrets). Where the seed runs, it creates the
+local profiles of these accounts with the same ids (`Users.KeycloakId`) and links each sample doctor and patient to
+their own account; it writes only into an empty database (`backend/Data/Seed.cs`).
 These users exist for local use only; remove them from the realm file for any shared environment.
 
 API configuration (`Keycloak` section, overridable with `Keycloak__*` environment variables):
@@ -467,15 +471,12 @@ with ratings and a fix order in [docs/testing/RISK_REGISTER.md](docs/testing/RIS
 | Gap | Where | Direction |
 |---|---|---|
 | **Failed outbox messages are only visible in the database** (`OutboxMessages.FailedAt`) | Outbox | An admin endpoint or a metric and alert (R-046) |
-| ~~Mixed error contract~~ — resolved 2026-11-23: every error with a reason is ProblemDetails; only 401 and the 403 of ownership and role checks are empty, on purpose (R-004) | `HospitalControllerBase` | – |
 | **Every `DbUpdateException` becomes 409** | `DbUpdateExceptionHandler` | Map only unique and foreign-key violations to 409 |
 | **No optimistic concurrency**, no database constraint against overlapping bookings | Appointments, medical records | Concurrency token; exclusion constraint |
 | **Instance-local state.** User-sync cache in memory; migrations and seed at startup | `UserService`, `DatabaseInitializer` | Decided: one instance (D-6); comes back with a second instance (R-038, R-039) |
-| **Domain model.** `Patient` requires a `Service`, has no identity fields, `Phone` is an integer; entities hold no behavior | `Domain/Entities` | Remodel `Patient`; move state transitions into the entities |
+| **Domain model.** `Patient` requires a `Service`; entities hold no behavior (the identity fields and the E.164 phone came with R-044, 2026-12-07) | `Domain/Entities` | Move state transitions into the entities |
 | **No paging** on list endpoints | All `GET` lists | One paging convention |
-| **Leftover project** `backend/Service` (`Servicest.csproj`) | – | Delete |
 | Doctors and nurses see all patients (no department or care-team restriction) | Authorization model (§3) | A product decision before it is a technical one |
-| ~~The web frontend is not role-aware~~ — resolved 2026-12-07: each catalogue page shows only the actions the user's roles may use, from the role table in `frontend-web/src/auth/access.ts`, which a component test compares with SECURITY_TESTING §2 (R-067, UI_TEST_DESIGN D-7); API errors are shown since D-6. The API stays the only enforcement | `frontend-web/src/auth/access.ts` | – |
 
 ## 10. Testing and CI
 
@@ -513,3 +514,4 @@ blocks the gap named next to it.
 | D-14 | Data lifecycle: soft or hard delete of patients, retention of audit log and revisions | Patients: taken, **archive** (soft delete: `ArchivedAt`, restore by an Admin; RISK_REGISTER Q-094, Q-095). Retention of the audit log and revisions: **Open** |
 | D-15 | Reference runtime: .NET 10 for the API, container, AppHost and tests | Taken |
 | D-16 | One service contract for every module: DTOs in and out, `ServiceResult<T>`, cancellation, audit of every change (§1) | Taken (architecture review C-2) |
+| D-17 | Property-based tests: FsCheck 3.x, in the API test project only, each property wrapped in an xUnit `[Fact]` / `[Theory]`; a fixed seed on pull requests and a new seed every night; no fast-check, because the web frontend has no care-team rule ([TEST_STRATEGY §4](docs/testing/TEST_STRATEGY.md#property-tests)) | Taken (RISK_REGISTER Q-141) |

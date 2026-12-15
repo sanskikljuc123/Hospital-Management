@@ -1,0 +1,16 @@
+{
+  "id": "B-0150",
+  "control": "Signing is audited as such (R-100, R-042)",
+  "risks": [
+    "R-100",
+    "R-042"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "await _audit.LogAsync(AuditActions.MedicalRecordSigned,",
+  "replace": "await _audit.LogAsync(AuditActions.MedicalRecordUpdated,",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.SignRecord_ByTheVisitsDoctor_IsSigned_AndAudited"
+  ],
+  "expect_message": "MedicalRecord.Signed"
+}

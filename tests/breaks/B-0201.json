@@ -1,0 +1,19 @@
+{
+  "id": "B-0201",
+  "control": "An appointment given to another doctor takes that doctor's department (Q-140 3)",
+  "risks": [
+    "R-110",
+    "R-108"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            if (appointment.DoctorId != dto.DoctorId)\n                appointment.DepartmentId",
+  "replace": "            if (false && appointment.DoctorId != dto.DoctorId)\n                appointment.DepartmentId",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AppointmentDepartmentTests.Update_ToAnotherDoctor_TakesThatDoctorsDepartment",
+      "row": "True"
+    }
+  ],
+  "expect_message": "Values differ"
+}

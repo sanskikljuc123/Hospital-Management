@@ -1,0 +1,15 @@
+{
+  "id": "B-0270",
+  "control": "A doctor update is audited as Doctor.Updated",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "await _audit.LogAsync(AuditActions.DoctorUpdated,",
+  "replace": "await _audit.LogAsync(AuditActions.DoctorCreated,",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Doctor_Update_IsAudited_WithItsDepartmentAndServices"
+  ],
+  "expect_message": "Values differ"
+}

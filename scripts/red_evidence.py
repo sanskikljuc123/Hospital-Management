@@ -12,7 +12,7 @@ The break catalog is tests/breaks/*.json, one break per file:
     "control": "Only a doctor may edit a medical record (DoctorOnly on PUT /api/MedicalRecord/{id})",
     "risks": ["R-020"],
     "file": "backend/api/Controllers/MedicalRecordController.cs",
-    "find": "...",                           exact text, found exactly once in the file
+    "find": "...",                           the code text, found exactly once in the file (whitespace aside)
     "replace": "...",                        what the break puts in its place
     "level": "api",                          unit | api | component
     "tests": ["MedicalRecordTests.Nurse_EditsRecord_IsRefused"],
@@ -29,9 +29,19 @@ For each break it runs: (1) the named tests on the unchanged code, which must pa
 file restored byte for byte, also after Ctrl+C or a cancelled job. A break that does not apply (its text is not found
 exactly once), a test that does not exist, or a run without results is an error, never a pass.
 
+`find` is matched with its whitespace loosened, so reformatting the code does not stale a break: a run of whitespace
+in `find` matches any run of whitespace (line breaks and indentation included), and between two characters that are
+not both letters, digits or `_`, whitespace may be added or dropped (`f(a, b)` also finds the call split over
+several lines). Two word characters stay as they are: `return x` never finds `returnx`, and a name is never split.
+The whole match is replaced by `replace`. A change to the code itself (a renamed name, a trailing comma added) still
+needs the break updated.
+
   --check                     the catalog only: every break is valid and applies; nothing is run (seconds)
-  --changed-since <commit>    a pull request (G11): the breaks it adds or changes, and the breaks that name a test it
-                              adds or changes; and every unit, API or component test it adds or changes is named by a
+  --changed-since <commit>    a pull request (G11): the breaks it adds or changes, the breaks that name a test it
+                              adds or changes, and the breaks whose `file` it adds, changes, deletes or renames (a
+                              deleted or renamed file fails validation, so that break is reported, not run); each
+                              selected break runs once and the summary says why it was selected; and every unit,
+                              API or component test it adds or changes is named by a
                               break, or carries `// Break exception: <reason of at least ten characters>` directly
                               above it, which the code owner approves in review (Q-099)
   (no option)                 nightly: every break
@@ -76,6 +86,51 @@ BREAK_EXCEPTION = re.compile(r"//\s*Break exception:\s*(?P<reason>.*)$")
 
 
 # ---------------------------------------------------------------- the catalog
+
+def find_pattern(find):
+    """The regular expression of a break's `find`, with its whitespace loosened (module docstring)."""
+    chars = _non_space(find)
+    parts = []
+    for index, (char, space_before) in enumerate(chars):
+        if index:
+            previous = chars[index - 1][0]
+            word = _WORD.match(previous) and _WORD.match(char)
+            parts.append(r"\s+" if word and space_before else "" if word else r"\s*")
+        parts.append(re.escape(char))
+    return re.compile("".join(parts))
+
+
+_WORD = re.compile(r"\w")
+
+
+def _non_space(text):
+    """[(character, whether whitespace came before it)] of the characters of `text` that are not whitespace."""
+    result, space = [], False
+    for char in text:
+        if char.isspace():
+            space = True
+        else:
+            result.append((char, space))
+            space = False
+    return result
+
+
+def find_matches(text, find):
+    """The (start, end) spans where `find` occurs in `text`, whitespace loosened; empty for a blank `find`."""
+    if not find.strip():
+        return []
+    return [match.span() for match in find_pattern(find).finditer(text)]
+
+
+def apply_break(text, entry):
+    """`text` with the one match of the break's `find` replaced by its `replace` (validate checked it is one). Where
+    `find` still occurs as it is written, that text is replaced, its leading and trailing whitespace included, as
+    before matching was loosened; otherwise the loosened match, which starts and ends with code, not whitespace."""
+    if text.count(entry["find"]) == 1:
+        return text.replace(entry["find"], entry["replace"], 1)
+    start, end = find_matches(text, entry["find"])[0]
+    return text[:start] + entry["replace"] + text[end:]
+
 
 def load_breaks(directory=BREAKS):
     """[(path, break dict)] of every tests/breaks/*.json, sorted by file name."""
@@ -222,7 +277,7 @@ def validate(path, entry):
     if not target.is_file():
         problems.append(f"file {entry['file']} does not exist")
     else:
-        count = target.read_bytes().decode("utf-8").replace("\r\n", "\n").count(entry["find"])
+        count = len(find_matches(target.read_bytes().decode("utf-8").replace("\r\n", "\n"), entry["find"]))
         if count != 1:
             problems.append(f"find occurs {count} times in {entry['file']}, not exactly once")
     tests = named_tests(entry)
@@ -345,6 +400,34 @@ def changed_break_files(base):
     return {ROOT / name for name in files if name.endswith(".json")}
 
 
+def changed_files(base):
+    """Every repository path a pull request adds, changes, deletes or renames (both names of a rename), exactly as git
+    writes it: -z, so a path with a space or a non-ASCII name is read whole and unquoted."""
+    out = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", f"{base}...HEAD"], cwd=ROOT,
+                         capture_output=True, check=True).stdout.decode("utf-8")
+    return {name for name in out.split("\0") if name}
+
+
+def selection_reasons(catalog, changed, changed_breaks, changed_paths):
+    """{break path: [reasons]} of the breaks a pull request selects; a break selected by several rules once, with
+    every reason. A break whose file the pull request changes but that no longer exists is selected because its file
+    is deleted or renamed (validation reports it and it is not run)."""
+    result = {}
+    for path, entry in catalog:
+        reasons = []
+        if path in changed_breaks:
+            reasons.append("the break is added or changed")
+        if any(entry.get("level") == level and any(same_test(level, n, test) for n, _ in named_tests(entry))
+               for level, test, _ in changed):
+            reasons.append("it names a changed test")
+        if entry.get("file") in changed_paths:
+            exists = (ROOT / entry["file"]).is_file()
+            reasons.append("its file is changed" if exists else "its file is deleted or renamed")
+        if reasons:
+            result[path] = reasons
+    return result
+
+
 def same_test(level, named, declared):
     """True when a break's test name and a declared test are the same test."""
     if level == "component":
@@ -462,19 +545,22 @@ def main(argv):
     selected = catalog
     if base is not None:
         changed = changed_tests(base)
-        changed_files = changed_break_files(base)
+        changed_breaks = changed_break_files(base)
+        changed_paths = changed_files(base)
         uncovered = []
         for level, test, reason in changed:
             naming = [entry for _, entry in catalog
                       if entry.get("level") == level and any(same_test(level, n, test) for n, _ in named_tests(entry))]
             if not naming and reason is None:
                 uncovered.append(f"{test} ({level})")
-        selected = [(path, entry) for path, entry in catalog if path in changed_files or any(
-            entry.get("level") == level and any(same_test(level, n, test) for n, _ in named_tests(entry))
-            for level, test, _ in changed)]
+        reasons = selection_reasons(catalog, changed, changed_breaks, changed_paths)
+        selected = [(path, entry) for path, entry in catalog if path in reasons]
         exceptions = [(test, reason) for _, test, reason in changed if reason]
         summary.append(f"{len(changed)} new or changed test(s) in this pull request; {len(selected)} break(s) to run.")
         summary.append("")
+        if reasons:
+            summary += ["Selected breaks and why:", ""]
+            summary += [f"- `tests/breaks/{path.name}`: {'; '.join(why)}" for path, why in reasons.items()] + [""]
         if uncovered:
             failed = True
             summary += ["New or changed tests that no break names (add a break in `tests/breaks/`, or a "
@@ -524,7 +610,7 @@ def main(argv):
             original = target.read_bytes()
             text = original.decode("utf-8")
             crlf = "\r\n" in text
-            broken = text.replace("\r\n", "\n").replace(entry["find"], entry["replace"], 1)
+            broken = apply_break(text.replace("\r\n", "\n"), entry)
             try:
                 target.write_bytes((broken.replace("\n", "\r\n") if crlf else broken).encode("utf-8"))
                 found = run_tests(level, [name for name, _ in named_tests(entry)], errors)

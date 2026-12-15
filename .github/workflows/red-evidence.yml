@@ -1,9 +1,10 @@
 # Gate G11 (docs/testing/QUALITY_GATES.md §1, TEST_STRATEGY §4 rule 21, Q-099): red evidence per test. Every break in
 # tests/breaks/ is applied to the production code, and the tests it names must fail on it with the expected message
 # (scripts/red_evidence.py).
-# - On every pull request: the breaks it adds or changes and the breaks that name a test it adds or changes; and every
-#   unit, API or component test it adds or changes must be named by a break, or carry a `// Break exception: <reason>`
-#   that the code owner approves in review.
+# - On every pull request: the breaks it adds or changes, the breaks that name a test it adds or changes, and the breaks
+#   whose production `file` it changes (so a code change that stops a test catching its break shows before the merge);
+#   and every unit, API or component test it adds or changes must be named by a break, or carry a
+#   `// Break exception: <reason>` that the code owner approves in review.
 # - Nightly and on demand: every break, so an old test that stops protecting its control shows up.
 # Reports only until the test owner adds the check to the ruleset (Q-099: two weeks after it was added, 2026-12-08).
 name: Red evidence
@@ -41,8 +42,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend-web/package-lock.json
 
-      # A pull request: its own breaks and tests. The API tests start PostgreSQL in Docker (Testcontainers).
-      - name: Breaks of the changed tests
+      # A pull request: its own breaks and tests, and the breaks of the files it changes. Every selected break runs, with
+      # no cap (decided by the test owner, 2026-12-11). The API tests start PostgreSQL in Docker (Testcontainers).
+      - name: Breaks of the changed tests and files
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

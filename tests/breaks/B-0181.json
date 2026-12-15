@@ -1,0 +1,15 @@
+{
+  "id": "B-0181",
+  "control": "An empty date of birth is not checked against the limits",
+  "risks": [
+    "R-044"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "const problem = value ? dateOfBirthProblem(value, new Date()) : undefined;",
+  "replace": "const problem = dateOfBirthProblem(value ?? \"\", new Date());",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm @R-059 refuses to save without a date of birth @R-044"
+  ],
+  "expect_message": "to have accessible description"
+}

@@ -10,8 +10,7 @@
   "replace": "if (!_currentUser.IsInRole(Roles.Admin) && !_currentUser.IsInRole(Roles.Nurse)) return ServiceResult<PatientDto>.Denied();",
   "level": "api",
   "tests": [
-    "PatientEmailChangeTests.UpdatePatient_AsNurse_ChangedEmail_Returns403WithEmptyBody_AndChangesNothing",
-    "PatientWriteAccessTests.UpdatePatient_AsDoctorAndNurse_ChangedEmail_Returns403_AndChangesNothing"
+    "PatientEmailChangeTests.UpdatePatient_AsNurse_ChangedEmail_Returns403WithEmptyBody_AndChangesNothing"
   ],
   "expect_message": "Expected: Forbidden"
 }

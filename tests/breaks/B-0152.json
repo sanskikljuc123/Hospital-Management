@@ -1,0 +1,15 @@
+{
+  "id": "B-0152",
+  "control": "A deleted draft cannot be edited (R-105)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record == null || record.DeletedAt != null) return NotFound(id);\n            // A signed record never changes (R-100).",
+  "replace": "if (record == null) return NotFound(id);\n            // A signed record never changes (R-100).",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.DeletedDraft_CannotBeEditedSignedOrDeletedAgain"
+  ],
+  "expect_message": "NotFound"
+}

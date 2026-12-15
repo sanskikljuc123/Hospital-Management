@@ -1,0 +1,18 @@
+{
+  "id": "B-0174",
+  "control": "A service description is at most 1000 characters",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "{ max: 1000, message:",
+  "replace": "{ max: 1001, message:",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceSave_FieldOutsideTheApiRule_IsRefusedAtTheField: $label $what",
+      "row": "'Description' '1001 characters'"
+    }
+  ],
+  "expect_message": "to have accessible description"
+}

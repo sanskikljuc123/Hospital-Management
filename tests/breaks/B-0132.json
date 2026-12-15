@@ -1,0 +1,15 @@
+{
+  "id": "B-0132",
+  "control": "A patient's own draft by id gets the same answer as an unknown id (R-101)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "                : Visible(includeDrafts: false);",
+  "replace": "                : _context.MedicalRecords.AsNoTracking();",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.Patient_ReadsOwnDraft_GetsTheSameAnswerAsAnUnknownId"
+  ],
+  "expect_message": "Forbidden"
+}

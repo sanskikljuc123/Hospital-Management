@@ -5,7 +5,7 @@
     "R-011"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (changedFields.Count == 0) return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(id, cancellationToken))!);",
+  "find": "if (changedFields.Count == 0) return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(id, cancellationToken: cancellationToken))!);",
   "replace": "",
   "level": "api",
   "tests": [

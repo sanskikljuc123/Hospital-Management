@@ -1,0 +1,15 @@
+{
+  "id": "B-0121",
+  "control": "Each sample patient has one appointment in every status",
+  "risks": [
+    "R-098"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "AppointmentStatus.NoShow, At(-10, 8), lucyFletcher",
+  "replace": "AppointmentStatus.Cancelled, At(-10, 8), lucyFletcher",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_EachPatientHasOneAppointmentInEveryStatus_WithBothDoctors"
+  ],
+  "expect_message": "NoShow"
+}

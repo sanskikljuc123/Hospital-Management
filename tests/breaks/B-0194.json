@@ -1,0 +1,19 @@
+{
+  "id": "B-0194",
+  "control": "An appointment puts its patient in the care team of its stored department (Q-140 3)",
+  "risks": [
+    "R-107",
+    "R-110"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "departmentIds.Contains(a.DepartmentId.Value)",
+  "replace": "departmentIds.Contains(-a.DepartmentId.Value)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.AnAppointment_PutsItsPatientInTheTeamOfItsDoctorAndItsStoredDepartment",
+      "row": "the appointment's department"
+    }
+  ],
+  "expect_message": "Expected: True"
+}

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Domain.Entities;
 
 namespace Domain.Dtos
 {
@@ -7,9 +8,12 @@ namespace Domain.Dtos
         [Range(1, int.MaxValue)]
         public int PatientId { get; set; }
         // No DoctorId: the author is always the doctor linked to the caller's account.
+        /// <summary>Every new record documents a visit (Q-131).</summary>
+        [Required]
         public int? AppointmentId { get; set; }
-        [Required, MaxLength(2000)]
-        public string Diagnosis { get; set; } = string.Empty;
+        /// <summary>Optional while the record is a draft; required to sign it.</summary>
+        [MaxLength(2000)]
+        public string? Diagnosis { get; set; }
         [MaxLength(4000)]
         public string? Treatment { get; set; }
         [MaxLength(4000)]
@@ -18,12 +22,25 @@ namespace Domain.Dtos
 
     public class MedicalRecordUpdateDto
     {
-        [Required, MaxLength(2000)]
-        public string Diagnosis { get; set; } = string.Empty;
+        /// <summary>
+        /// The revision the editor saw. A draft saved by someone else in the meantime has a newer one, and the save
+        /// is refused with 409 (R-056).
+        /// </summary>
+        [Required]
+        public int? Revision { get; set; }
+        [MaxLength(2000)]
+        public string? Diagnosis { get; set; }
         [MaxLength(4000)]
         public string? Treatment { get; set; }
         [MaxLength(4000)]
         public string? Notes { get; set; }
+    }
+
+    /// <summary>Body of POST /api/MedicalRecord/{id}/sign: the doctor signs the revision they saw (Q-136).</summary>
+    public class MedicalRecordSignDto
+    {
+        [Required]
+        public int? Revision { get; set; }
     }
 
     public class MedicalRecordDto
@@ -34,9 +51,13 @@ namespace Domain.Dtos
         public int DoctorId { get; set; }
         public string? DoctorName { get; set; }
         public int? AppointmentId { get; set; }
-        public string Diagnosis { get; set; } = string.Empty;
+        public string? Diagnosis { get; set; }
         public string? Treatment { get; set; }
         public string? Notes { get; set; }
+        public MedicalRecordStatus Status { get; set; }
+        public int? SignedByDoctorId { get; set; }
+        public string? SignedByDoctorName { get; set; }
+        public DateTime? SignedAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
         public int? LastEditedByDoctorId { get; set; }
@@ -49,7 +70,7 @@ namespace Domain.Dtos
     public class MedicalRecordRevisionDto
     {
         public int Revision { get; set; }
-        public string Diagnosis { get; set; } = string.Empty;
+        public string? Diagnosis { get; set; }
         public string? Treatment { get; set; }
         public string? Notes { get; set; }
         public IReadOnlyList<string> ChangedFields { get; set; } = Array.Empty<string>();

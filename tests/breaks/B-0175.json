@@ -1,0 +1,18 @@
+{
+  "id": "B-0175",
+  "control": "A 200-character service name is accepted",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "{ max: 200, message:",
+  "replace": "{ max: 199, message:",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceSave_TextAtTheApiLimit_IsSent: $label",
+      "row": "'Name'"
+    }
+  ],
+  "expect_message": "The service name can have at most 200 characters"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0236",
+  "control": "The account shows its linked nurse profile (R-112)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "NurseId = _context.Nurses.Where(n => n.UserId == u.Id).Select(n => (int?)n.Id).FirstOrDefault()",
+  "replace": "NurseId = null",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.LinkedNurse_ShowsOnTheAccount_AndTheLinkIsAudited"
+  ],
+  "expect_message": "Null"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0278",
+  "control": "The placeholder e-mail gateway never logs the message body (R-042)",
+  "risks": [
+    "R-042"
+  ],
+  "file": "backend/Services/Integrations/LoggingIntegrations.cs",
+  "find": "\"EMAIL (not sent, logging provider) to {To}: {Subject}\", to, subject);",
+  "replace": "\"EMAIL (not sent, logging provider) to {To}: {Subject} {Body}\", to, subject, body);",
+  "level": "unit",
+  "tests": [
+    "LoggingGatewayTests.Email_LogsOneLineWithTheSubject_AndNotTheBody"
+  ],
+  "expect_message": "Sub-string found"
+}

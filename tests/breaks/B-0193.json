@@ -1,0 +1,18 @@
+{
+  "id": "B-0193",
+  "control": "An appointment puts its patient in the care team of its doctor (Q-140 2)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.DoctorId == doctorId)",
+  "replace": "a.DoctorId == -doctorId)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.AnAppointment_PutsItsPatientInTheTeamOfItsDoctorAndItsStoredDepartment",
+      "row": "the appointment's doctor"
+    }
+  ],
+  "expect_message": "Expected: True"
+}

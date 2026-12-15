@@ -1,0 +1,15 @@
+{
+  "id": "B-0129",
+  "control": "A draft is saved only over the revision the editor saw, end to end (R-056)",
+  "risks": [
+    "R-056"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (dto.Revision != lastRevision) return ServiceResult<MedicalRecordDto>.Conflict(StaleRevision);",
+  "replace": "if (dto.Revision > lastRevision) return ServiceResult<MedicalRecordDto>.Conflict(StaleRevision);",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.UpdateRecord_StaleRevision_Returns409_AndTheFirstSaveStays"
+  ],
+  "expect_message": "Conflict"
+}

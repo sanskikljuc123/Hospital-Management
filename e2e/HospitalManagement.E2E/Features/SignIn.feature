@@ -8,18 +8,22 @@ Feature: Signing in to the hospital web application
   no realm role, and delete it afterwards.
 
   @F-13.1
-  Scenario Outline: Each hospital role signs in and sees their own name
+  Scenario Outline: Each named sample account signs in and sees their own name
     Given I open the web application
     Then I am asked to sign in on the Keycloak page
     When I sign in as "<user>"
     Then the application shows "<name>" as the signed-in user
 
     Examples:
-      | user         | name        |
-      | admin.user   | Alex Admin  |
-      | doctor.user  | Dana Doctor |
-      | nurse.user   | Noel Nurse  |
-      | patient.user | Pat Patient |
+      | user            | name            |
+      | amelia.hart     | Amelia Hart     |
+      | thomas.reed     | Thomas Reed     |
+      | oliver.bennett  | Oliver Bennett  |
+      | grace.holloway  | Grace Holloway  |
+      | emily.carter    | Emily Carter    |
+      | james.whitfield | James Whitfield |
+      | lucy.fletcher   | Lucy Fletcher   |
+      | henry.walsh     | Henry Walsh     |
 
   @R-043
   Scenario: The sign-in page offers no password reset while no mail server is configured
@@ -36,7 +40,7 @@ Feature: Signing in to the hospital web application
 
   @F-13.3
   Scenario: Signing out ends the session
-    Given I am signed in as "nurse.user"
+    Given I am signed in as "emily.carter"
     When I sign out
     Then I am asked to sign in on the Keycloak page
     When I open the web application

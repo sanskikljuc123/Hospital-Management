@@ -1,0 +1,15 @@
+{
+  "id": "B-0238",
+  "control": "A second assignment while one is active is refused with 409 (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "            if (await ActiveAssignments(nurseId, now).AnyAsync(cancellationToken))\n                return",
+  "replace": "            if (false && await ActiveAssignments(nurseId, now).AnyAsync(cancellationToken))\n                return",
+  "level": "api",
+  "tests": [
+    "NurseAdministrationTests.Assign_Returns201AndShowsOnTheNurse_ASecondWhileItIsActiveIs409"
+  ],
+  "expect_message": "Conflict"
+}

@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Property tests (ARCHITECTURE D-17, TEST_STRATEGY §4 Property tests). FSharp.Core pinned: FsCheck would take 5.0.2. -->
+    <PackageReference Include="FsCheck" Version="3.6.0" />
+    <PackageReference Include="FSharp.Core" Version="11.0.101" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="3.10.0" />
     <!-- Testcontainers 3.10 pulls SSH.NET 2023.0.0 (GHSA-q939-rpr3-3284, GHSA-mggc-4xg6-vcxf, high); 2026.0.0 is

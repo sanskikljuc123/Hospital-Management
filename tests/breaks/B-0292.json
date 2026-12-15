@@ -1,0 +1,15 @@
+{
+  "id": "B-0292",
+  "control": "A refused booking shows the API's reason and keeps the drawer open (Appointment.tsx booking onSubmit)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "message.success(\"Appointment booked\");\n                  setDrawer(undefined);\n                } catch (reason) {\n                  message.error(reason as string);",
+  "replace": "message.success(\"Appointment booked\");\n                  setDrawer(undefined);\n                } catch (reason) {\n                  void reason;",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_Refused_ShowsReasonKeepsInputAndAddsNoRow ($name)"
+  ],
+  "expect_message": "Unable to find an element with the text"
+}

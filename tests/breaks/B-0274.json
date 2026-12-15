@@ -1,0 +1,15 @@
+{
+  "id": "B-0274",
+  "control": "An unknown department of a service is refused (R-076)",
+  "risks": [
+    "R-076"
+  ],
+  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
+  "find": "dto.DepartmentId.HasValue && !await",
+  "replace": "dto.DepartmentId.HasValue && await",
+  "level": "unit",
+  "tests": [
+    "CatalogRulesTests.Service_UnknownDepartment_IsInvalid_OnCreateAndUpdate_AndChangesNothing"
+  ],
+  "expect_message": "Values differ"
+}

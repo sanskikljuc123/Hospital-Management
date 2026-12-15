@@ -1,0 +1,18 @@
+{
+  "id": "B-0208",
+  "control": "An assignment needs an existing department",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "            var departmentError = await ValidateDepartmentAsync<NurseAssignmentDto>(departmentId, cancellationToken);\n            if (departmentError != null) return departmentError;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Assign_Refusals_StoreNothing",
+      "row": "unknown department"
+    }
+  ],
+  "expect_message": "Department with ID 999"
+}

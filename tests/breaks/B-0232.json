@@ -1,0 +1,15 @@
+{
+  "id": "B-0232",
+  "control": "Deleting a department takes its nurses out of it (the foreign key sets their department to null)",
+  "risks": [
+    "R-110"
+  ],
+  "file": "backend/Data/Migrations/20261210120000_CareTeam.cs",
+  "find": "name: \"FK_Nurses_Departments_DepartmentId\",\n                        column: x => x.DepartmentId,\n                        principalTable: \"Departments\",\n                        principalColumn: \"Id\",\n                        onDelete: ReferentialAction.SetNull);",
+  "replace": "name: \"FK_Nurses_Departments_DepartmentId\",\n                        column: x => x.DepartmentId,\n                        principalTable: \"Departments\",\n                        principalColumn: \"Id\",\n                        onDelete: ReferentialAction.Restrict);",
+  "level": "api",
+  "tests": [
+    "CareTeamAccessTests.DeletedDepartment_ItsNursesLoseAccess_ItsDoctorsKeepTheirOwnPatients"
+  ],
+  "expect_message": "NoContent"
+}

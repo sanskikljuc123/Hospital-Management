@@ -15,6 +15,10 @@ namespace Domain.Constants
         public const string AppointmentStatusCorrected = "Appointment.StatusCorrected";
         public const string MedicalRecordCreated = "MedicalRecord.Created";
         public const string MedicalRecordUpdated = "MedicalRecord.Updated";
+        /// <summary>The doctor of the record's appointment signed it; from then on it never changes (R-100).</summary>
+        public const string MedicalRecordSigned = "MedicalRecord.Signed";
+        /// <summary>The author deleted a draft; it is hidden, its history is kept (Q-135, R-105).</summary>
+        public const string MedicalRecordDraftDeleted = "MedicalRecord.DraftDeleted";
         public const string PatientCreated = "Patient.Created";
         public const string PatientUpdated = "Patient.Updated";
         /// <summary>A patient was archived instead of deleted (RISK_REGISTER Q-094, Q-095 I).</summary>
@@ -29,5 +33,11 @@ namespace Domain.Constants
         public const string DepartmentCreated = "Department.Created";
         public const string DepartmentUpdated = "Department.Updated";
         public const string DepartmentDeleted = "Department.Deleted";
+        public const string NurseCreated = "Nurse.Created";
+        public const string NurseUpdated = "Nurse.Updated";
+        /// <summary>A nurse was assigned to another department until a set end (Q-140 5, R-109).</summary>
+        public const string NurseAssigned = "Nurse.Assigned";
+        /// <summary>An administrator ended a nurse's assignment before its planned end.</summary>
+        public const string NurseAssignmentEnded = "Nurse.AssignmentEnded";
     }
 }

@@ -1,0 +1,18 @@
+{
+  "id": "B-0213",
+  "control": "A nurse's department must exist",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "            var error = await ValidateDepartmentAsync<NurseDto>(dto.DepartmentId, cancellationToken);\n            if (error != null) return error;\n\n            var nurse = new Nurse();",
+  "replace": "            var nurse = new Nurse();",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.CreateOrUpdate_WithAnUnknownDepartment_IsInvalid_AndStoresNothing",
+      "row": "create"
+    }
+  ],
+  "expect_message": "Department with ID 999"
+}

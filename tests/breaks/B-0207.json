@@ -1,0 +1,18 @@
+{
+  "id": "B-0207",
+  "control": "A nurse is not assigned to the department she already works in (Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (nurse.DepartmentId == departmentId) return",
+  "replace": "if (false && nurse.DepartmentId == departmentId) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Assign_Refusals_StoreNothing",
+      "row": "the nurse's own department"
+    }
+  ],
+  "expect_message": "The nurse already works"
+}

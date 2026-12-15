@@ -1,0 +1,15 @@
+{
+  "id": "B-0120",
+  "control": "Both sample doctors offer the blood test",
+  "risks": [
+    "R-098"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "                new DoctorService { Doctor = holloway, Service = generalCheckUp },\n                new DoctorService { Doctor = holloway, Service = bloodTest });",
+  "replace": "                new DoctorService { Doctor = holloway, Service = generalCheckUp });",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_CatalogueHasTwoDepartmentsThreeServicesAndOneSharedService"
+  ],
+  "expect_message": "Holloway"
+}

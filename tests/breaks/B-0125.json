@@ -1,0 +1,15 @@
+{
+  "id": "B-0125",
+  "control": "Only the doctor of the record's visit signs it, end to end (R-100)",
+  "risks": [
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (appointmentDoctorId != doctorId) return ServiceResult<MedicalRecordDto>.Forbidden(OnlyAppointmentDoctorSigns);",
+  "replace": "// if (appointmentDoctorId != doctorId) return ServiceResult<MedicalRecordDto>.Forbidden(OnlyAppointmentDoctorSigns);",
+  "level": "api",
+  "tests": [
+    "RecordSigningTests.SignRecord_ByALinkedDoctorNotOnTheVisit_Returns403_AndStaysDraft"
+  ],
+  "expect_message": "Forbidden"
+}

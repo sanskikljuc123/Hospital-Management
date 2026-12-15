@@ -1,0 +1,15 @@
+{
+  "id": "B-0197",
+  "control": "The care team's list includes drafts (Q-140)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "            var query = Visible(includeDrafts: true)\n",
+  "replace": "            var query = Visible(includeDrafts: false)\n",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.CareTeamList_HoldsOnlyTheTeamsPatients_DraftsIncluded_DeletedLeftOut"
+  ],
+  "expect_message": "Collections differ"
+}

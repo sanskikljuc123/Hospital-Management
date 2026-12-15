@@ -1,0 +1,18 @@
+{
+  "id": "B-0215",
+  "control": "A nurse profile linked to another account is not taken over (R-112)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (nurse.UserId.HasValue && nurse.UserId != id)",
+  "replace": "if (false && nurse.UserId.HasValue && nurse.UserId != id)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Link_Nurse_UnknownOrLinkedElsewhere_IsRefused_AndChangesNothing",
+      "row": "nurse linked to another account"
+    }
+  ],
+  "expect_message": "Conflict"
+}

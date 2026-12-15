@@ -1,0 +1,19 @@
+{
+  "id": "B-0176",
+  "control": "Today is a valid date of birth (Q-095 F, Q-137)",
+  "risks": [
+    "R-044",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/dateOfBirth.ts",
+  "find": "if (value > today)",
+  "replace": "if (value >= today)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm date of birth limits @R-044 @R-060 @R-061 PatientSave_DateOfBirthWithinTheLimits_IsSent: $dateOfBirth on $now",
+      "row": "'2026-12-09' on"
+    }
+  ],
+  "expect_message": "The date of birth cannot be in the future"
+}

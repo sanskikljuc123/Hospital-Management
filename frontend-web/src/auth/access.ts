@@ -35,6 +35,10 @@ export const ENDPOINT_ROLES = {
   // "Linked" in §2: the API also needs the account linked to a doctor profile, which the page reads from /User/me.
   "POST /api/MedicalRecord": ["Doctor"],
   "PUT /api/MedicalRecord/{id}": ["Doctor"],
+  // Signing also needs the doctor of the record's visit, deleting the draft's author; the page compares the record's
+  // doctor with the account's (Q-131, Q-135).
+  "POST /api/MedicalRecord/{id}/sign": ["Doctor"],
+  "DELETE /api/MedicalRecord/{id}": ["Doctor"],
   "GET /api/MedicalRecord/{id}/history": ["Doctor", "Nurse"],
 } as const satisfies Record<string, readonly HospitalRole[]>;
 
@@ -131,6 +135,8 @@ export type MedicalRecordActions = {
   listOwnOnly: boolean;
   create: boolean;
   edit: boolean;
+  sign: boolean;
+  deleteDraft: boolean;
   history: boolean;
 };
 
@@ -138,5 +144,7 @@ export const medicalRecordActions = (roles: readonly HospitalRole[]): MedicalRec
   listOwnOnly: onlyOwn(roles, "GET /api/MedicalRecord"),
   create: mayCall(roles, "POST /api/MedicalRecord"),
   edit: mayCall(roles, "PUT /api/MedicalRecord/{id}"),
+  sign: mayCall(roles, "POST /api/MedicalRecord/{id}/sign"),
+  deleteDraft: mayCall(roles, "DELETE /api/MedicalRecord/{id}"),
   history: mayCall(roles, "GET /api/MedicalRecord/{id}/history"),
 });

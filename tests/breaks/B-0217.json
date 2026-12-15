@@ -1,0 +1,27 @@
+{
+  "id": "B-0217",
+  "control": "A record's history is refused outside the care team (Q-140 4)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "        public async Task<IActionResult> GetMedicalRecordHistory([FromRoute] int id, CancellationToken cancellationToken)\n        {\n            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);\n            if (refused != null) return refused;\n",
+  "replace": "        public async Task<IActionResult> GetMedicalRecordHistory([FromRoute] int id, CancellationToken cancellationToken)\n        {\n",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CareTeamAccessTests.OutsideTheCareTeam_TheListLeavesTheRecordsOut_AndEveryReadIsAnEmpty403",
+      "row": "NY"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "history",
+      "expect_message": "Collections differ"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer",
+      "expect_message": "unlisted 403 empty/200"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

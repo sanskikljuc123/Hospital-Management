@@ -1,0 +1,15 @@
+{
+  "id": "B-0144",
+  "control": "A deleted draft leaves the list only after the API deleted it (R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/features/medicalRecord/medicalRecordSlice.ts",
+  "find": "state.records = state.records.filter((record) => record.id !== action.payload);",
+  "replace": "state.records = state.records.filter((record) => record.id !== -1);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > DeleteDraft_OwnDraft_RemovesTheRowAfterTheApiDeletedIt"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-0110",
+  "control": "The seed gives each sample account the Keycloak id of its realm user, so a sign-in lands on its seeded profile",
+  "risks": [
+    "R-099"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "Account(\"6f1c0a10-0000-4000-8000-000000000007\"",
+  "replace": "Account(\"6f1c0a10-0000-4000-8000-000000000070\"",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_StoresTheEightNamedAccounts",
+    "SampleDataSeedTests.RealmFile_SampleUsers_MatchTheSeededAccounts"
+  ],
+  "expect_message": "000000000070"
+}

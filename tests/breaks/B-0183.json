@@ -1,0 +1,15 @@
+{
+  "id": "B-0183",
+  "control": "A record of a patient outside the caller's care team is refused (Q-139, Q-140)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return team is not null && await _careTeams.IncludesPatientAsync(team, resourcePatientId.Value, cancellationToken)",
+  "replace": "return team is not null",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.ClinicalStaff_WithACareTeam_ListTheTeam_AndReachOnlyItsPatients"
+  ],
+  "expect_message": "Allow"
+}
