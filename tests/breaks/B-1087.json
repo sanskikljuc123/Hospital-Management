@@ -1,0 +1,15 @@
+{
+  "id": "B-1087",
+  "control": "Patient names, reasons and notes stay out of the page title (Appointment.tsx, R-090)",
+  "risks": [
+    "R-090"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": ".then((current) => setDrawer({ mode: \"edit\", appointment: current }))",
+  "replace": ".then((current) => {\n        document.title = `${current.patientName} - appointment`;\n        setDrawer({ mode: \"edit\", appointment: current });\n      })",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_KeepsReasonNotesAndNamesOutOfUrlTitleAndStorage"
+  ],
+  "expect_message": "to deeply equal"
+}

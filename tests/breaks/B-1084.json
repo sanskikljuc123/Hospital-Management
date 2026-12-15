@@ -1,0 +1,15 @@
+{
+  "id": "B-1084",
+  "control": "The patient DTO carries no account link (PatientDto, R-054)",
+  "risks": [
+    "R-054"
+  ],
+  "file": "backend/Domain/Dtos/PatientCreationDto.cs",
+  "find": "public DateTime? ArchivedAt { get; set; }",
+  "replace": "public DateTime? ArchivedAt { get; set; }\n        public int? UserId { get; set; }",
+  "level": "api",
+  "tests": [
+    "CatalogTests.Patient_ReadsOwnRecord_GetsNoAccountLink"
+  ],
+  "expect_message": "userId"
+}

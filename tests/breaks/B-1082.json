@@ -1,0 +1,19 @@
+{
+  "id": "B-1082",
+  "control": "Only an administrator lists archived patients (PatientServiceImp.ListAsync, Q-095)",
+  "risks": [
+    "R-005",
+    "R-085"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (archived && !_currentUser.IsInRole(Roles.Admin)) return ServiceResult<IReadOnlyList<PatientDto>>.Denied();",
+  "replace": "if (archived && !_currentUser.IsInRole(Roles.Admin) && !_currentUser.IsInRole(Roles.Nurse)) return ServiceResult<IReadOnlyList<PatientDto>>.Denied();",
+  "level": "api",
+  "tests": [
+    {
+      "test": "PatientArchiveTests.ListArchivedPatients_AsOtherStaffThanAdmin_Returns403WithAnEmptyBody",
+      "row": "role: \"Nurse\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

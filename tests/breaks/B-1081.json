@@ -1,0 +1,15 @@
+{
+  "id": "B-1081",
+  "control": "A record names an appointment that exists; the service does not fall back to another appointment of the same patient and doctor (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-010"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken);",
+  "replace": "var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken)\n                ?? await _context.Appointments.FirstOrDefaultAsync(a => a.PatientId == dto.PatientId && a.DoctorId == doctorId, cancellationToken);",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Create_ForAnAppointmentIdThatDoesNotExist_IsInvalid_EvenIfThePairHasOtherAppointments"
+  ],
+  "expect_message": "Expected: Invalid"
+}

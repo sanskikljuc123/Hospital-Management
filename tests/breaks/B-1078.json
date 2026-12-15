@@ -1,0 +1,15 @@
+{
+  "id": "B-1078",
+  "control": "A token for this API's audience is accepted: the audience is the API, not the web client's ID (AuthenticationExtensions, ValidAudience)",
+  "risks": [
+    "R-006"
+  ],
+  "file": "backend/api/Auth/AuthenticationExtensions.cs",
+  "find": "ValidAudience = keycloak.Audience,",
+  "replace": "ValidAudience = keycloak.SwaggerClientId,",
+  "level": "api",
+  "tests": [
+    "TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200"
+  ],
+  "expect_message": "Expected: OK"
+}
