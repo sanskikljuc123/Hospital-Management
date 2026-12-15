@@ -1,0 +1,16 @@
+{
+  "id": "B-0400",
+  "control": "A database exclusion refusal of an overlapping booking is answered with the time-slot message (DbUpdateExceptionHandler, R-048)",
+  "risks": [
+    "R-117",
+    "R-048"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": "var slotTaken = postgres is { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: DoctorNoOverlap };",
+  "replace": "var slotTaken = false;",
+  "level": "unit",
+  "tests": [
+    "DbUpdateExceptionHandlerTests.OverlapRefusedByTheDatabase_Is409_WithTheTimeSlotMessage"
+  ],
+  "expect_message": "The doctor already has an appointment in that time"
+}

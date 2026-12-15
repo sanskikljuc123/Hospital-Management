@@ -1,0 +1,15 @@
+{
+  "id": "B-0401",
+  "control": "A deadlock reported as a transient failure is answered with 409 and 'reload and try again' (DbUpdateExceptionHandler)",
+  "risks": [
+    "R-117"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": "var deadlock = postgres?.SqlState == PostgresErrorCodes.DeadlockDetected;",
+  "replace": "var deadlock = false;",
+  "level": "unit",
+  "tests": [
+    "DbUpdateExceptionHandlerTests.Deadlock_ReportedAsATransientFailure_Is409_WithReloadAndTryAgain"
+  ],
+  "expect_message": "Another change to the same data"
+}

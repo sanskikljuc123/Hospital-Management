@@ -7,7 +7,7 @@ namespace Data
     /// Serializes changes to one nurse's assignments (Q-140 5, R-109): two assignments made at the same moment would
     /// both see "no active assignment" and both be saved. Each request first locks the nurse's row
     /// (<c>SELECT … FOR UPDATE</c>); the second waits until the first commits and then sees its assignment. Same pattern
-    /// and the same reason to live in the data layer as <see cref="PatientLocking"/> (RISK_REGISTER Q-090).
+    /// as <see cref="PatientLocking"/>, tested on PostgreSQL by <c>RowLockingTests</c> (RISK_REGISTER Q-090, Q-143).
     /// </summary>
     public static class NurseLocking
     {

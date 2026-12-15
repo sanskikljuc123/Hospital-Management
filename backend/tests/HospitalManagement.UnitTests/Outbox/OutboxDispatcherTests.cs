@@ -69,19 +69,20 @@ public sealed class OutboxDispatcherTests : IAsyncDisposable
 
     /// <summary>Waits for <paramref name="condition"/>; on timeout, says what the loop is doing, since a
     /// BackgroundService that throws does so silently (the exception stays in ExecuteTask).</summary>
-    private async Task<T> WithinDeadline<T>(Task<T> condition)
+    private async Task<T> WithinDeadline<T>(Task<T> condition, OutboxDispatcher? dispatcher = null)
     {
         try { return await condition; }
         catch (Exception ex) when (ex is OperationCanceledException or TimeoutException)
         {
-            var loop = _dispatcher.ExecuteTask;
+            var loop = (dispatcher ?? _dispatcher).ExecuteTask;
             Assert.Fail($"Timed out. Loop: {loop?.Status}; error: {loop?.Exception?.GetBaseException()}; " +
                         $"delivered: {_handler.Delivered.Length}; errors logged: {_errors.Entries.Count}");
             throw;
         }
     }
 
-    private Task<int> WithinDeadline(Task condition) => WithinDeadline(condition.ContinueWith(t => { t.GetAwaiter().GetResult(); return 0; }));
+    private Task<int> WithinDeadline(Task condition, OutboxDispatcher? dispatcher = null) =>
+        WithinDeadline(condition.ContinueWith(t => { t.GetAwaiter().GetResult(); return 0; }), dispatcher);
 
     private async Task EnqueueAsync(int count)
     {
@@ -147,6 +148,37 @@ public sealed class OutboxDispatcherTests : IAsyncDisposable
         var loop = _dispatcher.ExecuteTask!;
         Assert.True(loop.IsCompleted, $"The loop did not end: {loop.Status}");
         Assert.False(loop.IsFaulted, $"The loop ended with an error: {loop.Exception?.GetBaseException()}");
+    }
+
+    /// <summary>
+    /// A poll interval below one second is raised to one second (<c>Math.Max(1, …)</c>): a zero interval would stop the
+    /// loop before its first pass (PeriodicTimer refuses it), and no notification would ever leave (R-117).
+    /// </summary>
+    [Fact]
+    [Trait("Risk", "R-117")]
+    [Trait("Risk", "R-042")]
+    public async Task IntervalOfZero_IsRaisedToOneSecond_AndTheLoopDelivers()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Outbox:PollIntervalSeconds"] = "0" })
+            .Build();
+        using var dispatcher = new OutboxDispatcher(_services.GetRequiredService<IServiceScopeFactory>(), configuration, _clock, _errors);
+        await EnqueueAsync(1);
+
+        await dispatcher.StartAsync(CancellationToken.None);
+        try
+        {
+            await WithinDeadline(_handler.WaitForAsync(1, Deadline), dispatcher);
+            await EnqueueAsync(1);
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            await WithinDeadline(_handler.WaitForAsync(2, Deadline), dispatcher);
+        }
+        finally
+        {
+            await dispatcher.StopAsync(CancellationToken.None);
+        }
+
+        Assert.Empty(_errors.Entries);
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1001", Justification = "SemaphoreSlim holds no OS handle here: AvailableWaitHandle is never read")]

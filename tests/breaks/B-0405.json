@@ -1,0 +1,16 @@
+{
+  "id": "B-0405",
+  "control": "A write answered with 400, the lowest failure status, is rolled back (TransactionalWriteFilter, D-8)",
+  "risks": [
+    "R-117",
+    "R-013"
+  ],
+  "file": "backend/api/Infrastructure/TransactionalWriteFilter.cs",
+  "find": "IStatusCodeActionResult { StatusCode: >= 400 } => false,",
+  "replace": "IStatusCodeActionResult { StatusCode: > 400 } => false,",
+  "level": "api",
+  "tests": [
+    "RefusedWriteTests.SavedWrite_ThenRefusedWith400_IsRolledBack"
+  ],
+  "expect_message": "Values differ"
+}
