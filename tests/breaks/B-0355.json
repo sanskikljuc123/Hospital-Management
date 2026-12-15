@@ -1,0 +1,15 @@
+{
+  "id": "B-0355",
+  "control": "The assign form says when the departments could not be loaded",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": "extra={status === \"failed\" ? ASSIGN_DEPARTMENTS_FAILED : undefined}",
+  "replace": "extra={undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > AssignNurse_DepartmentListFailed_SaysSoAndLocksThePicker"
+  ],
+  "expect_message": "Unable to find an element with the text"
+}

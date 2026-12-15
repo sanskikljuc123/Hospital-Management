@@ -20,7 +20,8 @@ MUTATION = (WORKFLOWS / "mutation.yml").read_text(encoding="utf-8")
 DIFF = "- id: diff"
 DETECTION = "- name: Change detection succeeded"
 SUMMARY = "- name: Undetected mutants on changed lines"
-AREAS_UNSET = {"SERVICES": "", "API": "", "AUTH": "", "FRONTEND": "", "CONTROLLERS": ""}
+AREAS_UNSET = {"SERVICES": "", "API": "", "AUTH": "", "FRONTEND": "", "CONTROLLERS": "", "INFRASTRUCTURE": "", "DATA": "",
+               "DTOS": ""}
 SKIPPED_SUMMARY = ("End-to-end journeys (G7): not run (not applicable): only docs, other tests, tooling or housekeeping "
                    "changed.\nNext step: to run the journeys anyway, add the label `e2e` to the pull request.\n")
 LABELLED_SUMMARY = ("End-to-end journeys (G7) run, because the pull request has the label `e2e`; the changed files alone "
@@ -76,11 +77,17 @@ class ChangeSummaryTests(unittest.TestCase):
                       "        || needs.changes.result != 'success')\n", E2E)
         self.assertIn("    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}\n",
                       MUTATION)
+        # The checkout runs for every area; the summary of undetected mutants for every Stryker area (not the attribute
+        # scripts, which write their own summary).
         self.assertEqual(MUTATION.count(
-            "        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''\n"), 1)
+            "        if: >-\n"
+            "          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != '' || env.CONTROLLERS != ''\n"
+            "          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.DTOS != ''\n"
+            "        with:\n          fetch-depth: 0"), 1)
         self.assertEqual(MUTATION.count(
-            "        if: env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''"
-            " || env.CONTROLLERS != ''\n"), 1)
+            "        if: >-\n"
+            "          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''\n"
+            "          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true'\n        run: |\n          status=0"), 1)
 
     def test_mutation_changed_controllers_are_the_ones_whose_attributes_are_mutated(self):
         run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="backend/api/Controllers/UserController.cs\n"
@@ -95,6 +102,51 @@ class ChangeSummaryTests(unittest.TestCase):
                 run, _ = run_step(MUTATION, DIFF, STUB_CHANGED=changed + "\n")
                 self.assertEqual(run.code, 0, run.stderr)
                 self.assertIn("controllers=backend/api/Controllers/MedicalRecordController.cs\n", run.output)
+
+    def test_mutation_infrastructure_but_start_up_and_swagger_code_is_an_area(self):
+        for changed, expected in (("backend/api/Infrastructure/TransactionalWriteFilter.cs", True),
+                                  ("backend/api/Infrastructure/DatabaseInitializer.cs", False),
+                                  ("backend/api/Infrastructure/SwaggerExtensions.cs", False),
+                                  ("backend/tests/HospitalManagement.ApiTests/stryker-config.infrastructure.json", True)):
+            with self.subTest(changed):
+                run, _ = run_step(MUTATION, DIFF, STUB_CHANGED=changed + "\n")
+                self.assertEqual(run.code, 0, run.stderr)
+                self.assertEqual(expected, "infrastructure=true\n" in run.output, run.output)
+
+    def test_mutation_the_row_locks_of_backend_data_are_an_area_the_rest_of_data_is_not(self):
+        for changed, expected in (("backend/Data/NurseLocking.cs", True), ("backend/Data/OwnTransaction.cs", True),
+                                  ("backend/Data/ApplicationDbContext.cs", False)):
+            with self.subTest(changed):
+                run, _ = run_step(MUTATION, DIFF, STUB_CHANGED=changed + "\n")
+                self.assertEqual(run.code, 0, run.stderr)
+                self.assertEqual(expected, "data=true\n" in run.output, run.output)
+
+    def test_mutation_changed_dtos_are_the_ones_whose_validation_attributes_are_mutated(self):
+        run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="backend/Domain/Dtos/NurseDtos.cs\ndocs/x.md\n")
+        self.assertEqual(run.code, 0, run.stderr)
+        self.assertIn("dtos=backend/Domain/Dtos/NurseDtos.cs \n", run.output)
+        run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="scripts/validation_mutants.py\n")
+        self.assertIn("dtos=backend/Domain/Dtos/ServiceDto.cs\n", run.output)
+        run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="docs/x.md\n")
+        self.assertIn("dtos=\n", run.output)
+
+    def test_frontend_shards_hold_every_source_file_once_and_each_shard_step_succeeds(self):
+        files = sorted(p.relative_to(ROOT / "frontend-web").as_posix() for p in (ROOT / "frontend-web" / "src").rglob("*")
+                       if p.suffix in (".ts", ".tsx") and not p.name.endswith((".test.ts", ".test.tsx", ".d.ts"))
+                       and not p.relative_to(ROOT / "frontend-web").as_posix().startswith("src/test/"))
+        script = step_script(MUTATION, "- name: Files of this shard")
+        seen = []
+        for shard in range(6):
+            with tempfile.TemporaryDirectory() as folder:
+                make_stubs(folder)
+                path = write(pathlib.Path(folder) / "step.sh", script)
+                run = run_bash(["-e", path.as_posix()], folder, ROOT / "frontend-web", SHARD=str(shard))
+                self.assertEqual(run.code, 0, f"shard {shard}: {run.stderr}")
+                line = run.output.strip()
+                self.assertTrue(line.startswith("mutate="), line)
+                seen += [f for f in line[len("mutate="):].split(",") if f]
+        self.assertGreater(len(files), 0)  # positive control: the source files were found
+        self.assertEqual(files, sorted(seen))
 
     def test_mutation_no_controller_changed_mutates_none(self):
         run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="docs/x.md\n")

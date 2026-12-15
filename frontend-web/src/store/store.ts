@@ -5,6 +5,7 @@ import serviceSlice from "../features/service/serviceSlice";
 import appointmentSlice from "../features/appointment/appointmentSlice";
 import medicalRecordSlice from "../features/medicalRecord/medicalRecordSlice";
 import departmentSlice from "../features/department/departmentSlice";
+import nurseSlice from "../features/nurse/nurseSlice";
 
 // Exported so the component tests reset the store with the same reducers the app uses (src/test/setup.ts, R-071).
 export const reducer = {
@@ -14,6 +15,7 @@ export const reducer = {
   appointment: appointmentSlice,
   medicalRecord: medicalRecordSlice,
   department: departmentSlice,
+  nurse: nurseSlice,
 };
 
 export const store = configureStore({ reducer });

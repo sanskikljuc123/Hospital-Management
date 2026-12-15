@@ -1,0 +1,15 @@
+{
+  "id": "B-0313",
+  "control": "An accepted assignment shows its end on the assigned nurse's row",
+  "risks": [
+    "R-125"
+  ],
+  "file": "frontend-web/src/features/nurse/nurseSlice.ts",
+  "find": "{ ...nurse, assignedDepartmentId: departmentId, assignmentEndsAt: endsAt }",
+  "replace": "{ ...nurse, assignedDepartmentId: departmentId }",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > AssignNurse_ChosenEnd_IsSentWithTheOffsetOfThatMomentAndShown ($timeZone $date $time)"
+  ],
+  "expect_message": "to deeply equal"
+}

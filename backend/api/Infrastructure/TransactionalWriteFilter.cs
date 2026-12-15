@@ -24,9 +24,11 @@ namespace api.Infrastructure
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
+            // Stryker disable once Logical : equivalent; with && a read runs in a transaction of its own (reads change nothing, and none is audited), and no write reaches this filter inside a transaction (the user sync commits its own first, OwnTransaction); look again if a middleware ever opens one (D-8)
             if (!WriteMethods.Contains(context.HttpContext.Request.Method) || _context.Database.CurrentTransaction != null)
             {
                 await next();
+                // Stryker disable once Statement : equivalent; without the return a read runs its action a second time in a transaction, and reads change nothing
                 return;
             }
 
@@ -36,6 +38,7 @@ namespace api.Infrastructure
             if (executed.Exception == null && IsSuccess(executed.Result))
                 await transaction.CommitAsync(context.HttpContext.RequestAborted);
             else
+                // Stryker disable once Statement : equivalent; disposing a transaction that was not committed rolls it back. The explicit call documents the intent; RefusedWriteTests show the rollback
                 await transaction.RollbackAsync(CancellationToken.None);
         }
 

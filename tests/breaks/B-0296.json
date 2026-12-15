@@ -1,0 +1,19 @@
+{
+  "id": "B-0296",
+  "control": "An assignment that ends now does not start (Q-140 5)",
+  "risks": [
+    "R-124",
+    "R-109"
+  ],
+  "file": "frontend-web/src/pages/Nurse/assignmentEnd.ts",
+  "find": "if (end <= now) return END_NOT_IN_FUTURE;",
+  "replace": "if (end < now) return END_NOT_IN_FUTURE;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/assignmentEnd.test.ts > AssignmentEnd_$what ($timeZone $date $time)",
+      "row": "exactly now"
+    }
+  ],
+  "expect_message": "to be 'An assignment must end in the future'"
+}

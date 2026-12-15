@@ -1,0 +1,16 @@
+{
+  "id": "B-0410",
+  "control": "Work run in its own transaction is committed (OwnTransaction)",
+  "risks": [
+    "R-117",
+    "R-093"
+  ],
+  "file": "backend/Data/OwnTransaction.cs",
+  "find": "if (ownTransaction != null) await ownTransaction.CommitAsync(cancellationToken);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "RowLockingTests.OwnTransaction_WithoutAnOpenTransaction_CommitsTheWork"
+  ],
+  "expect_message": "Values differ"
+}

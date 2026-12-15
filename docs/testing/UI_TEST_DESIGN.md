@@ -262,7 +262,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | Q-k | Answered | Is "a list that fails to load looks empty" part of R-062 or a risk of its own? — **Its own risk, R-064, Medium (6)** (2026-11-24, RISK_REGISTER Q-013) | §4, UI-NEG-09, UI-REL-01 |
 | Q-l | Answered | Do D-8 and D-18 belong under R-063 or a new risk, and where does D-19 belong? — **A new risk, R-065, Medium (6), for D-8, D-18 and D-19; UI-DI-07 stays rated Low** (2026-11-24, RISK_REGISTER Q-014) | §4, UI-HP-08, UI-DI-06, UI-DI-07, UI-NEG-11 |
 | 1 | Fact | No acceptance criteria exist for any UI page; BUSINESS_FLOWS marks F-02 "UI ✅" although editing a patient loses data (D-2) | BUSINESS_FLOWS F-02 |
-| 2 | Fact | Appointments and medical records have pages (component tests `appointments.test.tsx`, `medicalRecords.test.tsx`) but are not designed in this catalogue; departments, users and audit have no pages | F-03 … F-14 |
+| 2 | Fact | Appointments, medical records and nurses have pages (component tests `appointments.test.tsx`, `medicalRecords.test.tsx`, `nurses.test.tsx`) but are not designed in this catalogue (the nurse page's cases are BUSINESS_FLOWS F-17.15 … F-17.20); departments, users and audit have no pages | F-03 … F-17 |
 | 3 | Fact | No error, loading-timeout or empty-state designs exist (D-6, D-15) | §6.9 |
 | 4 | Fact | No `data-testid` or accessible names on table actions; locators depend on CSS classes and visible text | §8 |
 

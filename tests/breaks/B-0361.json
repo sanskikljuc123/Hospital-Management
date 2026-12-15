@@ -1,0 +1,15 @@
+{
+  "id": "B-0361",
+  "control": "The nurse list shows every nurse on one page",
+  "risks": [
+    "R-125"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "rowKey='id' pagination={false}",
+  "replace": "rowKey='id' pagination={{ pageSize: 10 }}",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > NursesPage_ElevenNurses_ShowsEveryRowOnOnePage"
+  ],
+  "expect_message": "Unable to find role=\"row\""
+}

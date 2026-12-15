@@ -13,6 +13,8 @@ namespace api.Infrastructure
     {
         private const string DoctorNoOverlap = "EX_Appointments_DoctorNoOverlap";
         private const string PatientEmail = "IX_Patients_Email";
+        private const string NurseEmail = "IX_Nurses_Email";
+        private const string NurseEmployeeNumber = "IX_Nurses_EmployeeNumber";
 
         private readonly ILogger<DbUpdateExceptionHandler> _logger;
 
@@ -35,12 +37,17 @@ namespace api.Infrastructure
             // Two registrations of one email that both passed the service's check: the unique index refused one
             // (R-049). Same `detail` as the service's own check (Q-054, Q-056).
             var emailTaken = postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: PatientEmail };
+            // The same for two nurse profiles with one email or employee number (Q-146 1, R-127); the detail names no value.
+            var nurseEmailTaken = postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: NurseEmail };
+            var nurseNumberTaken = postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: NurseEmployeeNumber };
 
             await Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "The change conflicts with existing data",
                 detail: slotTaken ? "The doctor already has an appointment in that time slot"
                     : emailTaken ? Services.PatientService.PatientServiceImp.DuplicateEmail
+                    : nurseEmailTaken ? Services.NurseService.NurseService.DuplicateEmail
+                    : nurseNumberTaken ? Services.NurseService.NurseService.DuplicateEmployeeNumber
                     : deadlock ? "Another change to the same data was saved at the same moment; reload and try again."
                     : "The record is referenced by other data or violates a uniqueness rule.").ExecuteAsync(httpContext);
             return true;

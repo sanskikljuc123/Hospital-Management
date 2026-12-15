@@ -1,0 +1,18 @@
+{
+  "id": "B-0339",
+  "control": "An email change is among the audited fields (R-013)",
+  "risks": [
+    "R-013"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "if (nurse.Email != email) fields.Add(nameof(Nurse.Email));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+      "row": "\"email\""
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

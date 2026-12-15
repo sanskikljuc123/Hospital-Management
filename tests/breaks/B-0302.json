@@ -1,0 +1,19 @@
+{
+  "id": "B-0302",
+  "control": "A nurse without a department is sent with departmentId null, never without the field (Q-116)",
+  "risks": [
+    "R-059",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Nurse/NurseForm.tsx",
+  "find": "departmentId: values.departmentId ?? null,",
+  "replace": "departmentId: values.departmentId,",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > CreateNurse_SendsExactlyTheSaveBodyAndShowsTheRow ($what)",
+      "row": "without a department"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-0403",
+  "control": "The outbox poll interval is at least one second (OutboxDispatcher, Math.Max)",
+  "risks": [
+    "R-117",
+    "R-042"
+  ],
+  "file": "backend/api/Infrastructure/OutboxDispatcher.cs",
+  "find": "Math.Max(1, configuration.GetValue(\"Outbox:PollIntervalSeconds\", 5))",
+  "replace": "Math.Min(1, configuration.GetValue(\"Outbox:PollIntervalSeconds\", 5))",
+  "level": "unit",
+  "tests": [
+    "OutboxDispatcherTests.IntervalOfZero_IsRaisedToOneSecond_AndTheLoopDelivers"
+  ],
+  "expect_message": "Timed out"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0334",
+  "control": "A new nurse with another nurse's email or employee number is refused (R-127)",
+  "risks": [
+    "R-127"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "dto.EmployeeNumber!.Trim(), cancellationToken);\n            if (duplicate != null) return ServiceResult<NurseDto>.Conflict(duplicate);\n\n            var nurse = new Nurse();",
+  "replace": "dto.EmployeeNumber!.Trim(), cancellationToken);\n\n            var nurse = new Nurse();",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Create_EmailOrNumberOfAnotherNurse_IsConflictWithTheFixedText_AndStoresNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

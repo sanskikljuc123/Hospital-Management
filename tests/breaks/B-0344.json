@@ -1,0 +1,15 @@
+{
+  "id": "B-0344",
+  "control": "The nurse list names the linked account (Q-146 5), over the API",
+  "risks": [
+    "R-129"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "LinkedUserName = n.User != null ? n.User.UserName : null",
+  "replace": "LinkedUserName = null",
+  "level": "api",
+  "tests": [
+    "NurseAdministrationTests.NurseList_ShowsTheLinkedAccountsUserName_OrNullBeforeTheFirstSignIn"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-0406",
+  "control": "A successful write is committed (TransactionalWriteFilter, D-8)",
+  "risks": [
+    "R-117",
+    "R-013"
+  ],
+  "file": "backend/api/Infrastructure/TransactionalWriteFilter.cs",
+  "find": "await transaction.CommitAsync(context.HttpContext.RequestAborted);",
+  "replace": "await transaction.RollbackAsync(CancellationToken.None);",
+  "level": "api",
+  "tests": [
+    "RefusedWriteTests.SavedWrite_WithoutARefusal_IsCommitted"
+  ],
+  "expect_message": "Values differ"
+}

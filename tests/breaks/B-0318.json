@@ -1,0 +1,15 @@
+{
+  "id": "B-0318",
+  "control": "A refused end reloads the nurse list, so a stale assignment is corrected (Q-F)",
+  "risks": [
+    "R-125"
+  ],
+  "file": "frontend-web/src/pages/Nurse/Nurse.tsx",
+  "find": "message.error(reason);\n        return store.dispatch(fetchNurses());",
+  "replace": "message.error(reason);",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > EndAssignment_AlreadyEnded404_ShowsTheReasonAndReloadsTheList"
+  ],
+  "expect_message": "the list is reloaded once after the 404"
+}

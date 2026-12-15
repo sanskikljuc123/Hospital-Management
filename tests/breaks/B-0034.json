@@ -5,8 +5,8 @@
     "R-067"
   ],
   "file": "frontend-web/src/routes/PrivateRoutes.tsx",
-  "find": "(item.key !== \"/medical-record\" || mayOpenMedicalRecords),",
-  "replace": "item.key !== \"/medical-record\",",
+  "find": "(item.key !== \"/medical-record\" || mayOpenMedicalRecords) &&",
+  "replace": "item.key !== \"/medical-record\" &&",
   "level": "component",
   "tests": [
     {

@@ -22,6 +22,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Services\Services.csproj" />
     <ProjectReference Include="..\..\api\api.csproj" />
+    <!-- Direct, so Stryker.NET can mutate the row locks of backend/Data against these tests too (stryker-config.data.json in the API tests). -->
+    <ProjectReference Include="..\..\Data\Data.csproj" />
   </ItemGroup>
 
   <ItemGroup>

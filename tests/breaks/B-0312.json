@@ -1,0 +1,15 @@
+{
+  "id": "B-0312",
+  "control": "The assignment end is sent with the offset of its own moment (R-124)",
+  "risks": [
+    "R-124"
+  ],
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": "endsAt: withOffset(values.endDate, values.endTime)",
+  "replace": "endsAt: `${values.endDate}T${values.endTime}:00Z`",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > AssignNurse_ChosenEnd_IsSentWithTheOffsetOfThatMomentAndShown ($timeZone $date $time)"
+  ],
+  "expect_message": "to deeply equal"
+}

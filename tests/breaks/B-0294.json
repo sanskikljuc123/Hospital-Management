@@ -1,0 +1,18 @@
+{
+  "id": "B-0294",
+  "control": "Only a role that may list nurses gets the Nurses route (Q-139)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/routes/PrivateRoutes.tsx",
+  "find": "{mayOpenNurses && <Route path='/nurse' element={<Nurse />}></Route>}",
+  "replace": "<Route path='/nurse' element={<Nurse />}></Route>",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/routes/nursesRoute.test.tsx > NursesRoute_OtherRole_ShowsNoMenuItemNoContentAndSendsNoNurseRequest ($name)",
+      "row": "Doctor"
+    }
+  ],
+  "expect_message": "the Nurses page is rendered for a role the matrix refuses"
+}

@@ -1,0 +1,20 @@
+{
+  "stryker-config": {
+    "project": "api.csproj",
+    "test-projects": [
+      "HospitalManagement.ApiTests.csproj",
+      "../HospitalManagement.UnitTests/HospitalManagement.UnitTests.csproj"
+    ],
+    "mutate": [
+      "**/Infrastructure/*.cs",
+      "!**/Infrastructure/DatabaseInitializer.cs",
+      "!**/Infrastructure/SwaggerExtensions.cs"
+    ],
+    "test-case-filter": "Category!=Property",
+    "ignore-mutations": [ "string" ],
+    "ignore-methods": [ "*.LogInformation", "*.LogWarning", "*.LogError" ],
+    "reporters": [ "progress", "html", "json" ],
+    "thresholds": { "high": 95, "low": 90, "break": 80 },
+    "concurrency": 2
+  }
+}

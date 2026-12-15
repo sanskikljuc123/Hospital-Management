@@ -26,6 +26,10 @@ public class NurseAdministrationTests
 
     private static string Utc(DateTime at) => at.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
+    private static string UniqueEmail() => $"nurse.{Guid.NewGuid():N}@hospital.test";
+
+    private static string UniqueNumber() => "TEST-" + Guid.NewGuid().ToString("N")[..12];
+
     private async Task<JsonElement> NurseAsync(int nurseId)
     {
         using var admin = _data.Admin;
@@ -135,7 +139,8 @@ public class NurseAdministrationTests
         var lastName = "Limit " + Guid.NewGuid().ToString("N")[..8];
         using var admin = _data.Admin;
 
-        var response = await admin.PostAsJsonAsync("/api/Nurse", new { firstName = new string('a', length), lastName }, TestData.Json);
+        var response = await admin.PostAsJsonAsync("/api/Nurse",
+            new { firstName = new string('a', length), lastName, email = UniqueEmail(), employeeNumber = UniqueNumber() }, TestData.Json);
 
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
         Assert.Equal(new[] { field }, problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).ToArray());
@@ -152,12 +157,121 @@ public class NurseAdministrationTests
         var lastName = "Limit " + Guid.NewGuid().ToString("N")[..8];
         using var admin = _data.Admin;
 
-        using var response = await admin.PostAsJsonAsync("/api/Nurse", new { firstName, lastName }, TestData.Json);
+        using var response = await admin.PostAsJsonAsync("/api/Nurse",
+            new { firstName, lastName, email = UniqueEmail(), employeeNumber = UniqueNumber() }, TestData.Json);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
         var nurses = await admin.GetFromJsonAsync<JsonElement>("/api/Nurse", TestData.Json);
         var listed = Assert.Single(nurses.EnumerateArray(), n => n.GetProperty("id").GetInt32() == id);
         Assert.Equal((firstName, lastName), (listed.GetProperty("firstName").GetString(), listed.GetProperty("lastName").GetString()));
+    }
+
+    [Theory]
+    [InlineData("email", null, "Email")]
+    [InlineData("email", "   ", "Email")]
+    [InlineData("email", "no-at-sign", "Email")]
+    [InlineData("email", "321", "Email")]
+    [InlineData("employeeNumber", null, "EmployeeNumber")]
+    [InlineData("employeeNumber", "", "EmployeeNumber")]
+    [InlineData("employeeNumber", "21", "EmployeeNumber")]
+    [Trait("Risk", "R-127")]
+    [Trait("Scenario", "F-17.24")]
+    public async Task CreateNurse_EmailOrEmployeeNumberMissingBlankMalformedOrTooLong_Returns400NamingTheField(
+        string member, string? value, string field)
+    {
+        var lastName = "Contact " + Guid.NewGuid().ToString("N")[..8];
+        var body = new Dictionary<string, object?>
+        {
+            ["firstName"] = "Test", ["lastName"] = lastName, ["email"] = UniqueEmail(), ["employeeNumber"] = UniqueNumber()
+        };
+        // "321" and "21" stand for one character over the limit (Q-146 1: 320 and 20).
+        body[member] = value switch
+        {
+            "321" => new string('a', 307) + "@hospital.test",
+            "21" => new string('N', 21),
+            _ => value
+        };
+        using var admin = _data.Admin;
+
+        var response = await admin.PostAsJsonAsync("/api/Nurse", body, TestData.Json);
+
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        Assert.Equal(new[] { field }, problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).ToArray());
+        var nurses = await admin.GetFromJsonAsync<JsonElement>("/api/Nurse", TestData.Json);
+        Assert.DoesNotContain(nurses.EnumerateArray(), n => n.GetProperty("lastName").GetString() == lastName);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-127")]
+    [Trait("Scenario", "F-17.24")]
+    public async Task CreateNurse_EmailOf320AndNumberOf20Characters_Returns201_AndIsListedNormalised()
+    {
+        var local = "N" + Guid.NewGuid().ToString("N") + new string('A', 320 - 33 - "@HOSPITAL.TEST".Length);
+        var email = local + "@HOSPITAL.TEST"; // exactly 320: the length limit applies to the text as sent
+        var number = "T" + Guid.NewGuid().ToString("N")[..19];
+        using var admin = _data.Admin;
+
+        using var response = await admin.PostAsJsonAsync("/api/Nurse",
+            new { firstName = "Test", lastName = "Limit", email, employeeNumber = number }, TestData.Json);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var id = (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
+        var listed = await NurseAsync(id);
+        Assert.Equal((email.ToLowerInvariant(), number, 320, JsonValueKind.Null),
+            (listed.GetProperty("email").GetString(), listed.GetProperty("employeeNumber").GetString(),
+                listed.GetProperty("email").GetString()!.Length, listed.GetProperty("linkedUserName").ValueKind));
+    }
+
+    [Theory]
+    [InlineData("email", "A nurse with this email already exists.")]
+    [InlineData("employeeNumber", "A nurse with this employee number already exists.")]
+    [Trait("Risk", "R-127")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-17.24")]
+    public async Task CreateNurse_EmailOrNumberAlreadyUsed_Returns409WithTheFixedDetail_RevealingNothing(string member, string detail)
+    {
+        var email = UniqueEmail();
+        var number = UniqueNumber();
+        using var admin = _data.Admin;
+        using var first = await admin.PostAsJsonAsync("/api/Nurse",
+            new { firstName = "Test", lastName = "First", email, employeeNumber = number }, TestData.Json);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        var body = new Dictionary<string, object>
+        {
+            ["firstName"] = "Test", ["lastName"] = "Second", ["email"] = UniqueEmail(), ["employeeNumber"] = UniqueNumber()
+        };
+        // The same value in another letter case and with spaces around it, for the email (Q-146 1).
+        body[member] = member == "email" ? "  " + email.ToUpperInvariant() + " " : number;
+
+        var response = await admin.PostAsJsonAsync("/api/Nurse", body, TestData.Json);
+
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict,
+            [email, number]);
+        Assert.Equal(detail, problem.GetProperty("detail").GetString());
+        var nurses = await admin.GetFromJsonAsync<JsonElement>("/api/Nurse", TestData.Json);
+        Assert.Single(nurses.EnumerateArray(), n => n.GetProperty("email").GetString() == email);
+        Assert.Single(nurses.EnumerateArray(), n => n.GetProperty("employeeNumber").GetString() == number);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-129")]
+    [Trait("Scenario", "F-17.3")]
+    public async Task NurseList_ShowsTheLinkedAccountsUserName_OrNullBeforeTheFirstSignIn()
+    {
+        var (account, linkedId) = await _data.LinkedNurseAsync(null);
+        var waitingId = await _data.CreateNurseAsync(null);
+        using var admin = _data.Admin;
+
+        var nurses = await admin.GetFromJsonAsync<JsonElement>("/api/Nurse", TestData.Json);
+
+        JsonElement LinkedUserNameOf(int id) =>
+            Assert.Single(nurses.EnumerateArray(), n => n.GetProperty("id").GetInt32() == id).GetProperty("linkedUserName");
+        var linked = LinkedUserNameOf(linkedId);
+        var waiting = LinkedUserNameOf(waitingId);
+        // The linked nurse shows her account's user name; the waiting one a JSON null, not an empty text or a missing field.
+        Assert.Equal<(JsonValueKind, string?, JsonValueKind)>(
+            (JsonValueKind.String, account.UserName, JsonValueKind.Null),
+            (linked.ValueKind, linked.GetString(), waiting.ValueKind));
     }
 }

@@ -1,0 +1,15 @@
+{
+  "id": "B-0358",
+  "control": "A nurse request that loses the profile insert also links (Q-146 5)",
+  "risks": [
+    "R-128"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await TryAutoLinkNurseAsync(existing, cancellationToken);\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_ConcurrentFirstSignIn_NurseRequestThatLosesTheProfileInsertAlsoLinks"
+  ],
+  "expect_message": "User.AutoLinked"
+}

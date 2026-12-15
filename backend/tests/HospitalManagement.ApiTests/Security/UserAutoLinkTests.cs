@@ -16,7 +16,7 @@ namespace HospitalManagement.ApiTests.Security;
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Security")]
-public class UserAutoLinkTests
+public class UserAutoLinkTests : IAsyncLifetime
 {
     private readonly ApiFixture _fixture;
     private readonly ApiFactory _factory;
@@ -28,6 +28,11 @@ public class UserAutoLinkTests
         _factory = fixture.Factory;
         _data = new TestData(_factory);
     }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created (the signed record's visit).
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
 
     private static HttpClient SignIn(ApiFactory factory, TestUser user, string session) =>
         factory.ClientWithAuthorization("Bearer " + TestTokenIssuer.Issue(user, sessionId: session));
@@ -133,6 +138,120 @@ public class UserAutoLinkTests
         Assert.Equal(patientId, (await MeAsync(next)).GetProperty("patientId").GetInt32()); // tried again at the next sign-in
         // Positive control (rule 4): the same query finds the entry of the successful link, and only that one.
         Assert.Single(await _data.AuditActionsAsync("User", userId), action => action == "User.AutoLinked");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-128")]
+    [Trait("Risk", "R-013")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task GetMedicalRecord_VerifiedNurseFirstRequestOfNewSignIn_LinksAndListsTheCareTeamsRecord()
+    {
+        var department = await _data.CreateDepartmentAsync();
+        var (doctor, _) = await _data.LinkedDoctorAsync(department);
+        var patientId = await _data.CreatePatientAsync();
+        var recordId = await _data.CreateSignedRecordAsync(doctor, patientId, "Auto-linked nurse diagnosis");
+        var account = TestUser.Nurse() with { EmailVerified = true };
+        // The admin, as HR, entered the email in another letter case (Q-146 1).
+        var nurseId = await _data.CreateNurseAsync(department, account.Email!.ToUpperInvariant());
+        using var client = SignIn(_factory, account, "session-1");
+
+        using var list = await client.GetAsync($"/api/MedicalRecord?patientId={patientId}");
+
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        Assert.Equal(new[] { recordId }, (await list.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).EnumerateArray()
+            .Select(r => r.GetProperty("id").GetInt32()).ToArray());
+        var userId = (await MeAsync(client)).GetProperty("id").GetInt32();
+        Assert.Equal(new[] { userId }, await _data.UsersLinkedToNurseAsync(nurseId));
+        var autoLinked = (await _data.AuditEntriesAsync("User", userId)).Single(e => e.GetProperty("action").GetString() == "User.AutoLinked");
+        Assert.Equal($"{{\"NurseId\":{nurseId}}}", autoLinked.GetProperty("details").GetString()); // no email (R-017)
+    }
+
+    [Theory]
+    [InlineData("email not verified")]
+    [InlineData("Nurse and Doctor roles")]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.21")]
+    public async Task GetUserMe_NurseNotEligible_DoesNotLink(string why)
+    {
+        // Positive control (rule 4): GetMedicalRecord_VerifiedNurseFirstRequestOfNewSignIn_LinksAndListsTheCareTeamsRecord.
+        var account = why == "email not verified"
+            ? TestUser.Nurse()
+            : TestUser.Create("nurse", "Nurse", "Doctor") with { EmailVerified = true };
+        var nurseId = await _data.CreateNurseAsync(await _data.CreateDepartmentAsync(), account.Email);
+        using var client = SignIn(_factory, account, "session-1");
+
+        var me = await MeAsync(client);
+
+        Assert.Equal(JsonValueKind.Null, me.GetProperty("nurseId").ValueKind);
+        Assert.Empty(await _data.UsersLinkedToNurseAsync(nurseId));
+        Assert.DoesNotContain("User.AutoLinked", await _data.AuditActionsAsync("User", me.GetProperty("id").GetInt32()));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-126")]
+    [Trait("Scenario", "F-17.22")]
+    public async Task GetUserMe_AdminRemovedNurseLink_NewSession_StaysUnlinked()
+    {
+        var account = TestUser.Nurse() with { EmailVerified = true };
+        var nurseId = await _data.CreateNurseAsync(await _data.CreateDepartmentAsync(), account.Email);
+        using (var first = SignIn(_factory, account, "session-1"))
+            Assert.Equal(nurseId, (await MeAsync(first)).GetProperty("nurseId").GetInt32()); // linked at sign-in (rule 18)
+        var userId = (await _data.UsersLinkedToNurseAsync(nurseId)).Single();
+        using (var admin = _data.Admin)
+        {
+            using var unlink = await admin.PutAsJsonAsync($"/api/User/{userId}/link", new { }, TestData.Json);
+            Assert.Equal(HttpStatusCode.OK, unlink.StatusCode);
+        }
+
+        using var again = SignIn(_factory, account, "session-2");
+        var me = await MeAsync(again);
+
+        Assert.Equal(JsonValueKind.Null, me.GetProperty("nurseId").ValueKind);
+        Assert.Empty(await _data.UsersLinkedToNurseAsync(nurseId));
+        // Newest first: the second sign-in is recorded, with no new link after it.
+        Assert.Equal(new[] { "User.Login", "User.Linked", "User.AutoLinked" },
+            (await _data.AuditActionsAsync("User", userId)).Take(3).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-17.23")]
+    public async Task LinkNurse_AccountEmailDiffers_Returns409WithTheFixedDetail_AndLinksNothing()
+    {
+        var account = TestUser.Nurse();
+        var nurseId = await _data.CreateNurseAsync(null);
+        var userId = await _data.ProvisionAsync(account);
+        using var admin = _data.Admin;
+
+        var response = await admin.PutAsJsonAsync($"/api/User/{userId}/link", new { nurseId }, TestData.Json);
+
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict,
+            [account.Email!]);
+        Assert.Equal("The account's email does not match the nurse's email.", problem.GetProperty("detail").GetString());
+        Assert.Empty(await _data.UsersLinkedToNurseAsync(nurseId));
+        Assert.DoesNotContain("User.Linked", await _data.AuditActionsAsync("User", userId));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-17.23")]
+    public async Task LinkNurse_DoctorAccount_Returns409WithTheFixedDetail_AndLinksNothing()
+    {
+        var account = TestUser.Doctor();
+        var nurseId = await _data.CreateNurseAsync(null, account.Email); // same email: only the role differs
+        var userId = await _data.ProvisionAsync(account);
+        using var admin = _data.Admin;
+
+        var response = await admin.PutAsJsonAsync($"/api/User/{userId}/link", new { nurseId }, TestData.Json);
+
+        // Positive control (rule 4): CareTeamAccessTests.LinkedNurse_ShowsOnTheAccount_AndTheLinkIsAudited.
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.Conflict,
+            [account.Email!]);
+        Assert.Equal("Only an account with the Nurse role can be linked to a nurse.", problem.GetProperty("detail").GetString());
+        Assert.Empty(await _data.UsersLinkedToNurseAsync(nurseId));
+        Assert.DoesNotContain("User.Linked", await _data.AuditActionsAsync("User", userId));
     }
 
     /// <summary>

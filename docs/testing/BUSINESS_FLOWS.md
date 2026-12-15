@@ -281,7 +281,9 @@ Steps: an administrator keeps the nurse profiles, each in a department, and link
 patient's care team is the doctor of each counting appointment (`Scheduled`, `Confirmed` or `Completed`) and the doctors
 and nurses of the department stored on it, the one its doctor worked in when it was booked; only the care team reaches
 the patient's records; an administrator may assign a nurse to another department for at most 14 days (RISK_REGISTER
-Q-139, Q-140). API ✅ · UI – (no nurse administration page yet; the API and Swagger only)
+Q-139, Q-140). The administrator acts as HR and creates the profile with the nurse's name, employee number and
+official email; IT creates the Keycloak account with the same email and the Nurse role; at the nurse's first request of
+a new sign-in the account is linked to the profile with that email (Q-146). API ✅ · UI ✅ (Nurses page, Admin only, Q-146)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -299,6 +301,17 @@ Q-139, Q-140). API ✅ · UI – (no nurse administration page yet; the API and 
 | F-17.12 | A deleted draft is read by the care team and by others | 404 by id and the history still readable for the team; an empty 403 for others | R-105, R-107 |
 | F-17.13 | Staff book an appointment for a patient, and later cancel it | The booking puts the patient in the booker's team and is audited with who booked; a cancelled or missed appointment no longer counts (Q-140 1, accepted) | R-108 |
 | F-17.14 | A doctor moves to another department; a department is deleted; an appointment is given to another doctor | Appointments keep the department they were booked in; a deleted department's nurses lose access and its doctors keep their own patients; an appointment given to another doctor takes that doctor's department | R-110 |
+| F-17.15 | An administrator opens Nurses from the menu; a doctor, nurse or patient opens `/nurse` | The page and the menu item only for Admin; others get neither | R-067 |
+| F-17.16 | The administrator opens the Nurses page; the list cannot be loaded | Every nurse in the API's order with her department, assignment and its end in the browser's time zone; a deleted department as "Unknown department"; on failure the reason instead of an empty table | R-064, R-125 |
+| F-17.17 | The administrator creates a nurse or edits one; a name, email or employee number outside the API rules; the API refuses | Exactly the save body is sent; Edit reloads the nurse first and sends the stored values unchanged; a field outside the rules is refused at the field; a refusal shows its reason and keeps the form | R-059, R-061, R-062 |
+| F-17.18 | The administrator assigns a nurse to another department with a date and a time; an end not after now or more than 14 × 24 hours away | The picker offers every department except the home one; the end is sent with the offset of that moment, across DST too; an end outside the window is refused at the field and nothing is sent | R-109, R-124 |
+| F-17.19 | The administrator ends an assignment; cancels the confirmation; the assignment already ended | DELETE only after the confirmation, then no assignment shown; cancelled sends nothing; a 404 shows the reason and reloads the list | R-109, R-125 |
+| F-17.20 | The administrator reads the Account column; edits a linked nurse | "Povezano: <user name>" for a linked profile, "Čeka prvu prijavu" before the first sign-in, without calling the user API; the email of a linked nurse is read-only; a 409 for a used email or number is shown at its field | R-112, R-127, R-129 |
+| F-17.21 | A nurse signs in for the first time after her profile was created; her email is not verified, she has another role too, her account or the profile is already linked, or it is the same sign-in | Linked at the first request of a new sign-in to the unlinked profile with her email (trimmed, any letter case), audited as `User.AutoLinked` with the nurse id only, and reaches her care team's records; otherwise nothing is linked and nothing changes | R-112, R-128 |
+| F-17.22 | An administrator removes a nurse link; the nurse signs in again; an administrator links a nurse again | The link stays removed at every later sign-in until an administrator links a nurse again; removing a patient link blocks only the patient link | R-126 |
+| F-17.23 | An administrator links a nurse account to a profile with another email, or with none; links an account of another role (Doctor, Admin, Patient or none) to a nurse profile | 409 "The account's email does not match the nurse's email.", nothing linked; emails that differ only in letter case or outer spaces link; another role: 409 "Only an account with the Nurse role can be linked to a nurse.", nothing linked | R-112 |
+| F-17.24 | The administrator creates a nurse without an email or employee number, with a malformed or too long one, or with one another nurse uses | 400 naming the field; 409 with a fixed detail that names no other nurse; the email is stored trimmed in lower case and the number trimmed as typed | R-127 |
+| F-17.25 | The administrator changes the email of a linked nurse, or another field of one | 409 "The email of a nurse who is linked to an account cannot be changed. Remove the link first.", nothing changes; other changes save, and `Nurse.Updated` lists which fields changed, never their values | R-128, R-112 |
 
 ## 4. Synthetic data rules
 

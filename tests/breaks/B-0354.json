@@ -1,0 +1,15 @@
+{
+  "id": "B-0354",
+  "control": "The assign button is busy while the API saves",
+  "risks": [
+    "R-109"
+  ],
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": "setIsSaving(true);",
+  "replace": "setIsSaving(false);",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > AssignNurse_WhileTheApiSaves_ShowsTheButtonBusy"
+  ],
+  "expect_message": "ant-btn-loading"
+}

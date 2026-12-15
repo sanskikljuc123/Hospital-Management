@@ -1,0 +1,18 @@
+{
+  "id": "B-0310",
+  "control": "The assign picker leaves out the nurse's home department (Q-B)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "frontend-web/src/pages/Nurse/AssignmentForm.tsx",
+  "find": ".filter((department) => department.id !== nurse.departmentId)",
+  "replace": ".filter(() => true)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Nurse/nurses.test.tsx > AssignNurse_PickerOffersEveryDepartmentExceptHome ($what)",
+      "row": "department A"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

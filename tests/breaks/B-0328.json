@@ -1,0 +1,15 @@
+{
+  "id": "B-0328",
+  "control": "A new sign-in tries the nurse link (Q-146 5)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await TryAutoLinkNurseAsync(user, cancellationToken);\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NurseSameSessionThenNewSession_LinksOnlyAtTheNewSession"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

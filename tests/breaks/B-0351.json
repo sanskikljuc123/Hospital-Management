@@ -1,0 +1,15 @@
+{
+  "id": "B-0351",
+  "control": "A nurse list on its way shows the table busy",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/nurse/nurseSlice.ts",
+  "find": "state.status = \"loading\";",
+  "replace": "state.status = \"idle\";",
+  "level": "component",
+  "tests": [
+    "src/pages/Nurse/nurses.test.tsx > NursesPage_ListOnItsWay_ShowsTheTableBusyUntilItArrives"
+  ],
+  "expect_message": "expected false to be true"
+}
