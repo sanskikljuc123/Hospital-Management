@@ -1,0 +1,15 @@
+{
+  "id": "B-1016",
+  "control": "A deactivated account is refused at its next request (UserService.SyncCurrentUserAsync)",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "            else if (!user.IsActive)\n            {\n                return false;\n            }\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "AccountStateTests.DeactivatedUser_NextRequest_Returns403AccountDeactivated"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

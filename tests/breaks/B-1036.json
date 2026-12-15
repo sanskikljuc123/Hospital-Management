@@ -1,0 +1,16 @@
+{
+  "id": "B-1036",
+  "control": "A record's author is the doctor who writes it (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-010",
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "                DoctorId = doctorId,\n                AppointmentId = dto.AppointmentId,",
+  "replace": "                DoctorId = _context.Doctors.Max(d => d.Id),\n                AppointmentId = dto.AppointmentId,",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Create_AuthorIsTheGivenDoctor_AndRevisionOneIsStored"
+  ],
+  "expect_message": "Expected: 1"
+}

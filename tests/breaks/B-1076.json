@@ -1,0 +1,17 @@
+{
+  "id": "B-1076",
+  "control": "Only an administrator changes a patient's email (PatientServiceImp.UpdateAsync, R-082, Q-073)",
+  "risks": [
+    "R-069",
+    "R-082"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (!_currentUser.IsInRole(Roles.Admin)) return ServiceResult<PatientDto>.Denied();",
+  "replace": "if (!_currentUser.IsInRole(Roles.Admin) && !_currentUser.IsInRole(Roles.Nurse)) return ServiceResult<PatientDto>.Denied();",
+  "level": "api",
+  "tests": [
+    "PatientEmailChangeTests.UpdatePatient_AsNurse_ChangedEmail_Returns403WithEmptyBody_AndChangesNothing",
+    "PatientWriteAccessTests.UpdatePatient_AsDoctorAndNurse_ChangedEmail_Returns403_AndChangesNothing"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

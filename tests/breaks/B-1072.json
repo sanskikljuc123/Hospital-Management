@@ -1,0 +1,15 @@
+{
+  "id": "B-1072",
+  "control": "A service used by a patient is refused by the service itself, with its own reason (ServiceServiceImp.DeleteAsync)",
+  "risks": [
+    "R-057"
+  ],
+  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
+  "find": "if (await _context.Patients.AnyAsync(p => p.ServiceId == id, cancellationToken)\n                || await",
+  "replace": "if (await",
+  "level": "api",
+  "tests": [
+    "CatalogTests.DeleteService_StillUsedByAPatient_Returns409_AndKeepsThePatient"
+  ],
+  "expect_message": "Expected: \"The service is still used by patients or"
+}

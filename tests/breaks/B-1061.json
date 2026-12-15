@@ -1,0 +1,15 @@
+{
+  "id": "B-1061",
+  "control": "An archived patient answers as a missing one when archived again (PatientServiceImp.ArchiveAsync, Q-095 B)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (patient == null || patient.ArchivedAt != null)",
+  "replace": "if (patient == null)",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Archive_AnArchivedPatient_IsNotFound_AndChangesNothing"
+  ],
+  "expect_message": "Expected: Tuple (NotFound, \"Patient with ID"
+}

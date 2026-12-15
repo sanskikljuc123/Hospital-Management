@@ -1,0 +1,15 @@
+{
+  "id": "B-1048",
+  "control": "An edit's revision lists every field it changed (MedicalRecordService.UpdateAsync)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.Notes != dto.Notes) changedFields.Add(nameof(record.Notes));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Update_ByAnotherDoctor_AddsRevisionWithEditorAndChangedFields"
+  ],
+  "expect_message": "\"Diagnosis,Notes\""
+}

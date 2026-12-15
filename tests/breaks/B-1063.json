@@ -1,0 +1,16 @@
+{
+  "id": "B-1063",
+  "control": "A changed email is listed among the changed fields of the audit entry (PatientServiceImp.ChangedFields, Q-095 I)",
+  "risks": [
+    "R-049",
+    "R-069"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (patient.Email != NormaliseEmail(dto.Email)) fields.Add(nameof(Patient.Email));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "PatientDuplicateEmailTests.Update_ToANewEmail_IsOk_AndStoredNormalised_AndEmailIsListedAsChanged"
+  ],
+  "expect_message": "\"{\\\"ChangedFields\\\":[\\\"Email\\\"]}\""
+}

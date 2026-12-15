@@ -1,0 +1,19 @@
+{
+  "id": "B-1014",
+  "control": "The Staff policy refuses a patient (Policies.Configure)",
+  "risks": [
+    "R-002",
+    "R-005"
+  ],
+  "file": "backend/api/Auth/Policies.cs",
+  "find": "options.AddPolicy(Staff, p => p.RequireRole(Roles.Admin, Roles.Doctor, Roles.Nurse));",
+  "replace": "options.AddPolicy(Staff, p => p.RequireRole(Roles.Admin, Roles.Doctor, Roles.Nurse, Roles.Patient));",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus",
+      "row": "method: \"PUT\", template: \"/api/Appointment/{id}\", identity: \"Patient\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

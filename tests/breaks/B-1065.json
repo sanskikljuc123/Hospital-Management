@@ -1,0 +1,18 @@
+{
+  "id": "B-1065",
+  "control": "A token from another issuer is refused (ValidateIssuer)",
+  "risks": [
+    "R-006"
+  ],
+  "file": "backend/api/Auth/AuthenticationExtensions.cs",
+  "find": "ValidateIssuer = true,",
+  "replace": "ValidateIssuer = false,",
+  "level": "api",
+  "tests": [
+    {
+      "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
+      "row": "_: \"wrong issuer\""
+    }
+  ],
+  "expect_message": "Expected: Unauthorized"
+}

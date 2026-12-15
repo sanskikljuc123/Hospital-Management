@@ -1,0 +1,22 @@
+{
+  "id": "B-1052",
+  "control": "A date of birth exactly 130 years back is still accepted (PatientServiceImp.Validate)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (dateOfBirth < today.AddYears(-PatientRules.MaxAgeYears))",
+  "replace": "if (dateOfBirth <= today.AddYears(-PatientRules.MaxAgeYears))",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientModelTests.Create_DateOfBirth_On29February_TheLimitIs28February",
+      "row": "dateOfBirth: \"1898-02-28\""
+    },
+    {
+      "test": "PatientModelTests.Create_DateOfBirth_TodayAndExactly130YearsBackAreTheLimits",
+      "row": "dateOfBirth: \"1896-03-10\""
+    }
+  ],
+  "expect_message": "Expected: True"
+}

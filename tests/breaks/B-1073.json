@@ -1,0 +1,15 @@
+{
+  "id": "B-1073",
+  "control": "A changed time makes a confirmed appointment Scheduled again (AppointmentService.UpdateAsync)",
+  "risks": [
+    "R-087"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "                || appointment.ScheduledAt != scheduledAt\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "AppointmentRoundTripTests.PutAppointment_StatusOnlyWithScheduledAtAsReturned_KeepsConfirmedUnlessTheTimeDiffers"
+  ],
+  "expect_message": "Expected: \"Scheduled\""
+}

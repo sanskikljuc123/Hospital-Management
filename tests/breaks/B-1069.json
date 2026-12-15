@@ -1,0 +1,15 @@
+{
+  "id": "B-1069",
+  "control": "A conflict from a service is answered 409 (HospitalControllerBase.FromResult)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "backend/api/Infrastructure/HospitalControllerBase.cs",
+  "find": "ResultStatus.Conflict => Problem(detail: result.Error, statusCode: StatusCodes.Status409Conflict),",
+  "replace": "ResultStatus.Conflict => Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest),",
+  "level": "api",
+  "tests": [
+    "ErrorContractTests.DeleteServiceStillInUse_Returns409ProblemDetails_WithMessage"
+  ],
+  "expect_message": "Expected: Conflict"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1040",
+  "control": "An edit's revision names the doctor who made it, seen through the API (MedicalRecordService.NewRevision)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "EditedByDoctorId = doctorId,",
+  "replace": "EditedByDoctorId = record.DoctorId,",
+  "level": "api",
+  "tests": [
+    "RecordAuthorTests.AnotherDoctorAmendsRecord_EditorAndRevisionAreRecorded"
+  ],
+  "expect_message": "Values differ"
+}

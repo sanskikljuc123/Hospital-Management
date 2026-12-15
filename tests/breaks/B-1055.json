@@ -1,0 +1,15 @@
+{
+  "id": "B-1055",
+  "control": "A patient's names are stored without surrounding spaces, seen through the API (PatientServiceImp.Apply)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "patient.FirstName = dto.FirstName!.Trim();",
+  "replace": "patient.FirstName = dto.FirstName!;",
+  "level": "api",
+  "tests": [
+    "PatientArchiveTests.CreatePatient_NewFields_AreStoredAndReturnedAsSent"
+  ],
+  "expect_message": "Expected: Tuple (\"Ana\""
+}

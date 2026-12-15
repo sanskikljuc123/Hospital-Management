@@ -1,0 +1,30 @@
+{
+  "id": "B-1074",
+  "control": "The PatientRegistration policy refuses a patient (Policies.Configure, Q-036)",
+  "risks": [
+    "R-069"
+  ],
+  "file": "backend/api/Auth/Policies.cs",
+  "find": "options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin, Roles.Nurse));",
+  "replace": "options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin, Roles.Nurse, Roles.Patient));",
+  "level": "api",
+  "tests": [
+    {
+      "test": "PatientWriteAccessTests.CreatePatient_AsPatientOrNoRole_ValidBody_Returns403_AndCreatesNothing",
+      "row": "kind: \"linkedPatient\""
+    },
+    {
+      "test": "PatientWriteAccessTests.CreatePatient_AsPatientOrNoRole_ValidBody_Returns403_AndCreatesNothing",
+      "row": "kind: \"unlinkedPatient\""
+    },
+    {
+      "test": "PatientWriteAccessTests.UpdatePatient_AsPatientOrNoRole_ExistingPatient_Returns403_AndChangesNothing",
+      "row": "kind: \"linkedPatient\""
+    },
+    {
+      "test": "PatientWriteAccessTests.UpdatePatient_AsPatientOrNoRole_ExistingPatient_Returns403_AndChangesNothing",
+      "row": "kind: \"unlinkedPatient\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1070",
+  "control": "A refusal with a reason is answered as a problem with that reason, not an empty 403 (HospitalControllerBase.FromResult)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "backend/api/Infrastructure/HospitalControllerBase.cs",
+  "find": "ResultStatus.Forbidden => Problem(detail: result.Error, statusCode: StatusCodes.Status403Forbidden),",
+  "replace": "ResultStatus.Forbidden => Forbid(),",
+  "level": "api",
+  "tests": [
+    "ErrorContractTests.UpdateAppointmentToCompleted_AsNurse_Returns403ProblemDetails_WithReason"
+  ],
+  "expect_message": "application/problem+json"
+}

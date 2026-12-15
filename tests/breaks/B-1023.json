@@ -1,0 +1,15 @@
+{
+  "id": "B-1023",
+  "control": "A patient is linked only at a new session, not on every request of the same one (UserService.SyncCurrentUserAsync)",
+  "risks": [
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var isLogin = isNew || user.LastSessionId != _currentUser.SessionId;",
+  "replace": "var isLogin = true;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_SameSessionThenNewSession_LinksOnlyAtNewSession"
+  ],
+  "expect_message": "Item found in collection"
+}

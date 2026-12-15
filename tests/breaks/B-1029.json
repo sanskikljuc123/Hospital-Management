@@ -1,0 +1,16 @@
+{
+  "id": "B-1029",
+  "control": "A booking is audited as a created appointment (AppointmentService.CreateAsync)",
+  "risks": [
+    "R-009",
+    "R-013"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            await _audit.LogAsync(AuditActions.AppointmentCreated, nameof(Appointment), appointment.Id,",
+  "replace": "            await _audit.LogAsync(AuditActions.AppointmentUpdated, nameof(Appointment), appointment.Id,",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.Book_FreeFutureSlot_IsScheduledAndAudited"
+  ],
+  "expect_message": "Expected: Tuple (\"Appointment.Created\""
+}

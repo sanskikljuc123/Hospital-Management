@@ -1,0 +1,15 @@
+{
+  "id": "B-1068",
+  "control": "A token expired less than 30 seconds ago is still accepted (ClockSkew)",
+  "risks": [
+    "R-006"
+  ],
+  "file": "backend/api/Auth/AuthenticationExtensions.cs",
+  "find": "ClockSkew = TimeSpan.FromSeconds(30),",
+  "replace": "ClockSkew = TimeSpan.Zero,",
+  "level": "api",
+  "tests": [
+    "TokenValidationTests.ProtectedEndpoint_TokenExpiredWithinClockSkew_Returns200"
+  ],
+  "expect_message": "Expected: OK"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-1005",
+  "control": "A patient asking for a missing ID gets 403 like for another patient's ID, so IDs cannot be probed (PatientAccessPolicy.CheckAsync)",
+  "risks": [
+    "R-004"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "if (!resourcePatientId.HasValue) return AccessDecision.Forbidden;",
+  "replace": "if (!resourcePatientId.HasValue) return AccessDecision.NotFound;",
+  "level": "api",
+  "tests": [
+    "BolaTests.Patient_ReadsMissingId_Returns403LikeOtherPatientsId",
+    "BolaTests.UnlinkedPatient_ReadsMissingId_Returns403LikeAnExistingId"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1045",
+  "control": "The audit entry of an edit carries the new revision number (MedicalRecordService.UpdateAsync)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "new { record.PatientId, Revision = lastRevision + 1, ChangedFields",
+  "replace": "new { record.PatientId, Revision = lastRevision, ChangedFields",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Update_AuditCarriesTheNewRevisionNumberAndEditor"
+  ],
+  "expect_message": "Not found: \"\"Revision\":2\""
+}

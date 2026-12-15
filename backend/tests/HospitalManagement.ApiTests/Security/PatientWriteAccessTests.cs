@@ -181,7 +181,7 @@ public class PatientWriteAccessTests
     public async Task UpdatePatient_AsDoctorAndNurse_ChangedEmail_Returns403_AndChangesNothing() =>
         // No Admin among the roles (Q-073, Q-081). The 403 comes from the email rule, not the role policy: the same account
         // edits a patient when it keeps the email (positive control, UpdatePatient_AsDoctorAndNurse_Returns200_AndStoresTheChange).
-        await AssertUpdateRefusedAsync(TestUser.Create("doctornurse", "Doctor", "Nurse"));
+        await AssertUpdateRefusedAsync(TestUser.Create("doctornurse", "Doctor", "Nurse"), changeEmail: true);
 
     // ---------- Shared checks ----------
 
@@ -205,16 +205,20 @@ public class PatientWriteAccessTests
         Assert.Empty(created.EnumerateArray());
     }
 
-    /// <summary>A refused update of an existing patient: 403, empty body, the stored patient unchanged, only its creation audited.</summary>
-    private async Task AssertUpdateRefusedAsync(TestUser user)
+    /// <summary>A refused update of an existing patient: 403, empty body, the stored patient unchanged, only its creation audited.
+    /// The body keeps the patient's email unless <paramref name="changeEmail"/> is set: a changed email is refused to
+    /// every role but Admin by the service (R-082), which would hide a role policy that lets the caller in (rule 21).</summary>
+    private async Task AssertUpdateRefusedAsync(TestUser user, bool changeEmail = false)
     {
         var patientId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
-        var before = (await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json)).GetRawText();
+        var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Patient/{patientId}", TestData.Json);
+        var before = stored.GetRawText();
+        var email = changeEmail ? "changed.refused@hospital.test" : stored.GetProperty("email").GetString()!;
         using var client = _factory.ClientFor(user);
 
         var response = await client.PutAsJsonAsync($"/api/Patient/{patientId}",
-            await BodyAsync("Changed By A Refused Role", "changed.refused@hospital.test"), TestData.Json);
+            await BodyAsync("Changed By A Refused Role", email), TestData.Json);
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync());

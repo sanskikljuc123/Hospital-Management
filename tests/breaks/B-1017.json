@@ -1,0 +1,15 @@
+{
+  "id": "B-1017",
+  "control": "Deactivation takes effect at once: the sync cache entry of the account is evicted (UserService.SetActiveAsync)",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                _cache.Remove(CacheKey(user.KeycloakId));\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Deactivate_TakesEffectAtOnceOnThisInstance_AndIsAudited"
+  ],
+  "expect_message": "must be refused at once"
+}

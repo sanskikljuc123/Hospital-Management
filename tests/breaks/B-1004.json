@@ -1,0 +1,18 @@
+{
+  "id": "B-1004",
+  "control": "A patient or non-staff caller reaches only their own patient's data (PatientAccessPolicy.CheckAsync)",
+  "risks": [
+    "R-001",
+    "R-002",
+    "R-003"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return own == resourcePatientId ? AccessDecision.Allow : AccessDecision.Forbidden;",
+  "replace": "return AccessDecision.Allow;",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.LinkedPatient_ReachesOnlyOwnRecord_AndMissingLooksLikeForeign",
+    "PatientAccessPolicyTests.UnlinkedPatient_ReachesNothing"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

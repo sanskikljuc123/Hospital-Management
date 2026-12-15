@@ -1,0 +1,27 @@
+{
+  "id": "B-1001",
+  "control": "A patient lists only their own appointments and records; an unlinked patient lists none (PatientAccessPolicy.ListScopeAsync)",
+  "risks": [
+    "R-001",
+    "R-002"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return own.HasValue ? PatientScope.Only(own.Value) : PatientScope.Nobody;",
+  "replace": "return PatientScope.All;",
+  "level": "api",
+  "tests": [
+    {
+      "test": "BolaTests.Patient_ListsItems_SeesOnlyOwn_EvenWhenAskingForAnotherPatient",
+      "expect_message": "Assert.All() Failure"
+    },
+    {
+      "test": "BolaTests.UnlinkedPatient_ListsItems_GetsEmptyList",
+      "expect_message": "Assert.Empty() Failure"
+    },
+    {
+      "test": "DataExposureTests.Patient_EveryResponse_ContainsNoOtherPatientsNameEmailOrDiagnosis",
+      "expect_message": "Sub-string found"
+    }
+  ],
+  "expect_message": "Assert"
+}

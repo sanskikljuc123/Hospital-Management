@@ -1,0 +1,15 @@
+{
+  "id": "B-1008",
+  "control": "An admin is not clinical staff: clinical content stays limited to doctors and nurses (PatientAccessPolicy, StaffScope.ClinicalStaff)",
+  "risks": [
+    "R-020"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "StaffScope.ClinicalStaff => _caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse),",
+  "replace": "StaffScope.ClinicalStaff => _caller.IsInRole(Roles.Admin) || _caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse),",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.Admin_IsNotClinicalStaff"
+  ],
+  "expect_message": "AllPatients = True"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "B-1035",
+  "control": "A record can be attached only to an appointment of the record's patient (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-010"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != doctorId)",
+  "replace": "if (appointment == null || appointment.DoctorId != doctorId)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "MedicalRecordServiceTests.Create_ForAnAppointmentOfAnotherDoctorOrPatient_IsInvalid",
+      "row": "mismatch: \"other patient\""
+    },
+    {
+      "test": "MedicalRecordServiceTests.Create_ForSomeoneElsesAppointmentThatHasNotStarted_IsInvalid_NotConflict",
+      "row": "owner: \"other patient\""
+    }
+  ],
+  "expect_message": "Expected: Invalid"
+}

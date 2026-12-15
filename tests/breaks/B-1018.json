@@ -1,0 +1,15 @@
+{
+  "id": "B-1018",
+  "control": "An admin cannot deactivate their own account (UserService.SetActiveAsync)",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (!isActive && user.KeycloakId == _currentUser.Subject)",
+  "replace": "if (isActive && user.KeycloakId == _currentUser.Subject)",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Deactivate_Yourself_IsInvalid"
+  ],
+  "expect_message": "Expected: Invalid"
+}

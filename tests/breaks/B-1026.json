@@ -1,0 +1,16 @@
+{
+  "id": "B-1026",
+  "control": "A doctor cannot be booked twice in overlapping time (AppointmentService.ValidateSlotAsync)",
+  "risks": [
+    "R-009"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "candidates.Any(a => a.ScheduledAt.AddMinutes(a.DurationMinutes) > start)",
+  "replace": "candidates.Any(a => a.ScheduledAt > start)",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.Book_OverlappingSameDoctor_IsConflict",
+    "AppointmentRulesTests.Move_OntoBusySlotOfOtherDoctor_IsConflict"
+  ],
+  "expect_message": "Expected: Conflict"
+}

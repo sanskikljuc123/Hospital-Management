@@ -1,0 +1,26 @@
+{
+  "id": "B-1067",
+  "control": "An expired or not yet valid token is refused (ValidateLifetime)",
+  "risks": [
+    "R-006"
+  ],
+  "file": "backend/api/Auth/AuthenticationExtensions.cs",
+  "find": "ValidateLifetime = true,",
+  "replace": "ValidateLifetime = false,",
+  "level": "api",
+  "tests": [
+    {
+      "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
+      "row": "_: \"expired beyond clock skew\""
+    },
+    {
+      "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
+      "row": "_: \"expired 60 s ago"
+    },
+    {
+      "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
+      "row": "_: \"not yet valid\""
+    }
+  ],
+  "expect_message": "Expected: Unauthorized"
+}

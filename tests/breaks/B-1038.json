@@ -1,0 +1,22 @@
+{
+  "id": "B-1038",
+  "control": "An edit records its editor as the record's last editor (MedicalRecordService.UpdateAsync)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "record.LastEditedByDoctorId = doctorId;",
+  "replace": "record.LastEditedByDoctorId = record.DoctorId;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "MedicalRecordServiceTests.LastEditor_IsEmptyBeforeTheFirstEdit_AndNamedAfter",
+      "expect_message": "Expected: \"Test B\""
+    },
+    {
+      "test": "MedicalRecordServiceTests.Update_ByAnotherDoctor_AddsRevisionWithEditorAndChangedFields",
+      "expect_message": "Expected: Tuple (1, 2, 2)"
+    }
+  ],
+  "expect_message": "Expected"
+}

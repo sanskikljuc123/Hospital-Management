@@ -1,0 +1,18 @@
+{
+  "id": "B-1025",
+  "control": "Back-to-back appointments of one doctor do not overlap: an appointment may start when the previous one ends (AppointmentService.ValidateSlotAsync)",
+  "risks": [
+    "R-009"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "candidates.Any(a => a.ScheduledAt.AddMinutes(a.DurationMinutes) > start)",
+  "replace": "candidates.Any(a => a.ScheduledAt.AddMinutes(a.DurationMinutes) >= start)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AppointmentRulesTests.Book_BackToBack_IsAccepted",
+      "row": "hour: 9, minute: 30"
+    }
+  ],
+  "expect_message": "already has an appointment in that time slot"
+}

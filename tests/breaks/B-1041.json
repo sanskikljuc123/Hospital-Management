@@ -1,0 +1,15 @@
+{
+  "id": "B-1041",
+  "control": "An edit that changes nothing adds no revision (MedicalRecordService.UpdateAsync)",
+  "risks": [
+    "R-011"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (changedFields.Count == 0) return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(id, cancellationToken))!);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.Update_WithoutChanges_AddsNoRevisionAndNoAuditEntry"
+  ],
+  "expect_message": "Expected: 1"
+}

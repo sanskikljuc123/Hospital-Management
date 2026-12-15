@@ -1,0 +1,33 @@
+{
+  "id": "B-1057",
+  "control": "A patient's email is compared and stored in lower case, seen through the API (PatientServiceImp.NormaliseEmail)",
+  "risks": [
+    "R-049"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "email!.Trim().ToLowerInvariant();",
+  "replace": "email!.Trim();",
+  "level": "api",
+  "tests": [
+    {
+      "test": "PatientDuplicateTests.CreatePatient_EmailOfAnotherPatientInOtherCaseOrWithSpaces_Returns409",
+      "expect_message": "Expected: Conflict",
+      "row": "shape: \"upper\""
+    },
+    {
+      "test": "PatientDuplicateTests.CreatePatient_EmailWithCapitalsAndSpaces_IsStoredTrimmedAndLowerCased",
+      "expect_message": "Expected: \"mixed."
+    },
+    {
+      "test": "PatientDuplicateTests.UpdatePatient_KeepingOwnEmail_Returns200_AndStoresTheNewName",
+      "expect_message": "Expected: OK",
+      "row": "shape: \"upper\""
+    },
+    {
+      "test": "PatientDuplicateTests.UpdatePatient_ToAnotherPatientsEmail_Returns409_AndBothPatientsUnchanged",
+      "expect_message": "Expected: Conflict",
+      "row": "shape: \"upper\""
+    }
+  ],
+  "expect_message": "Expected"
+}
