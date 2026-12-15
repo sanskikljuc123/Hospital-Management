@@ -80,6 +80,7 @@ namespace Services.UserService
                 var existing = await _context.Users.AsNoTracking().FirstAsync(u => u.KeycloakId == subject, cancellationToken);
                 await TryAutoLinkPatientAsync(existing, cancellationToken);
                 await TryAutoLinkNurseAsync(existing, cancellationToken);
+                await TryAutoLinkDoctorAsync(existing, cancellationToken);
             }
 
             if (isNew)
@@ -91,6 +92,7 @@ namespace Services.UserService
                     new { user.Role, SessionId = _currentUser.SessionId }, cancellationToken: cancellationToken);
                 await TryAutoLinkPatientAsync(user, cancellationToken);
                 await TryAutoLinkNurseAsync(user, cancellationToken);
+                await TryAutoLinkDoctorAsync(user, cancellationToken);
             }
 
             _cache.Set(CacheKey(subject), session, SyncCacheDuration);
@@ -197,6 +199,57 @@ namespace Services.UserService
         }
 
         /// <summary>
+        /// Links a doctor account to the doctor profile an administrator created with its email (Q-147), as for nurses:
+        /// only a token with the Doctor role and no other hospital role, a verified email, an account with no doctor or
+        /// nurse link (a patient link is allowed: a doctor may be a patient too), no doctor link removed by an admin
+        /// (<see cref="User.DoctorAutoLinkBlocked"/>), and an unlinked profile with the same email. The profile row is
+        /// locked and checked again (R-134). If the link cannot be saved, the request goes on unlinked, nothing is audited
+        /// and the next sign-in tries again.
+        /// </summary>
+        private async Task TryAutoLinkDoctorAsync(User user, CancellationToken cancellationToken)
+        {
+            if (user.DoctorAutoLinkBlocked || !_currentUser.EmailVerified) return;
+            if (!_currentUser.IsInRole(Roles.Doctor)
+                || Roles.All.Any(role => role != Roles.Doctor && _currentUser.IsInRole(role))) return;
+            if (string.IsNullOrWhiteSpace(user.Email)) return;
+            if (await _context.Doctors.AnyAsync(d => d.UserId == user.Id, cancellationToken)
+                || await _context.Nurses.AnyAsync(n => n.UserId == user.Id, cancellationToken)) return;
+
+            // Doctor emails are stored trimmed and in lower case, and are unique (Q-147): at most one candidate.
+            var doctorEmail = user.Email.Trim().ToLowerInvariant();
+            var candidateId = await _context.Doctors
+                .Where(d => d.Email == doctorEmail)
+                .Select(d => (int?)d.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (candidateId is not int doctorId) return;
+
+            try
+            {
+                await _context.InOwnTransactionAsync(async () =>
+                {
+                    // Checked on the locked row: a profile linked or given another email since the query above gets no
+                    // link (R-134).
+                    var doctor = await _context.FindDoctorForUpdateAsync(doctorId, cancellationToken);
+                    if (doctor is not { UserId: null }) return;
+                    // Stryker disable once Statement : the query above chose this row by the same email; only a concurrent email edit on PostgreSQL makes them differ (R-134, race not unit-testable)
+                    if (!SameEmail(user.Email, doctor.Email)) return;
+                    doctor.UserId = user.Id;
+                    await _context.SaveChangesAsync(cancellationToken);
+                    await _audit.LogAsync(AuditActions.UserAutoLinked, nameof(User), user.Id,
+                        new { DoctorId = doctor.Id }, cancellationToken: cancellationToken);
+                }, cancellationToken);
+            }
+            catch (DbUpdateException)
+            {
+                ForgetFailedAutoLink();
+            }
+            catch (DbException)
+            {
+                ForgetFailedAutoLink(); // e.g. the row lock could not be taken
+            }
+        }
+
+        /// <summary>
         /// The transaction is rolled back when disposed; the unsaved link and its audit entry are forgotten too, so no
         /// later save of this request stores them (R-093).
         /// </summary>
@@ -260,13 +313,23 @@ namespace Services.UserService
             if (user == null)
                 return ServiceResult<UserDto>.NotFound($"User with ID {id} not found");
 
+            // As for nurses (Q-147 3, 4): locked, so an email change of the profile waits for the link (R-134).
             Doctor? doctor = null;
             if (link.DoctorId.HasValue)
             {
-                doctor = await _context.Doctors.FindAsync(new object[] { link.DoctorId.Value }, cancellationToken);
+                doctor = await _context.FindDoctorForUpdateAsync(link.DoctorId.Value, cancellationToken);
                 if (doctor == null) return ServiceResult<UserDto>.Invalid($"Doctor with ID {link.DoctorId} not found");
                 if (doctor.UserId.HasValue && doctor.UserId != id)
                     return ServiceResult<UserDto>.Conflict($"Doctor with ID {link.DoctorId} is already linked to another user");
+                // A link the account already has is kept as it is, also one made before these rules (Q-147 4); a new one
+                // needs a doctor's account, by the role of its last sign-in, with the profile's email.
+                if (doctor.UserId != id)
+                {
+                    if (user.Role != Roles.Doctor)
+                        return ServiceResult<UserDto>.Conflict(DoctorRoleRequired);
+                    if (!SameEmail(user.Email, doctor.Email))
+                        return ServiceResult<UserDto>.Conflict(DoctorEmailMismatch);
+                }
             }
 
             // As for doctors (Q-139 1): the profile exists and belongs to no other account. As for patients, the account's
@@ -304,8 +367,12 @@ namespace Services.UserService
 
             // Each user owns at most one doctor, one nurse and one patient record: drop the old links first.
             // Saved separately so the unique indexes never see two rows for the same user.
+            var hadDoctorLink = false;
             foreach (var d in await _context.Doctors.Where(d => d.UserId == id).ToListAsync(cancellationToken))
+            {
                 d.UserId = null;
+                hadDoctorLink = true;
+            }
             var hadNurseLink = false;
             foreach (var n in await _context.Nurses.Where(n => n.UserId == id).ToListAsync(cancellationToken))
             {
@@ -325,6 +392,9 @@ namespace Services.UserService
             // The same for a nurse link (Q-146 3, R-126).
             if (nurse != null) user.NurseAutoLinkBlocked = false;
             else if (hadNurseLink) user.NurseAutoLinkBlocked = true;
+            // And for a doctor link (Q-147 3, R-131).
+            if (doctor != null) user.DoctorAutoLinkBlocked = false;
+            else if (hadDoctorLink) user.DoctorAutoLinkBlocked = true;
 
             // Inside a write request the request transaction already covers both saves (TransactionalWriteFilter);
             // only open one when called on its own.
@@ -353,6 +423,10 @@ namespace Services.UserService
         /// <summary>The 409 detail of a refused nurse link (Q-146).</summary>
         public const string NurseEmailMismatch = "The account's email does not match the nurse's email.";
         public const string NurseRoleRequired = "Only an account with the Nurse role can be linked to a nurse.";
+
+        /// <summary>The 409 details of a refused doctor link (Q-147).</summary>
+        public const string DoctorEmailMismatch = "The account's email does not match the doctor's email.";
+        public const string DoctorRoleRequired = "Only an account with the Doctor role can be linked to a doctor.";
 
         /// <summary>
         /// Both emails trimmed and in lower case, as patient emails are stored (Q-053). An account without an email never

@@ -1,0 +1,15 @@
+{
+  "id": "B-0418",
+  "control": "A doctor's email of 320 characters is allowed (Q-147 5)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Domain/Dtos/DoctorCreationDto.cs",
+  "find": "[Required, EmailAddress, MaxLength(320)]",
+  "replace": "[Required, EmailAddress, MaxLength(319)]",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.CreateDoctor_EmailOf320AndNumberOf20Characters_Returns201_AndIsReadNormalised"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

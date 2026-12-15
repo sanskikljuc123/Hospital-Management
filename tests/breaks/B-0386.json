@@ -1,0 +1,19 @@
+{
+  "id": "B-0386",
+  "control": "Removing a doctor link blocks the doctor link at sign-in (Q-147 3)",
+  "risks": [
+    "R-131"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "else if (hadDoctorLink) user.DoctorAutoLinkBlocked = true;",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_RemovingDoctorLink_BlocksDoctorAutoLink_UntilAdminLinksADoctorAgain",
+    {
+      "test": "UserServiceTests.Link_ClearingOneKindOfLink_BlocksOnlyThatKindAtSignIn",
+      "row": "kind: \"doctor\""
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

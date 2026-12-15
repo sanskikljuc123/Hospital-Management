@@ -1,0 +1,18 @@
+{
+  "id": "B-0417",
+  "control": "A doctor's employee number has at most 20 characters (Q-147 5)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Domain/Dtos/DoctorCreationDto.cs",
+  "find": "[Required, MaxLength(20)]",
+  "replace": "[Required, MaxLength(21)]",
+  "level": "api",
+  "tests": [
+    {
+      "test": "DoctorAdministrationTests.CreateOrUpdateDoctor_EmailOrEmployeeNumberMissingBlankMalformedOrTooLong_Returns400NamingTheField",
+      "row": "method: \"POST\", member: \"employeeNumber\", value: \"21\""
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

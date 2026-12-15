@@ -1,0 +1,15 @@
+{
+  "id": "B-0419",
+  "control": "The email of a linked doctor cannot change (Q-147 3), over the API",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (doctor.UserId.HasValue && email != doctor.Email && !await MayTakeTheAccountsEmailAsync(doctor, email, cancellationToken))\n                return ServiceResult<DoctorDto>.Conflict(LinkedEmail);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.PutDoctor_NewEmailOfALinkedDoctor_Returns409WithTheFixedDetail_AndChangesNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

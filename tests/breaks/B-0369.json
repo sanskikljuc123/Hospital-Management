@@ -1,0 +1,15 @@
+{
+  "id": "B-0369",
+  "control": "An edited doctor with an email or number already in the register is refused (Q-147 5)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "var duplicate = await StaffRegister.DuplicateAsync(_context, id, null, email, number, cancellationToken);\n            if (duplicate != null) return ServiceResult<DoctorDto>.Conflict(duplicate);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Update_EmailOrNumberOfAnotherDoctorOrANurse_IsConflict_AndChangesNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -43,7 +43,7 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `GET /api/AuditLog` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/Department`, `GET /api/Department/{id}` | Yes | Yes | Yes | Yes | 403 | R-015 |
 | `POST/PUT/DELETE /api/Department…` | Yes | 403 | 403 | 403 | 403 | R-005 |
-| `GET /api/Doctor`, `GET /api/Doctor/{id}` | Yes | Yes | Yes | Yes | 403 | R-015 |
+| `GET /api/Doctor`, `GET /api/Doctor/{id}` | Yes | Yes | Yes | Yes | 403 | R-015, R-132 |
 | `POST/PUT/DELETE /api/Doctor…` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/MedicalRecord` | 403 | Team (filtered list) | Team (filtered list) | Own, signed only (filtered list) | 403 | R-001, R-020, R-101, R-107 |
 | `GET /api/MedicalRecord/{id}` | 403 | Team | Team | Own, signed only | 403 | R-001, R-004, R-020, R-101, R-107, R-111 |
@@ -97,6 +97,8 @@ For every endpoint marked **Own**, test with two linked patients A and B and one
 | Unlinked patient requests any ID | 403 |
 | A Patient-only account with a verified email signs in, one active, unlinked patient has its email | Linked to that patient only (`UserAutoLinkTests`, Q-105); not with an unverified email, another role as well, or after an admin removed the link |
 | A Nurse-only account with a verified email signs in, one unlinked nurse profile has its email | Linked to that profile only, `User.AutoLinked` audited with the nurse id (`UserAutoLinkTests`, `UserServiceTests`, Q-146); not with an unverified email, another role as well, a profile or account already linked, or after an admin removed the nurse link; an admin link to a profile with another email, or of an account whose role is not Nurse, is 409 |
+| A Doctor-only account with a verified email signs in, one unlinked doctor profile has its email | Linked to that profile only, `User.AutoLinked` audited with the doctor id (`UserAutoLinkTests`, `UserServiceTests`, Q-147); not with an unverified email, another role as well, a doctor or nurse link already, a profile linked to another account, or after an admin removed the doctor link; a new admin link to a profile with another email, or of an account whose role is not Doctor, is 409 |
+| A doctor, nurse or patient reads `GET /api/Doctor` or `GET /api/Doctor/{id}` | No `email`, `employeeNumber` or `linkedUserName` in the JSON; only Admin gets them (`DoctorAdministrationTests`, Q-147, R-132) |
 | Staff requests an ID that does not exist | 404 |
 
 "Unchanged" and "not created" are checked by reading the database or by a follow-up request as staff,

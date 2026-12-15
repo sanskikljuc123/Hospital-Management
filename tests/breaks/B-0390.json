@@ -1,0 +1,15 @@
+{
+  "id": "B-0390",
+  "control": "Only a Doctor-only account is linked to a doctor at sign-in (Q-147)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| Roles.All.Any(role => role != Roles.Doctor && _currentUser.IsInRole(role))) return;",
+  "replace": ") return;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_DoctorNotEligible_DoesNotLink"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

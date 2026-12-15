@@ -1,0 +1,15 @@
+{
+  "id": "B-0371",
+  "control": "Leaving out the doctor's own row does not leave out a nurse with the same id (R-133)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "DuplicateAsync(_context, id, null, email, number",
+  "replace": "DuplicateAsync(_context, id, id, email, number",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Update_DoctorWithTheNursesRowId_HerEmailOrNumberIsStillADuplicate"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

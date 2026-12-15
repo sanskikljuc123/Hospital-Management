@@ -1,0 +1,15 @@
+{
+  "id": "B-0429",
+  "control": "A blocked doctor link is not made at sign-in (Q-147 3), over the API",
+  "risks": [
+    "R-131"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.DoctorAutoLinkBlocked || !_currentUser.EmailVerified) return;",
+  "replace": "if (!_currentUser.EmailVerified) return;",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.GetUserMe_AdminRemovedDoctorLink_NewSession_StaysUnlinked"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

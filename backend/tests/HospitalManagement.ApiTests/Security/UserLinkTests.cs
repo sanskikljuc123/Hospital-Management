@@ -30,6 +30,7 @@ public class UserLinkTests
         _secrets = [fixture.ConnectionString, new Npgsql.NpgsqlConnectionStringBuilder(fixture.ConnectionString).Password!];
     }
 
+    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-008")]
     [Trait("Risk", "R-017")]
@@ -37,9 +38,10 @@ public class UserLinkTests
     [Trait("Scenario", "F-01.8")]
     public async Task PutUserLink_PatientEmailDiffers_Returns409WithTheFixedDetail_AndChangesNothing()
     {
-        var account = TestUser.Patient();
+        // A doctor who is a patient too: only a doctor's account with the profile's email takes a doctor profile (Q-147).
+        var account = TestUser.Doctor();
         var ownId = await _data.CreatePatientAsync(account.Email);
-        var doctorId = await _data.CreateDoctorAsync();
+        var doctorId = await _data.CreateDoctorAsync(email: account.Email);
         await _data.LinkAsync(account, doctorId: doctorId, patientId: ownId);
         var userId = await _data.ProvisionAsync(account);
         var otherId = await _data.CreatePatientAsync(); // registered with another email
@@ -172,18 +174,24 @@ public class UserLinkTests
         Assert.Empty(await refused.Content.ReadAsStringAsync());
     }
 
+    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-008")]
     [Trait("Risk", "R-013")]
     [Trait("Scenario", "F-01.8")]
     public async Task PutUserLink_DoctorAndMismatchingPatientInOneBody_Returns409_AndNeitherLinkChanges()
     {
-        var account = TestUser.Patient();
+        // A doctor who is a patient too (Q-147). The new doctor profile carries the account's email of a later sign-in, so
+        // the doctor part of the body passes and only the patient's email can refuse it.
+        var account = TestUser.Doctor();
         var ownId = await _data.CreatePatientAsync(account.Email);
-        var oldDoctorId = await _data.CreateDoctorAsync();
+        var oldDoctorId = await _data.CreateDoctorAsync(email: account.Email);
         await _data.LinkAsync(account, doctorId: oldDoctorId, patientId: ownId);
         var userId = await _data.ProvisionAsync(account);
-        var newDoctorId = await _data.CreateDoctorAsync();
+        var changed = account with { Email = $"changed.{Guid.NewGuid():N}@hospital.test" };
+        using (var client = _factory.ClientWithAuthorization("Bearer " + TestTokenIssuer.Issue(changed, sessionId: "session-2")))
+            Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/User/me")).StatusCode);
+        var newDoctorId = await _data.CreateDoctorAsync(email: changed.Email);
         var otherId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
         var auditBefore = await _data.AuditActionsAsync("User", userId);

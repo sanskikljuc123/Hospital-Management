@@ -800,11 +800,11 @@ describe("a nurse profile carries her email and employee number, and shows its a
   );
 
   const saveNurseApi409ShowsTheReasonAtTheFieldAndKeepsTheFormOpenRows = [
-    { what: "an email in use", field: "Email", detail: "A nurse with this email already exists." },
+    { what: "an email in use", field: "Email", detail: "An employee with this email already exists." },
     {
       what: "an employee number in use",
       field: "Employee number",
-      detail: "A nurse with this employee number already exists.",
+      detail: "An employee with this employee number already exists.",
     },
     {
       what: "a linked nurse's email",

@@ -30,5 +30,10 @@ namespace Domain.Entities
         /// account is not linked to a nurse profile automatically at sign-in (Q-146 3, R-126).
         /// </summary>
         public bool NurseAutoLinkBlocked { get; set; }
+        /// <summary>
+        /// Set when an admin removes the account's doctor link, cleared when an admin links a doctor again. While set, the
+        /// account is not linked to a doctor profile automatically at sign-in (Q-147 3, R-131).
+        /// </summary>
+        public bool DoctorAutoLinkBlocked { get; set; }
     }
 }

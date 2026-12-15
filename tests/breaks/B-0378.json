@@ -1,0 +1,18 @@
+{
+  "id": "B-0378",
+  "control": "Doctor.Updated lists a changed email (R-013)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (doctor.Email != email) fields.Add(nameof(Doctor.Email));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DoctorServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+      "row": "change: \"email\""
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

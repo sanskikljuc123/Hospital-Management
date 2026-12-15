@@ -1,0 +1,15 @@
+{
+  "id": "B-0382",
+  "control": "The doctor list carries the linked account's user name (Q-147)",
+  "risks": [
+    "R-136"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "LinkedUserName = d.User != null ? d.User.UserName : null",
+  "replace": "LinkedUserName = null",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.List_ShowsEmailNumberAndTheLinkedAccountsUserName_OrNullUntilTheFirstSignIn"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

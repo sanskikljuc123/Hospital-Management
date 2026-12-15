@@ -1,0 +1,15 @@
+{
+  "id": "B-0436",
+  "control": "A 409 of the doctor API is shown at its field (Q-147)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "if (field) form.setFields([{ name: field, errors: [reason as string] }]);",
+  "replace": "if (field) message.error(reason as string);",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/doctors.test.tsx > SaveDoctor_Api409_ShowsTheReasonAtTheField_AndKeepsTheFormOpen ($what)"
+  ],
+  "expect_message": "toHaveAccessibleDescription"
+}

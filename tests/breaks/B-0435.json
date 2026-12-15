@@ -1,0 +1,18 @@
+{
+  "id": "B-0435",
+  "control": "The email is read-only only for a linked doctor with an email (Q-147 2, 3)",
+  "risks": [
+    "R-135"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "const emailLocked = Boolean(doctor?.linkedUserName && doctor.email);",
+  "replace": "const emailLocked = Boolean(doctor?.linkedUserName);",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/doctors.test.tsx > EditDoctor_EmailIsReadOnlyOnlyWhileLinkedWithAnEmail ($what)",
+      "row": "linked without an email"
+    }
+  ],
+  "expect_message": "expected true to be false"
+}

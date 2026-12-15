@@ -5,7 +5,7 @@
     "R-127"
   ],
   "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "private static string NormaliseEmail(string? email) => email!.Trim().ToLowerInvariant();",
+  "find": "private static string NormaliseEmail(string? email) => StaffRegister.NormaliseEmail(email);",
   "replace": "private static string NormaliseEmail(string? email) => email!.Trim();",
   "level": "unit",
   "tests": [

@@ -1,0 +1,15 @@
+{
+  "id": "B-0426",
+  "control": "Only a new email of a linked doctor is refused (Q-147 3)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (doctor.UserId.HasValue && email != doctor.Email && !await",
+  "replace": "if (doctor.UserId.HasValue && !await",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Update_LinkedDoctor_SameEmailInOtherCaseAndNumberChanged_Saves"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -40,7 +40,8 @@ it points to the risk that tracks it.
 
 Steps: an administrator creates the Keycloak account and role → the person signs in for the first time and
 the API creates a local profile → a patient account is linked to its patient record at sign-in by email (Q-105);
-the administrator links a doctor account, and any account the sign-in does not link.
+a doctor or nurse account is linked to the profile with its official email at the first request of a new sign-in
+(F-17, F-18); the administrator links any account the sign-in does not link.
 API ✅ · UI ❌ (accounts in the Keycloak console, admin linking only through Swagger)
 
 | ID | Scenario | Expected | Risks |
@@ -310,8 +311,27 @@ a new sign-in the account is linked to the profile with that email (Q-146). API 
 | F-17.21 | A nurse signs in for the first time after her profile was created; her email is not verified, she has another role too, her account or the profile is already linked, or it is the same sign-in | Linked at the first request of a new sign-in to the unlinked profile with her email (trimmed, any letter case), audited as `User.AutoLinked` with the nurse id only, and reaches her care team's records; otherwise nothing is linked and nothing changes | R-112, R-128 |
 | F-17.22 | An administrator removes a nurse link; the nurse signs in again; an administrator links a nurse again | The link stays removed at every later sign-in until an administrator links a nurse again; removing a patient link blocks only the patient link | R-126 |
 | F-17.23 | An administrator links a nurse account to a profile with another email, or with none; links an account of another role (Doctor, Admin, Patient or none) to a nurse profile | 409 "The account's email does not match the nurse's email.", nothing linked; emails that differ only in letter case or outer spaces link; another role: 409 "Only an account with the Nurse role can be linked to a nurse.", nothing linked | R-112 |
-| F-17.24 | The administrator creates a nurse without an email or employee number, with a malformed or too long one, or with one another nurse uses | 400 naming the field; 409 with a fixed detail that names no other nurse; the email is stored trimmed in lower case and the number trimmed as typed | R-127 |
+| F-17.24 | The administrator creates a nurse without an email or employee number, with a malformed or too long one, or with one another nurse or a doctor uses | 400 naming the field; 409 "An employee with this email already exists." or "An employee with this employee number already exists.", naming no one; the email is stored trimmed in lower case and the number trimmed as typed | R-127 |
 | F-17.25 | The administrator changes the email of a linked nurse, or another field of one | 409 "The email of a nurse who is linked to an account cannot be changed. Remove the link first.", nothing changes; other changes save, and `Nurse.Updated` lists which fields changed, never their values | R-128, R-112 |
+
+### F-18 Doctor profiles and their accounts
+
+Steps: the administrator acts as HR and creates the doctor profile with the doctor's name, department, services,
+employee number and official email; IT creates the Keycloak account with the same email and the Doctor role; at the
+doctor's first request of a new sign-in the account is linked to the profile with that email, as for nurses (F-17.21).
+Only an administrator sees a doctor's email, employee number and linked account (Q-147). API ✅ · UI ✅ (Doctors page)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-18.1 | The administrator creates or edits a doctor without an email or employee number, with a malformed one, an email over 320 or a number over 20 characters | 400 naming the field, nothing stored; at the limits 201; the email is stored trimmed in lower case and the number trimmed as typed; `Doctor.Created` holds neither | R-130, R-133 |
+| F-18.2 | The email or employee number is already used by another doctor or by a nurse; the email of a patient; the doctor's own values sent again | 409 "An employee with this email already exists." or "An employee with this employee number already exists.", naming no one, nothing stored; a patient's email is allowed; the own values save | R-133 |
+| F-18.3 | The administrator changes the email of a linked doctor; gives a linked doctor without an email one; changes another field | 409 "The email of a doctor who is linked to an account cannot be changed. Remove the link first.", nothing changes; a doctor without an email may take only the account's email; other changes save and `Doctor.Updated` lists which fields changed, never their values | R-130, R-134, R-135 |
+| F-18.4 | An administrator links a doctor account to a profile with another email or none; links an account of another role (Nurse, Patient or Admin); a link made before these rules is sent again | 409 "The account's email does not match the doctor's email." or "Only an account with the Doctor role can be linked to a doctor.", nothing linked; emails that differ only in letter case or outer spaces link and `User.Linked` is audited; the older link is kept | R-130 |
+| F-18.5 | An administrator removes a doctor link; the doctor signs in again; an administrator links a doctor again | The link stays removed at every later sign-in until an administrator links a doctor again; removing a patient or nurse link blocks only that kind | R-131 |
+| F-18.6 | A doctor signs in for the first time after the profile was created; the email is not verified, the account has another role too or a doctor or nurse link already, the profile is linked to another account, or it is the same sign-in; the audit entry cannot be saved | Linked at the first request of a new sign-in to the unlinked profile with that email (any letter case), audited as `User.AutoLinked` with the doctor id only, and reaches the department's records; a patient link does not stop it; otherwise nothing is linked; a failed save leaves the account unlinked until the next sign-in | R-130, R-134 |
+| F-18.7 | A doctor, nurse or patient lists the doctors or reads one; an administrator does | Non-administrators get no email, employee number or linked user name in the JSON; the administrator gets all three, the user name left out before the first sign-in | R-132, R-136 |
+| F-18.8 | The administrator opens the Doctors page, reads the Account column, edits a doctor, or gets a 409 | The Account column only for Admin: "Linked: <user name>" or "Waiting for first sign-in", without calling the user API; Edit reloads the doctor first; the email of a linked doctor with an email is read-only; a 409 shows its reason at the field and keeps the form | R-135, R-136 |
+| F-18.9 | The database is migrated with doctors linked before these rules | Each linked doctor gets the account's email, trimmed in lower case, unless it is blank, used by a nurse or shared with another linked doctor's account; unlinked doctors stay without one | R-133, R-135 |
 
 ## 4. Synthetic data rules
 

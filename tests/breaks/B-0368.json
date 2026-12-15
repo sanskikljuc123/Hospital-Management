@@ -1,0 +1,15 @@
+{
+  "id": "B-0368",
+  "control": "A new doctor with an email or number already in the register is refused (Q-147 5)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "            if (duplicate != null) return ServiceResult<DoctorDto>.Conflict(duplicate);\n\n            // Stryker disable once Initializer",
+  "replace": "            // Stryker disable once Initializer",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Create_EmailOrNumberOfAnotherDoctorOrANurse_IsConflictWithTheFixedText_AndStoresNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

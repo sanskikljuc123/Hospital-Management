@@ -1,0 +1,19 @@
+{
+  "id": "B-0376",
+  "control": "A linked doctor without an email may take only its account's email (Q-147 2)",
+  "risks": [
+    "R-130",
+    "R-135"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "return accountEmail != null && StaffRegister.NormaliseEmail(accountEmail) == email;",
+  "replace": "return accountEmail != email || accountEmail == email;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DoctorServiceTests.Update_EmailOfLinkedDoctor_IsConflictWithTheFixedText_AndChangesNothing",
+      "row": "given another address"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

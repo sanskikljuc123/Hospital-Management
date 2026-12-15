@@ -1,0 +1,15 @@
+{
+  "id": "B-0383",
+  "control": "A new doctor link needs the Doctor role (Q-147 3)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.Role != Roles.Doctor)\n                        return ServiceResult<UserDto>.Conflict(DoctorRoleRequired);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_Doctor_AccountWithoutTheDoctorRole_IsConflictWithTheFixedText_AndLinksNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

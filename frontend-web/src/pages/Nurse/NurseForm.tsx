@@ -11,9 +11,10 @@ type Values = {
   employeeNumber: string;
 };
 
-// The API's 409 texts (NurseService.cs); each is shown at the field it names, so the admin knows what to fix.
-export const DUPLICATE_EMAIL = "A nurse with this email already exists.";
-export const DUPLICATE_NUMBER = "A nurse with this employee number already exists.";
+// The API's 409 texts (NurseService.cs, StaffRegister.cs: one register with the doctors, Q-147 5); each is shown at the
+// field it names, so the admin knows what to fix.
+export const DUPLICATE_EMAIL = "An employee with this email already exists.";
+export const DUPLICATE_NUMBER = "An employee with this employee number already exists.";
 export const LINKED_EMAIL =
   "The email of a nurse who is linked to an account cannot be changed. Remove the link first.";
 const FIELD_OF: Record<string, keyof Values> = {

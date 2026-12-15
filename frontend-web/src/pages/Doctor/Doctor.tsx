@@ -14,6 +14,7 @@ import {
 import {
   addDoctor,
   deleteDoctor,
+  fetchDoctor,
   fetchDoctors,
   selectDoctors,
   selectStatus,
@@ -51,12 +52,20 @@ const Doctorc: React.FC = () => {
         handleFilterChange={(_filter) => {
           console.log("Filter doctor");
         }}
-        handleEditDoctor={(doctor) => {
-          setDoctorToUpdate(doctor);
-          setDrawerContent("update");
-          setDrawerTitle("Edit doctor");
-          setIsDrawerOpen(true);
-        }}
+        handleEditDoctor={(doctor) =>
+          // The form starts from the doctor as stored now, not from a row another admin may have changed since
+          // (Q-147, as for nurses); if that load fails, the reason is shown and no form opens.
+          store
+            .dispatch(fetchDoctor(doctor.id))
+            .unwrap()
+            .then((current) => {
+              setDoctorToUpdate(current);
+              setDrawerContent("update");
+              setDrawerTitle("Edit doctor");
+              setIsDrawerOpen(true);
+            })
+            .catch((error: string) => message.error(error))
+        }
         handleDeleteDoctor={(id) => {
           // The row goes only when the API confirms; a refusal (e.g. 409, still in use) is shown (D-6).
           store
@@ -84,15 +93,11 @@ const Doctorc: React.FC = () => {
             <DoctorForm
               onSubmit={async (doctor) => {
                 // The drawer closes only when the API saved the doctor; otherwise it stays open with the
-                // user's input and shows the API's reason (UI_TEST_DESIGN D-6).
-                try {
-                  if (drawerContent === "create") await store.dispatch(addDoctor(doctor)).unwrap();
-                  else if (drawerContent === "update") await store.dispatch(updateDoctor(doctor)).unwrap();
-                  message.success(drawerContent === "create" ? "Doctor created" : "Doctor saved");
-                  setIsDrawerOpen(false);
-                } catch (error) {
-                  message.error(error as string);
-                }
+                // user's input, and the form shows the API's reason at its field or as a message (UI_TEST_DESIGN D-6).
+                if (drawerContent === "create") await store.dispatch(addDoctor(doctor)).unwrap();
+                else if (drawerContent === "update") await store.dispatch(updateDoctor(doctor)).unwrap();
+                message.success(drawerContent === "create" ? "Doctor created" : "Doctor saved");
+                setIsDrawerOpen(false);
               }}
               doctor={drawerContent === "update" ? doctorToUpdate : undefined}
             />

@@ -1,0 +1,15 @@
+{
+  "id": "B-0412",
+  "control": "Only an administrator gets a doctor's email, number and linked account (Q-147 1)",
+  "risks": [
+    "R-132"
+  ],
+  "file": "backend/api/Controllers/DoctorController.cs",
+  "find": "private bool SeesStaffFields => User.IsInRole(Roles.Admin);",
+  "replace": "private bool SeesStaffFields => User.Identity != null;",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesNoEmailNumberOrLinkedUserName"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

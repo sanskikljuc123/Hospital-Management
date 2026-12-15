@@ -89,13 +89,16 @@ namespace Data
             var bennett = new Doctor
             {
                 FirstName = "Oliver", LastName = "Bennett", Birthday = new DateTime(1978, 2, 14, 0, 0, 0, DateTimeKind.Utc),
-                Address = "12 Harbour Road", Department = cardiology, User = oliverBennett
+                Address = "12 Harbour Road", Department = cardiology, User = oliverBennett,
+                Email = oliverBennett.Email, EmployeeNumber = "TEST-D0001"
             };
             var holloway = new Doctor
             {
                 FirstName = "Grace", LastName = "Holloway", Birthday = new DateTime(1983, 9, 21, 0, 0, 0, DateTimeKind.Utc),
-                Address = "48 Mill Lane", Department = generalMedicine, User = graceHolloway
+                Address = "48 Mill Lane", Department = generalMedicine, User = graceHolloway,
+                Email = graceHolloway.Email, EmployeeNumber = "TEST-D0002"
             };
+            // Linked as before; the HR entry carries the account's email, as for the nurses below (Q-147).
             _context.Doctors.AddRange(bennett, holloway);
             // One nurse per department, each linked to her own account by the administrator's link (Q-139 1).
             // The admin's HR entry carries the account's email, so a fresh realm user would be linked at sign-in too (Q-146).

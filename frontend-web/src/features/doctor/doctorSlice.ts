@@ -29,6 +29,18 @@ export const fetchDoctors = createAsyncThunk<{ doctors: Doctor[] }, void, { reje
   },
 );
 
+/** One doctor as stored now, loaded before an edit, so an old row does not undo another admin's change (Q-147). */
+export const fetchDoctor = createAsyncThunk<Doctor, number, { rejectValue: string }>(
+  "doctors/fetchDoctor",
+  async (id, { rejectWithValue }) => {
+    try {
+      return (await api.get(`/doctor/${id}`)).data as Doctor;
+    } catch (error) {
+      return rejectWithValue(apiErrorMessage(error));
+    }
+  },
+);
+
 export const addDoctor = createAsyncThunk<Doctor, Partial<Doctor>, { state: RootState; rejectValue: string }>(
   "doctors/addDoctor",
   async (newDoctor, { rejectWithValue }) => {

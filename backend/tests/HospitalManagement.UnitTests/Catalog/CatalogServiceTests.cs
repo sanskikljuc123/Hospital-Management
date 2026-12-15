@@ -101,6 +101,7 @@ public sealed class CatalogServiceTests : IDisposable
 
     // ---------- Doctors ----------
 
+    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-013")]
     public async Task Doctor_Create_LinksServices_AndIsAudited()
@@ -109,19 +110,20 @@ public sealed class CatalogServiceTests : IDisposable
         var b = _db.AddService("B").Id;
 
         var result = await new DoctorServiceImp(_db, _audit).CreateAsync(new DoctorCreationDto
-        { FirstName = "Test", LastName = "Doctor", ServiceIds = new[] { a, b, a } });
+        { FirstName = "Test", LastName = "Doctor", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001", ServiceIds = new[] { a, b, a } });
 
         Assert.Equal(new[] { a, b }, result.Value!.ServiceIds.OrderBy(i => i).ToArray());
         Assert.Equal(AuditActions.DoctorCreated, Assert.Single(_audit.Entries).Action);
     }
 
+    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Theory]
     [InlineData("service")]
     [InlineData("department")]
     [Trait("Risk", "R-076")]
     public async Task Doctor_UnknownReference_IsInvalid_AndStoresNothing(string reference)
     {
-        var dto = new DoctorCreationDto { FirstName = "Test", LastName = "Doctor" };
+        var dto = new DoctorCreationDto { FirstName = "Test", LastName = "Doctor", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001" };
         if (reference == "service") dto.ServiceIds = new[] { 999 };
         else dto.DepartmentId = 999;
 
@@ -133,6 +135,7 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Empty(_audit.Entries);
     }
 
+    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-077")]
     public async Task Doctor_Update_ReplacesServices()
@@ -140,9 +143,9 @@ public sealed class CatalogServiceTests : IDisposable
         var a = _db.AddService("A").Id;
         var b = _db.AddService("B").Id;
         var doctors = new DoctorServiceImp(_db, _audit);
-        var id = (await doctors.CreateAsync(new DoctorCreationDto { FirstName = "T", LastName = "D", ServiceIds = new[] { a } })).Value!.Id;
+        var id = (await doctors.CreateAsync(new DoctorCreationDto { FirstName = "T", LastName = "D", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001", ServiceIds = new[] { a } })).Value!.Id;
 
-        var result = await doctors.UpdateAsync(id, new DoctorCreationDto { FirstName = "T", LastName = "D", ServiceIds = new[] { b } });
+        var result = await doctors.UpdateAsync(id, new DoctorCreationDto { FirstName = "T", LastName = "D", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001", ServiceIds = new[] { b } });
 
         Assert.Equal(new[] { b }, result.Value!.ServiceIds);
         Assert.Equal(1, await _db.DoctorServices.CountAsync());
@@ -164,13 +167,14 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Single(_db.Services);
     }
 
+    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-057")]
     public async Task Service_OfferedByADoctor_CannotBeDeleted()
     {
         var service = _db.AddService();
         await new DoctorServiceImp(_db, _audit).CreateAsync(new DoctorCreationDto
-        { FirstName = "T", LastName = "D", ServiceIds = new[] { service.Id } });
+        { FirstName = "T", LastName = "D", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001", ServiceIds = new[] { service.Id } });
 
         Assert.Equal(ResultStatus.Conflict, (await new ServiceServiceImp(_db, _audit).DeleteAsync(service.Id)).Status);
         Assert.Single(_db.Services);

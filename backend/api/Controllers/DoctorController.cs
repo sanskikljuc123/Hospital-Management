@@ -1,5 +1,6 @@
 ﻿using api.Auth;
 using api.Infrastructure;
+using Domain.Constants;
 using Domain.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -20,8 +21,11 @@ namespace api.Controllers
 
         [HttpGet]
         [ProducesResponseType<IReadOnlyList<DoctorDto>>(StatusCodes.Status200OK)]
-        public async Task<IActionResult> GetAllDoctors(CancellationToken cancellationToken) =>
-            Ok(await _doctors.GetAllAsync(cancellationToken));
+        public async Task<IActionResult> GetAllDoctors(CancellationToken cancellationToken)
+        {
+            var doctors = await _doctors.GetAllAsync(cancellationToken);
+            return Ok(SeesStaffFields ? doctors : doctors.Select(d => d.WithoutStaffFields()).ToList());
+        }
 
         [HttpGet("{id}")]
         [ProducesResponseType<DoctorDto>(StatusCodes.Status200OK)]
@@ -29,13 +33,22 @@ namespace api.Controllers
         public async Task<IActionResult> GetDoctorById([FromRoute] int id, CancellationToken cancellationToken)
         {
             var doctor = await _doctors.GetByIdAsync(id, cancellationToken);
-            return doctor == null ? NotFoundProblem($"Doctor with ID {id} not found") : Ok(doctor);
+            if (doctor == null) return NotFoundProblem($"Doctor with ID {id} not found");
+            return Ok(SeesStaffFields ? doctor : doctor.WithoutStaffFields());
         }
 
+        /// <summary>
+        /// A doctor's email, employee number and account are HR data: administrators only. Patients, doctors and nurses
+        /// see the directory without them (Q-147 1, R-132).
+        /// </summary>
+        private bool SeesStaffFields => User.IsInRole(Roles.Admin);
+
+        /// <summary>409 when another doctor or a nurse already has the email or the employee number (Q-147 5).</summary>
         [HttpPost]
         [ProducesResponseType<DoctorDto>(StatusCodes.Status201Created)]
         [Authorize(Policy = Policies.AdminOnly)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> CreateDoctor([FromBody] DoctorCreationDto dto, CancellationToken cancellationToken)
         {
             var result = await _doctors.CreateAsync(dto, cancellationToken);
@@ -44,11 +57,13 @@ namespace api.Controllers
                 : FromResult(result);
         }
 
+        /// <summary>409 for a duplicate email or employee number, or a new email of a linked doctor (Q-147 3).</summary>
         [HttpPut("{id}")]
         [ProducesResponseType<DoctorDto>(StatusCodes.Status200OK)]
         [Authorize(Policy = Policies.AdminOnly)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> UpdateDoctor([FromRoute] int id, [FromBody] DoctorCreationDto dto, CancellationToken cancellationToken) =>
             FromResult(await _doctors.UpdateAsync(id, dto, cancellationToken));
 

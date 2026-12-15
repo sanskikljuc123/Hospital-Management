@@ -96,6 +96,14 @@ export const catalogueActions = (roles: readonly HospitalRole[], catalogue: Cata
 export const useCatalogueActions = (catalogue: Catalogue): CatalogueActions =>
   catalogueActions(getHospitalRoles(), catalogue);
 
+/**
+ * Whether the doctor list carries each doctor's email, employee number and account: the API sends them to
+ * administrators only (SECURITY_TESTING §2, the row of `GET /api/Doctor` with these fields; Q-147 1).
+ */
+export const seesDoctorStaffFields = (roles: readonly HospitalRole[]): boolean => roles.includes("Admin");
+
+export const useSeesDoctorStaffFields = (): boolean => seesDoctorStaffFields(getHospitalRoles());
+
 /** Roles that may open the patient registry: the API's Staff policy for GET /api/Patient (SECURITY_TESTING §2). */
 export const canOpenPatientList = (roles: readonly HospitalRole[]): boolean => mayCall(roles, "GET /api/Patient");
 

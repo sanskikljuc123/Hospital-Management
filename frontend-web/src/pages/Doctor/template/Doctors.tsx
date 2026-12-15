@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import Title from "antd/es/typography/Title";
 import { HiOutlineEye, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
 import "./Doctors.scss";
-import { useCatalogueActions } from "../../../auth/access";
+import { useCatalogueActions, useSeesDoctorStaffFields } from "../../../auth/access";
 import { DoctorsProps } from "./DoctorsProps";
 import { Doctor } from "../../../types/Dctor";
 import { departmentLabel } from "../../departmentLabel";
+import { accountLabel } from "../../accountLink";
 
 const Doctors: React.FC<DoctorsProps> = ({
   doctors,
@@ -21,6 +22,8 @@ const Doctors: React.FC<DoctorsProps> = ({
 }: DoctorsProps) => {
   // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
   const actions = useCatalogueActions("Doctor");
+  // A doctor's account is HR data: the API sends it to administrators only (Q-147 1).
+  const showsAccount = useSeesDoctorStaffFields();
   const { Search } = Input;
   const onSearch: SearchProps["onSearch"] = (value, _e, info) => console.log(info?.source, value);
 
@@ -68,6 +71,16 @@ const Doctors: React.FC<DoctorsProps> = ({
       dataIndex: "serviceIds",
       key: "serviceIds",
     },
+    ...(showsAccount
+      ? [
+          {
+            // Whether the doctor has signed in yet, from the list itself: no call to the user API (Q-147, as Q-146 5).
+            title: "Account",
+            key: "account",
+            render: (_text: unknown, record: Doctor) => accountLabel(record.linkedUserName),
+          },
+        ]
+      : []),
     {
       // Every role sees each row's department by name (Q-119).
       title: "Department",

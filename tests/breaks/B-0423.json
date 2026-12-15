@@ -1,0 +1,15 @@
+{
+  "id": "B-0423",
+  "control": "A doctor may have a patient's email (Q-147 5), over the API",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/Services/Common/StaffRegister.cs",
+  "find": "|| await context.Nurses.AnyAsync(n => n.Id != exceptNurseId && n.Email == email, cancellationToken))\n                return DuplicateEmail;",
+  "replace": "|| await context.Nurses.AnyAsync(n => n.Id != exceptNurseId && n.Email == email, cancellationToken)\n                || await context.Patients.AnyAsync(p => p.Email == email, cancellationToken))\n                return DuplicateEmail;",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.CreateDoctor_EmailOfAPatient_Returns201"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

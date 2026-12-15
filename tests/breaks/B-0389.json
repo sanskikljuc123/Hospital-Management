@@ -1,0 +1,15 @@
+{
+  "id": "B-0389",
+  "control": "Only a verified email links a doctor at sign-in (Q-147)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.DoctorAutoLinkBlocked || !_currentUser.EmailVerified) return;",
+  "replace": "if (user.DoctorAutoLinkBlocked) return;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_DoctorNotEligible_DoesNotLink"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0437",
+  "control": "Only an administrator sees the Account column of the Doctors page (Q-147 1)",
+  "risks": [
+    "R-132"
+  ],
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "const showsAccount = useSeesDoctorStaffFields();",
+  "replace": "const showsAccount = useSeesDoctorStaffFields() || true;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ColumnHeaders_FollowTheRole ($role)",
+      "row": "Patient"
+    }
+  ],
+  "expect_message": "expected"
+}

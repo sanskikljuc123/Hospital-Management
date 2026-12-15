@@ -1,0 +1,15 @@
+{
+  "id": "B-0388",
+  "control": "An administrator's doctor link lifts the block (Q-147 3)",
+  "risks": [
+    "R-131"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (doctor != null) user.DoctorAutoLinkBlocked = false;",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_RemovingDoctorLink_BlocksDoctorAutoLink_UntilAdminLinksADoctorAgain"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

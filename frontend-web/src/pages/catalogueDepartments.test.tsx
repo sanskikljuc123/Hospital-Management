@@ -27,6 +27,10 @@ const doctor = (id: number, departmentId: number | null) => ({
   address: `${id} Test Street`,
   departmentId,
   serviceIds: [1],
+  // HR data an administrator sees (Q-147); the Edit form reloads the doctor by id first.
+  email: `doctor.${id}@hospital.test`,
+  employeeNumber: `TEST-D${id}`,
+  linkedUserName: null,
 });
 const service = (id: number, departmentId: number | null) => ({
   id,
@@ -51,6 +55,7 @@ function answerDoctors(...doctors: ReturnType<typeof doctor>[]) {
   const bodies: unknown[] = [];
   server.use(
     http.get(`${API}/doctor`, () => HttpResponse.json(doctors)),
+    http.get(`${API}/doctor/:id`, ({ params }) => HttpResponse.json(doctors.find((d) => d.id === Number(params.id)))),
     http.put(`${API}/doctor/:id`, async ({ request, params }) => {
       const body = (await request.json()) as Record<string, unknown>;
       bodies.push(body);
@@ -271,6 +276,7 @@ describe("department picker @R-059 @R-064", () => {
     const bodies: unknown[] = [];
     server.use(
       http.get(`${API}/doctor`, () => HttpResponse.json([doctor(1, 7)])),
+      http.get(`${API}/doctor/1`, () => HttpResponse.json(doctor(1, 7))),
       http.put(`${API}/doctor/1`, async ({ request }) => {
         bodies.push(await request.json());
         return departmentNotFound();
@@ -343,6 +349,8 @@ describe("department picker @R-059 @R-064", () => {
         address: "9 Changed Street",
         departmentId: 2,
         serviceIds: [1],
+        email: "doctor.1@hospital.test",
+        employeeNumber: "TEST-D1",
       },
     ]);
   });

@@ -1,0 +1,16 @@
+{
+  "id": "B-0425",
+  "control": "The migration stores a linked doctor's email in lower case (Q-147 2)",
+  "risks": [
+    "R-135",
+    "R-133"
+  ],
+  "file": "backend/Data/Migrations/20261215120000_DoctorEmailAndAutoLink.cs",
+  "find": "SET \"Email\" = lower(btrim(u.\"Email\"))",
+  "replace": "SET \"Email\" = btrim(u.\"Email\")",
+  "level": "api",
+  "tests": [
+    "DoctorEmailMigrationTests.Migration_LinkedDoctorsGetTheirAccountsEmailTrimmedInLowerCase_OthersStayWithout"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

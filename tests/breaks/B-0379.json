@@ -1,0 +1,18 @@
+{
+  "id": "B-0379",
+  "control": "Doctor.Updated lists a changed employee number (R-013)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (doctor.EmployeeNumber != number) fields.Add(nameof(Doctor.EmployeeNumber));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DoctorServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+      "row": "employee number"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

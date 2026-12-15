@@ -1,0 +1,15 @@
+{
+  "id": "B-0396",
+  "control": "User.AutoLinked of a doctor holds the doctor id only (R-017)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "new { DoctorId = doctor.Id }, cancellationToken: cancellationToken);",
+  "replace": "new { DoctorId = doctor.Id, user.Email }, cancellationToken: cancellationToken);",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NewSessionVerifiedDoctorEmailMatches_LinksTheProfileAndAuditsItsIdOnly"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

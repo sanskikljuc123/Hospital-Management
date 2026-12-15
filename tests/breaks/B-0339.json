@@ -11,7 +11,7 @@
   "tests": [
     {
       "test": "NurseServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
-      "row": "\"email\""
+      "row": "member: \"email\""
     }
   ],
   "expect_message": "Assert.Equal() Failure"

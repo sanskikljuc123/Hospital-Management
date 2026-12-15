@@ -1,0 +1,18 @@
+{
+  "id": "B-0416",
+  "control": "A doctor needs an email (Q-147 5)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Domain/Dtos/DoctorCreationDto.cs",
+  "find": "[Required, EmailAddress, MaxLength(320)]",
+  "replace": "[EmailAddress, MaxLength(320)]",
+  "level": "api",
+  "tests": [
+    {
+      "test": "DoctorAdministrationTests.CreateOrUpdateDoctor_EmailOrEmployeeNumberMissingBlankMalformedOrTooLong_Returns400NamingTheField",
+      "row": "method: \"POST\", member: \"email\", value: null"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}
