@@ -1,0 +1,17 @@
+{
+  "id": "B-0488",
+  "control": "A nurse saves only drafts of visits of her departments, also after her assignment ends (R-144, R-109)",
+  "risks": [
+    "R-144",
+    "R-109"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && !await VisitInDepartmentsAsync(record, editor, cancellationToken))\n                return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.WriteRecord_TeamNurseOfAnotherDepartment_Returns403WithReason_AndChangesNothing",
+    "NurseDraftTests.Assignment_LetsTheNurseWriteTheAssignedDepartmentsDraft_AndEndingItEarlyStopsIt"
+  ],
+  "expect_message": "Forbidden"
+}

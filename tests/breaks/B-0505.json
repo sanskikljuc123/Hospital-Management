@@ -1,0 +1,15 @@
+{
+  "id": "B-0505",
+  "control": "The database refuses a second live draft of a visit (migration NurseDraftAndVitals)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "backend/Data/Migrations/20261216120000_NurseDraftAndVitals.cs",
+  "find": "column: \"AppointmentId\",\n                unique: true,\n                filter:",
+  "replace": "column: \"AppointmentId\",\n                unique: false,\n                filter:",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.LiveDraftIndex_SecondLiveDraftInsertedDirectly_IsRefusedByTheDatabase"
+  ],
+  "expect_message": "Assert.Throws() Failure"
+}

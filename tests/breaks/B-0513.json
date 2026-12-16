@@ -1,0 +1,18 @@
+{
+  "id": "B-0513",
+  "control": "A temperature has at most one decimal (MedicalRecordVitalsDto, Q-160)",
+  "risks": [
+    "R-143"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "if (!HasAtMostOneDecimal(TemperatureC))",
+  "replace": "if (!HasAtMostOneDecimal(TemperatureC is { } t ? decimal.Round(t, 1) : null))",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseDraftTests.CreateOrUpdate_VitalOutsideItsLimitOrWithTwoDecimals_Returns400NamingTheField_AndStoresNothing",
+      "row": "value: 36.54"
+    }
+  ],
+  "expect_message": "BadRequest"
+}

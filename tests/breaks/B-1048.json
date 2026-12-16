@@ -5,7 +5,7 @@
     "R-011"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (record.Notes != dto.Notes) changedFields.Add(nameof(record.Notes));",
+  "find": "if (record.Notes != dto.Notes) changed.Add(nameof(record.Notes));",
   "replace": "",
   "level": "unit",
   "tests": [

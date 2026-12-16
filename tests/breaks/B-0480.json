@@ -1,0 +1,18 @@
+{
+  "id": "B-0480",
+  "control": "A nurse's save may not change the diagnosis, seen through the API (Q-159)",
+  "risks": [
+    "R-140"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment))",
+  "replace": "if (editor.NurseId.HasValue && record.Treatment != dto.Treatment)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseDraftTests.UpdateRecord_TeamNurseChangesDiagnosisOrTreatment_Returns403WithReason_AndStoresNothing",
+      "row": "Nurse's diagnosis TEST-C1"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

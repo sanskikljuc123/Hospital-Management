@@ -12,6 +12,8 @@ namespace Data
         /// same way: "$" is the end of the value (no trailing newline) and [0-9] is ASCII.
         /// </summary>
         public const string PhoneCheckSql = "\"Phone\" ~ '" + PhoneNumber.E164Pattern + "'";
+        /// <summary>The partial unique index that allows one live draft per appointment (Q-158, R-122).</summary>
+        public const string LiveDraftIndex = "IX_MedicalRecords_AppointmentId_LiveDraft";
 
         public DbSet<Doctor> Doctors { get; set; }
         public DbSet<Service> Services { get; set; }
@@ -180,7 +182,18 @@ namespace Data
                     .HasForeignKey(m => m.LastEditedByDoctorId).OnDelete(DeleteBehavior.Restrict);
                 e.HasOne(m => m.SignedByDoctor).WithMany()
                     .HasForeignKey(m => m.SignedByDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(m => m.LastEditedByNurse).WithMany()
+                    .HasForeignKey(m => m.LastEditedByNurseId).OnDelete(DeleteBehavior.Restrict);
+                // One decimal (Q-160): 45.0 °C and 500.0 kg fit, a second decimal is refused by the API before it gets here.
+                e.Property(m => m.TemperatureC).HasPrecision(4, 1);
+                e.Property(m => m.WeightKg).HasPrecision(4, 1);
                 e.HasIndex(m => m.PatientId);
+                e.HasIndex(m => m.AppointmentId, "IX_MedicalRecords_AppointmentId");
+                // At most one live draft per visit (Q-158, R-122); a signed record or a deleted draft does not count.
+                e.HasIndex(m => m.AppointmentId, LiveDraftIndex).IsUnique()
+                    .HasFilter("\"Status\" = 'Draft' AND \"DeletedAt\" IS NULL");
+                e.ToTable(t => t.HasCheckConstraint("CK_MedicalRecords_OneLastEditor",
+                    "\"LastEditedByDoctorId\" IS NULL OR \"LastEditedByNurseId\" IS NULL"));
             });
 
             modelBuilder.Entity<MedicalRecordRevision>(e =>
@@ -194,7 +207,14 @@ namespace Data
                     .HasForeignKey(r => r.MedicalRecordId).OnDelete(DeleteBehavior.Restrict);
                 e.HasOne(r => r.EditedByDoctor).WithMany()
                     .HasForeignKey(r => r.EditedByDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(r => r.EditedByNurse).WithMany()
+                    .HasForeignKey(r => r.EditedByNurseId).OnDelete(DeleteBehavior.Restrict);
+                e.Property(r => r.TemperatureC).HasPrecision(4, 1);
+                e.Property(r => r.WeightKg).HasPrecision(4, 1);
                 e.HasIndex(r => new { r.MedicalRecordId, r.Revision }).IsUnique();
+                // Every version names exactly one editor, a doctor or a nurse (Q-162, R-142).
+                e.ToTable(t => t.HasCheckConstraint("CK_MedicalRecordRevisions_OneEditor",
+                    "(\"EditedByDoctorId\" IS NULL) <> (\"EditedByNurseId\" IS NULL)"));
             });
 
             modelBuilder.Entity<OutboxMessage>(e =>

@@ -1,0 +1,15 @@
+{
+  "id": "B-0518",
+  "control": "Only the nurse who started a draft deletes it, seen through the API",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (!startedByHer || !await VisitInDepartmentsAsync(record, editor, cancellationToken))",
+  "replace": "if (!await VisitInDepartmentsAsync(record, editor, cancellationToken))",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.DeleteRecord_NurseWhoStartedTheDraft_Returns204_AnotherNurseGets403WithReason"
+  ],
+  "expect_message": "Forbidden"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0511",
+  "control": "The diastolic value is below the systolic value (MedicalRecordVitalsDto, Q-160)",
+  "risks": [
+    "R-143"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "diastolic >= systolic)",
+  "replace": "diastolic > systolic)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseDraftTests.CreateRecord_BloodPressureHalfMissingOrDiastolicNotBelowSystolic_Returns400",
+      "row": "diastolic: 120"
+    }
+  ],
+  "expect_message": "BadRequest"
+}

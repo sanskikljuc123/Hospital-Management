@@ -1,0 +1,15 @@
+{
+  "id": "B-0532",
+  "control": "An unlinked nurse gets the nurse's explanation (MedicalRecord page, Q-158)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "message={actions.sign ? UNLINKED_DOCTOR : UNLINKED_NURSE}",
+  "replace": "message={UNLINKED_DOCTOR}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_UnlinkedNurse_ReadsButHasNoCreateOrEdit"
+  ],
+  "expect_message": "Unable to find"
+}

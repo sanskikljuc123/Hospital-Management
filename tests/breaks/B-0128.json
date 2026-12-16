@@ -9,7 +9,8 @@
   "replace": "if (dto.Revision > lastRevision) return ServiceResult<MedicalRecordDto>.Conflict(StaleRevision);",
   "level": "unit",
   "tests": [
-    "MedicalRecordServiceTests.Update_Draft_OnlyTheCurrentRevisionIsAccepted"
+    "MedicalRecordServiceTests.Update_Draft_OnlyTheCurrentRevisionIsAccepted",
+    "NurseDraftServiceTests.Update_ByNurse_StaleRevision_IsConflict_AndNothingChanges"
   ],
   "expect_message": "Someone else saved"
 }

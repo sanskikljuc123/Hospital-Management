@@ -1,0 +1,16 @@
+{
+  "id": "B-0523",
+  "control": "A nurse cannot edit the diagnosis (MedicalRecordForm, Q-159)",
+  "risks": [
+    "R-140"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "rules={[{ max: DIAGNOSIS_MAX, message: \"The diagnosis can have at most 2000 characters\" }]}\n      >\n        <Input.TextArea disabled={nurse} />",
+  "replace": "rules={[{ max: DIAGNOSIS_MAX, message: \"The diagnosis can have at most 2000 characters\" }]}\n      >\n        <Input.TextArea />",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Nurse_DiagnosisAndTreatmentReadOnly_SendsThemUnchangedWithTheVitals",
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_Nurse_SendsPatientVisitVitalsAndNotes_WithoutTheDoctorsTexts"
+  ],
+  "expect_message": "toBeDisabled"
+}

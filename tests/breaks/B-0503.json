@@ -1,0 +1,18 @@
+{
+  "id": "B-0503",
+  "control": "A deleted draft does not block a new draft (MedicalRecordService.CreateAsync, Q-158)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "&& m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))",
+  "replace": "&& m.Status == MedicalRecordStatus.Draft, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Create_VisitWhoseDraftWasDeletedOrSigned_OrAnotherVisitsDraft_IsCreated",
+      "row": "deleted draft"
+    }
+  ],
+  "expect_message": "This visit already has a draft"
+}

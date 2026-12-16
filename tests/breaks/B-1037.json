@@ -5,7 +5,7 @@
     "R-010"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "DoctorId = doctorId,\n                AppointmentId = appointmentId,",
+  "find": "DoctorId = appointment.DoctorId,\n                AppointmentId = appointmentId,",
   "replace": "DoctorId = _context.Doctors.Max(d => d.Id),\n                AppointmentId = appointmentId,",
   "level": "api",
   "tests": [

@@ -1,0 +1,15 @@
+{
+  "id": "B-0516",
+  "control": "The patient's view does not name a nurse, seen through the API (Q-161)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.LastEditedByNurseId == null) return record;",
+  "replace": "if (record.LastEditedByNurseId != null) return record;",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.Patient_ReadsOwnSignedRecord_SeesVitals_NurseNotNamed"
+  ],
+  "expect_message": "Collections differ"
+}

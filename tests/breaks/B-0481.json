@@ -1,0 +1,15 @@
+{
+  "id": "B-0481",
+  "control": "The field rule is for nurses only: a doctor changes every field (MedicalRecordService.UpdateAsync, Q-159)",
+  "risks": [
+    "R-141"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment))",
+  "replace": "if (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment)",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Update_ByDoctor_ChangesVitals_IsSaved"
+  ],
+  "expect_message": "A nurse can change only vital signs and notes"
+}

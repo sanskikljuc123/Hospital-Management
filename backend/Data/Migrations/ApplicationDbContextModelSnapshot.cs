@@ -254,10 +254,16 @@ namespace Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int?>("DiastolicMmHg")
+                        .HasColumnType("integer");
+
                     b.Property<int>("DoctorId")
                         .HasColumnType("integer");
 
                     b.Property<int?>("LastEditedByDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("LastEditedByNurseId")
                         .HasColumnType("integer");
 
                     b.Property<string>("Notes")
@@ -267,16 +273,29 @@ namespace Data.Migrations
                     b.Property<int>("PatientId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PulseBpm")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("SignedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("SignedByDoctorId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("SpO2Percent")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("SystolicMmHg")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("TemperatureC")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
 
                     b.Property<string>("Treatment")
                         .HasMaxLength(4000)
@@ -285,19 +304,32 @@ namespace Data.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
 
-                    b.HasIndex("AppointmentId");
+                    b.HasKey("Id");
 
                     b.HasIndex("DoctorId");
 
                     b.HasIndex("LastEditedByDoctorId");
 
+                    b.HasIndex("LastEditedByNurseId");
+
                     b.HasIndex("PatientId");
 
                     b.HasIndex("SignedByDoctorId");
 
-                    b.ToTable("MedicalRecords");
+                    b.HasIndex(new[] { "AppointmentId" }, "IX_MedicalRecords_AppointmentId");
+
+                    b.HasIndex(new[] { "AppointmentId" }, "IX_MedicalRecords_AppointmentId_LiveDraft")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Draft' AND \"DeletedAt\" IS NULL");
+
+                    b.ToTable("MedicalRecords", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRecords_OneLastEditor", "\"LastEditedByDoctorId\" IS NULL OR \"LastEditedByNurseId\" IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.MedicalRecordRevision", b =>
@@ -317,10 +349,16 @@ namespace Data.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<int?>("DiastolicMmHg")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("EditedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<int>("EditedByDoctorId")
+                    b.Property<int?>("EditedByDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("EditedByNurseId")
                         .HasColumnType("integer");
 
                     b.Property<string>("EditedByUserName")
@@ -334,21 +372,43 @@ namespace Data.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<int?>("PulseBpm")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Revision")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("SpO2Percent")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SystolicMmHg")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("TemperatureC")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
 
                     b.Property<string>("Treatment")
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("EditedByDoctorId");
 
+                    b.HasIndex("EditedByNurseId");
+
                     b.HasIndex("MedicalRecordId", "Revision")
                         .IsUnique();
 
-                    b.ToTable("MedicalRecordRevisions");
+                    b.ToTable("MedicalRecordRevisions", t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRecordRevisions_OneEditor", "(\"EditedByDoctorId\" IS NULL) <> (\"EditedByNurseId\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Domain.Entities.Nurse", b =>
@@ -700,6 +760,11 @@ namespace Data.Migrations
                         .HasForeignKey("LastEditedByDoctorId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Domain.Entities.Nurse", "LastEditedByNurse")
+                        .WithMany()
+                        .HasForeignKey("LastEditedByNurseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Domain.Entities.Patient", "Patient")
                         .WithMany()
                         .HasForeignKey("PatientId")
@@ -717,6 +782,8 @@ namespace Data.Migrations
 
                     b.Navigation("LastEditedByDoctor");
 
+                    b.Navigation("LastEditedByNurse");
+
                     b.Navigation("Patient");
 
                     b.Navigation("SignedByDoctor");
@@ -727,8 +794,12 @@ namespace Data.Migrations
                     b.HasOne("Domain.Entities.Doctor", "EditedByDoctor")
                         .WithMany()
                         .HasForeignKey("EditedByDoctorId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Nurse", "EditedByNurse")
+                        .WithMany()
+                        .HasForeignKey("EditedByNurseId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Domain.Entities.MedicalRecord", "MedicalRecord")
                         .WithMany("Revisions")
@@ -737,6 +808,8 @@ namespace Data.Migrations
                         .IsRequired();
 
                     b.Navigation("EditedByDoctor");
+
+                    b.Navigation("EditedByNurse");
 
                     b.Navigation("MedicalRecord");
                 });

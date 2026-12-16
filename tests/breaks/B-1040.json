@@ -5,8 +5,8 @@
     "R-011"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "EditedByDoctorId = doctorId,",
-  "replace": "EditedByDoctorId = record.DoctorId,",
+  "find": "EditedByDoctorId = editor.DoctorId,\n                EditedByNurseId = editor.NurseId,",
+  "replace": "EditedByDoctorId = record.DoctorId,\n                EditedByNurseId = editor.NurseId,",
   "level": "api",
   "tests": [
     "RecordAuthorTests.AnotherDoctorAmendsRecord_EditorAndRevisionAreRecorded"

@@ -6,7 +6,7 @@
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
   "find": "var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken);",
-  "replace": "var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken)\n                ?? await _context.Appointments.FirstOrDefaultAsync(a => a.PatientId == dto.PatientId && a.DoctorId == doctorId, cancellationToken);",
+  "replace": "var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken)\n                ?? await _context.Appointments.FirstOrDefaultAsync(a => a.PatientId == dto.PatientId && a.DoctorId == editor.DoctorId, cancellationToken);",
   "level": "unit",
   "tests": [
     "MedicalRecordServiceTests.Create_ForAnAppointmentIdThatDoesNotExist_IsInvalid_EvenIfThePairHasOtherAppointments"

@@ -1,0 +1,19 @@
+{
+  "id": "B-0526",
+  "control": "The form refuses a vital sign above its limit, as the API does (MedicalRecordForm, Q-160)",
+  "risks": [
+    "R-143",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "value >= min && value <= max",
+  "replace": "value >= min",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > VitalsField_OutsideItsRange_ShowsRuleSendsNothing ($field $value)",
+      "row": "'Pulse (bpm)' '301'"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

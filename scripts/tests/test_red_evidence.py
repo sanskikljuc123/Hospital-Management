@@ -35,7 +35,7 @@ class Validate(unittest.TestCase):
         self.assertEqual(["missing field 'find'", "missing field 'tests'"], red_evidence.validate(PATH, entry))
 
     def test_a_find_that_occurs_twice_or_never_does_not_apply(self):
-        twice = dict(VALID, find="[Authorize(Policy = Policies.DoctorOnly)]")
+        twice = dict(VALID, find="[Authorize(Policy = Policies.ClinicalStaff)]")
         self.assertEqual(["find occurs 4 times in backend/api/Controllers/MedicalRecordController.cs, not exactly once"],
                          red_evidence.validate(PATH, twice))
         never = dict(VALID, find="no such text in the controller")

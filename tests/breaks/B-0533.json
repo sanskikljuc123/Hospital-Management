@@ -1,0 +1,22 @@
+{
+  "id": "B-0533",
+  "control": "A nurse gets Create and Edit from her nurse link (MedicalRecord page, Q-158)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const editor: Editor | undefined = doctorId !== null ? \"Doctor\" : nurseId !== null ? \"Nurse\" : undefined;",
+  "replace": "const editor: Editor | undefined = doctorId !== null ? \"Doctor\" : undefined;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Actions_FollowRole ($name)",
+      "row": "linked Nurse"
+    },
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_Nurse_SendsPatientVisitVitalsAndNotes_WithoutTheDoctorsTexts",
+      "expect_message": "Unable to find"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

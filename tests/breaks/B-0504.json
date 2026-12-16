@@ -1,0 +1,18 @@
+{
+  "id": "B-0504",
+  "control": "Only a draft of the same visit blocks a new draft (MedicalRecordService.CreateAsync, Q-158)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == appointmentId",
+  "replace": "await _context.MedicalRecords.AnyAsync(m => m.PatientId == dto.PatientId",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Create_VisitWhoseDraftWasDeletedOrSigned_OrAnotherVisitsDraft_IsCreated",
+      "row": "another visit's draft"
+    }
+  ],
+  "expect_message": "This visit already has a draft"
+}

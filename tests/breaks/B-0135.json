@@ -5,8 +5,8 @@
     "R-105"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (record.DoctorId != doctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
-  "replace": "// if (record.DoctorId != doctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
+  "find": "else if (record.DoctorId != editor.DoctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
+  "replace": "// else if (record.DoctorId != editor.DoctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);",
   "level": "api",
   "tests": [
     "RecordSigningTests.DeleteRecord_ByAnotherDoctor_Returns403_AndTheDraftStays"

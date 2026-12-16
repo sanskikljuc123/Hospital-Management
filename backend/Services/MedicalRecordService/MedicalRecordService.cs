@@ -18,6 +18,12 @@ namespace Services.MedicalRecordService
         public const string DiagnosisRequiredToSign = "A diagnosis is required to sign the medical record";
         public const string OnlyAppointmentDoctorSigns = "Only the doctor of the record's appointment can sign it";
         public const string OnlyAuthorDeletes = "Only the doctor who wrote the draft can delete it";
+        public const string NurseOnlyVitalsAndNotes = "A nurse can change only vital signs and notes";
+        public const string NurseOnlyOwnDepartment = "A nurse can write only records of visits in her department";
+        public const string OnlyStarterOrDoctorDeletes = "Only the nurse who started the draft or the record's doctor can delete it";
+        public const string NotLinkedToDoctor = "This account is not linked to a doctor profile";
+        public const string NotLinkedToNurse = "This account is not linked to a nurse profile";
+        public const string VisitHasDraft = "This visit already has a draft medical record";
 
         private readonly ApplicationDbContext _context;
         private readonly IAuditService _audit;
@@ -46,8 +52,8 @@ namespace Services.MedicalRecordService
 
         public async Task<IReadOnlyList<MedicalRecordDto>> GetSignedOfPatientAsync(int patientId,
             CancellationToken cancellationToken = default) =>
-            await Project(Visible(includeDrafts: false).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt))
-                .ToListAsync(cancellationToken);
+            (await Project(Visible(includeDrafts: false).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt))
+                .ToListAsync(cancellationToken)).Select(WithoutNurse).ToList();
 
         public async Task<int?> GetPatientIdAsync(int id, bool staffView, CancellationToken cancellationToken = default)
         {
@@ -58,8 +64,22 @@ namespace Services.MedicalRecordService
             return await records.Where(m => m.Id == id).Select(m => (int?)m.PatientId).FirstOrDefaultAsync(cancellationToken);
         }
 
-        public async Task<MedicalRecordDto?> GetByIdAsync(int id, bool includeDrafts = true, CancellationToken cancellationToken = default) =>
-            await Project(Visible(includeDrafts).Where(m => m.Id == id)).FirstOrDefaultAsync(cancellationToken);
+        public async Task<MedicalRecordDto?> GetByIdAsync(int id, bool includeDrafts = true, CancellationToken cancellationToken = default)
+        {
+            var record = await Project(Visible(includeDrafts).Where(m => m.Id == id)).FirstOrDefaultAsync(cancellationToken);
+            // Without drafts is the patient's view: the vital signs, not the nurse who wrote them (Q-161).
+            return includeDrafts || record == null ? record : WithoutNurse(record);
+        }
+
+        /// <summary>The patient's view of a signed record: a nurse who edited last is not named (Q-161, R-101).</summary>
+        private static MedicalRecordDto WithoutNurse(MedicalRecordDto record)
+        {
+            if (record.LastEditedByNurseId == null) return record;
+            record.LastEditedByNurseId = null;
+            record.LastEditedByName = null;
+            record.LastEditedByRole = null;
+            return record;
+        }
 
         /// <summary>Records that are not deleted; without drafts when <paramref name="includeDrafts"/> is false.</summary>
         private IQueryable<MedicalRecord> Visible(bool includeDrafts)
@@ -77,8 +97,11 @@ namespace Services.MedicalRecordService
                 .OrderBy(r => r.Revision)
                 .Select(r => new
                 {
-                    r.Revision, r.Diagnosis, r.Treatment, r.Notes, r.ChangedFields, r.EditedByDoctorId,
-                    EditedByDoctorName = r.EditedByDoctor!.FirstName + " " + r.EditedByDoctor.LastName,
+                    r.Revision, r.Diagnosis, r.Treatment, r.Notes,
+                    r.SystolicMmHg, r.DiastolicMmHg, r.PulseBpm, r.TemperatureC, r.SpO2Percent, r.WeightKg,
+                    r.ChangedFields, r.EditedByDoctorId, r.EditedByNurseId,
+                    EditedByDoctorName = r.EditedByDoctor == null ? null : r.EditedByDoctor.FirstName + " " + r.EditedByDoctor.LastName,
+                    EditedByNurseName = r.EditedByNurse == null ? null : r.EditedByNurse.FirstName + " " + r.EditedByNurse.LastName,
                     r.EditedByUserName, r.EditedAt
                 })
                 .ToListAsync(cancellationToken);
@@ -89,15 +112,50 @@ namespace Services.MedicalRecordService
                 Diagnosis = r.Diagnosis,
                 Treatment = r.Treatment,
                 Notes = r.Notes,
+                SystolicMmHg = r.SystolicMmHg,
+                DiastolicMmHg = r.DiastolicMmHg,
+                PulseBpm = r.PulseBpm,
+                TemperatureC = r.TemperatureC,
+                SpO2Percent = r.SpO2Percent,
+                WeightKg = r.WeightKg,
                 ChangedFields = r.ChangedFields.Length == 0 ? Array.Empty<string>() : r.ChangedFields.Split(','),
                 EditedByDoctorId = r.EditedByDoctorId,
                 EditedByDoctorName = r.EditedByDoctorName,
+                EditedByNurseId = r.EditedByNurseId,
+                // Exactly one editor per version (CK_MedicalRecordRevisions_OneEditor, Q-162).
+                EditedByName = r.EditedByDoctorId != null ? r.EditedByDoctorName : r.EditedByNurseName,
+                EditedByRole = r.EditedByDoctorId != null ? Roles.Doctor : Roles.Nurse,
                 EditedByUserName = r.EditedByUserName,
                 EditedAt = r.EditedAt
             }).ToList();
         }
 
-        public async Task<ServiceResult<MedicalRecordDto>> CreateAsync(MedicalRecordCreateDto dto, int doctorId, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<RecordEditor>> GetCurrentEditorAsync(CareTeam? team, CancellationToken cancellationToken = default)
+        {
+            var subject = _currentUser.Subject;
+            if (_currentUser.IsInRole(Roles.Doctor))
+            {
+                var doctorId = subject == null ? null : await _context.Doctors.AsNoTracking()
+                    .Where(d => d.User != null && d.User.KeycloakId == subject)
+                    .Select(d => (int?)d.Id).FirstOrDefaultAsync(cancellationToken);
+                return doctorId is { } doctor
+                    ? ServiceResult<RecordEditor>.Ok(RecordEditor.Doctor(doctor))
+                    : ServiceResult<RecordEditor>.Forbidden(NotLinkedToDoctor);
+            }
+            var nurseId = subject == null ? null : await _context.Nurses.AsNoTracking()
+                .Where(n => n.User != null && n.User.KeycloakId == subject)
+                .Select(n => (int?)n.Id).FirstOrDefaultAsync(cancellationToken);
+            return nurseId is { } nurse
+                ? ServiceResult<RecordEditor>.Ok(RecordEditor.Nurse(nurse, team?.DepartmentIds ?? Array.Empty<int>()))
+                : ServiceResult<RecordEditor>.Forbidden(NotLinkedToNurse);
+        }
+
+        public Task<ServiceResult<MedicalRecordDto>> CreateAsync(MedicalRecordCreateDto dto, int doctorId,
+            CancellationToken cancellationToken = default) =>
+            CreateAsync(dto, RecordEditor.Doctor(doctorId), cancellationToken);
+
+        public async Task<ServiceResult<MedicalRecordDto>> CreateAsync(MedicalRecordCreateDto dto, RecordEditor editor,
+            CancellationToken cancellationToken = default)
         {
             var patient = await _context.Patients.AsNoTracking().Where(p => p.Id == dto.PatientId)
                 .Select(p => new { p.ArchivedAt }).FirstOrDefaultAsync(cancellationToken);
@@ -110,12 +168,24 @@ namespace Services.MedicalRecordService
             if (dto.AppointmentId is not { } appointmentId)
                 return ServiceResult<MedicalRecordDto>.Invalid("An appointment is required for a new medical record");
 
-            // The appointment's row is locked first, so a status change at the same moment waits for this
-            // record, or this record sees that change (A-006, AppointmentLocking).
+            // The appointment's row is locked first, so a status change or a second draft at the same moment waits for
+            // this record, or this record sees that change (A-006, AppointmentLocking, R-122).
             var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken);
 
-            // A record can only be attached to an appointment of this patient with this doctor (400)...
-            if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != doctorId)
+            if (editor.NurseId.HasValue)
+            {
+                // A nurse writes for a visit of this patient with any doctor (400 otherwise)...
+                if (appointment == null || appointment.PatientId != dto.PatientId)
+                    return ServiceResult<MedicalRecordDto>.Invalid($"Appointment with ID {appointmentId} not found for this patient");
+                // ...only in her departments (Q-158, R-144)...
+                if (!InDepartments(appointment.DepartmentId, editor))
+                    return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment);
+                // ...and never a diagnosis or a treatment (Q-159, R-140).
+                if (dto.Diagnosis != null || dto.Treatment != null)
+                    return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes);
+            }
+            // A doctor attaches a record only to an appointment of this patient with this doctor (400)...
+            else if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != editor.DoctorId)
                 return ServiceResult<MedicalRecordDto>.Invalid(
                     $"Appointment with ID {appointmentId} not found for this patient and doctor");
 
@@ -125,11 +195,17 @@ namespace Services.MedicalRecordService
                 return ServiceResult<MedicalRecordDto>.Conflict(
                     "A medical record can only be attached to an appointment that has started and was not cancelled or missed");
 
-            // Every new record starts as a draft; only signing makes it final (Q-131, R-100).
+            // One live draft per visit (Q-158, R-122); the unique index IX_MedicalRecords_AppointmentId_LiveDraft backs it.
+            if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == appointmentId
+                    && m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))
+                return ServiceResult<MedicalRecordDto>.Conflict(VisitHasDraft);
+
+            // Every new record starts as a draft; only signing makes it final (Q-131, R-100). Its doctor is the visit's
+            // doctor, also when a nurse starts it (Q-158).
             var record = new MedicalRecord
             {
                 PatientId = dto.PatientId,
-                DoctorId = doctorId,
+                DoctorId = appointment.DoctorId,
                 AppointmentId = appointmentId,
                 Diagnosis = dto.Diagnosis,
                 Treatment = dto.Treatment,
@@ -137,33 +213,43 @@ namespace Services.MedicalRecordService
                 Status = MedicalRecordStatus.Draft,
                 CreatedAt = now
             };
+            CopyVitals(dto, record);
             // Revision 1 is the record as created; it is saved in the same transaction as the record.
-            record.Revisions.Add(NewRevision(1, record, Array.Empty<string>(), doctorId, now));
+            record.Revisions.Add(NewRevision(1, record, Array.Empty<string>(), editor, now));
             _context.MedicalRecords.Add(record);
             await _context.SaveChangesAsync(cancellationToken);
 
             await _audit.LogAsync(AuditActions.MedicalRecordCreated, nameof(MedicalRecord), record.Id,
-                new { record.PatientId, record.DoctorId }, cancellationToken: cancellationToken);
+                new { record.PatientId, record.DoctorId, CreatedByNurseId = editor.NurseId }, cancellationToken: cancellationToken);
 
             return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(record.Id, cancellationToken: cancellationToken))!);
         }
 
-        public async Task<ServiceResult<MedicalRecordDto>> UpdateAsync(int id, MedicalRecordUpdateDto dto, int doctorId,
+        public Task<ServiceResult<MedicalRecordDto>> UpdateAsync(int id, MedicalRecordUpdateDto dto, int doctorId,
+            CancellationToken cancellationToken = default) =>
+            UpdateAsync(id, dto, RecordEditor.Doctor(doctorId), cancellationToken);
+
+        public async Task<ServiceResult<MedicalRecordDto>> UpdateAsync(int id, MedicalRecordUpdateDto dto, RecordEditor editor,
             CancellationToken cancellationToken = default)
         {
             var record = await _context.FindMedicalRecordForUpdateAsync(id, cancellationToken);
             if (record == null || record.DeletedAt != null) return NotFound(id);
             // A signed record never changes (R-100).
             if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(SignedCannotChange);
+            // A nurse writes only drafts of visits in her departments (R-144).
+            if (editor.NurseId.HasValue && !await VisitInDepartmentsAsync(record, editor, cancellationToken))
+                return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment);
 
             var lastRevision = await CurrentRevisionAsync(id, cancellationToken);
             // Only the revision the editor saw may be overwritten (R-056).
             if (dto.Revision != lastRevision) return ServiceResult<MedicalRecordDto>.Conflict(StaleRevision);
 
-            var changedFields = new List<string>();
-            if (record.Diagnosis != dto.Diagnosis) changedFields.Add(nameof(record.Diagnosis));
-            if (record.Treatment != dto.Treatment) changedFields.Add(nameof(record.Treatment));
-            if (record.Notes != dto.Notes) changedFields.Add(nameof(record.Notes));
+            // A nurse never writes, changes or clears the doctor's diagnosis or treatment; the same values sent back are
+            // accepted, so a full-body save works (Q-159, R-140, R-141).
+            if (editor.NurseId.HasValue && (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment))
+                return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes);
+
+            var changedFields = ChangedFields(record, dto);
             // Nothing changed: no new revision, no audit entry.
             if (changedFields.Count == 0) return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(id, cancellationToken: cancellationToken))!);
 
@@ -171,20 +257,66 @@ namespace Services.MedicalRecordService
             record.Diagnosis = dto.Diagnosis;
             record.Treatment = dto.Treatment;
             record.Notes = dto.Notes;
+            CopyVitals(dto, record);
             record.UpdatedAt = now;
-            record.LastEditedByDoctorId = doctorId;
+            // Exactly one latest editor, a doctor or a nurse (Q-162).
+            record.LastEditedByDoctorId = editor.DoctorId;
+            record.LastEditedByNurseId = editor.NurseId;
 
             // The new version is saved in the same transaction as the change, so an edit cannot exist
             // without its trail. A concurrent edit that takes the same number fails on the unique index.
-            _context.MedicalRecordRevisions.Add(NewRevision(lastRevision + 1, record, changedFields, doctorId, now));
+            _context.MedicalRecordRevisions.Add(NewRevision(lastRevision + 1, record, changedFields, editor, now));
             await _context.SaveChangesAsync(cancellationToken);
 
-            // The audit log records which fields changed, never the clinical content itself.
+            // The audit log records which fields changed and who changed them, never the clinical content or a vital sign.
             await _audit.LogAsync(AuditActions.MedicalRecordUpdated, nameof(MedicalRecord), record.Id,
-                new { record.PatientId, Revision = lastRevision + 1, ChangedFields = changedFields, EditedByDoctorId = doctorId },
+                new
+                {
+                    record.PatientId, Revision = lastRevision + 1, ChangedFields = changedFields,
+                    EditedByDoctorId = editor.DoctorId, EditedByNurseId = editor.NurseId
+                },
                 cancellationToken: cancellationToken);
 
             return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(id, cancellationToken: cancellationToken))!);
+        }
+
+        /// <summary>The names of the fields <paramref name="dto"/> changes, in a fixed order.</summary>
+        private static List<string> ChangedFields(MedicalRecord record, MedicalRecordUpdateDto dto)
+        {
+            var changed = new List<string>();
+            if (record.Diagnosis != dto.Diagnosis) changed.Add(nameof(record.Diagnosis));
+            if (record.Treatment != dto.Treatment) changed.Add(nameof(record.Treatment));
+            if (record.Notes != dto.Notes) changed.Add(nameof(record.Notes));
+            if (record.SystolicMmHg != dto.SystolicMmHg) changed.Add(nameof(record.SystolicMmHg));
+            if (record.DiastolicMmHg != dto.DiastolicMmHg) changed.Add(nameof(record.DiastolicMmHg));
+            if (record.PulseBpm != dto.PulseBpm) changed.Add(nameof(record.PulseBpm));
+            if (record.TemperatureC != dto.TemperatureC) changed.Add(nameof(record.TemperatureC));
+            if (record.SpO2Percent != dto.SpO2Percent) changed.Add(nameof(record.SpO2Percent));
+            if (record.WeightKg != dto.WeightKg) changed.Add(nameof(record.WeightKg));
+            return changed;
+        }
+
+        private static void CopyVitals(MedicalRecordVitalsDto dto, MedicalRecord record)
+        {
+            record.SystolicMmHg = dto.SystolicMmHg;
+            record.DiastolicMmHg = dto.DiastolicMmHg;
+            record.PulseBpm = dto.PulseBpm;
+            record.TemperatureC = dto.TemperatureC;
+            record.SpO2Percent = dto.SpO2Percent;
+            record.WeightKg = dto.WeightKg;
+        }
+
+        private static bool InDepartments(int? departmentId, RecordEditor editor) =>
+            departmentId is { } department && editor.DepartmentIds.Contains(department);
+
+        /// <summary>Whether the visit the record documents is in the nurse's departments; a record without a visit is not.</summary>
+        private async Task<bool> VisitInDepartmentsAsync(MedicalRecord record, RecordEditor editor, CancellationToken cancellationToken)
+        {
+            var departmentId = await _context.Appointments.AsNoTracking()
+                .Where(a => a.Id == record.AppointmentId)
+                .Select(a => a.DepartmentId)
+                .FirstOrDefaultAsync(cancellationToken);
+            return InDepartments(departmentId, editor);
         }
 
         public async Task<ServiceResult<MedicalRecordDto>> SignAsync(int id, MedicalRecordSignDto dto, int doctorId,
@@ -220,20 +352,32 @@ namespace Services.MedicalRecordService
             return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(id, cancellationToken: cancellationToken))!);
         }
 
-        public async Task<ServiceResult<bool>> DeleteDraftAsync(int id, int doctorId, CancellationToken cancellationToken = default)
+        public Task<ServiceResult<bool>> DeleteDraftAsync(int id, int doctorId, CancellationToken cancellationToken = default) =>
+            DeleteDraftAsync(id, RecordEditor.Doctor(doctorId), cancellationToken);
+
+        public async Task<ServiceResult<bool>> DeleteDraftAsync(int id, RecordEditor editor, CancellationToken cancellationToken = default)
         {
             var record = await _context.FindMedicalRecordForUpdateAsync(id, cancellationToken);
             if (record == null || record.DeletedAt != null)
                 return ServiceResult<bool>.NotFound($"Medical record with ID {id} not found");
             if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<bool>.Conflict(SignedCannotBeDeleted);
-            if (record.DoctorId != doctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);
+            if (editor.NurseId is { } nurseId)
+            {
+                // The nurse who started the draft, while its visit is in her departments.
+                var startedByHer = await _context.MedicalRecordRevisions.AnyAsync(
+                    r => r.MedicalRecordId == id && r.Revision == 1 && r.EditedByNurseId == nurseId, cancellationToken);
+                if (!startedByHer || !await VisitInDepartmentsAsync(record, editor, cancellationToken))
+                    return ServiceResult<bool>.Forbidden(OnlyStarterOrDoctorDeletes);
+            }
+            else if (record.DoctorId != editor.DoctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);
 
             // Hidden, not erased: the draft and its revisions stay for staff (Q-135, R-105).
             record.DeletedAt = _time.GetUtcNow().UtcDateTime;
             await _context.SaveChangesAsync(cancellationToken);
 
             await _audit.LogAsync(AuditActions.MedicalRecordDraftDeleted, nameof(MedicalRecord), record.Id,
-                new { record.PatientId, DeletedByDoctorId = doctorId }, cancellationToken: cancellationToken);
+                new { record.PatientId, DeletedByDoctorId = editor.DoctorId, DeletedByNurseId = editor.NurseId },
+                cancellationToken: cancellationToken);
             return ServiceResult<bool>.Ok(true);
         }
 
@@ -247,15 +391,22 @@ namespace Services.MedicalRecordService
                 .MaxAsync(r => (int?)r.Revision, cancellationToken) ?? 1;
 
         private MedicalRecordRevision NewRevision(int revision, MedicalRecord record, IEnumerable<string> changedFields,
-            int doctorId, DateTime at) => new()
+            RecordEditor editor, DateTime at) => new()
             {
                 MedicalRecordId = record.Id,
                 Revision = revision,
                 Diagnosis = record.Diagnosis,
                 Treatment = record.Treatment,
                 Notes = record.Notes,
+                SystolicMmHg = record.SystolicMmHg,
+                DiastolicMmHg = record.DiastolicMmHg,
+                PulseBpm = record.PulseBpm,
+                TemperatureC = record.TemperatureC,
+                SpO2Percent = record.SpO2Percent,
+                WeightKg = record.WeightKg,
                 ChangedFields = string.Join(',', changedFields),
-                EditedByDoctorId = doctorId,
+                EditedByDoctorId = editor.DoctorId,
+                EditedByNurseId = editor.NurseId,
                 EditedByUserName = _currentUser.UserName,
                 EditedAt = at
             };
@@ -272,6 +423,12 @@ namespace Services.MedicalRecordService
                 Diagnosis = m.Diagnosis,
                 Treatment = m.Treatment,
                 Notes = m.Notes,
+                SystolicMmHg = m.SystolicMmHg,
+                DiastolicMmHg = m.DiastolicMmHg,
+                PulseBpm = m.PulseBpm,
+                TemperatureC = m.TemperatureC,
+                SpO2Percent = m.SpO2Percent,
+                WeightKg = m.WeightKg,
                 Status = m.Status,
                 SignedByDoctorId = m.SignedByDoctorId,
                 SignedByDoctorName = m.SignedByDoctor == null
@@ -284,6 +441,12 @@ namespace Services.MedicalRecordService
                 LastEditedByDoctorName = m.LastEditedByDoctor == null
                     ? null
                     : m.LastEditedByDoctor.FirstName + " " + m.LastEditedByDoctor.LastName,
+                LastEditedByNurseId = m.LastEditedByNurseId,
+                LastEditedByName = m.LastEditedByDoctor != null
+                    ? m.LastEditedByDoctor.FirstName + " " + m.LastEditedByDoctor.LastName
+                    : m.LastEditedByNurse != null ? m.LastEditedByNurse.FirstName + " " + m.LastEditedByNurse.LastName : null,
+                LastEditedByRole = m.LastEditedByDoctorId != null ? Roles.Doctor
+                    : m.LastEditedByNurseId != null ? Roles.Nurse : null,
                 Revision = m.Revisions.Max(r => (int?)r.Revision) ?? 1
             });
     }

@@ -1,0 +1,19 @@
+{
+  "id": "B-0508",
+  "control": "Only the live-draft index gets the draft text (DbUpdateExceptionHandler)",
+  "risks": [
+    "R-122",
+    "R-117"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": "SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: Data.ApplicationDbContext.LiveDraftIndex",
+  "replace": "SqlState: PostgresErrorCodes.UniqueViolation",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DbUpdateExceptionHandlerTests.LiveDraftIndexRefusal_Is409_WithTheServicesText",
+      "row": "IX_MedicalRecordRevisions_MedicalRecordId_Revision"
+    }
+  ],
+  "expect_message": "The record is referenced"
+}

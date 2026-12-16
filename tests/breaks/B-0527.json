@@ -1,0 +1,19 @@
+{
+  "id": "B-0527",
+  "control": "The form refuses a second decimal, as the API does (MedicalRecordForm, Q-160)",
+  "risks": [
+    "R-143",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "&& Math.abs(scaled - Math.round(scaled)) < 1e-9",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > VitalsField_OutsideItsRange_ShowsRuleSendsNothing ($field $value)",
+      "row": "36.55"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

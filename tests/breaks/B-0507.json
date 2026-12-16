@@ -1,0 +1,19 @@
+{
+  "id": "B-0507",
+  "control": "The index's refusal gets the service's text (DbUpdateExceptionHandler, Q-158)",
+  "risks": [
+    "R-122",
+    "R-117"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": ": draftTaken ? Services.MedicalRecordService.MedicalRecordService.VisitHasDraft",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DbUpdateExceptionHandlerTests.LiveDraftIndexRefusal_Is409_WithTheServicesText",
+      "row": "IX_MedicalRecords_AppointmentId_LiveDraft"
+    }
+  ],
+  "expect_message": "This visit already has a draft"
+}

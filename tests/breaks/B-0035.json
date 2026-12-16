@@ -5,8 +5,8 @@
     "R-067"
   ],
   "file": "frontend-web/src/auth/access.ts",
-  "find": "\"POST /api/MedicalRecord\": [\"Doctor\"],",
-  "replace": "\"POST /api/MedicalRecord\": [\"Doctor\", \"Nurse\"],",
+  "find": "\"POST /api/MedicalRecord\": [\"Doctor\", \"Nurse\"],",
+  "replace": "\"POST /api/MedicalRecord\": [\"Doctor\"],",
   "level": "component",
   "tests": [
     {

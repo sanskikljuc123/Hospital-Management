@@ -47,10 +47,10 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `POST/PUT/DELETE /api/Doctor…` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/MedicalRecord` | 403 | Team (filtered list) | Team (filtered list) | Own, signed only (filtered list) | 403 | R-001, R-020, R-101, R-107 |
 | `GET /api/MedicalRecord/{id}` | 403 | Team | Team | Own, signed only | 403 | R-001, R-004, R-020, R-101, R-107, R-111 |
-| `POST /api/MedicalRecord` | 403 | Linked | 403 | 403 | 403 | R-010, R-021 |
-| `PUT /api/MedicalRecord/{id}` | 403 | Linked, Team | 403 | 403 | 403 | R-011, R-021, R-100, R-107 |
+| `POST /api/MedicalRecord` | 403 | Linked | Linked, visit's department | 403 | 403 | R-010, R-021, R-122, R-140, R-144 |
+| `PUT /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, visit's department | 403 | 403 | R-011, R-021, R-100, R-107, R-140, R-141, R-144 |
 | `POST /api/MedicalRecord/{id}/sign` | 403 | Linked, Team | 403 | 403 | 403 | R-100, R-107 |
-| `DELETE /api/MedicalRecord/{id}` | 403 | Linked, Team | 403 | 403 | 403 | R-105, R-107 |
+| `DELETE /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, own draft | 403 | 403 | R-105, R-107, R-144 |
 | `GET /api/MedicalRecord/{id}/history` | 403 | Team | Team | 403 | 403 | R-011, R-020, R-107 |
 | `GET /api/Nurse`, `GET /api/Nurse/{id}`, `POST /api/Nurse`, `PUT /api/Nurse/{id}` | Yes | 403 | 403 | 403 | 403 | R-005, R-112 |
 | `POST /api/Nurse/{id}/assignment`, `DELETE /api/Nurse/{id}/assignment` | Yes | 403 | 403 | 403 | 403 | R-005, R-109 |

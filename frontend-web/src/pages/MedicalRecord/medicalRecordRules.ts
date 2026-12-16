@@ -1,3 +1,4 @@
+import type { MedicalRecord, Vitals } from "../../types/MedicalRecord";
 import type { Appointment } from "../../types/Appointment";
 
 /**
@@ -15,3 +16,41 @@ export const recordableAppointments = (appointments: Appointment[], now: number)
 /** An empty text is sent as null, never "" (RISK_REGISTER Q-112): "" and null are different values to the API. */
 export const orNull = (text: string | null | undefined): string | null =>
   text === undefined || text === "" ? null : text;
+
+/** The API's limits for each vital sign (MedicalRecordVitalsDto, Q-160), so the form refuses exactly what the API would. */
+export const VITAL_LIMITS = {
+  systolicMmHg: { label: "Systolic", unit: "mmHg", min: 50, max: 300, decimals: 0 },
+  diastolicMmHg: { label: "Diastolic", unit: "mmHg", min: 20, max: 200, decimals: 0 },
+  pulseBpm: { label: "Pulse", unit: "bpm", min: 20, max: 300, decimals: 0 },
+  temperatureC: { label: "Temperature", unit: "°C", min: 30, max: 45, decimals: 1 },
+  spO2Percent: { label: "SpO2", unit: "%", min: 50, max: 100, decimals: 0 },
+  weightKg: { label: "Weight", unit: "kg", min: 0.2, max: 500, decimals: 1 },
+} as const satisfies Record<keyof Vitals, { label: string; unit: string; min: number; max: number; decimals: number }>;
+
+export const VITAL_FIELDS = Object.keys(VITAL_LIMITS) as (keyof Vitals)[];
+
+/** The record's vital signs as the API stores them; a missing one is null. */
+export const vitalsOf = (record: Partial<Vitals>): Vitals => ({
+  systolicMmHg: record.systolicMmHg ?? null,
+  diastolicMmHg: record.diastolicMmHg ?? null,
+  pulseBpm: record.pulseBpm ?? null,
+  temperatureC: record.temperatureC ?? null,
+  spO2Percent: record.spO2Percent ?? null,
+  weightKg: record.weightKg ?? null,
+});
+
+/** The vital signs with their units, e.g. "120/80 mmHg · 72 bpm · 37.2 °C · SpO2 98 % · 70.5 kg"; "" when none. */
+export const formatVitals = (record: Partial<Vitals>): string => {
+  const v = vitalsOf(record);
+  const parts: string[] = [];
+  if (v.systolicMmHg !== null && v.diastolicMmHg !== null) parts.push(`${v.systolicMmHg}/${v.diastolicMmHg} mmHg`);
+  if (v.pulseBpm !== null) parts.push(`${v.pulseBpm} bpm`);
+  if (v.temperatureC !== null) parts.push(`${v.temperatureC.toFixed(1)} °C`);
+  if (v.spO2Percent !== null) parts.push(`SpO2 ${v.spO2Percent} %`);
+  if (v.weightKg !== null) parts.push(`${v.weightKg.toFixed(1)} kg`);
+  return parts.join(" · ");
+};
+
+/** "Doctor Ann Lee" or "Nurse Emily Carter" (Q-162); null when the API names nobody. */
+export const editorLabel = (name: string | null | undefined, role: MedicalRecord["lastEditedByRole"]): string | null =>
+  name && role ? `${role} ${name}` : null;

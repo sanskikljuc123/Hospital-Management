@@ -337,9 +337,10 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
         await _service.UpdateAsync(id, new MedicalRecordUpdateDto { Revision = 1, Diagnosis = "Cold" }, _doctorB);
 
-        var details = _audit.Entries.Last().Details;
-        Assert.Contains("\"Revision\":2", details);
-        Assert.Contains($"\"EditedByDoctorId\":{_doctorB}", details);
+        // The whole payload (an allowlist, rule 4): a nurse editor is null for a doctor's edit (Q-162).
+        Assert.Equal(
+            $"{{\"PatientId\":{_patientId},\"Revision\":2,\"ChangedFields\":[\"Diagnosis\"],\"EditedByDoctorId\":{_doctorB},\"EditedByNurseId\":null}}",
+            _audit.Entries.Last().Details);
     }
 
     // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.

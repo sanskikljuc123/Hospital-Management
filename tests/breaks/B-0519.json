@@ -1,0 +1,19 @@
+{
+  "id": "B-0519",
+  "control": "A nurse deletes her draft only while its visit is in her departments (MedicalRecordService.DeleteDraftAsync)",
+  "risks": [
+    "R-105",
+    "R-144"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (!startedByHer || !await VisitInDepartmentsAsync(record, editor, cancellationToken))",
+  "replace": "if (!startedByHer)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.DeleteDraft_ByANurseWhoDidNotStartIt_OrOutsideHerDepartments_IsForbiddenWithReason",
+      "row": "her draft"
+    }
+  ],
+  "expect_message": "Only the nurse who started"
+}

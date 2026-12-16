@@ -5,8 +5,8 @@
     "R-010"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != doctorId)",
-  "replace": "if (appointment == null || appointment.PatientId != dto.PatientId)",
+  "find": "else if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != editor.DoctorId)",
+  "replace": "else if (appointment == null || appointment.PatientId != dto.PatientId)",
   "level": "api",
   "tests": [
     "RecordAuthorTests.CreateRecord_ForAnotherDoctorsAppointment_Returns400_AndCreatesNothing"

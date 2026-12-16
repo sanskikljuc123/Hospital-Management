@@ -1,0 +1,16 @@
+{
+  "id": "B-0522",
+  "control": "An administrator's correction to Scheduled stores Scheduled (AppointmentService.CorrectStatusAsync, Q-141 7)",
+  "risks": [
+    "R-108",
+    "R-113"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "appointment.Status = dto.Status;",
+  "replace": "appointment.Status = dto.Status == AppointmentStatus.Scheduled ? AppointmentStatus.Cancelled : dto.Status;",
+  "level": "api",
+  "tests": [
+    "CareTeamPropertyTests.CareTeam_AdminReopensACancelledFutureVisit_GivesExactlyThatPatientsAccessBack"
+  ],
+  "expect_message": "P6 a reopened visit counts again"
+}

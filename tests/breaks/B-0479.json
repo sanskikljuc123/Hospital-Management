@@ -1,0 +1,20 @@
+{
+  "id": "B-0479",
+  "control": "A nurse's save may not write, change or clear the diagnosis (MedicalRecordService.UpdateAsync, Q-159)",
+  "risks": [
+    "R-140",
+    "R-141"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment))",
+  "replace": "if (editor.NurseId.HasValue && record.Treatment != dto.Treatment)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Update_ByNurse_DiagnosisOrTreatmentChanged_IsForbiddenWithReason_AndNothingChanges",
+      "row": "diagnosis cleared"
+    },
+    "NurseDraftServiceTests.Update_ByNurse_DraftWithoutDiagnosis_SettingOne_IsForbidden"
+  ],
+  "expect_message": "A nurse can change only"
+}

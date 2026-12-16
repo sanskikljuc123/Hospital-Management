@@ -1,0 +1,15 @@
+{
+  "id": "B-0509",
+  "control": "Every revision names exactly one editor (migration NurseDraftAndVitals, Q-162)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "backend/Data/Migrations/20261216120000_NurseDraftAndVitals.cs",
+  "find": "sql: \"(\\\"EditedByDoctorId\\\" IS NULL) <> (\\\"EditedByNurseId\\\" IS NULL)\");",
+  "replace": "sql: \"\\\"EditedByDoctorId\\\" IS NOT NULL OR \\\"EditedByNurseId\\\" IS NOT NULL\");",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.Revision_WithBothEditorsOrNeither_IsRefusedByTheDatabase"
+  ],
+  "expect_message": "Assert.Throws() Failure"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0506",
+  "control": "A deleted draft does not count for the database's one-live-draft rule (migration NurseDraftAndVitals)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "backend/Data/Migrations/20261216120000_NurseDraftAndVitals.cs",
+  "find": "filter: \"\\\"Status\\\" = 'Draft' AND \\\"DeletedAt\\\" IS NULL\");",
+  "replace": "filter: \"\\\"Status\\\" = 'Draft'\");",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseDraftTests.LiveDraftIndex_SignedRecordOrDeletedDraftOfTheVisit_DoesNotBlockANewDraft",
+      "row": "deleted draft"
+    }
+  ],
+  "expect_message": "23505"
+}

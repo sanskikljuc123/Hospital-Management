@@ -1,0 +1,18 @@
+{
+  "id": "B-0498",
+  "control": "A changed pulse is a changed field (MedicalRecordService.ChangedFields)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.PulseBpm != dto.PulseBpm) changed.Add(nameof(record.PulseBpm));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Update_EachVitalOrNotesChanged_IsNamedInChangedFields",
+      "row": "expected: \"PulseBpm\""
+    }
+  ],
+  "expect_message": "Sequence contains no"
+}

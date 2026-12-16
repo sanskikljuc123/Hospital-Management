@@ -14,6 +14,12 @@ export type RecordDto = {
   diagnosis: string | null;
   treatment: string | null;
   notes: string | null;
+  systolicMmHg: number | null;
+  diastolicMmHg: number | null;
+  pulseBpm: number | null;
+  temperatureC: number | null;
+  spO2Percent: number | null;
+  weightKg: number | null;
   status: "Draft" | "Signed";
   signedByDoctorId: number | null;
   signedByDoctorName: string | null;
@@ -22,6 +28,9 @@ export type RecordDto = {
   updatedAt: string | null;
   lastEditedByDoctorId: number | null;
   lastEditedByDoctorName: string | null;
+  lastEditedByNurseId: number | null;
+  lastEditedByName: string | null;
+  lastEditedByRole: "Doctor" | "Nurse" | null;
   revision: number;
 };
 
@@ -45,6 +54,12 @@ export const record = (id: number, over: Partial<RecordDto> = {}): RecordDto => 
   diagnosis: `Synthetic diagnosis ${id}`,
   treatment: "Synthetic treatment",
   notes: "Synthetic notes",
+  systolicMmHg: null,
+  diastolicMmHg: null,
+  pulseBpm: null,
+  temperatureC: null,
+  spO2Percent: null,
+  weightKg: null,
   status: "Draft",
   signedByDoctorId: null,
   signedByDoctorName: null,
@@ -53,14 +68,30 @@ export const record = (id: number, over: Partial<RecordDto> = {}): RecordDto => 
   updatedAt: null,
   lastEditedByDoctorId: null,
   lastEditedByDoctorName: null,
+  lastEditedByNurseId: null,
+  lastEditedByName: null,
+  lastEditedByRole: null,
   revision: 1,
   ...over,
 });
 
-/** /User/me with the caller's patient and doctor links. */
-export const me = ({ patientId = null, doctorId = null }: { patientId?: number | null; doctorId?: number | null }) => ({
+/** The vital signs of a record or a body, all null: nothing measured. */
+export const NO_VITALS = {
+  systolicMmHg: null,
+  diastolicMmHg: null,
+  pulseBpm: null,
+  temperatureC: null,
+  spO2Percent: null,
+  weightKg: null,
+};
+
+type Links = { patientId?: number | null; doctorId?: number | null; nurseId?: number | null };
+
+/** /User/me with the caller's patient, doctor and nurse links. */
+export const me = ({ patientId = null, doctorId = null, nurseId = null }: Links) => ({
   ...meDto(patientId),
   doctorId,
+  nurseId,
 });
 
 /**
@@ -74,7 +105,7 @@ export function answerRecords({
   appointments,
 }: {
   list: RecordDto[] | (() => Response);
-  me?: { patientId?: number | null; doctorId?: number | null };
+  me?: Links;
   byId?: (id: number) => Response;
   appointments?: Dto[];
 }) {

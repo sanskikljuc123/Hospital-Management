@@ -1,0 +1,17 @@
+{
+  "id": "B-0491",
+  "control": "A nurse's departments come from her care team, seen through the API (assignment included)",
+  "risks": [
+    "R-144",
+    "R-109"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "RecordEditor.Nurse(nurse, team?.DepartmentIds ?? Array.Empty<int>())",
+  "replace": "RecordEditor.Nurse(nurse, Array.Empty<int>())",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.Assignment_LetsTheNurseWriteTheAssignedDepartmentsDraft_AndEndingItEarlyStopsIt",
+    "NurseDraftTests.CreateRecord_TeamNurseOfTheVisitsDepartment_Returns201_DoctorIsTheAppointmentsDoctor_AuditWithoutValues"
+  ],
+  "expect_message": "Expected"
+}

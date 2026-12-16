@@ -1,0 +1,15 @@
+{
+  "id": "B-0496",
+  "control": "History names a nurse's version as the nurse's (MedicalRecordService.GetHistoryAsync, Q-162)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "EditedByRole = r.EditedByDoctorId != null ? Roles.Doctor : Roles.Nurse,",
+  "replace": "EditedByRole = Roles.Doctor,",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.History_NamesEditorAndRole_ForDoctorAndNurseRevisions"
+  ],
+  "expect_message": "Collections differ"
+}

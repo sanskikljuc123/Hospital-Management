@@ -22,6 +22,7 @@ import {
   actionNames,
   answerRecords,
   findRecordRow,
+  NO_VITALS,
   record,
   recordListQueries,
   signed,
@@ -35,6 +36,7 @@ import { formatLocal } from "../Appointment/localTime";
 const CHOOSE = "Choose a patient to see their medical records.";
 const UNLINKED_PATIENT = "Your account is not linked to a patient record yet. Ask the clinic to link it.";
 const UNLINKED_DOCTOR = "Your account is not linked to a doctor profile. Ask an administrator to link it.";
+const UNLINKED_NURSE = "Your account is not linked to a nurse profile. Ask an administrator to link it.";
 const CREATED = "Medical record created";
 const SAVED = "Medical record saved";
 const SIGNED = "Medical record signed";
@@ -73,14 +75,18 @@ const openEdit = async (user: User, id: number) => {
 };
 
 describe("staff choose a patient before any record is loaded @R-095", () => {
-  const rows: { role: HospitalRole; me?: { doctorId: number }; after: string[] }[] = [
+  const rows: { role: HospitalRole; me: { doctorId?: number; nurseId?: number }; after: string[] }[] = [
     {
       role: "Doctor",
       me: { doctorId: 7 },
       after: ["GET /api/MedicalRecord?patientId=31", "GET /api/Patient", "GET /api/User/me"],
     },
-    // A nurse needs neither link, so the page does not ask for /User/me.
-    { role: "Nurse", after: ["GET /api/MedicalRecord?patientId=31", "GET /api/Patient"] },
+    // A nurse writes drafts too, so the page asks for her nurse link (Q-158).
+    {
+      role: "Nurse",
+      me: { nurseId: 12 },
+      after: ["GET /api/MedicalRecord?patientId=31", "GET /api/Patient", "GET /api/User/me"],
+    },
   ];
   it.each(rows)(
     "MedicalRecordsPage_Staff_SendsNoRecordRequestUntilAPatientIsChosen ($role)",
@@ -117,7 +123,7 @@ describe("staff choose a patient before any record is loaded @R-095", () => {
 
 describe("a list that cannot be loaded says so @R-064", () => {
   it("MedicalRecordsPage_ListFails_ShowsTheReasonInsteadOfAnEmptyTable", async () => {
-    answerRecords({ list: () => problem(500, "Internal Server Error", "Synthetic failure") });
+    answerRecords({ me: { nurseId: 12 }, list: () => problem(500, "Internal Server Error", "Synthetic failure") });
     const { user } = await openAs(["Nurse"]);
     await choosePatient(user);
 
@@ -132,7 +138,7 @@ describe("a list that cannot be loaded says so @R-064", () => {
     const answered = new Promise<void>((resolve) => {
       release = resolve;
     });
-    answerRecords({ list: [] });
+    answerRecords({ me: { nurseId: 12 }, list: [] });
     server.use(
       http.get(`${API}/MedicalRecord`, async () => {
         await answered;
@@ -149,7 +155,7 @@ describe("a list that cannot be loaded says so @R-064", () => {
   });
 
   it("MedicalRecordsPage_ElevenRecords_AreAllShown", async () => {
-    answerRecords({ list: Array.from({ length: 11 }, (_, index) => record(60 + index)) });
+    answerRecords({ me: { nurseId: 12 }, list: Array.from({ length: 11 }, (_, index) => record(60 + index)) });
     const { user } = await openAs(["Nurse"]);
     await choosePatient(user);
     await findRecordRow(60);
@@ -169,7 +175,7 @@ describe("a late list answer never replaces the patient chosen last @R-064", () 
     const answered = new Promise<void>((resolve) => {
       release = resolve;
     });
-    answerRecords({ list: [] });
+    answerRecords({ me: { nurseId: 12 }, list: [] });
     server.use(
       http.get(`${API}/Patient`, () => HttpResponse.json([patient, second])),
       http.get(`${API}/MedicalRecord`, async ({ request }) => {
@@ -259,7 +265,7 @@ describe("each role sees exactly the actions it may use @R-067", () => {
   const cases: {
     name: string;
     roles: HospitalRole[];
-    me?: { patientId?: number; doctorId?: number };
+    me?: { patientId?: number; doctorId?: number; nurseId?: number };
     picks: boolean;
     expected: string[];
     create: string[];
@@ -273,8 +279,15 @@ describe("each role sees exactly the actions it may use @R-067", () => {
       expected: ["Edit", "Sign", "Delete draft", "History"],
       create: ["Create a record"],
     },
-    // A Nurse never asks for /User/me: no create or edit, no own-only list.
-    { name: "Nurse", roles: ["Nurse"], picks: true, expected: ["History"], create: [] },
+    // A linked nurse writes drafts (Q-158) but never signs, and the page offers her no Delete.
+    {
+      name: "linked Nurse",
+      roles: ["Nurse"],
+      me: { nurseId: 12 },
+      picks: true,
+      expected: ["Edit", "History"],
+      create: ["Create a record"],
+    },
     { name: "Patient", roles: ["Patient"], me: { patientId: 31 }, picks: false, expected: [], create: [] },
     // Admin may not read records, so Admin and Patient sees only their own, as the API answers (Q-115).
     {
@@ -366,6 +379,7 @@ describe("a new record carries the patient, the appointment and the texts @R-061
           diagnosis: "Synthetic diagnosis new",
           treatment: "Synthetic rest",
           notes: "Synthetic follow-up",
+          ...NO_VITALS,
         },
       ]);
     });
@@ -389,7 +403,14 @@ describe("empty and untouched texts are sent as null, never erased or changed @R
     expect(await screen.findByText(CREATED)).toBeInTheDocument();
     expect(bodies.map((body) => (body as { notes: unknown }).notes)).toEqual([null]);
     expect(bodies).toEqual([
-      { patientId: 31, appointmentId: 81, diagnosis: "Synthetic diagnosis new", treatment: null, notes: null },
+      {
+        patientId: 31,
+        appointmentId: 81,
+        diagnosis: "Synthetic diagnosis new",
+        treatment: null,
+        notes: null,
+        ...NO_VITALS,
+      },
     ]);
   });
 
@@ -420,6 +441,7 @@ describe("empty and untouched texts are sent as null, never erased or changed @R
         diagnosis: "Synthetic diagnosis changed",
         treatment: "Synthetic treatment",
         notes: "Synthetic notes",
+        ...NO_VITALS,
       },
     ]);
   });
@@ -438,7 +460,9 @@ describe("empty and untouched texts are sent as null, never erased or changed @R
     expect(await screen.findByText(SAVED)).toBeInTheDocument();
     // The null treatment stays null, not "": the API would count "" as a change and keep a false version.
     expect(bodies.map((body) => (body as { notes: unknown }).notes)).toEqual([null]);
-    expect(bodies).toEqual([{ revision: 1, diagnosis: "Synthetic diagnosis 51", treatment: null, notes: null }]);
+    expect(bodies).toEqual([
+      { revision: 1, diagnosis: "Synthetic diagnosis 51", treatment: null, notes: null, ...NO_VITALS },
+    ]);
   });
 });
 
@@ -532,6 +556,7 @@ describe("the form refuses exactly what the API refuses @R-062", () => {
         diagnosis: "d".repeat(2000),
         treatment: "t".repeat(4000),
         notes: "n".repeat(4000),
+        ...NO_VITALS,
       },
     ]);
   });
@@ -571,10 +596,10 @@ describe("the edit form starts from the record as stored now @R-056", () => {
   });
 });
 
-describe("the history shows each version with what changed, who and when @R-065", () => {
+describe("the history shows each version with what changed, who and when @R-065 @R-142", () => {
   it("RecordHistory_Opened_ShowsVersionsFieldsEditorLocalTime", async () => {
     await inBrowserTimeZone("Europe/Sarajevo", async () => {
-      answerRecords({ list: [record(51)] });
+      answerRecords({ me: { nurseId: 12 }, list: [record(51)] });
       server.use(
         http.get(`${API}/MedicalRecord/51/history`, () =>
           HttpResponse.json([
@@ -583,9 +608,13 @@ describe("the history shows each version with what changed, who and when @R-065"
               diagnosis: "Synthetic diagnosis 51",
               treatment: null,
               notes: null,
+              ...NO_VITALS,
               changedFields: null,
               editedByDoctorId: 7,
               editedByDoctorName: "Test Doctor",
+              editedByNurseId: null,
+              editedByName: "Test Doctor",
+              editedByRole: "Doctor",
               editedByUserName: "test.doctor",
               editedAt: "2027-02-20T09:00:00Z",
             },
@@ -594,10 +623,16 @@ describe("the history shows each version with what changed, who and when @R-065"
               diagnosis: "Synthetic diagnosis 51",
               treatment: "Synthetic treatment",
               notes: "Synthetic notes",
-              changedFields: ["Treatment", "Notes"],
-              editedByDoctorId: 8,
-              editedByDoctorName: "Other Doctor",
-              editedByUserName: "other.doctor",
+              ...NO_VITALS,
+              pulseBpm: 72,
+              temperatureC: 37,
+              changedFields: ["Treatment", "Notes", "PulseBpm", "TemperatureC"],
+              editedByDoctorId: null,
+              editedByDoctorName: null,
+              editedByNurseId: 12,
+              editedByName: "Test Nurse",
+              editedByRole: "Nurse",
+              editedByUserName: "test.nurse",
               editedAt: "2027-03-01T07:30:00Z",
             },
           ]),
@@ -619,9 +654,12 @@ describe("the history shows each version with what changed, who and when @R-065"
           .getAllByRole("listitem")
           .map((item) => item.textContent),
       ).toEqual([
-        "Version 2 · Changed: Treatment, Notes · Other Doctor · 2027-03-01 08:30" +
-          "DiagnosisSynthetic diagnosis 51TreatmentSynthetic treatmentNotesSynthetic notes",
-        "Version 1 · Created · Test Doctor · 2027-02-20 10:00DiagnosisSynthetic diagnosis 51TreatmentNotes",
+        // The editor with their role, not the user name (Q-162); the vital signs with their units (Q-160).
+        "Version 2 · Changed: Treatment, Notes, PulseBpm, TemperatureC · Nurse Test Nurse · 2027-03-01 08:30" +
+          "DiagnosisSynthetic diagnosis 51TreatmentSynthetic treatmentNotesSynthetic notes" +
+          "Vital signs72 bpm · 37.0 °C",
+        "Version 1 · Created · Doctor Test Doctor · 2027-02-20 10:00" +
+          "DiagnosisSynthetic diagnosis 51TreatmentNotesVital signs",
       ]);
     });
   });
@@ -702,7 +740,7 @@ describe("a refused or failed action shows the API's reason and keeps the input 
   });
 
   it("RecordHistory_LoadFails_ShowsReasonOpensNoHistory", async () => {
-    answerRecords({ list: [record(51)] });
+    answerRecords({ me: { nurseId: 12 }, list: [record(51)] });
     server.use(
       http.get(`${API}/MedicalRecord/51/history`, () =>
         problem(404, "Not Found", "Medical record with ID 51 not found"),
@@ -785,7 +823,7 @@ describe("the drawer and the history close without saving @R-062", () => {
   });
 
   it("RecordHistory_Closed_IsGone", async () => {
-    answerRecords({ list: [record(51)] });
+    answerRecords({ me: { nurseId: 12 }, list: [record(51)] });
     server.use(http.get(`${API}/MedicalRecord/51/history`, () => HttpResponse.json([])));
     const { user } = await openAs(["Nurse"]);
     await choosePatient(user);
@@ -842,7 +880,14 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
     expect(await screen.findByText(CREATED)).toBeInTheDocument();
     // A draft may have no diagnosis yet; signing needs it (Q-131).
     expect(bodies).toEqual([
-      { patientId: 31, appointmentId: 81, diagnosis: null, treatment: null, notes: "Synthetic follow-up" },
+      {
+        patientId: 31,
+        appointmentId: 81,
+        diagnosis: null,
+        treatment: null,
+        notes: "Synthetic follow-up",
+        ...NO_VITALS,
+      },
     ]);
   });
 
@@ -930,5 +975,188 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
     expect(actionNames(await findRecordRow(51))).toEqual(expected);
     // Positive control (rule 4): the doctor's own draft in the same list offers every action.
     expect(actionNames(await findRecordRow(53))).toEqual(["Edit", "Sign", "Delete draft", "History"]);
+  });
+});
+
+describe("a nurse writes the vital signs and notes of a draft, never the doctor's texts @R-140 @R-141 @R-143", () => {
+  const MEASURED = {
+    systolicMmHg: 120,
+    diastolicMmHg: 80,
+    pulseBpm: 72,
+    temperatureC: 37.2,
+    spO2Percent: 98,
+    weightKg: 70.5,
+  };
+  const typeVitals = async (user: User) => {
+    await user.type(screen.getByLabelText("Systolic (mmHg)"), "120");
+    await user.type(screen.getByLabelText("Diastolic (mmHg)"), "80");
+    await user.type(screen.getByLabelText("Pulse (bpm)"), "72");
+    await user.type(screen.getByLabelText("Temperature (°C)"), "37.2");
+    await user.type(screen.getByLabelText("SpO2 (%)"), "98");
+    await user.type(screen.getByLabelText("Weight (kg)"), "70.5");
+  };
+
+  it("MedicalRecordsPage_UnlinkedNurse_ReadsButHasNoCreateOrEdit", async () => {
+    answerRecords({ list: [record(51)], me: { nurseId: null } });
+    const settled = trackDispatches();
+    const { user } = await openAs(["Nurse"]);
+    await choosePatient(user);
+
+    const row = await findRecordRow(51);
+    await settled();
+    expect(actionNames(row)).toEqual(["History"]);
+    expect(screen.queryByRole("button", { name: "Create a record" })).toBeNull();
+    expect(screen.getByText(UNLINKED_NURSE)).toBeInTheDocument();
+    expect(screen.queryByText(UNLINKED_DOCTOR)).toBeNull();
+  });
+
+  it("CreateRecord_Nurse_SendsPatientVisitVitalsAndNotes_WithoutTheDoctorsTexts", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [], me: { nurseId: 12 }, appointments: [VISIT] });
+    const bodies = recordWrites(record(52));
+    const { user } = await openAs(["Nurse"]);
+    await choosePatient(user);
+    await user.click(await screen.findByRole("button", { name: "Create a record" }));
+    await pickVisit(user);
+    expect(screen.getByLabelText("Diagnosis")).toBeDisabled();
+    expect(screen.getByLabelText("Treatment")).toBeDisabled();
+    await typeVitals(user);
+    await user.type(screen.getByLabelText("Notes"), "Measured at arrival");
+
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    expect(await screen.findByText(CREATED)).toBeInTheDocument();
+    expect(bodies).toEqual([
+      { patientId: 31, appointmentId: 81, diagnosis: null, treatment: null, notes: "Measured at arrival", ...MEASURED },
+    ]);
+    // A nurse is offered the patient's visits with every doctor; the API decides by department (Q-158).
+    expect(requests.filter((request) => request.startsWith("GET /api/Appointment"))).toEqual([
+      "GET /api/Appointment?patientId=31",
+    ]);
+  });
+
+  it("EditRecord_Nurse_DiagnosisAndTreatmentReadOnly_SendsThemUnchangedWithTheVitals", async () => {
+    const stored = record(51, { notes: null });
+    answerRecords({ list: [stored], me: { nurseId: 12 }, byId: () => HttpResponse.json(stored) });
+    const bodies = recordWrites(record(51, { revision: 2 }));
+    const { user } = await openAs(["Nurse"]);
+    await choosePatient(user);
+    await openEdit(user, 51);
+
+    expect(screen.getByLabelText("Diagnosis")).toBeDisabled();
+    expect(screen.getByLabelText("Treatment")).toBeDisabled();
+    // Positive control (rule 4): the nurse's own fields are open.
+    expect(screen.getByLabelText("Notes")).toBeEnabled();
+    await typeVitals(user);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(bodies).toEqual([
+      {
+        revision: 1,
+        diagnosis: "Synthetic diagnosis 51",
+        treatment: "Synthetic treatment",
+        notes: null,
+        ...MEASURED,
+      },
+    ]);
+  });
+
+  it("EditRecord_Doctor_VitalsUntouched_SentUnchanged", async () => {
+    const stored = record(51, { ...MEASURED });
+    answerRecords({ list: [stored], me: { doctorId: 7 }, byId: () => HttpResponse.json(stored) });
+    const bodies = recordWrites(record(51, { revision: 2 }));
+    const { user } = await openAs(["Doctor"]);
+    await choosePatient(user);
+    await openEdit(user, 51);
+
+    await user.clear(screen.getByLabelText("Diagnosis"));
+    await user.type(screen.getByLabelText("Diagnosis"), "Synthetic diagnosis changed");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    // The nurse's vital signs go back exactly as loaded (R-141).
+    expect(bodies).toEqual([
+      {
+        revision: 1,
+        diagnosis: "Synthetic diagnosis changed",
+        treatment: "Synthetic treatment",
+        notes: "Synthetic notes",
+        ...MEASURED,
+      },
+    ]);
+  });
+
+  const outside = [
+    { field: "Systolic (mmHg)", value: "49", rule: "Systolic must be a whole number from 50 to 300 mmHg" },
+    { field: "Pulse (bpm)", value: "301", rule: "Pulse must be a whole number from 20 to 300 bpm" },
+    {
+      field: "Temperature (°C)",
+      value: "98.6",
+      rule: "Temperature must be from 30.0 to 45.0 °C, with at most one decimal",
+    },
+    {
+      field: "Temperature (°C)",
+      value: "36.55",
+      rule: "Temperature must be from 30.0 to 45.0 °C, with at most one decimal",
+    },
+    { field: "SpO2 (%)", value: "101", rule: "SpO2 must be a whole number from 50 to 100 %" },
+    { field: "Weight (kg)", value: "0.1", rule: "Weight must be from 0.2 to 500.0 kg, with at most one decimal" },
+  ];
+  it.each(outside)(
+    "VitalsField_OutsideItsRange_ShowsRuleSendsNothing ($field $value)",
+    async ({ field, value, rule }) => {
+      const requests = recordRequests();
+      answerRecords({ list: [], me: { nurseId: 12 }, appointments: [VISIT] });
+      recordWrites(record(52));
+      const { user } = await openAs(["Nurse"]);
+      await choosePatient(user);
+      await user.click(await screen.findByRole("button", { name: "Create a record" }));
+      await pickVisit(user);
+      if (field === "Systolic (mmHg)") await user.type(screen.getByLabelText("Diastolic (mmHg)"), "40");
+      await user.type(screen.getByLabelText(field), value);
+
+      await user.click(screen.getByRole("button", { name: "Create" }));
+
+      expect(await screen.findByText(rule)).toBeInTheDocument();
+      expect(writes(requests)).toEqual([]);
+    },
+  );
+
+  const pressure = [
+    { systolic: "120", diastolic: "", rule: "Enter both blood pressure values, or neither" },
+    { systolic: "", diastolic: "80", rule: "Enter both blood pressure values, or neither" },
+    { systolic: "120", diastolic: "120", rule: "The diastolic value must be below the systolic value" },
+  ];
+  it.each(pressure)(
+    "VitalsField_BloodPressureHalfOrDiastolicNotBelow_ShowsRuleSendsNothing ($systolic/$diastolic)",
+    async ({ systolic, diastolic, rule }) => {
+      const requests = recordRequests();
+      answerRecords({ list: [], me: { nurseId: 12 }, appointments: [VISIT] });
+      recordWrites(record(52));
+      const { user } = await openAs(["Nurse"]);
+      await choosePatient(user);
+      await user.click(await screen.findByRole("button", { name: "Create a record" }));
+      await pickVisit(user);
+      if (systolic) await user.type(screen.getByLabelText("Systolic (mmHg)"), systolic);
+      if (diastolic) await user.type(screen.getByLabelText("Diastolic (mmHg)"), diastolic);
+
+      await user.click(screen.getByRole("button", { name: "Create" }));
+
+      expect(await screen.findAllByText(rule)).toHaveLength(1);
+      expect(writes(requests)).toEqual([]);
+    },
+  );
+
+  it("MedicalRecordsPage_ShowsVitalsWithUnits", async () => {
+    answerRecords({ list: [signed(51, { ...MEASURED }), signed(53)], me: { patientId: 31 } });
+    await openAs(["Patient"]);
+
+    const rows = [await findRecordRow(51), await findRecordRow(53)];
+    // The column after Notes; a record without measurements shows nothing.
+    expect(rows.map((row) => within(row).getAllByRole("cell")[6].textContent)).toEqual([
+      "120/80 mmHg · 72 bpm · 37.2 °C · SpO2 98 % · 70.5 kg",
+      "",
+    ]);
   });
 });

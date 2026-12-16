@@ -233,17 +233,27 @@ department, reaches no record.
 |---|---|---|---|---|---|
 | GET | `/api/MedicalRecord` | List records, drafts included for the care team | Doctor, Nurse (care team); Patient (own signed records only) | Query: `patientId` (optional; forced for patients) | `MedicalRecordDto[]` |
 | GET | `/api/MedicalRecord/{id}` | Get one record | Doctor, Nurse (care team); Patient (own signed records only) | – | `MedicalRecordDto` |
-| POST | `/api/MedicalRecord` | Create a record. The author is the caller's linked doctor | Doctor (linked) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
-| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes. Any doctor of the care team may edit a draft; every change becomes a new revision | Doctor (linked, care team) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
+| POST | `/api/MedicalRecord` | Create a draft. A doctor writes for an own visit; a nurse writes vital signs and notes for a visit of her department (Q-158 … Q-162) | Doctor (linked); Nurse (linked, care team, visit's department) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
+| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes and vital signs. Any doctor of the care team may edit a draft; a nurse of the visit's department changes only vital signs and notes; every change becomes a new revision | Doctor (linked, care team); Nurse (linked, care team, visit's department) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
 | GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when, also of a deleted draft | Doctor, Nurse (care team) | – | `MedicalRecordRevisionDto[]` |
 
-- **Author.** The record's `doctorId` is the doctor linked to the caller's account; a `doctorId` sent in the
-  body is ignored. `appointmentId` is optional and must be an appointment of the same patient **and** the
+- **Author.** The record's `doctorId` is the doctor linked to the caller's account (for a nurse's draft, the
+  visit's doctor); a `doctorId` sent in the body is ignored. `appointmentId` is optional and must be an appointment of the same patient **and** the
   same doctor (400 otherwise, checked first). The appointment must also be a visit that can have taken
   place: it has started (`scheduledAt` ≤ now) and is `Scheduled`, `Confirmed` or `Completed` — 409 for a
   future, `Cancelled` or `NoShow` appointment, nothing written. An unlinked doctor gets 403.
+- **Nurse's draft.** A nurse may create, edit and delete a draft only of a visit of her department or of her active
+  temporary assignment (403 with a reason otherwise). She sends no diagnosis or treatment, and on an edit they must
+  stay as they are (403 "A nurse can change only vital signs and notes"). The record's doctor is the appointment's
+  doctor. Only the nurse who started a draft, or the record's doctor, may delete it. Only a doctor signs.
+- **One live draft per visit.** A visit has at most one draft that is not deleted: a second one is 409 "This visit
+  already has a draft medical record", also when two saves race (unique index `IX_MedicalRecords_AppointmentId_LiveDraft`).
+- **Vital signs** (all optional): systolic 50–300 and diastolic 20–200 mmHg, both or neither, diastolic below
+  systolic; pulse 20–300 bpm; temperature 30.0–45.0 °C and weight 0.2–500.0 kg, one decimal; SpO2 50–100 %. 400 otherwise.
+- **Last editor.** `lastEditedByName` and `lastEditedByRole` (`Doctor` or `Nurse`) name who saved last. A patient
+  reading an own signed record sees the vital signs but never the nurse's name.
 - **History.** Revision 1 is the record as created. Each edit that changes something stores the full new
-  content, the changed fields, the editing doctor, the user name and the time, in the same transaction as
+  content, the changed fields, the editing doctor or nurse, the user name and the time, in the same transaction as
   the edit. An edit that changes nothing creates no revision. Revisions are never changed or deleted.
 - **Audit.** Create and update are audited. The audit entry lists the revision number and which fields
   changed, never their content.
@@ -252,7 +262,8 @@ department, reaches no record.
 ```jsonc
 // MedicalRecordCreateDto (no doctorId: the author comes from the caller's account)
 { "patientId": 1, "appointmentId": 1, "diagnosis": "Hypertension",
-  "treatment": "Lisinopril 10mg", "notes": "Review in 3 months" }
+  "treatment": "Lisinopril 10mg", "notes": "Review in 3 months",
+  "systolicMmHg": 120, "diastolicMmHg": 80, "pulseBpm": 72, "temperatureC": 37.2, "spO2Percent": 98, "weightKg": 70.5 }
 
 // MedicalRecordUpdateDto
 { "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg", "notes": "Dose increased" }
@@ -261,11 +272,14 @@ department, reaches no record.
 { "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "doctorId": 1, "doctorName": "Oliver Bennett",
   "appointmentId": 1, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg",
   "notes": "Dose increased", "createdAt": "2026-11-12T12:45:44Z", "updatedAt": "2026-11-14T09:10:00Z",
-  "lastEditedByDoctorId": 2, "lastEditedByDoctorName": "Jane Smith", "revision": 2 }
+  "lastEditedByDoctorId": 2, "lastEditedByDoctorName": "Jane Smith", "lastEditedByNurseId": null,
+  "lastEditedByName": "Jane Smith", "lastEditedByRole": "Doctor", "systolicMmHg": 120, "diastolicMmHg": 80,
+  "pulseBpm": 72, "temperatureC": 37.2, "spO2Percent": 98, "weightKg": 70.5, "revision": 2 }
 
 // MedicalRecordRevisionDto
 { "revision": 2, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg", "notes": "Dose increased",
   "changedFields": ["Treatment", "Notes"], "editedByDoctorId": 2, "editedByDoctorName": "Jane Smith",
+  "editedByNurseId": null, "editedByName": "Jane Smith", "editedByRole": "Doctor",
   "editedByUserName": "jane.smith", "editedAt": "2026-11-14T09:10:00Z" }
 ```
 

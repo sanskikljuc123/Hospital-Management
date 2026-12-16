@@ -1,16 +1,17 @@
 {
   "id": "B-0030",
-  "control": "Edit needs a doctor account linked to a doctor profile (Q-108)",
+  "control": "Edit needs an account linked to a doctor or nurse profile (Q-108, Q-158)",
   "risks": [
     "R-067"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "const mayEdit = actions.edit && doctorId !== null;",
+  "find": "const mayEdit = actions.edit && editor !== undefined;",
   "replace": "const mayEdit = actions.edit;",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_UnlinkedDoctor_ReadsButHasNoCreateOrEdit",
-    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_DoctorLinksCannotBeLoaded_ShowsReasonAndOnlyReads"
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_DoctorLinksCannotBeLoaded_ShowsReasonAndOnlyReads",
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_UnlinkedNurse_ReadsButHasNoCreateOrEdit"
   ],
   "expect_message": "[ 'Edit', 'History' ]"
 }

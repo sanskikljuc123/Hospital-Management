@@ -187,17 +187,17 @@ public class RecordAuthorTests : IAsyncLifetime
         await AssertHistoryRefusedAsync(response, recordId);
     }
 
-    // Only a linked doctor may amend a record (R-010, R-020). The authorization matrix shows the role refusal; this test
-    // shows that nothing was stored: no new version, no editor, no audit entry.
-    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
+    // Only a linked doctor or nurse may amend a record (R-010, R-020). The authorization matrix shows the role refusal;
+    // this test shows that nothing was stored: no new version, no editor, no audit entry. A nurse's saves are in
+    // NurseDraftTests (Q-158, Q-159).
+    // Break exception: the role check is the controller's ClinicalStaff attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
-    [InlineData("Nurse")]
     [InlineData("Admin")]
     [InlineData("Patient")]
     [Trait("Risk", "R-010")]
     [Trait("Risk", "R-020")]
     [Trait("Scenario", "F-09.1")]
-    public async Task AmendRecord_AsNurseAdminOrPatient_Returns403_AndChangesNothing(string role)
+    public async Task AmendRecord_AsAdminOrPatient_Returns403_AndChangesNothing(string role)
     {
         var recordId = await _data.CreateRecordAsync(_d1, _patientId, "Original diagnosis");
         using var client = _factory.ClientFor(await NonDoctorAsync(role));
@@ -217,17 +217,16 @@ public class RecordAuthorTests : IAsyncLifetime
         Assert.Equal(new[] { "MedicalRecord.Created" }, await _data.AuditActionsAsync("MedicalRecord", recordId));
     }
 
-    // Q-063: the administrator's row is R-020 (Admin is not in the class roles), the nurse's and the patient's R-010
-    // (only a linked doctor may author a record).
-    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
+    // Q-063: the administrator's row is R-020 (Admin is not in the class roles), the patient's R-010 (only a linked
+    // doctor or nurse may author a record; a nurse's drafts are in NurseDraftTests, Q-158).
+    // Break exception: the role check is the controller's ClinicalStaff attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
-    [InlineData("Nurse")]
     [InlineData("Admin")]
     [InlineData("Patient")]
     [Trait("Risk", "R-010")]
     [Trait("Risk", "R-020")]
     [Trait("Scenario", "F-08.5")]
-    public async Task CreateRecord_AsNurseAdminOrPatient_Returns403_AndCreatesNothing(string role)
+    public async Task CreateRecord_AsAdminOrPatient_Returns403_AndCreatesNothing(string role)
     {
         var (existing, visit) = await _data.CreateRecordWithVisitAsync(_d1, _patientId); // the list below is not empty (rule 4)
         var writer = await NonDoctorAsync(role);

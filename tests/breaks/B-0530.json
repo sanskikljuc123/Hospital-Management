@@ -1,0 +1,15 @@
+{
+  "id": "B-0530",
+  "control": "Blood pressure is shown systolic over diastolic (formatVitals, Q-160)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "parts.push(`${v.systolicMmHg}/${v.diastolicMmHg} mmHg`)",
+  "replace": "parts.push(`${v.diastolicMmHg}/${v.systolicMmHg} mmHg`)",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_ShowsVitalsWithUnits"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "B-0494",
+  "control": "A revision names the nurse who made it (MedicalRecordService.NewRevision, Q-162)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "EditedByNurseId = editor.NurseId,\n                EditedByUserName",
+  "replace": "EditedByNurseId = null,\n                EditedByUserName",
+  "level": "unit",
+  "expect_message": "Values differ",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Create_ByNurseOfTheVisitsDepartment_RecordDoctorIsTheAppointmentsDoctor_RevisionOneNamesTheNurse",
+      "expect_message": "Values differ"
+    },
+    {
+      "test": "NurseDraftServiceTests.History_NamesEditorAndRole_ForDoctorAndNurseRevisions",
+      "expect_message": "Collections differ"
+    }
+  ]
+}

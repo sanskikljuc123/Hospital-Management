@@ -3261,6 +3261,48 @@
         ],
         "type": "object",
         "properties": {
+          "systolicMmHg": {
+            "maximum": 300,
+            "minimum": 50,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "diastolicMmHg": {
+            "maximum": 200,
+            "minimum": 20,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "pulseBpm": {
+            "maximum": 300,
+            "minimum": 20,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "temperatureC": {
+            "maximum": 45,
+            "minimum": 30,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "spO2Percent": {
+            "maximum": 100,
+            "minimum": 50,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "weightKg": {
+            "maximum": 500,
+            "minimum": 0.2,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "patientId": {
             "maximum": 2147483647,
             "minimum": 1,
@@ -3329,6 +3371,36 @@
             "type": "string",
             "nullable": true
           },
+          "systolicMmHg": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "diastolicMmHg": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "pulseBpm": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "temperatureC": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "spO2Percent": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "weightKg": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "status": {
             "$ref": "#/components/schemas/MedicalRecordStatus"
           },
@@ -3364,6 +3436,19 @@
             "type": "string",
             "nullable": true
           },
+          "lastEditedByNurseId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "lastEditedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastEditedByRole": {
+            "type": "string",
+            "nullable": true
+          },
           "revision": {
             "type": "integer",
             "format": "int32"
@@ -3390,6 +3475,36 @@
             "type": "string",
             "nullable": true
           },
+          "systolicMmHg": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "diastolicMmHg": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "pulseBpm": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "temperatureC": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "spO2Percent": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "weightKg": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "changedFields": {
             "type": "array",
             "items": {
@@ -3399,9 +3514,23 @@
           },
           "editedByDoctorId": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "nullable": true
           },
           "editedByDoctorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "editedByNurseId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "editedByName": {
+            "type": "string",
+            "nullable": true
+          },
+          "editedByRole": {
             "type": "string",
             "nullable": true
           },
@@ -3442,6 +3571,48 @@
         ],
         "type": "object",
         "properties": {
+          "systolicMmHg": {
+            "maximum": 300,
+            "minimum": 50,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "diastolicMmHg": {
+            "maximum": 200,
+            "minimum": 20,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "pulseBpm": {
+            "maximum": 300,
+            "minimum": 20,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "temperatureC": {
+            "maximum": 45,
+            "minimum": 30,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "spO2Percent": {
+            "maximum": 100,
+            "minimum": 50,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "weightKg": {
+            "maximum": 500,
+            "minimum": 0.2,
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
           "revision": {
             "type": "integer",
             "format": "int32"

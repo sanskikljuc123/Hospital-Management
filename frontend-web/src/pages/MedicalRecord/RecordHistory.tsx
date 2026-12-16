@@ -1,10 +1,11 @@
 import React from "react";
 import type { MedicalRecordRevision } from "../../types/MedicalRecord";
 import { formatLocal } from "../Appointment/localTime";
+import { editorLabel, formatVitals } from "./medicalRecordRules";
 
 /**
- * Every version of a record, newest first: what changed, who changed it, and when in the user's own time zone
- * (RISK_REGISTER Q-110).
+ * Every version of a record, newest first: what changed, who changed it with their role ("Nurse Emily Carter",
+ * Q-162), and when in the user's own time zone (RISK_REGISTER Q-110).
  */
 const RecordHistory: React.FC<{ revisions: MedicalRecordRevision[] }> = ({ revisions }) => (
   <ol aria-label='Versions' className='medical-records--history'>
@@ -16,7 +17,7 @@ const RecordHistory: React.FC<{ revisions: MedicalRecordRevision[] }> = ({ revis
           {" · "}
           {revision.changedFields?.length ? `Changed: ${revision.changedFields.join(", ")}` : "Created"}
           {" · "}
-          {revision.editedByDoctorName ?? revision.editedByUserName}
+          {editorLabel(revision.editedByName, revision.editedByRole) ?? revision.editedByUserName}
           {" · "}
           <time>{formatLocal(revision.editedAt)}</time>
           <dl>
@@ -26,6 +27,8 @@ const RecordHistory: React.FC<{ revisions: MedicalRecordRevision[] }> = ({ revis
             <dd>{revision.treatment}</dd>
             <dt>Notes</dt>
             <dd>{revision.notes}</dd>
+            <dt>Vital signs</dt>
+            <dd>{formatVitals(revision)}</dd>
           </dl>
         </li>
       ))}

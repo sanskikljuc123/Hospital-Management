@@ -1,0 +1,18 @@
+{
+  "id": "B-0499",
+  "control": "A changed temperature is a changed field (MedicalRecordService.ChangedFields)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.TemperatureC != dto.TemperatureC) changed.Add(nameof(record.TemperatureC));",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Update_EachVitalOrNotesChanged_IsNamedInChangedFields",
+      "row": "expected: \"TemperatureC\""
+    }
+  ],
+  "expect_message": "Sequence contains no"
+}

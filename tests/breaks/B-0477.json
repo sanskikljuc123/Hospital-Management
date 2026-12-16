@@ -1,0 +1,23 @@
+{
+  "id": "B-0477",
+  "control": "A nurse's save may not change the treatment (MedicalRecordService.UpdateAsync, Q-159)",
+  "risks": [
+    "R-140",
+    "R-141"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment))",
+  "replace": "if (editor.NurseId.HasValue && record.Diagnosis != dto.Diagnosis)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Update_ByNurse_DiagnosisOrTreatmentChanged_IsForbiddenWithReason_AndNothingChanges",
+      "row": "treatment changed"
+    },
+    {
+      "test": "NurseDraftServiceTests.Update_ByNurse_DiagnosisOrTreatmentChanged_IsForbiddenWithReason_AndNothingChanges",
+      "row": "treatment cleared"
+    }
+  ],
+  "expect_message": "A nurse can change only"
+}
