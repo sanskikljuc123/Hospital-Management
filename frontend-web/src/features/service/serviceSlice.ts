@@ -4,10 +4,19 @@ import api from "../../api/AxiosConfig";
 import { apiErrorMessage } from "../../api/apiError";
 import { service } from "../../types/Service";
 
+/**
+ * The state of the service list alone: "loaded" only once it arrived, so no service reads as unknown before that, and
+ * a failed single read or save elsewhere does not make the list look unavailable (Q-155, R-138).
+ */
+export type ServicesStatus = "idle" | "loading" | "loaded" | "failed";
+
 interface serviceState {
   services: service[];
   service: service;
   status: "idle" | "loading" | "failed";
+  listStatus: ServicesStatus;
+  /** The latest list request: an answer to an older one is dropped, so a late answer never wins (R-138). */
+  listRequestId?: string;
   error?: string;
   count: number;
 }
@@ -15,6 +24,7 @@ interface serviceState {
 const initialState: serviceState = {
   services: [],
   status: "idle",
+  listStatus: "idle",
   count: 0,
   service: {
     id: 0,
@@ -85,15 +95,21 @@ const serviceSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchServices.pending, (state) => {
+      .addCase(fetchServices.pending, (state, action) => {
         state.status = "loading";
+        state.listStatus = "loading";
+        state.listRequestId = action.meta.requestId;
       })
       .addCase(fetchServices.fulfilled, (state, action) => {
+        if (action.meta.requestId !== state.listRequestId) return;
         state.services = action.payload;
         state.status = "idle";
+        state.listStatus = "loaded";
       })
       .addCase(fetchServices.rejected, (state, action) => {
+        if (action.meta.requestId !== state.listRequestId) return;
         state.status = "failed";
+        state.listStatus = "failed";
         state.error = action.payload ?? action.error.message;
       })
       .addCase(addService.pending, (state) => {
@@ -164,6 +180,8 @@ export const getserviceState = (state: RootState) => state.service;
 export const selectStatus = (state: RootState) => state.service.status;
 
 export const selectServices = (state: RootState) => state.service.services;
+
+export const selectServicesListStatus = (state: RootState) => state.service.listStatus;
 
 export const selectService = (state: RootState) => state.service.service;
 

@@ -1,0 +1,16 @@
+{
+  "id": "B-0476",
+  "control": "A patient's service shows the name the patient carries (Q-154)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "=> serviceName || UNKNOWN_SERVICE;",
+  "replace": "=> UNKNOWN_SERVICE;",
+  "level": "component",
+  "tests": [
+    "src/pages/serviceLabel.test.ts > PatientServiceLabel_WithName_ShowsTheName",
+    "src/pages/Patient/content/Details/PatientDetails.test.tsx > PatientDetails_Service_ShowsTheNameFromThePatient"
+  ],
+  "expect_message": "expected"
+}

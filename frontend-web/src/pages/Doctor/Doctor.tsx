@@ -11,6 +11,7 @@ import {
   selectDepartments,
   selectDepartmentsStatus,
 } from "../../features/department/departmentSlice";
+import { fetchServices, selectServices, selectServicesListStatus } from "../../features/service/serviceSlice";
 import {
   addDoctor,
   deleteDoctor,
@@ -27,6 +28,8 @@ const Doctorc: React.FC = () => {
   const status = useSelector(selectStatus);
   const departments = useSelector(selectDepartments);
   const departmentsStatus = useSelector(selectDepartmentsStatus);
+  const services = useSelector(selectServices);
+  const servicesStatus = useSelector(selectServicesListStatus);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [doctorDetails, setDoctorDetails] = useState<Doctor>();
   const [doctorToUpdate, setDoctorToUpdate] = useState<Doctor>();
@@ -40,6 +43,8 @@ const Doctorc: React.FC = () => {
       .catch((error: string) => message.error(error));
     // A failed department list is shown in the column and the form (Q-118), not as a second error toast.
     store.dispatch(fetchDepartments());
+    // The services by name (Q-150); a failed list is shown in the column and the View panel, not as a toast (Q-155).
+    store.dispatch(fetchServices());
   }, []);
 
   return (
@@ -49,6 +54,8 @@ const Doctorc: React.FC = () => {
         status={status}
         departments={departments}
         departmentsStatus={departmentsStatus}
+        services={services}
+        servicesStatus={servicesStatus}
         handleFilterChange={(_filter) => {
           console.log("Filter doctor");
         }}
@@ -102,7 +109,13 @@ const Doctorc: React.FC = () => {
               doctor={drawerContent === "update" ? doctorToUpdate : undefined}
             />
           ) : (
-            <DoctorDetails doctor={doctorDetails!} departments={departments} departmentsStatus={departmentsStatus} />
+            <DoctorDetails
+              doctor={doctorDetails!}
+              departments={departments}
+              departmentsStatus={departmentsStatus}
+              services={services}
+              servicesStatus={servicesStatus}
+            />
           )
         }
         handleClose={() => setIsDrawerOpen(false)}

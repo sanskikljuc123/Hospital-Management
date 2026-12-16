@@ -1,0 +1,16 @@
+{
+  "id": "B-0474",
+  "control": "The Patients table's service column is titled Service (Q-155)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "      title: \"Service\",\n      key: \"service\",",
+  "replace": "      title: \"Service ID\",\n      key: \"service\",",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > shows the name parts, the date of birth and the phone in their columns",
+    "src/pages/patientArchive.test.tsx > PatientsPage_ArchivedView_ListsArchivedWithViewAndRestoreOnly"
+  ],
+  "expect_message": "expected"
+}

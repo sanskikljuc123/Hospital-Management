@@ -1,0 +1,16 @@
+{
+  "id": "B-0459",
+  "control": "A service missing from the list says Unknown service, never its id (Q-155)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "?.name ?? UNKNOWN_SERVICE)",
+  "replace": "?.name ?? String(id))",
+  "level": "component",
+  "tests": [
+    "src/pages/serviceLabel.test.ts > ServicesLabel_IdNotInTheList_SaysUnknownService",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServicesColumn_ShowsNamesSortedNoServicesOrUnknown"
+  ],
+  "expect_message": "expected"
+}

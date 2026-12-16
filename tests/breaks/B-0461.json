@@ -1,0 +1,15 @@
+{
+  "id": "B-0461",
+  "control": "A failed single read leaves the service list status alone (R-138)",
+  "risks": [
+    "R-138"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "      .addCase(getServiceById.rejected, (state, action) => {\n        state.status = \"failed\";",
+  "replace": "      .addCase(getServiceById.rejected, (state, action) => {\n        state.status = \"failed\";\n        state.listStatus = \"failed\";",
+  "level": "component",
+  "tests": [
+    "src/features/service/serviceSlice.test.ts > GetServiceById_FailsAfterTheListLoaded_KeepsTheListLoaded"
+  ],
+  "expect_message": "expected"
+}

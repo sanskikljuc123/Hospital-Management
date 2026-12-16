@@ -34,6 +34,8 @@ describe("catalogue tables @R-059", () => {
         status='idle'
         departments={[]}
         departmentsStatus='idle'
+        services={[]}
+        servicesStatus='idle'
         handleEditDoctor={handleEditDoctor}
         handleFilterChange={noop}
         handleDeleteDoctor={noop}
@@ -128,6 +130,8 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
         status='idle'
         departments={[]}
         departmentsStatus='idle'
+        services={[]}
+        servicesStatus='idle'
         handleEditDoctor={noop}
         handleFilterChange={noop}
         handleDeleteDoctor={noop}
@@ -240,7 +244,7 @@ describe("the patients table @R-044", () => {
       "First name",
       "Date of birth",
       "Phone number",
-      "Service ID",
+      "Service",
       "Action",
     ]);
     const row = screen.getByRole("row", { name: /Example/ });
@@ -249,7 +253,7 @@ describe("the patients table @R-044", () => {
         .getAllByRole("cell")
         .slice(0, 6)
         .map((cell) => cell.textContent),
-    ).toEqual(["7", "Example", "Ana", "1985-05-20", "+38761123456", "1"]);
+    ).toEqual(["7", "Example", "Ana", "1985-05-20", "+38761123456", "Test Service A"]);
   });
 
   it("asks to archive the patient before Delete sends the request", async () => {

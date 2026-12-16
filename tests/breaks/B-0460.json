@@ -1,0 +1,19 @@
+{
+  "id": "B-0460",
+  "control": "The service list is loaded only once it arrived (R-138)",
+  "risks": [
+    "R-138"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "        state.status = \"idle\";\n        state.listStatus = \"loaded\";",
+  "replace": "        state.status = \"idle\";\n        state.listStatus = \"idle\";",
+  "level": "component",
+  "tests": [
+    "src/features/service/serviceSlice.test.ts > FetchServices_ListArrives_StoresItAsLoaded",
+    "src/features/service/serviceSlice.test.ts > GetServiceById_FailsAfterTheListLoaded_KeepsTheListLoaded",
+    "src/features/service/serviceSlice.test.ts > SaveService_RefusedAfterTheListLoaded_KeepsTheListLoaded",
+    "src/features/service/serviceSlice.test.ts > FetchServices_OlderRequestAnswersLast_KeepsTheNewerList",
+    "src/features/service/serviceSlice.test.ts > FetchServices_OlderRequestFailsLast_KeepsTheNewerList"
+  ],
+  "expect_message": "expected"
+}

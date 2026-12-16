@@ -1,0 +1,15 @@
+{
+  "id": "B-0472",
+  "control": "The service list is marked loading while it is on its way (R-138)",
+  "risks": [
+    "R-138"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "        state.listStatus = \"loading\";\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/features/service/serviceSlice.test.ts > FetchServices_WhileWaiting_IsLoading"
+  ],
+  "expect_message": "expected"
+}

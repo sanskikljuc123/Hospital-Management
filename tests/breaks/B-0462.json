@@ -1,0 +1,16 @@
+{
+  "id": "B-0462",
+  "control": "A failed save leaves the service list status alone (R-138)",
+  "risks": [
+    "R-138"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "      .addCase(updateService.rejected, (state, action) => {\n        state.status = \"failed\";",
+  "replace": "      .addCase(updateService.rejected, (state, action) => {\n        state.status = \"failed\";\n        state.listStatus = \"failed\";",
+  "level": "component",
+  "tests": [
+    "src/features/service/serviceSlice.test.ts > SaveService_RefusedAfterTheListLoaded_KeepsTheListLoaded",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServiceSaveRefusedElsewhere_KeepsTheNames"
+  ],
+  "expect_message": "expected"
+}

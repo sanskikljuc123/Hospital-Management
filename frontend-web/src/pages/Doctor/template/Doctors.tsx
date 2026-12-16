@@ -8,6 +8,7 @@ import { useCatalogueActions, useSeesDoctorStaffFields } from "../../../auth/acc
 import { DoctorsProps } from "./DoctorsProps";
 import { Doctor } from "../../../types/Dctor";
 import { departmentLabel } from "../../departmentLabel";
+import { servicesLabel } from "../../serviceLabel";
 import { accountLabel } from "../../accountLink";
 
 const Doctors: React.FC<DoctorsProps> = ({
@@ -15,6 +16,8 @@ const Doctors: React.FC<DoctorsProps> = ({
   status,
   departments,
   departmentsStatus,
+  services,
+  servicesStatus,
   handleViewDoctor,
   handleEditDoctor,
   handleDeleteDoctor,
@@ -72,9 +75,10 @@ const Doctors: React.FC<DoctorsProps> = ({
         ]
       : []),
     {
-      title: "Service ID",
-      dataIndex: "serviceIds",
-      key: "serviceIds",
+      // Every role sees the doctor's services by name, never their ids (Q-150, Q-153 … Q-156).
+      title: "Services",
+      key: "services",
+      render: (_text: unknown, record: Doctor) => servicesLabel(record.serviceIds, services, servicesStatus),
     },
     ...(showsStaffFields
       ? [

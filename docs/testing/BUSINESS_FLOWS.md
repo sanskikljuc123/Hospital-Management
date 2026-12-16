@@ -82,6 +82,7 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.13 | An Admin restores an archived patient | 200 with the patient, listed and bookable again, `Patient.Restored` audited; 409 "The patient is not archived." for an active one; 404 for a missing one (Q-095 A) | R-044 |
 | F-02.14 | An archive and a booking of the same patient at the same moment | Never both: either archived with no future appointment, or booked and still active (Q-096) | R-084 |
 | F-02.15 | Staff enter a date of birth after today, or more than 130 years before it, in the patient form; today is the UTC date, not the browser's | Refused at the field with "The date of birth cannot be in the future" or "…more than 130 years ago", before any request; today and exactly 130 years back are saved (Q-137, Q-095 F) | R-044, R-060, R-061 |
+| F-02.16 | Staff open the Patients page or a patient's View panel | The "Service" column and "Service:" line show the service name from the patient's own data, never the id; "Unknown service" when the name is missing; the panel shows only that patient's service (Q-153 … Q-155) | R-065, R-063 |
 
 ### F-03 Booking an appointment
 
@@ -333,6 +334,7 @@ Only an administrator sees a doctor's email, employee number, linked account, bi
 | F-18.8 | The administrator opens the Doctors page, reads the Account column, edits a doctor, or gets a 409 | The Account column only for Admin: "Linked: <user name>" or "Waiting for first sign-in", without calling the user API; Edit reloads the doctor first; the email of a linked doctor with an email is read-only; a 409 shows its reason at the field and keeps the form | R-135, R-136 |
 | F-18.9 | The database is migrated with doctors linked before these rules | Each linked doctor gets the account's email, trimmed in lower case, unless it is blank, used by a nurse or shared with another linked doctor's account; unlinked doctors stay without one | R-133, R-135 |
 | F-18.10 | A doctor (also on their own profile), nurse or patient lists the doctors, reads one, opens the Doctors page or a doctor's View panel; an administrator does the same and edits a doctor | Every role but Admin gets only `id`, `firstName`, `lastName`, `departmentId` and `serviceIds` and sees no birthday or address column or line; the administrator gets and sees both, and an edit sends them back unchanged; no endpoint but `/api/Doctor` answers with a doctor's birthday or address; nurses store neither (Q-148 … Q-152) | R-068, R-137, R-059 |
+| F-18.11 | Any role opens the Doctors page or a doctor's View panel; the service list is loading, fails or lacks a service; a service read or save fails elsewhere; an administrator edits a doctor while the list fails | The "Services" column and "Services:" line show the names, alphabetical and comma-separated; "No services", "Unknown service", "Services unavailable", nothing while loading; the same text in row and panel; never ids; an edit sends `serviceIds` unchanged; the API answer for doctors is unchanged (Q-150, Q-153 … Q-156) | R-065, R-138, R-064, R-059 |
 
 ## 4. Synthetic data rules
 

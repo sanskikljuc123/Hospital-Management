@@ -1,0 +1,20 @@
+{
+  "id": "B-0465",
+  "control": "The Doctors page loads the service list (Q-150)",
+  "risks": [
+    "R-065",
+    "R-138"
+  ],
+  "file": "frontend-web/src/pages/Doctor/Doctor.tsx",
+  "find": "    store.dispatch(fetchServices());\n  }, []);",
+  "replace": "  }, []);",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/doctors.test.tsx > DoctorsPage_EveryRole_SeesServiceNames (%s)",
+      "row": "Patient"
+    },
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServiceListFails_SaysServicesUnavailableButKeepsNoServices"
+  ],
+  "expect_message": "expected"
+}

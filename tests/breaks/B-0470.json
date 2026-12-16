@@ -1,0 +1,15 @@
+{
+  "id": "B-0470",
+  "control": "An edit while the service list fails sends the stored services back (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "serviceIds: values.serviceIds ?? [],",
+  "replace": "serviceIds: (values.serviceIds ?? []).filter((id: number) => services.some((item) => item.id === id)),",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/doctors.test.tsx > EditDoctor_ServiceListFails_SendsTheStoredServiceIdsUnchanged"
+  ],
+  "expect_message": "expected"
+}
