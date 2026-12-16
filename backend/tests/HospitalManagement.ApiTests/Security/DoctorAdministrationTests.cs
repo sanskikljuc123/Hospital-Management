@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HospitalManagement.ApiTests.Infrastructure;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -277,7 +276,8 @@ public class DoctorAdministrationTests
 
         var found = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
             .OfType<RouteEndpoint>()
-            .Where(e => e.Metadata.OfType<IProducesResponseTypeMetadata>()
+            // The actions' own [ProducesResponseType] attributes: reading them as IProducesResponseTypeMetadata found none.
+            .Where(e => e.Metadata.OfType<Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute>()
                 .Any(m => m.StatusCode is >= 200 and < 300 && m.Type is { } type && Carries(type)))
             .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["ANY"])
                 .Select(m => $"{m} /{e.RoutePattern.RawText?.TrimStart('/')}"))
