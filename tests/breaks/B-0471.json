@@ -1,0 +1,15 @@
+{
+  "id": "B-0471",
+  "control": "The service list starts idle, not loaded (R-138)",
+  "risks": [
+    "R-138"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "  listStatus: \"idle\",\n  count: 0,",
+  "replace": "  listStatus: \"loaded\",\n  count: 0,",
+  "level": "component",
+  "tests": [
+    "src/features/service/serviceSlice.test.ts > ServiceSlice_BeforeAnyRequest_ListIsIdle"
+  ],
+  "expect_message": "expected"
+}

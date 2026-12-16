@@ -1,0 +1,19 @@
+{
+  "id": "B-0456",
+  "control": "A failed service list says Services unavailable (Q-155)",
+  "risks": [
+    "R-064",
+    "R-138"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "if (status === \"failed\") return SERVICES_UNAVAILABLE;",
+  "replace": "if (status === \"failed\") return \"\";",
+  "level": "component",
+  "tests": [
+    "src/pages/serviceLabel.test.ts > ServicesLabel_ListFailed_SaysServicesUnavailable",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServiceListFails_SaysServicesUnavailableButKeepsNoServices",
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails_ServiceListFailed_SaysServicesUnavailable",
+    "src/pages/Doctor/doctors.test.tsx > EditDoctor_ServiceListFails_SendsTheStoredServiceIdsUnchanged"
+  ],
+  "expect_message": "expected"
+}

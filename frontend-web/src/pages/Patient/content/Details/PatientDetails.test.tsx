@@ -1,103 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { act, screen } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
-import { API, server, services } from "../../../../test/server";
+import { screen } from "@testing-library/react";
 import { inBrowserTimeZone, renderWithStore } from "../../../../test/render";
 import PatientDetails from "./PatientDetails";
 
-// The details drawer showed the service from the store, which may still hold the one loaded for the patient opened
-// before (R-063). Found by the lint rule react-hooks/rules-of-hooks: the hooks were inside an if, and the service
-// was written into the patient prop. The second test fails on that code.
-const withService = (id: number, serviceId: number) => ({
+// The drawer showed the service from the store, which could still hold the one loaded for the patient opened before
+// (R-063). It now shows the name the patient's own data carries, the same text as the row, and asks the API for
+// nothing (Q-153 … Q-155): no request handler is set, and an unhandled request fails the test.
+const withService = (id: number, serviceId: number, serviceName: string | undefined) => ({
   id,
   firstName: "Test",
   lastName: `Patient ${id}`,
   dateOfBirth: "1985-05-20",
   phone: "+447700900100",
   serviceId,
+  serviceName,
 });
+const lines = () => Array.from(document.querySelectorAll("p")).map((p) => p.textContent);
 
-describe("patient details @R-063", () => {
-  it("shows the service of the patient, loaded from the API", async () => {
-    server.use(http.get(`${API}/service/1`, () => HttpResponse.json(services[0])));
+describe("patient details @R-063 @R-065", () => {
+  it("PatientDetails_Service_ShowsTheNameFromThePatient", () => {
+    renderWithStore(<PatientDetails patient={withService(20, 2, "Test Service B")} />);
 
-    renderWithStore(<PatientDetails patient={withService(10, 1)} />);
-
-    expect(await screen.findByText(services[0].name)).toBeInTheDocument();
+    expect(lines()).toEqual([
+      "Patient ID: 20",
+      "Patient Name: Test Patient 20",
+      "Date of birth: 1985-05-20",
+      "Service: Test Service B",
+    ]);
   });
 
-  it("never shows the service of the patient opened before while the next one loads", async () => {
-    server.use(http.get(`${API}/service/2`, () => HttpResponse.json(services[1])));
-    const { rerender } = renderWithStore(<PatientDetails patient={withService(11, 2)} />);
-    expect(await screen.findByText(services[1].name)).toBeInTheDocument();
+  it("PatientDetails_NextPatientOpened_ShowsOnlyItsOwnService", () => {
+    const { rerender } = renderWithStore(<PatientDetails patient={withService(11, 2, "Test Service B")} />);
+    expect(screen.getByText("Service:").parentElement?.textContent).toBe("Service: Test Service B"); // positive control
 
-    // The answer for the next patient's service is held back, so the moment in between is visible.
-    let answer: () => void = () => {};
-    const held = new Promise<void>((resolve) => (answer = resolve));
-    server.use(
-      http.get(`${API}/service/1`, async () => {
-        await held;
-        return HttpResponse.json(services[0]);
-      }),
-    );
-    rerender(<PatientDetails patient={withService(12, 1)} />);
+    rerender(<PatientDetails patient={withService(12, 1, "Test Service A")} />);
 
-    expect(screen.queryByText(services[1].name)).not.toBeInTheDocument();
-    expect(screen.queryByText("Service details:")).not.toBeInTheDocument();
-    await act(async () => answer());
-    expect(await screen.findByText(services[0].name)).toBeInTheDocument();
+    expect(screen.getByText("Service:").parentElement?.textContent).toBe("Service: Test Service A");
+    expect(screen.queryByText(/Test Service B/)).not.toBeInTheDocument();
   });
 
-  it("opens patients with and without a service one after the other, and asks the API only for services", async () => {
-    // Guards the hook order: the hooks run for every patient, with a service or without one.
-    const { rerender } = renderWithStore(
-      <PatientDetails
-        patient={{
-          id: 13,
-          firstName: "Test",
-          lastName: "Patient 13",
-          dateOfBirth: "1985-05-20",
-          phone: "+447700900100",
-        }}
-      />,
-    );
-    expect(screen.getByText("Test Patient 13")).toBeInTheDocument();
+  it("PatientDetails_NoServiceName_SaysUnknownService", () => {
+    renderWithStore(<PatientDetails patient={withService(21, 9, undefined)} />);
 
-    server.use(http.get(`${API}/service/1`, () => HttpResponse.json(services[0])));
-    rerender(<PatientDetails patient={withService(14, 1)} />);
-    expect(await screen.findByText(services[0].name)).toBeInTheDocument();
-
-    // No handler for another service request: one would fail the test (onUnhandledRequest: "error").
-    rerender(
-      <PatientDetails
-        patient={{
-          id: 15,
-          firstName: "Test",
-          lastName: "Patient 15",
-          dateOfBirth: "1985-05-20",
-          phone: "+447700900100",
-        }}
-      />,
-    );
-    expect(screen.getByText("Test Patient 15")).toBeInTheDocument();
-    expect(screen.queryByText("Service details:")).not.toBeInTheDocument();
-  });
-
-  it("shows a service that comes with the patient when the patient has no service id", () => {
-    renderWithStore(
-      <PatientDetails
-        patient={{
-          id: 16,
-          firstName: "Test",
-          lastName: "Patient 16",
-          dateOfBirth: "1985-05-20",
-          phone: "+447700900100",
-          service: services[1],
-        }}
-      />,
-    );
-
-    expect(screen.getByText(services[1].name)).toBeInTheDocument();
+    expect(screen.getByText("Service:").parentElement?.textContent).toBe("Service: Unknown service");
   });
 });
 

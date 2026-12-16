@@ -1,0 +1,22 @@
+{
+  "id": "B-0458",
+  "control": "A doctor without services says No services (Q-155)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "if (!serviceIds || serviceIds.length === 0) return NO_SERVICES;",
+  "replace": "if (!serviceIds) return NO_SERVICES;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/serviceLabel.test.ts > ServicesLabel_NoServices_SaysNoServices (%s)",
+      "row": "loaded"
+    },
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails_NoServices_SaysNoServices",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServicesColumn_ShowsNamesSortedNoServicesOrUnknown",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServiceListFails_SaysServicesUnavailableButKeepsNoServices",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServiceListStillLoading_LeavesTheCellEmptyAndKeepsNoServices"
+  ],
+  "expect_message": "expected"
+}

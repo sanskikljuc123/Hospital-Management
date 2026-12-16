@@ -1,0 +1,19 @@
+{
+  "id": "B-0468",
+  "control": "The Patients table shows the service name, not its id (Q-153, D-19)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "render: (_text: unknown, record: Patient) => patientServiceLabel(record.serviceName),",
+  "replace": "render: (_text: unknown, record: Patient) => String(record.serviceId),",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > shows the name parts, the date of birth and the phone in their columns",
+    {
+      "test": "src/pages/patientArchive.test.tsx > PatientsPage_ArchivedAt_IsShownInTheUsersLocalTime ($timeZone)",
+      "row": "Europe/Sarajevo"
+    }
+  ],
+  "expect_message": "expected"
+}

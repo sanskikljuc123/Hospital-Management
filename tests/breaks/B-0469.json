@@ -1,0 +1,18 @@
+{
+  "id": "B-0469",
+  "control": "The patient View panel shows the service name, not its id (Q-153, D-19)",
+  "risks": [
+    "R-065",
+    "R-063"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Details/PatientDetails.tsx",
+  "find": "{patientServiceLabel(patient.serviceName)}",
+  "replace": "{String(patient.serviceId)}",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Details/PatientDetails.test.tsx > PatientDetails_Service_ShowsTheNameFromThePatient",
+    "src/pages/Patient/content/Details/PatientDetails.test.tsx > PatientDetails_NextPatientOpened_ShowsOnlyItsOwnService",
+    "src/pages/Patient/content/Details/PatientDetails.test.tsx > PatientDetails_NoServiceName_SaysUnknownService"
+  ],
+  "expect_message": "expected"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "B-0475",
+  "control": "Each service id shows the name of that service (Q-150)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "services.find((item) => item.id === id)?.name",
+  "replace": "services.find((item) => item.id === id)?.description",
+  "level": "component",
+  "tests": [
+    "src/pages/serviceLabel.test.ts > ServicesLabel_OneService_ShowsItsNameOnly",
+    "src/pages/serviceLabel.test.ts > ServicesLabel_SeveralServices_AreSortedByNameAndCommaSeparated",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServicesColumn_ShowsNamesSortedNoServicesOrUnknown"
+  ],
+  "expect_message": "expected"
+}

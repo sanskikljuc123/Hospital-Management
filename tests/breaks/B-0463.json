@@ -1,0 +1,15 @@
+{
+  "id": "B-0463",
+  "control": "A late failure of an older service list request is dropped (R-138)",
+  "risks": [
+    "R-138"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "      .addCase(fetchServices.rejected, (state, action) => {\n        if (action.meta.requestId !== state.listRequestId) return;\n",
+  "replace": "      .addCase(fetchServices.rejected, (state, action) => {\n",
+  "level": "component",
+  "tests": [
+    "src/features/service/serviceSlice.test.ts > FetchServices_OlderRequestFailsLast_KeepsTheNewerList"
+  ],
+  "expect_message": "expected"
+}

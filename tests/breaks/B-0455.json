@@ -1,0 +1,17 @@
+{
+  "id": "B-0455",
+  "control": "Services are separated by commas, so [1,2] never reads as 12 (D-18)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": ".join(\", \")",
+  "replace": ".join(\"\")",
+  "level": "component",
+  "tests": [
+    "src/pages/serviceLabel.test.ts > ServicesLabel_SeveralServices_AreSortedByNameAndCommaSeparated",
+    "src/pages/serviceLabel.test.ts > ServicesLabel_IdNotInTheList_SaysUnknownService",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServicesColumn_ShowsNamesSortedNoServicesOrUnknown"
+  ],
+  "expect_message": "expected"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0467",
+  "control": "A blank patient service name reads Unknown service (Q-155)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "serviceName || UNKNOWN_SERVICE",
+  "replace": "serviceName ?? UNKNOWN_SERVICE",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/serviceLabel.test.ts > PatientServiceLabel_NoName_SaysUnknownService ($what)",
+      "row": "blank"
+    }
+  ],
+  "expect_message": "expected"
+}

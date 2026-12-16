@@ -1,0 +1,18 @@
+{
+  "id": "B-0457",
+  "control": "No service reads as unknown before the list loaded (Q-155)",
+  "risks": [
+    "R-138"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "if (status !== \"loaded\") return \"\";",
+  "replace": "if (status === \"loading\") return \"\";",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/serviceLabel.test.ts > ServicesLabel_ListNotLoaded_IsEmpty (%s)",
+      "row": "idle"
+    }
+  ],
+  "expect_message": "expected"
+}

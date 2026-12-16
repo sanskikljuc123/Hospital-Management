@@ -1,0 +1,17 @@
+{
+  "id": "B-0466",
+  "control": "The doctor View panel uses the list's real status (Q-155)",
+  "risks": [
+    "R-064",
+    "R-138"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Details/DoctorDetails.tsx",
+  "find": "servicesLabel(doctor.serviceIds, services, servicesStatus)",
+  "replace": "servicesLabel(doctor.serviceIds, services, \"loaded\")",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails_ServiceListFailed_SaysServicesUnavailable",
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails_ServiceListLoading_LineIsEmpty"
+  ],
+  "expect_message": "expected"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0473",
+  "control": "A failed service list is marked failed (R-064)",
+  "risks": [
+    "R-064",
+    "R-138"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "        state.status = \"failed\";\n        state.listStatus = \"failed\";",
+  "replace": "        state.status = \"failed\";",
+  "level": "component",
+  "tests": [
+    "src/features/service/serviceSlice.test.ts > FetchServices_ApiFails_IsFailed",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServiceListFails_SaysServicesUnavailableButKeepsNoServices",
+    "src/pages/Doctor/doctors.test.tsx > EditDoctor_ServiceListFails_SendsTheStoredServiceIdsUnchanged"
+  ],
+  "expect_message": "expected"
+}

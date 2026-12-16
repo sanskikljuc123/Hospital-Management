@@ -3,12 +3,23 @@ import { Department } from "../../../../types/Department";
 import { DepartmentsStatus } from "../../../../features/department/departmentSlice";
 import { departmentLabel } from "../../../departmentLabel";
 import { useSeesDoctorStaffFields } from "../../../../auth/access";
+import type { ServicesStatus } from "../../../../features/service/serviceSlice";
+import type { service } from "../../../../types/Service";
+import { servicesLabel } from "../../../serviceLabel";
 interface doctorDetailsProps {
   doctor: Doctor;
   departments: Department[];
   departmentsStatus: DepartmentsStatus;
+  services: service[];
+  servicesStatus: ServicesStatus;
 }
-const DoctorDetails: React.FC<doctorDetailsProps> = ({ doctor, departments, departmentsStatus }) => {
+const DoctorDetails: React.FC<doctorDetailsProps> = ({
+  doctor,
+  departments,
+  departmentsStatus,
+  services,
+  servicesStatus,
+}) => {
   // The birthday and home address are for administrators only; the other roles get no such lines (Q-148, Q-152).
   const showsPersonalFields = useSeesDoctorStaffFields();
   return (
@@ -32,6 +43,9 @@ const DoctorDetails: React.FC<doctorDetailsProps> = ({ doctor, departments, depa
           </p>
         </>
       )}
+      <p>
+        <strong>Services:</strong> {servicesLabel(doctor.serviceIds, services, servicesStatus)}
+      </p>
       <p>
         <strong>Department:</strong> {departmentLabel(doctor.departmentId, departments, departmentsStatus)}
       </p>

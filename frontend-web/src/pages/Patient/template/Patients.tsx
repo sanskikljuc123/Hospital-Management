@@ -8,6 +8,7 @@ import "./Patients.scss";
 import { useCatalogueActions } from "../../../auth/access";
 import { Patient } from "../../../types/Patient";
 import { formatArchivedAt } from "../archivedAt";
+import { patientServiceLabel } from "../../serviceLabel";
 
 const Patients: React.FC<PatientsProps> = ({
   patients,
@@ -66,9 +67,10 @@ const Patients: React.FC<PatientsProps> = ({
       key: "phone",
     },
     {
-      title: "Service ID",
-      dataIndex: "serviceId",
-      key: "serviceId",
+      // The service by name, from the patient's own data, never its id (Q-153 … Q-155).
+      title: "Service",
+      key: "service",
+      render: (_text: unknown, record: Patient) => patientServiceLabel(record.serviceName),
     },
     // The archive time in the user's local time (RISK_REGISTER Q-098).
     ...(archivedView

@@ -163,7 +163,7 @@ describe("the patient archive is offered to administrators only @R-067", () => {
       "First name",
       "Date of birth",
       "Phone number",
-      "Service ID",
+      "Service",
       "Archived at",
       "Action",
     ]);
@@ -191,7 +191,7 @@ describe("the archive time is shown in the user's local time @R-065", () => {
           .getAllByRole("cell")
           .slice(0, 7)
           .map((cell) => cell.textContent),
-      ).toEqual(["41", "Patient Archived A", "Test", "1985-05-20", "+447700900141", "1", shown]);
+      ).toEqual(["41", "Patient Archived A", "Test", "1985-05-20", "+447700900141", "Test Service A", shown]);
     });
   });
 });

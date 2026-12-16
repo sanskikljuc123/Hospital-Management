@@ -1,0 +1,22 @@
+{
+  "id": "B-0454",
+  "control": "Services are sorted by name (Q-156)",
+  "risks": [
+    "R-065"
+  ],
+  "file": "frontend-web/src/pages/serviceLabel.ts",
+  "find": "\n    .sort((a, b) => a.localeCompare(b, \"en\"))",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/serviceLabel.test.ts > ServicesLabel_SeveralServices_AreSortedByNameAndCommaSeparated",
+    "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ServicesColumn_ShowsNamesSortedNoServicesOrUnknown",
+    "src/pages/Doctor/doctors.test.tsx > DoctorView_ShowsTheSameServicesTextAsTheRow",
+    {
+      "test": "src/pages/Doctor/doctors.test.tsx > DoctorsPage_EveryRole_SeesServiceNames (%s)",
+      "row": "Patient"
+    },
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails_Services_ShowsTheNamesLikeTheRow"
+  ],
+  "expect_message": "expected"
+}
