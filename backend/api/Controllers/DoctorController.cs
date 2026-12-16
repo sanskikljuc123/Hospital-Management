@@ -28,7 +28,8 @@ namespace api.Controllers
         public async Task<IActionResult> GetAllDoctors(CancellationToken cancellationToken)
         {
             var doctors = await _doctors.GetAllAsync(cancellationToken);
-            return Ok(await SeesStaffFieldsAsync() ? doctors : doctors.Select(d => d.WithoutStaffFields()).ToList());
+            if (await SeesStaffFieldsAsync()) return Ok(doctors);
+            return Ok(doctors.Select(d => d.WithoutStaffFields()).ToList());
         }
 
         [HttpGet("{id}")]
@@ -38,12 +39,13 @@ namespace api.Controllers
         {
             var doctor = await _doctors.GetByIdAsync(id, cancellationToken);
             if (doctor == null) return NotFoundProblem($"Doctor with ID {id} not found");
-            return Ok(await SeesStaffFieldsAsync() ? doctor : doctor.WithoutStaffFields());
+            if (await SeesStaffFieldsAsync()) return Ok(doctor);
+            return Ok(doctor.WithoutStaffFields());
         }
 
         /// <summary>
-        /// A doctor's email, employee number and account are HR data: administrators only. Patients, doctors and nurses
-        /// see the directory without them (Q-147 1, R-132). Decided by the administrators' policy, as every other admin
+        /// A doctor's email, employee number and account are HR data, and the birthday and home address are personal:
+        /// administrators only. Patients, doctors and nurses read the directory entry (Q-147 1, Q-148, R-132, R-068). Decided by the administrators' policy, as every other admin
         /// right (ARCHITECTURE D-9: controllers do not check roles themselves).
         /// </summary>
         private async Task<bool> SeesStaffFieldsAsync() =>

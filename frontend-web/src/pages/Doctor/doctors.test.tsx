@@ -36,8 +36,10 @@ const doctor = (id: number, over: Partial<Row> = {}): Row => ({
   linkedUserName: null,
   ...over,
 });
-// What GET /api/Doctor leaves out for a role other than Admin (Q-147 1).
-const publicView = ({ email: _e, employeeNumber: _n, linkedUserName: _l, ...rest }: Row) => rest;
+// What GET /api/Doctor leaves out for a role other than Admin: the HR data and the birthday and address (Q-147 1,
+// Q-148, Q-151).
+const publicView = ({ email: _e, employeeNumber: _n, linkedUserName: _l, birthday: _b, address: _a, ...rest }: Row) =>
+  rest;
 
 type Sent = { request: string; body?: unknown };
 
@@ -91,7 +93,7 @@ const problem = (status: number, detail: string) =>
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
-describe("Doctors page, HR data @R-130 @R-132 @R-133 @R-135 @R-136", () => {
+describe("Doctors page, HR data @R-068 @R-130 @R-132 @R-133 @R-135 @R-136", () => {
   const headerRows: { role: HospitalRole; headers: string[] }[] = [
     {
       role: "Admin",
@@ -109,16 +111,8 @@ describe("Doctors page, HR data @R-130 @R-132 @R-133 @R-135 @R-136", () => {
     },
     ...(["Doctor", "Nurse", "Patient"] as const).map((role) => ({
       role,
-      headers: [
-        "ID",
-        "Doctor First Name",
-        "Phone Last name",
-        "Doctor birthday",
-        "Doctor address",
-        "Service ID",
-        "Department",
-        "Action",
-      ],
+      // No birthday, address or account column (Q-147 1, Q-148, Q-152).
+      headers: ["ID", "Doctor First Name", "Phone Last name", "Service ID", "Department", "Action"],
     })),
   ];
 
@@ -154,8 +148,13 @@ describe("Doctors page, HR data @R-130 @R-132 @R-133 @R-135 @R-136", () => {
   );
 
   it("EditDoctor_ReloadsTheDoctorFirst_SendsTheStoredValuesUnchanged", async () => {
-    // The row is older than what is stored now: another admin changed the last name and the number since.
-    const stored = doctor(5, { lastName: "Adams Current", employeeNumber: "TEST-D0555" });
+    // The row is older than what is stored now: another admin changed the last name and the number since. The stored
+    // birthday and address go back unchanged: hiding them from other roles must not erase them (R-059, Q-148).
+    const stored = doctor(5, {
+      lastName: "Adams Current",
+      employeeNumber: "TEST-D0555",
+      birthday: "1980-01-02T00:00:00Z",
+    });
     const answer = heldAnswer(() => HttpResponse.json(stored));
     const requests = answerDoctors({
       list: [doctor(5, { lastName: "Adams" })],
@@ -181,7 +180,7 @@ describe("Doctors page, HR data @R-130 @R-132 @R-133 @R-135 @R-136", () => {
         body: {
           firstName: "Test",
           lastName: "Adams Current",
-          birthday: null,
+          birthday: "1980-01-02",
           address: "5 Test Street",
           departmentId: 1,
           serviceIds: [],

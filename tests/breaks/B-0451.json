@@ -1,0 +1,18 @@
+{
+  "id": "B-0451",
+  "control": "The View panel shows no birthday or address line to other roles (Q-152)",
+  "risks": [
+    "R-068"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Details/DoctorDetails.tsx",
+  "find": "const showsPersonalFields = useSeesDoctorStaffFields();",
+  "replace": "const showsPersonalFields = useSeesDoctorStaffFields() || true;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails_NonAdmin_ShowsNoBirthdayOrAddressLine (%s)",
+      "row": "Patient"
+    }
+  ],
+  "expect_message": "expected"
+}

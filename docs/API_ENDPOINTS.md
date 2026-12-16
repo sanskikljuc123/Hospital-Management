@@ -48,13 +48,13 @@ tests check their requests and mocks against it (docs/testing/TEST_STRATEGY.md �
 
 The administrator acts as HR: a doctor profile carries the doctor's official email and employee number, and the
 account with that email and the Doctor role alone is linked to it at the first request of a new sign-in (see Users,
-Q-147). Only an administrator gets `email`, `employeeNumber` and `linkedUserName`; for every other role they are left
-out of the JSON.
+Q-147). Only an administrator gets the whole `DoctorDto`; every other role gets the directory entry: `id`, `firstName`,
+`lastName`, `departmentId` and `serviceIds`, without the HR data, the birthday and the address (Q-148, Q-151).
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/Doctor` | List doctors; for Admin with the email, employee number and the user name of the linked account (left out until the first sign-in) | Any | – | `DoctorDto[]` |
-| GET | `/api/Doctor/{id}` | Get one doctor | Any | – | `DoctorDto` |
+| GET | `/api/Doctor` | List doctors; for Admin with the birthday, address, email, employee number and the user name of the linked account (left out until the first sign-in), for every other role the directory entry only | Any | – | `DoctorDto[]` |
+| GET | `/api/Doctor/{id}` | Get one doctor, as in the list | Any | – | `DoctorDto` |
 | POST | `/api/Doctor` | Create a doctor and assign services (400 for an unknown department or service, a missing, malformed or too long email, or a missing or too long employee number; 409 "An employee with this email already exists." or "An employee with this employee number already exists." when a doctor or a nurse has it) | Admin | `DoctorCreationDto` | 201 + `DoctorDto` |
 | PUT | `/api/Doctor/{id}` | Update a doctor and replace their services (400 and 409 as for POST; 409 "The email of a doctor who is linked to an account cannot be changed. Remove the link first."; a linked doctor without an email may be given only the account's email) | Admin | `DoctorCreationDto` | `DoctorDto` |
 | DELETE | `/api/Doctor/{id}` | Delete a doctor (409 if they have appointments or records) | Admin | – | 204 |
@@ -70,7 +70,7 @@ unique across doctors and nurses, and a patient may have the same email.
   "address": "123 Main St", "departmentId": 1, "serviceIds": [1, 2],
   "email": "john.doe@hospital.test", "employeeNumber": "TEST-D0001" }
 
-// DoctorDto (email, employeeNumber and linkedUserName for Admin only)
+// DoctorDto, for Admin; every other role gets { id, firstName, lastName, departmentId, serviceIds }
 { "id": 1, "firstName": "John", "lastName": "Doe", "birthday": "1980-01-01T00:00:00Z",
   "address": "123 Main St", "departmentId": 1, "serviceIds": [1, 2],
   "email": "john.doe@hospital.test", "employeeNumber": "TEST-D0001", "linkedUserName": "john.doe" }

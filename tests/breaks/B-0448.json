@@ -1,0 +1,15 @@
+{
+  "id": "B-0448",
+  "control": "Only the doctor endpoints answer with a doctor's birthday or address (R-137)",
+  "risks": [
+    "R-137"
+  ],
+  "file": "backend/api/Controllers/DepartmentController.cs",
+  "find": "[ProducesResponseType<IReadOnlyList<DepartmentDto>>(StatusCodes.Status200OK)]",
+  "replace": "[ProducesResponseType<IReadOnlyList<DoctorDto>>(StatusCodes.Status200OK)]",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.OnlyTheDoctorEndpoints_DeclareAnAnswerWithABirthdayOrAddress"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

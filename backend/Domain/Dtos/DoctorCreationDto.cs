@@ -47,11 +47,24 @@ namespace Domain.Dtos
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? LinkedUserName { get; set; }
 
-        /// <summary>The same doctor without the fields only administrators see (Q-147 1).</summary>
-        public DoctorDto WithoutStaffFields() => new()
+        /// <summary>
+        /// The same doctor as every role but Admin reads it: no HR fields (Q-147 1), no birthday and no home address
+        /// (Q-148). A closed list: a field added to <see cref="DoctorDto"/> reaches no one but Admin until it is added
+        /// here (Q-151).
+        /// </summary>
+        public DoctorDirectoryDto WithoutStaffFields() => new()
         {
-            Id = Id, FirstName = FirstName, LastName = LastName, Birthday = Birthday, Address = Address,
-            DepartmentId = DepartmentId, ServiceIds = ServiceIds
+            Id = Id, FirstName = FirstName, LastName = LastName, DepartmentId = DepartmentId, ServiceIds = ServiceIds
         };
+    }
+
+    /// <summary>A doctor in the directory every hospital role reads: name, department and services (Q-151).</summary>
+    public class DoctorDirectoryDto
+    {
+        public int Id { get; set; }
+        public string? FirstName { get; set; }
+        public string? LastName { get; set; }
+        public int? DepartmentId { get; set; }
+        public int[] ServiceIds { get; set; } = Array.Empty<int>();
     }
 }

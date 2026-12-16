@@ -1,0 +1,18 @@
+{
+  "id": "B-0446",
+  "control": "Every role but Admin lists the doctor directory without birthday and address (Q-148, Q-151)",
+  "risks": [
+    "R-068"
+  ],
+  "file": "backend/api/Controllers/DoctorController.cs",
+  "find": "return Ok(doctors.Select(d => d.WithoutStaffFields()).ToList());",
+  "replace": "return Ok(doctors);",
+  "level": "api",
+  "tests": [
+    {
+      "test": "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesOnlyTheDirectoryEntry",
+      "row": "list"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

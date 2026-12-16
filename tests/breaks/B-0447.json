@@ -1,0 +1,19 @@
+{
+  "id": "B-0447",
+  "control": "An administrator reads one doctor with birthday and address (Q-148, R-059)",
+  "risks": [
+    "R-068",
+    "R-059"
+  ],
+  "file": "backend/api/Controllers/DoctorController.cs",
+  "find": "if (await SeesStaffFieldsAsync()) return Ok(doctor);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "DoctorAdministrationTests.GetDoctor_Admin_SeesBirthdayAndAddress",
+      "row": "by id"
+    }
+  ],
+  "expect_message": "KeyNotFoundException"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0449",
+  "control": "A nurse has no birthday or address field (Q-149)",
+  "risks": [
+    "R-068"
+  ],
+  "file": "backend/Domain/Dtos/NurseDtos.cs",
+  "find": "public string LastName { get; set; } = string.Empty;\n        public int? DepartmentId { get; set; }\n        /// <summary>The department of the assignment",
+  "replace": "public string LastName { get; set; } = string.Empty;\n        public string? Address { get; set; }\n        public int? DepartmentId { get; set; }\n        /// <summary>The department of the assignment",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "StaffPersonalFieldsTests.NurseTypes_HaveNoBirthdayOrAddress",
+      "row": "NurseDto"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -27,17 +27,16 @@ const rowActions = (row: HTMLElement) =>
     .map((button) => button.getAttribute("aria-label"));
 
 function answerDoctors(roles: HospitalRole[]) {
+  // The directory entry every role reads; only Admin also gets the birthday and the address (Q-148, Q-151).
   const doctor = {
     id: 1,
     firstName: "Test",
-    lastName: "Doctor",
-    birthday: "1980-01-02T00:00:00Z",
-    address: `${label(roles)} Street`,
+    lastName: `${label(roles)} Doctor`,
     departmentId: 3,
     serviceIds: [1],
   };
   server.use(http.get(`${API}/doctor`, () => HttpResponse.json([doctor])));
-  return () => screen.findByRole("row", { name: new RegExp(`${doctor.address}`) });
+  return () => screen.findByRole("row", { name: new RegExp(doctor.lastName) });
 }
 function answerServices(roles: HospitalRole[]) {
   const service = { id: 3, name: `${label(roles)} Service`, description: "Synthetic", departmentId: 2 };

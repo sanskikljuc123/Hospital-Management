@@ -3,8 +3,9 @@ export type Doctor = {
   id: number;
   firstName: string;
   lastName: string;
-  birthday: string | null;
-  address: string | null;
+  /** Administrators only, like the HR data below: left out for every other role (Q-148). */
+  birthday?: string | null;
+  address?: string | null;
   departmentId?: number | null;
   serviceIds?: number[];
   /**
