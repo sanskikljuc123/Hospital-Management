@@ -47,6 +47,7 @@ public class CatalogTests : IAsyncLifetime
     [InlineData("/api/Service")]
     [Trait("Category", "Security")]
     [Trait("Risk", "R-054")]
+    [Trait("Risk", "R-068")]
     [Trait("Scenario", "F-10.4")]
     public async Task Lists_DoNotExposeAccountLinksOrNavigationData(string path)
     {
