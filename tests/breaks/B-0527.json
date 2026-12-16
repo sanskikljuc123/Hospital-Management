@@ -1,13 +1,13 @@
 {
   "id": "B-0527",
-  "control": "The form refuses a second decimal, as the API does (MedicalRecordForm, Q-160)",
+  "control": "The form refuses a second decimal, as the API does (medicalRecordRules.vitalFits, Q-160)",
   "risks": [
     "R-143",
     "R-062"
   ],
-  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
-  "find": "&& Math.abs(scaled - Math.round(scaled)) < 1e-9",
-  "replace": "",
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "value <= max && wholeSteps",
+  "replace": "value <= max",
   "level": "component",
   "tests": [
     {

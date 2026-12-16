@@ -1,0 +1,19 @@
+{
+  "id": "B-0548",
+  "control": "The diastolic message follows a change of the systolic value (MedicalRecordForm, Q-160)",
+  "risks": [
+    "R-143",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "dependencies={[\"systolicMmHg\"]}",
+  "replace": "dependencies={[]}",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > VitalsField_OtherBloodPressureValueCorrected_RemovesTheMessage ($name)",
+      "row": "systolic raised"
+    }
+  ],
+  "expect_message": "to be null"
+}

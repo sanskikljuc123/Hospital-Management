@@ -541,6 +541,96 @@ public sealed class NurseDraftServiceTests : IDisposable
         Assert.True((await _service.DeleteDraftAsync(id, Doctor)).Success, "the record's doctor");
     }
 
+    [Fact]
+    [Trait("Risk", "R-144")]
+    [Trait("Scenario", "F-19.6")]
+    public async Task Create_ByNurse_VisitOfAnotherPatient_IsInvalid_AndStoresNothing()
+    {
+        var otherPatientId = _db.AddPatient(_db.AddService("Other service").Id, "Other Patient").Id;
+
+        var result = await _service.CreateAsync(NewDraft(otherPatientId, Visit()), Nurse);
+
+        Assert.Equal((ResultStatus.Invalid, "Appointment with ID " + _db.Appointments.Single().Id + " not found for this patient"),
+            (result.Status, result.Error));
+        Assert.Empty(_db.MedicalRecords);
+        // Positive control (rule 4): the same visit with its own patient is stored.
+        Assert.True((await _service.CreateAsync(NewDraft(_patientId, _db.Appointments.Single().Id), Nurse)).Success, "own patient");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-19.7")]
+    public async Task DeleteDraft_ByANurseWhoStartedAnotherDraft_IsForbiddenWithReason()
+    {
+        // Her own draft of one visit does not let her delete the doctor's draft of another (Q-158).
+        var hers = (await _service.CreateAsync(NewDraft(_patientId, Visit()), Nurse)).Value!.Id;
+        var doctors = await DoctorsDraftAsync();
+
+        var result = await _service.DeleteDraftAsync(doctors, Nurse);
+
+        Assert.Equal((ResultStatus.Forbidden, DeleteRule), (result.Status, result.Error));
+        Assert.Null(_db.MedicalRecords.Single(m => m.Id == doctors).DeletedAt);
+        // Positive control (rule 4): her own draft she deletes.
+        Assert.True((await _service.DeleteDraftAsync(hers, Nurse)).Success, "her own draft");
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
+    [Trait("Risk", "R-010")]
+    [Trait("Risk", "R-112")]
+    [Trait("Scenario", "F-19.1")]
+    public async Task CurrentEditor_OnlyAnotherAccountIsLinked_IsForbiddenWithReason(string role)
+    {
+        // The colleague's profile is linked to another account; the caller's account is linked to nothing.
+        var other = _db.AddUser("sub-other", "other.user");
+        _db.AddUser("sub-editor", "editor.user");
+        _db.Doctors.Single(d => d.Id == _otherDoctorId).UserId = other.Id;
+        _db.Nurses.Single(n => n.Id == _otherNurseId).UserId = other.Id;
+        _db.SaveChanges();
+        _caller.Subject = "sub-editor";
+        _caller.As(role);
+
+        var result = await _service.GetCurrentEditorAsync(new CareTeam(null, new[] { _departmentX }));
+
+        Assert.Equal((ResultStatus.Forbidden, role == Roles.Doctor ? "This account is not linked to a doctor profile" : "This account is not linked to a nurse profile"),
+            (result.Status, result.Error));
+        // Positive control (rule 4): the colleague's own account gets the colleague's profile.
+        _caller.Subject = "sub-other";
+        var colleague = (await _service.GetCurrentEditorAsync(new CareTeam(null, new[] { _departmentX }))).Value;
+        Assert.Equal(role == Roles.Doctor ? ((int?)_otherDoctorId, (int?)null) : (null, _otherNurseId), (colleague?.DoctorId, colleague?.NurseId));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-142")]
+    [Trait("Scenario", "F-19.3")]
+    public async Task History_NurseVersion_NamesNoDoctor()
+    {
+        var id = await DoctorsDraftAsync();
+        await _service.UpdateAsync(id, Save(1, pulse: 72), Nurse);
+
+        var history = await _service.GetHistoryAsync(id);
+
+        Assert.Equal(new (int?, string?)[] { (_doctorId, "Test Visit"), (null, null) },
+            history!.Select(r => (r.EditedByDoctorId, r.EditedByDoctorName)).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-142")]
+    [Trait("Scenario", "F-19.3")]
+    public async Task LastEditor_RecordNeverEdited_NamesNobody()
+    {
+        var id = await DoctorsDraftAsync();
+
+        var record = await _service.GetByIdAsync(id);
+
+        Assert.Equal(((int?)null, (int?)null, (string?)null, (string?)null),
+            (record!.LastEditedByDoctorId, record.LastEditedByNurseId, record.LastEditedByName, record.LastEditedByRole));
+        // Positive control (rule 4): after the nurse's save the same record names her.
+        await _service.UpdateAsync(id, Save(1, pulse: 72), Nurse);
+        Assert.Equal("Nurse", (await _service.GetByIdAsync(id))!.LastEditedByRole);
+    }
+
     [Theory]
     [InlineData(Roles.Doctor, "doctor", null)]
     [InlineData(Roles.Nurse, "nurse", null)]

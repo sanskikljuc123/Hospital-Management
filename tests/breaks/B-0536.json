@@ -1,0 +1,19 @@
+{
+  "id": "B-0536",
+  "control": "The editor is the doctor linked to the caller's own account (MedicalRecordService.GetCurrentEditorAsync, Q-158)",
+  "risks": [
+    "R-112",
+    "R-010"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "d.User != null && d.User.KeycloakId == subject",
+  "replace": "d.User != null",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.CurrentEditor_OnlyAnotherAccountIsLinked_IsForbiddenWithReason",
+      "row": "role: \"Doctor\""
+    }
+  ],
+  "expect_message": "Values differ"
+}

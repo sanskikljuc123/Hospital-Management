@@ -1,0 +1,15 @@
+{
+  "id": "B-0543",
+  "control": "An editor is named only with a name and a role (medicalRecordRules.editorLabel, Q-162)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "name && role ?",
+  "replace": "name || role ?",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordRules.test.ts > EditorLabel_NameAndRole_IsRoleThenName_OtherwiseNull"
+  ],
+  "expect_message": "to deeply equal"
+}

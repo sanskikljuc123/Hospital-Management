@@ -4,7 +4,7 @@ import type { Rule } from "antd/es/form";
 import type { Appointment } from "../../types/Appointment";
 import type { MedicalRecord, MedicalRecordCreate, MedicalRecordUpdate, Vitals } from "../../types/MedicalRecord";
 import { formatLocal } from "../Appointment/localTime";
-import { VITAL_FIELDS, VITAL_LIMITS, orNull, vitalsOf } from "./medicalRecordRules";
+import { VITAL_FIELDS, VITAL_LIMITS, orNull, vitalFits, vitalsOf } from "./medicalRecordRules";
 
 type Values = {
   appointmentId?: number;
@@ -30,11 +30,7 @@ const vitalRules = (field: keyof Vitals): Rule[] => [
   {
     validator: (_, value: number | null | undefined) => {
       if (value === null || value === undefined) return Promise.resolve();
-      const { min, max, decimals } = VITAL_LIMITS[field];
-      const scaled = value * 10 ** decimals;
-      // Math.round copes with binary fractions such as 36.6 * 10 = 365.99999999999994.
-      const fits = value >= min && value <= max && Math.abs(scaled - Math.round(scaled)) < 1e-9;
-      return fits ? Promise.resolve() : Promise.reject(new Error(vitalRuleText(field)));
+      return vitalFits(field, value) ? Promise.resolve() : Promise.reject(new Error(vitalRuleText(field)));
     },
   },
 ];

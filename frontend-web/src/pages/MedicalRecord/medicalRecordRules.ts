@@ -29,6 +29,16 @@ export const VITAL_LIMITS = {
 
 export const VITAL_FIELDS = Object.keys(VITAL_LIMITS) as (keyof Vitals)[];
 
+/** Whether a value fits the API's limit and number of decimals (Q-160, R-143); the limits themselves are allowed. */
+export const vitalFits = (field: keyof Vitals, value: number): boolean => {
+  const { min, max, decimals } = VITAL_LIMITS[field];
+  const scaled = value * 10 ** decimals;
+  // Math.round copes with binary fractions such as 36.6 * 10 = 365.99999999999994.
+  // Stryker disable next-line EqualityOperator: equivalent; a typed value is never exactly 1e-9 away from a whole number.
+  const wholeSteps = Math.abs(scaled - Math.round(scaled)) < 1e-9;
+  return value >= min && value <= max && wholeSteps;
+};
+
 /** The record's vital signs as the API stores them; a missing one is null. */
 export const vitalsOf = (record: Partial<Vitals>): Vitals => ({
   systolicMmHg: record.systolicMmHg ?? null,

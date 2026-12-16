@@ -1,0 +1,18 @@
+{
+  "id": "B-0540",
+  "control": "Each vital sign's limits are allowed (medicalRecordRules.vitalFits, Q-160)",
+  "risks": [
+    "R-143"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "return value >= min && value <= max && wholeSteps;",
+  "replace": "return value > min && value < max && wholeSteps;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecordRules.test.ts > VitalFits_AtTheLimitOrOneDecimal_IsAccepted ($field $value)",
+      "row": "'systolicMmHg' 50"
+    }
+  ],
+  "expect_message": "to be true"
+}

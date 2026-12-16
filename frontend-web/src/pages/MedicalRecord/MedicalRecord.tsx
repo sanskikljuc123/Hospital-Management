@@ -106,7 +106,8 @@ const MedicalRecordPage: React.FC = () => {
     // nurse gets the patient's visits with every doctor; the API refuses one outside her department, with the reason
     // (Q-158).
     api
-      .get("/Appointment", { params: editor === "Doctor" ? { patientId, doctorId } : { patientId } })
+      // A nurse's doctorId is null, and axios leaves a null parameter out.
+      .get("/Appointment", { params: { patientId, doctorId } })
       .then(({ data }) => setDrawer({ mode: "create", appointments: recordableAppointments(data, Date.now()) }))
       .catch((failure) => message.error(apiErrorMessage(failure)));
 

@@ -1,0 +1,18 @@
+{
+  "id": "B-0545",
+  "control": "The unlinked notice waits for the links (MedicalRecord.tsx, Q-158)",
+  "risks": [
+    "R-112"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{actions.create && me !== undefined && editor === undefined && (",
+  "replace": "{actions.create && editor === undefined && (",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_LinksStillLoading_ShowNoUnlinkedNotice ($name)",
+      "row": "Nurse"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

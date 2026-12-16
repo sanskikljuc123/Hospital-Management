@@ -37,6 +37,8 @@ const CHOOSE = "Choose a patient to see their medical records.";
 const UNLINKED_PATIENT = "Your account is not linked to a patient record yet. Ask the clinic to link it.";
 const UNLINKED_DOCTOR = "Your account is not linked to a doctor profile. Ask an administrator to link it.";
 const UNLINKED_NURSE = "Your account is not linked to a nurse profile. Ask an administrator to link it.";
+const BLOOD_PRESSURE_BOTH = "Enter both blood pressure values, or neither";
+const DIASTOLIC_BELOW_SYSTOLIC = "The diastolic value must be below the systolic value";
 const CREATED = "Medical record created";
 const SAVED = "Medical record saved";
 const SIGNED = "Medical record signed";
@@ -230,6 +232,19 @@ describe("a patient sees only their own records @R-067", () => {
     await settled();
     expect(recordListQueries(requests)).toEqual([]);
   });
+
+  it("MedicalRecordsPage_PatientLinksCannotBeLoaded_ShowsReasonAndExplanation", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [record(51)] });
+    server.use(http.get(`${API}/User/me`, () => problem(500, "Internal Server Error", "Synthetic failure")));
+    const settled = trackDispatches();
+    await openAs(["Patient"]);
+
+    expect(await screen.findByText("Synthetic failure")).toBeInTheDocument();
+    expect(await screen.findByText(UNLINKED_PATIENT)).toBeInTheDocument();
+    await settled();
+    expect(recordListQueries(requests)).toEqual([]);
+  });
 });
 
 describe("a patient reads the whole record @R-065", () => {
@@ -314,8 +329,25 @@ describe("each role sees exactly the actions it may use @R-067", () => {
     );
     // Own records only: no patientId in the request, and no patient picker.
     expect(recordListQueries(requests)).toEqual([picks ? { patientId: "31" } : {}]);
-    // Positive control for this text: the unlinked doctor test below.
-    expect(screen.queryByText(UNLINKED_DOCTOR)).toBeNull();
+    // Positive control for these texts: the unlinked doctor and nurse tests.
+    expect([UNLINKED_DOCTOR, UNLINKED_NURSE].filter((text) => screen.queryByText(text) !== null)).toEqual([]);
+  });
+
+  const stillLoading: { roles: HospitalRole[]; name: string }[] = [
+    { roles: ["Doctor"], name: "Doctor" },
+    { roles: ["Nurse"], name: "Nurse" },
+  ];
+  it.each(stillLoading)("MedicalRecordsPage_LinksStillLoading_ShowNoUnlinkedNotice ($name)", async ({ roles }) => {
+    answerRecords({ list: [record(51)] });
+    // The links never arrive, so the page has not yet learned whether the account is linked.
+    server.use(http.get(`${API}/User/me`, () => new Promise<Response>(() => {})));
+    const { user } = await openAs(roles);
+    await choosePatient(user);
+
+    // Positive control: the record is listed, so the page rendered past the notice's place (rule 4).
+    const row = await findRecordRow(51);
+    expect(actionNames(row)).toEqual(["History"]);
+    expect([UNLINKED_DOCTOR, UNLINKED_NURSE].filter((text) => screen.queryByText(text) !== null)).toEqual([]);
   });
 
   it("MedicalRecordsPage_UnlinkedDoctor_ReadsButHasNoCreateOrEdit", async () => {
@@ -1145,6 +1177,69 @@ describe("a nurse writes the vital signs and notes of a draft, never the doctor'
 
       expect(await screen.findAllByText(rule)).toHaveLength(1);
       expect(writes(requests)).toEqual([]);
+    },
+  );
+
+  it("VitalsField_EachVitalSignHasExactlyOneInput", async () => {
+    answerRecords({ list: [], me: { nurseId: 12 }, appointments: [VISIT] });
+    const { user } = await openAs(["Nurse"]);
+    await choosePatient(user);
+    await user.click(await screen.findByRole("button", { name: "Create a record" }));
+
+    const vitals = screen.getByRole("group", { name: "Vital signs" });
+    expect(
+      within(vitals)
+        .getAllByRole("spinbutton")
+        .map((input) => input.id),
+    ).toEqual([
+      "medicalRecord_systolicMmHg",
+      "medicalRecord_diastolicMmHg",
+      "medicalRecord_pulseBpm",
+      "medicalRecord_temperatureC",
+      "medicalRecord_spO2Percent",
+      "medicalRecord_weightKg",
+    ]);
+  });
+
+  const corrected = [
+    {
+      name: "diastolic cleared",
+      first: { systolic: "", diastolic: "80" },
+      rule: "Enter both blood pressure values, or neither",
+      fix: "Diastolic (mmHg)",
+      to: "",
+    },
+    {
+      name: "systolic raised",
+      first: { systolic: "120", diastolic: "120" },
+      rule: "The diastolic value must be below the systolic value",
+      fix: "Systolic (mmHg)",
+      to: "130",
+    },
+  ];
+  it.each(corrected)(
+    "VitalsField_OtherBloodPressureValueCorrected_RemovesTheMessage ($name)",
+    async ({ first, rule, fix, to }) => {
+      answerRecords({ list: [], me: { nurseId: 12 }, appointments: [VISIT] });
+      recordWrites(record(52));
+      const { user } = await openAs(["Nurse"]);
+      await choosePatient(user);
+      await user.click(await screen.findByRole("button", { name: "Create a record" }));
+      await pickVisit(user);
+      if (first.systolic) await user.type(screen.getByLabelText("Systolic (mmHg)"), first.systolic);
+      await user.type(screen.getByLabelText("Diastolic (mmHg)"), first.diastolic);
+      await user.click(screen.getByRole("button", { name: "Create" }));
+      // Positive control: the message is shown before the correction, and only this one (rule 4).
+      expect(await screen.findAllByText(rule)).toHaveLength(1);
+      expect(
+        [BLOOD_PRESSURE_BOTH, DIASTOLIC_BELOW_SYSTOLIC].filter((text) => screen.queryByText(text) !== null),
+      ).toEqual([rule]);
+
+      // Only the other field is corrected; the message on this field must follow it.
+      await user.clear(screen.getByLabelText(fix));
+      if (to) await user.type(screen.getByLabelText(fix), to);
+
+      await waitFor(() => expect(screen.queryByText(rule)).toBeNull());
     },
   );
 

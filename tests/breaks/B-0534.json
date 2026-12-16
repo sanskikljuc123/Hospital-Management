@@ -1,0 +1,16 @@
+{
+  "id": "B-0534",
+  "control": "A nurse writes only for a visit of the record's patient (MedicalRecordService.CreateAsync, Q-158)",
+  "risks": [
+    "R-144",
+    "R-053"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (appointment == null || appointment.PatientId != dto.PatientId)\n",
+  "replace": "if (appointment == null)\n",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Create_ByNurse_VisitOfAnotherPatient_IsInvalid_AndStoresNothing"
+  ],
+  "expect_message": "Values differ"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0535",
+  "control": "Only the nurse who started this draft may delete it (MedicalRecordService.DeleteDraftAsync, Q-158)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "r.MedicalRecordId == id && r.Revision == 1 && r.EditedByNurseId == nurseId",
+  "replace": "r.Revision == 1 && r.EditedByNurseId == nurseId",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.DeleteDraft_ByANurseWhoStartedAnotherDraft_IsForbiddenWithReason"
+  ],
+  "expect_message": "Values differ"
+}

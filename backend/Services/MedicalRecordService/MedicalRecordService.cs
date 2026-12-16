@@ -101,6 +101,7 @@ namespace Services.MedicalRecordService
                     r.SystolicMmHg, r.DiastolicMmHg, r.PulseBpm, r.TemperatureC, r.SpO2Percent, r.WeightKg,
                     r.ChangedFields, r.EditedByDoctorId, r.EditedByNurseId,
                     EditedByDoctorName = r.EditedByDoctor == null ? null : r.EditedByDoctor.FirstName + " " + r.EditedByDoctor.LastName,
+                    // Stryker disable once Conditional : equivalent; the nurse's name is read only for a version without a doctor, which has a nurse (CK_MedicalRecordRevisions_OneEditor)
                     EditedByNurseName = r.EditedByNurse == null ? null : r.EditedByNurse.FirstName + " " + r.EditedByNurse.LastName,
                     r.EditedByUserName, r.EditedAt
                 })
@@ -135,6 +136,7 @@ namespace Services.MedicalRecordService
             var subject = _currentUser.Subject;
             if (_currentUser.IsInRole(Roles.Doctor))
             {
+                // Stryker disable once Conditional : equivalent; KeycloakId is required, so no account matches a null subject
                 var doctorId = subject == null ? null : await _context.Doctors.AsNoTracking()
                     .Where(d => d.User != null && d.User.KeycloakId == subject)
                     .Select(d => (int?)d.Id).FirstOrDefaultAsync(cancellationToken);
@@ -142,6 +144,7 @@ namespace Services.MedicalRecordService
                     ? ServiceResult<RecordEditor>.Ok(RecordEditor.Doctor(doctor))
                     : ServiceResult<RecordEditor>.Forbidden(NotLinkedToDoctor);
             }
+            // Stryker disable once Conditional : equivalent; KeycloakId is required, so no account matches a null subject
             var nurseId = subject == null ? null : await _context.Nurses.AsNoTracking()
                 .Where(n => n.User != null && n.User.KeycloakId == subject)
                 .Select(n => (int?)n.Id).FirstOrDefaultAsync(cancellationToken);

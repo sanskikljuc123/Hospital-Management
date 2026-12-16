@@ -1,0 +1,16 @@
+{
+  "id": "B-0542",
+  "control": "Blood pressure is shown only as a pair (medicalRecordRules.formatVitals, Q-160)",
+  "risks": [
+    "R-065",
+    "R-143"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "if (v.systolicMmHg !== null && v.diastolicMmHg !== null)",
+  "replace": "if (v.systolicMmHg !== null || v.diastolicMmHg !== null)",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordRules.test.ts > FormatVitals_HalfABloodPressure_IsLeftOut"
+  ],
+  "expect_message": "to deeply equal"
+}

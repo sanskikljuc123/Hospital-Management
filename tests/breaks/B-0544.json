@@ -1,0 +1,15 @@
+{
+  "id": "B-0544",
+  "control": "When the links cannot be loaded, a patient is told the account is not linked (MedicalRecord.tsx, Q-115)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "setMe({ patientId: null, doctorId: null, nurseId: null });",
+  "replace": "setMe({} as Me);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_PatientLinksCannotBeLoaded_ShowsReasonAndExplanation"
+  ],
+  "expect_message": "Unable to find"
+}
