@@ -319,7 +319,7 @@ a new sign-in the account is linked to the profile with that email (Q-146). API 
 Steps: the administrator acts as HR and creates the doctor profile with the doctor's name, department, services,
 employee number and official email; IT creates the Keycloak account with the same email and the Doctor role; at the
 doctor's first request of a new sign-in the account is linked to the profile with that email, as for nurses (F-17.21).
-Only an administrator sees a doctor's email, employee number and linked account (Q-147). API ✅ · UI ✅ (Doctors page)
+Only an administrator sees a doctor's email, employee number, linked account, birthday and home address (Q-147, Q-148). API ✅ · UI ✅ (Doctors page)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
@@ -332,6 +332,7 @@ Only an administrator sees a doctor's email, employee number and linked account 
 | F-18.7 | A doctor, nurse or patient lists the doctors or reads one; an administrator does | Non-administrators get no email, employee number or linked user name in the JSON; the administrator gets all three, the user name left out before the first sign-in | R-132, R-136 |
 | F-18.8 | The administrator opens the Doctors page, reads the Account column, edits a doctor, or gets a 409 | The Account column only for Admin: "Linked: <user name>" or "Waiting for first sign-in", without calling the user API; Edit reloads the doctor first; the email of a linked doctor with an email is read-only; a 409 shows its reason at the field and keeps the form | R-135, R-136 |
 | F-18.9 | The database is migrated with doctors linked before these rules | Each linked doctor gets the account's email, trimmed in lower case, unless it is blank, used by a nurse or shared with another linked doctor's account; unlinked doctors stay without one | R-133, R-135 |
+| F-18.10 | A doctor (also on their own profile), nurse or patient lists the doctors, reads one, opens the Doctors page or a doctor's View panel; an administrator does the same and edits a doctor | Every role but Admin gets only `id`, `firstName`, `lastName`, `departmentId` and `serviceIds` and sees no birthday or address column or line; the administrator gets and sees both, and an edit sends them back unchanged; no endpoint but `/api/Doctor` answers with a doctor's birthday or address; nurses store neither (Q-148 … Q-152) | R-068, R-137, R-059 |
 
 ## 4. Synthetic data rules
 

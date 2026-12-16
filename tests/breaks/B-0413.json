@@ -5,12 +5,12 @@
     "R-132"
   ],
   "file": "backend/api/Controllers/DoctorController.cs",
-  "find": "return Ok(await SeesStaffFieldsAsync() ? doctor : doctor.WithoutStaffFields());",
+  "find": "return Ok(doctor.WithoutStaffFields());",
   "replace": "return Ok(doctor);",
   "level": "api",
   "tests": [
     {
-      "test": "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesNoEmailNumberOrLinkedUserName",
+      "test": "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesOnlyTheDirectoryEntry",
       "row": "by id"
     }
   ],

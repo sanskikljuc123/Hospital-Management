@@ -2,16 +2,21 @@
   "id": "B-0414",
   "control": "An administrator's doctor list carries the staff fields (Q-147 1)",
   "risks": [
+    "R-068",
     "R-132",
     "R-136"
   ],
   "file": "backend/api/Controllers/DoctorController.cs",
-  "find": "return Ok(await SeesStaffFieldsAsync() ? doctors : doctors.Select(d => d.WithoutStaffFields()).ToList());",
-  "replace": "return Ok(doctors.Select(d => d.WithoutStaffFields()).ToList());",
+  "find": "if (await SeesStaffFieldsAsync()) return Ok(doctors);",
+  "replace": "",
   "level": "api",
   "tests": [
     {
       "test": "DoctorAdministrationTests.GetDoctor_Admin_SeesEmailNumberAndLinkedUserName_LeftOutBeforeTheFirstSignIn",
+      "row": "list"
+    },
+    {
+      "test": "DoctorAdministrationTests.GetDoctor_Admin_SeesBirthdayAndAddress",
       "row": "list"
     }
   ],

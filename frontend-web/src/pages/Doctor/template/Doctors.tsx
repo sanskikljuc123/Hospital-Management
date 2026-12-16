@@ -22,8 +22,9 @@ const Doctors: React.FC<DoctorsProps> = ({
 }: DoctorsProps) => {
   // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
   const actions = useCatalogueActions("Doctor");
-  // A doctor's account is HR data: the API sends it to administrators only (Q-147 1).
-  const showsAccount = useSeesDoctorStaffFields();
+  // A doctor's account is HR data, and the birthday and home address are personal: the API sends them to
+  // administrators only, and the other roles get no such columns (Q-147 1, Q-148, Q-152).
+  const showsStaffFields = useSeesDoctorStaffFields();
   const { Search } = Input;
   const onSearch: SearchProps["onSearch"] = (value, _e, info) => console.log(info?.source, value);
 
@@ -56,22 +57,26 @@ const Doctors: React.FC<DoctorsProps> = ({
       dataIndex: "lastName",
       key: "lastName",
     },
-    {
-      title: "Doctor birthday",
-      dataIndex: "birthday",
-      key: "birthday",
-    },
-    {
-      title: "Doctor address",
-      dataIndex: "address",
-      key: "address",
-    },
+    ...(showsStaffFields
+      ? [
+          {
+            title: "Doctor birthday",
+            dataIndex: "birthday",
+            key: "birthday",
+          },
+          {
+            title: "Doctor address",
+            dataIndex: "address",
+            key: "address",
+          },
+        ]
+      : []),
     {
       title: "Service ID",
       dataIndex: "serviceIds",
       key: "serviceIds",
     },
-    ...(showsAccount
+    ...(showsStaffFields
       ? [
           {
             // Whether the doctor has signed in yet, from the list itself: no call to the user API (Q-147, as Q-146 5).

@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalManagement.ApiTests.Security;
 
@@ -18,8 +20,9 @@ public class DoctorAdministrationTests
     private const string EmailTaken = "An employee with this email already exists.";
     private const string NumberTaken = "An employee with this employee number already exists.";
 
-    // What every role but Admin reads about a doctor (contracts/openapi.json without the HR fields, Q-147 1).
-    private static readonly string[] PublicFields = ["id", "firstName", "lastName", "birthday", "address", "departmentId", "serviceIds"];
+    // What every role but Admin reads about a doctor: a closed list, without the HR fields (Q-147 1) and without the
+    // birthday and home address (Q-148, Q-151).
+    private static readonly string[] PublicFields = ["id", "firstName", "lastName", "departmentId", "serviceIds"];
 
     private readonly ApiFactory _factory;
     private readonly TestData _data;
@@ -196,14 +199,18 @@ public class DoctorAdministrationTests
     [Theory]
     [MemberData(nameof(NonAdminReads))]
     [Trait("Risk", "R-132")]
+    [Trait("Risk", "R-068")]
     [Trait("Risk", "R-054")]
     [Trait("Scenario", "F-18.7")]
-    public async Task GetDoctor_NonAdminRole_SeesNoEmailNumberOrLinkedUserName(string reader, string read)
+    [Trait("Scenario", "F-18.10")]
+    public async Task GetDoctor_NonAdminRole_SeesOnlyTheDirectoryEntry(string reader, string read)
     {
         var (account, doctorId) = await _data.LinkedDoctorAsync();
         var admin = await DoctorAsAdminAsync(doctorId);
         var number = admin.GetProperty("employeeNumber").GetString()!;
-        Assert.Equal(account.Email, admin.GetProperty("email").GetString()); // positive control: the fields exist (rule 4)
+        // Positive control: the fields exist and hold these values (rule 4); TestData stores this address.
+        Assert.Equal((account.Email, "1 Test Street"),
+            (admin.GetProperty("email").GetString(), admin.GetProperty("address").GetString()));
         var user = reader switch
         {
             "the linked doctor" => account,
@@ -221,8 +228,63 @@ public class DoctorAdministrationTests
             ? Assert.Single(json.RootElement.EnumerateArray(), d => d.GetProperty("id").GetInt32() == doctorId)
             : json.RootElement;
         Assert.Equal(PublicFields, item.EnumerateObject().Select(p => p.Name).ToArray());
-        Assert.All(new[] { account.Email!, account.UserName, number },
+        Assert.All(new[] { account.Email!, account.UserName, number, "1 Test Street", "1980-01-01" },
             value => Assert.DoesNotContain(value, text, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("list")]
+    [InlineData("by id")]
+    [Trait("Risk", "R-068")]
+    [Trait("Risk", "R-059")]
+    [Trait("Scenario", "F-18.10")]
+    public async Task GetDoctor_Admin_SeesBirthdayAndAddress(string read)
+    {
+        // The edit form needs both: a PUT replaces every field (R-059).
+        var doctorId = await _data.CreateDoctorAsync();
+        using var admin = _data.Admin;
+
+        var doctor = read == "list"
+            ? Assert.Single((await admin.GetFromJsonAsync<JsonElement>("/api/Doctor", TestData.Json)).EnumerateArray(),
+                d => d.GetProperty("id").GetInt32() == doctorId)
+            : await admin.GetFromJsonAsync<JsonElement>($"/api/Doctor/{doctorId}", TestData.Json);
+
+        // The values TestData.CreateDoctorAsync stores; the birthday compared as a date (rule 17).
+        Assert.Equal((new DateTime(1980, 1, 1), "1 Test Street"),
+            (doctor.GetProperty("birthday").GetDateTime().Date, doctor.GetProperty("address").GetString()));
+    }
+
+    /// <summary>
+    /// Only the doctor endpoints may answer with a doctor's birthday or home address: the two reads leave them out for
+    /// every role but Admin, and the writes are Admin-only. A new endpoint that declares such an answer fails here
+    /// until it is reviewed and filtered (R-137, Q-151).
+    /// </summary>
+    [Fact]
+    [Trait("Risk", "R-137")]
+    [Trait("Scenario", "F-18.10")]
+    public void OnlyTheDoctorEndpoints_DeclareAnAnswerWithABirthdayOrAddress()
+    {
+        static Type Element(Type type) =>
+            type.IsArray ? type.GetElementType()!
+            : type.IsGenericType && typeof(System.Collections.IEnumerable).IsAssignableFrom(type) ? type.GetGenericArguments()[0]
+            : type;
+        static bool HasPersonalField(Type type) =>
+            Element(type).GetProperty("Birthday") != null || Element(type).GetProperty("Address") != null;
+        // The answer itself, or one of its properties (e.g. an appointment that embeds a doctor).
+        static bool Carries(Type type) =>
+            HasPersonalField(type) || Element(type).GetProperties().Any(p => p.PropertyType != typeof(string) && HasPersonalField(p.PropertyType));
+
+        var found = _factory.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .OfType<RouteEndpoint>()
+            // The actions' own [ProducesResponseType] attributes: reading them as IProducesResponseTypeMetadata found none.
+            .Where(e => e.Metadata.OfType<Microsoft.AspNetCore.Mvc.ProducesResponseTypeAttribute>()
+                .Any(m => m.StatusCode is >= 200 and < 300 && m.Type is { } type && Carries(type)))
+            .SelectMany(e => (e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods ?? ["ANY"])
+                .Select(m => $"{m} /{e.RoutePattern.RawText?.TrimStart('/')}"))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(new[] { "GET /api/Doctor", "GET /api/Doctor/{id}", "POST /api/Doctor", "PUT /api/Doctor/{id}" }, found);
     }
 
     [Theory]

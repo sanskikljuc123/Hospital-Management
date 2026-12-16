@@ -21,7 +21,8 @@ public class CatalogTests : IAsyncLifetime
     // field that leaks an account link or navigation data under any name fails here (assertion rule 4).
     private static readonly Dictionary<string, string[]> DocumentedFields = new()
     {
-        ["/api/Doctor"] = ["id", "firstName", "lastName", "birthday", "address", "departmentId", "serviceIds"],
+        // As a nurse reads it: the directory entry, without birthday and address (Q-148, Q-151).
+        ["/api/Doctor"] = ["id", "firstName", "lastName", "departmentId", "serviceIds"],
         ["/api/Patient"] = ["id", "firstName", "lastName", "dateOfBirth", "phone", "email", "serviceId", "serviceName", "archivedAt"],
         ["/api/Service"] = ["id", "name", "description", "departmentId"],
     };
@@ -46,6 +47,7 @@ public class CatalogTests : IAsyncLifetime
     [InlineData("/api/Service")]
     [Trait("Category", "Security")]
     [Trait("Risk", "R-054")]
+    [Trait("Risk", "R-068")]
     [Trait("Scenario", "F-10.4")]
     public async Task Lists_DoNotExposeAccountLinksOrNavigationData(string path)
     {

@@ -5,8 +5,8 @@
     "R-132"
   ],
   "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
-  "find": "const showsAccount = useSeesDoctorStaffFields();",
-  "replace": "const showsAccount = useSeesDoctorStaffFields() || true;",
+  "find": "const showsStaffFields = useSeesDoctorStaffFields();",
+  "replace": "const showsStaffFields = useSeesDoctorStaffFields() || true;",
   "level": "component",
   "tests": [
     {

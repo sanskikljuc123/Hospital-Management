@@ -9,7 +9,7 @@
   "replace": "(await _authorization.AuthorizeAsync(User, Policies.AdminOnly)).Succeeded || User.Identity != null;",
   "level": "api",
   "tests": [
-    "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesNoEmailNumberOrLinkedUserName"
+    "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesOnlyTheDirectoryEntry"
   ],
   "expect_message": "Assert.Equal() Failure"
 }

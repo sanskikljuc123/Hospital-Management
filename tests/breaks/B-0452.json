@@ -1,0 +1,15 @@
+{
+  "id": "B-0452",
+  "control": "The View panel shows an administrator the birthday and address (Q-148)",
+  "risks": [
+    "R-068"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Details/DoctorDetails.tsx",
+  "find": "const showsPersonalFields = useSeesDoctorStaffFields();",
+  "replace": "const showsPersonalFields = useSeesDoctorStaffFields() && false;",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/content/Details/DoctorDetails.test.tsx > DoctorDetails_Admin_ShowsBirthdayAndAddress"
+  ],
+  "expect_message": "Unable to find an element"
+}

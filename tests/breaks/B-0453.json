@@ -1,0 +1,16 @@
+{
+  "id": "B-0453",
+  "control": "An administrator's edit sends the stored birthday back (R-059, Q-148)",
+  "risks": [
+    "R-059",
+    "R-068"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "birthday: doctor.birthday ? dayjs(doctor.birthday.slice(0, 10)) : undefined",
+  "replace": "birthday: undefined",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/doctors.test.tsx > EditDoctor_ReloadsTheDoctorFirst_SendsTheStoredValuesUnchanged"
+  ],
+  "expect_message": "expected"
+}

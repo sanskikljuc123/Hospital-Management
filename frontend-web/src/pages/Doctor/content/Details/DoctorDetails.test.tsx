@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import DoctorDetails from "./DoctorDetails";
 import { departments } from "../../../../test/server";
+import { getHospitalRoles, type HospitalRole } from "../../../../auth/keycloak";
 
 // The drawer showed the first name as the last name (UI_TEST_DESIGN D-8, RISK_REGISTER Q-121), and now also shows the
-// department with the table's texts (Q-125). Synthetic values (BUSINESS_FLOWS §4).
+// department with the table's texts (Q-125). Only an administrator sees the birthday and the home address (Q-148,
+// Q-152). Synthetic values (BUSINESS_FLOWS §4).
 const doctor = {
   id: 4,
   firstName: "Testfirst",
@@ -15,6 +17,33 @@ const doctor = {
   serviceIds: [1],
 };
 const line = (label: string) => screen.getByText(label).parentElement?.textContent;
+
+const lines = () => Array.from(document.querySelectorAll("p")).map((p) => p.textContent);
+
+describe("DoctorDetails personal fields @R-068", () => {
+  it.each(["Doctor", "Nurse", "Patient"] as HospitalRole[])(
+    "DoctorDetails_NonAdmin_ShowsNoBirthdayOrAddressLine (%s)",
+    (role) => {
+      vi.mocked(getHospitalRoles).mockReturnValue([role]);
+      // The data is at hand on purpose: the panel itself must leave the two lines out.
+      render(<DoctorDetails doctor={doctor} departments={departments} departmentsStatus='loaded' />);
+
+      expect(lines()).toEqual([
+        "Doctor ID: 4",
+        "Doctor First Name: Testfirst",
+        "Doctor Last Name: Testlast",
+        "Department: Test Department A",
+      ]);
+    },
+  );
+
+  it("DoctorDetails_Admin_ShowsBirthdayAndAddress", () => {
+    render(<DoctorDetails doctor={doctor} departments={departments} departmentsStatus='loaded' />);
+
+    expect(line("Doctor Birthday:")).toBe("Doctor Birthday: 1980-01-02T00:00:00Z");
+    expect(line("Address:")).toBe("Address: 4 Test Street");
+  });
+});
 
 describe("DoctorDetails @R-065", () => {
   it("DoctorDetails_LastName_ShowsTheLastName", () => {

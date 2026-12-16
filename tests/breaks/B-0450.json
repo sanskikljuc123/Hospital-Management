@@ -1,0 +1,18 @@
+{
+  "id": "B-0450",
+  "control": "Only an administrator sees the birthday and address columns of the Doctors page (Q-152)",
+  "risks": [
+    "R-068"
+  ],
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "...(showsStaffFields\n      ? [\n          {\n            title: \"Doctor birthday\",",
+  "replace": "...(true\n      ? [\n          {\n            title: \"Doctor birthday\",",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/doctors.test.tsx > DoctorsPage_ColumnHeaders_FollowTheRole ($role)",
+      "row": "Patient"
+    }
+  ],
+  "expect_message": "expected"
+}
