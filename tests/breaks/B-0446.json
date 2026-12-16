@@ -12,6 +12,11 @@
     {
       "test": "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesOnlyTheDirectoryEntry",
       "row": "list"
+    },
+    {
+      "test": "CatalogTests.Lists_DoNotExposeAccountLinksOrNavigationData",
+      "row": "path: \"/api/Doctor\"",
+      "expect_message": "Assert.All() Failure"
     }
   ],
   "expect_message": "Assert.Equal() Failure"
