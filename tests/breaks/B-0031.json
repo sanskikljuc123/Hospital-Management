@@ -14,5 +14,5 @@
       "row": "linked Doctor"
     }
   ],
-  "expect_message": "to be null"
+  "expect_message": "to deeply equal"
 }
