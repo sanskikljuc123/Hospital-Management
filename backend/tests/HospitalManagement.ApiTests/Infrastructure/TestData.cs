@@ -109,8 +109,11 @@ public sealed class TestData
             """);
     }
 
-    /// <summary>A new doctor profile, in <paramref name="departmentId"/> when one is given.</summary>
-    public async Task<int> CreateDoctorAsync(int? departmentId = null)
+    /// <summary>
+    /// A new doctor profile, in <paramref name="departmentId"/> when one is given, with <paramref name="email"/> (an
+    /// account to be linked carries the same one, Q-147) or a unique one, and a unique employee number.
+    /// </summary>
+    public async Task<int> CreateDoctorAsync(int? departmentId = null, string? email = null)
     {
         using var admin = Admin;
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -121,9 +124,11 @@ public sealed class TestData
             birthday = "1980-01-01",
             address = "1 Test Street",
             departmentId,
-            serviceIds = Array.Empty<int>()
+            serviceIds = Array.Empty<int>(),
+            email = email ?? $"profile.{tag}@hospital.test",
+            employeeNumber = $"TEST-D{tag}"
         }, Json);
-        response.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
     }
 
@@ -188,6 +193,20 @@ public sealed class TestData
         await db.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Links <paramref name="user"/>'s account to a doctor profile in the database, past the API's role and email checks:
+    /// a link made before those rules (Q-147 4).
+    /// </summary>
+    public async Task LinkDoctorInDatabaseAsync(TestUser user, int doctorId)
+    {
+        var userId = await ProvisionAsync(user);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        var doctor = await db.Doctors.SingleAsync(d => d.Id == doctorId);
+        doctor.UserId = userId;
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>The patient's medical records in the database, deleted drafts included: a count no API reader filters.</summary>
     public async Task<int> RecordCountInDbAsync(int patientId)
     {
@@ -209,7 +228,7 @@ public sealed class TestData
     public async Task<(TestUser User, int DoctorId)> LinkedDoctorAsync(int? departmentId = null)
     {
         var user = TestUser.Doctor();
-        var doctorId = await CreateDoctorAsync(departmentId);
+        var doctorId = await CreateDoctorAsync(departmentId, user.Email);
         await LinkAsync(user, doctorId: doctorId);
         return (user, doctorId);
     }
@@ -330,6 +349,15 @@ public sealed class TestData
         using var admin = Admin;
         return (await admin.GetFromJsonAsync<JsonElement>("/api/User", Json)).EnumerateArray()
             .Where(u => u.GetProperty("nurseId").ValueKind == JsonValueKind.Number && u.GetProperty("nurseId").GetInt32() == nurseId)
+            .Select(u => u.GetProperty("id").GetInt32()).ToArray();
+    }
+
+    /// <summary>The ids of the accounts linked to a doctor profile, as an administrator sees them on /api/User (Q-147).</summary>
+    public async Task<int[]> UsersLinkedToDoctorAsync(int doctorId)
+    {
+        using var admin = Admin;
+        return (await admin.GetFromJsonAsync<JsonElement>("/api/User", Json)).EnumerateArray()
+            .Where(u => u.GetProperty("doctorId").ValueKind == JsonValueKind.Number && u.GetProperty("doctorId").GetInt32() == doctorId)
             .Select(u => u.GetProperty("id").GetInt32()).ToArray();
     }
 

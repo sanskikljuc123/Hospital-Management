@@ -1,0 +1,15 @@
+{
+  "id": "B-0427",
+  "control": "A doctor linked before the rules can still be edited (Q-147 4), over the API",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (doctor.UserId.HasValue && email != doctor.Email && !await",
+  "replace": "if (doctor.UserId.HasValue && !await",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.PutDoctor_LinkedToAPatientAccountBeforeTheRules_NameChanged_Returns200_AndKeepsTheLink"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

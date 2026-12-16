@@ -1,0 +1,18 @@
+{
+  "id": "B-0374",
+  "control": "Another doctor's employee number is a duplicate (Q-147 5)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/Services/Common/StaffRegister.cs",
+  "find": "if (await context.Doctors.AnyAsync(d => d.Id != exceptDoctorId && d.EmployeeNumber == number, cancellationToken)\n                ||",
+  "replace": "if (",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DoctorServiceTests.Create_EmailOrNumberOfAnotherDoctorOrANurse_IsConflictWithTheFixedText_AndStoresNothing",
+      "row": "another doctor's number"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0397",
+  "control": "A doctor link that cannot be saved is forgotten (R-134)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "new { DoctorId = doctor.Id }, cancellationToken: cancellationToken);\n                }, cancellationToken);\n            }\n            catch (DbUpdateException)\n            {\n                ForgetFailedAutoLink();",
+  "replace": "new { DoctorId = doctor.Id }, cancellationToken: cancellationToken);\n                }, cancellationToken);\n            }\n            catch (DbUpdateException)\n            {",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Sync_DoctorAutoLinkSaveFails_StaysUnlinkedWithoutAudit",
+      "row": "update"
+    }
+  ],
+  "expect_message": "Assert.Null() Failure"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0398",
+  "control": "A patient link does not stop the doctor link at sign-in (Q-147)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| await _context.Nurses.AnyAsync(n => n.UserId == user.Id, cancellationToken)) return;\n\n            // Doctor emails",
+  "replace": "|| await _context.Nurses.AnyAsync(n => n.UserId == user.Id, cancellationToken)\n                || await _context.Patients.AnyAsync(p => p.UserId == user.Id, cancellationToken)) return;\n\n            // Doctor emails",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_DoctorAccountWithAPatientLink_StillLinksTheDoctorProfile"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

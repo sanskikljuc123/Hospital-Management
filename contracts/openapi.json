@@ -952,6 +952,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1072,6 +1082,16 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -3124,6 +3144,8 @@
       },
       "DoctorCreationDto": {
         "required": [
+          "email",
+          "employeeNumber",
           "firstName",
           "lastName"
         ],
@@ -3166,6 +3188,17 @@
               "format": "int32"
             },
             "nullable": true
+          },
+          "email": {
+            "maxLength": 320,
+            "minLength": 1,
+            "type": "string",
+            "format": "email"
+          },
+          "employeeNumber": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -3205,6 +3238,18 @@
               "type": "integer",
               "format": "int32"
             },
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "employeeNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "linkedUserName": {
+            "type": "string",
             "nullable": true
           }
         },

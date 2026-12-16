@@ -1,0 +1,19 @@
+{
+  "id": "B-0440",
+  "control": "A doctor's employee number has at most 20 characters in the form, as in the API (Q-147 5)",
+  "risks": [
+    "R-130",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "{ max: 20, message: \"The employee number can have at most 20 characters\" }",
+  "replace": "{ max: 21, message: \"The employee number can have at most 20 characters\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorSave_FieldOutsideTheApiRule_IsRefusedAtTheField: $label $what",
+      "row": "'Employee number' '21 characters'"
+    }
+  ],
+  "expect_message": "toHaveAccessibleDescription"
+}

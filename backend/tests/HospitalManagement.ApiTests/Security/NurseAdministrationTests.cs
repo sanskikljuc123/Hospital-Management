@@ -224,8 +224,8 @@ public class NurseAdministrationTests
     }
 
     [Theory]
-    [InlineData("email", "A nurse with this email already exists.")]
-    [InlineData("employeeNumber", "A nurse with this employee number already exists.")]
+    [InlineData("email", "An employee with this email already exists.")]
+    [InlineData("employeeNumber", "An employee with this employee number already exists.")]
     [Trait("Risk", "R-127")]
     [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-17.24")]

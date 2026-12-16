@@ -4,8 +4,8 @@
   "risks": [
     "R-127"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "n.Id != exceptId && n.Email == email",
+  "file": "backend/Services/Common/StaffRegister.cs",
+  "find": "n.Id != exceptNurseId && n.Email == email",
   "replace": "n.Email == email",
   "level": "unit",
   "tests": [

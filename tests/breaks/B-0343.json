@@ -4,8 +4,8 @@
   "risks": [
     "R-127"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "public const string DuplicateEmail = \"A nurse with this email already exists.\";",
+  "file": "backend/Services/Common/StaffRegister.cs",
+  "find": "public const string DuplicateEmail = \"An employee with this email already exists.\";",
   "replace": "public const string DuplicateEmail = \"The change conflicts with existing data.\";",
   "level": "api",
   "tests": [

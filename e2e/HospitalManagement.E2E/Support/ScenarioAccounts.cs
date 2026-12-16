@@ -18,6 +18,7 @@ public sealed class ScenarioAccounts : IDisposable
 
     private readonly KeycloakAdmin _keycloak = new();
     private readonly Dictionary<string, (string Id, string UserName, string Password, string DisplayName)> _temporary = new();
+    private readonly Dictionary<string, string> _emails = new();
 
     public Task CreatePatientAccountAsync(string email) => CreateAsync(Patient, "Patient", email);
 
@@ -29,7 +30,9 @@ public sealed class ScenarioAccounts : IDisposable
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
         var userName = $"e2e.{role.ToLowerInvariant()}.{tag}";
-        var (id, createdName, password) = await _keycloak.CreateUserAsync(userName, email ?? $"{userName}@hospital.test", "E2E", $"{role} {tag}");
+        email ??= $"{userName}@hospital.test";
+        _emails[who] = email;
+        var (id, createdName, password) = await _keycloak.CreateUserAsync(userName, email, "E2E", $"{role} {tag}");
         _temporary[who] = (id, createdName, password, $"E2E {role} {tag}"); // recorded first, so Dispose deletes it even if the role fails
         await _keycloak.AssignRealmRoleAsync(id, role);
     }
@@ -37,6 +40,9 @@ public sealed class ScenarioAccounts : IDisposable
     /// <summary>The Keycloak user name and password the browser signs in with.</summary>
     public (string UserName, string Password) CredentialsFor(string user) =>
         user is Patient or Doctor or OtherDoctor ? (Temporary(user).UserName, Temporary(user).Password) : (user, E2EConfig.UsersPassword);
+
+    /// <summary>The email address the temporary account was created with.</summary>
+    public string EmailFor(string user) => _emails[user];
 
     /// <summary>The name the web application shows for the signed-in user; it proves which user the browser is.</summary>
     public string DisplayNameFor(string user) => user is Patient or Doctor or OtherDoctor ? Temporary(user).DisplayName : Accounts.DisplayNames[user];

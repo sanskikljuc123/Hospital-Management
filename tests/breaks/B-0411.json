@@ -1,0 +1,15 @@
+{
+  "id": "B-0411",
+  "control": "A doctor linked to another account gives its fixed detail (R-008)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "$\"Doctor with ID {link.DoctorId} is already linked to another user\"",
+  "replace": "\"The change conflicts with existing data.\"",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_RecordOwnedByAnotherUser_IsConflict_AndChangesNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0391",
+  "control": "An account with a nurse link is not linked to a doctor at sign-in (Q-147)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| await _context.Nurses.AnyAsync(n => n.UserId == user.Id, cancellationToken)) return;\n\n            // Doctor emails",
+  "replace": ") return;\n\n            // Doctor emails",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_DoctorNotEligible_DoesNotLink"
+  ],
+  "expect_message": "Assert.DoesNotContain() Failure"
+}

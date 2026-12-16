@@ -1,0 +1,16 @@
+{
+  "id": "B-0424",
+  "control": "The sample doctors carry their realm users' emails (Q-147)",
+  "risks": [
+    "R-098",
+    "R-136"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "Email = oliverBennett.Email, EmployeeNumber = \"TEST-D0001\"",
+  "replace": "Email = \"oliver@hospital.test\", EmployeeNumber = \"TEST-D0001\"",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_DoctorsCarryTheirAccountsEmailAndAnEmployeeNumber"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

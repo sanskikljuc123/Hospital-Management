@@ -1,0 +1,15 @@
+{
+  "id": "B-0384",
+  "control": "A new doctor link needs the profile's email (Q-147 3)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (!SameEmail(user.Email, doctor.Email))\n                        return ServiceResult<UserDto>.Conflict(DoctorEmailMismatch);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_Doctor_EmailDiffersOrMissing_IsConflictWithTheFixedText_AndLinksNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

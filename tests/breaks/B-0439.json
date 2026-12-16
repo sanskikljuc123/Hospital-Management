@@ -1,0 +1,19 @@
+{
+  "id": "B-0439",
+  "control": "A doctor needs an email in the form, as in the API (Q-147 5)",
+  "risks": [
+    "R-130",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "{ required: true, whitespace: true, message: \"Please enter the doctor's email\" },",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorSave_FieldOutsideTheApiRule_IsRefusedAtTheField: $label $what",
+      "row": "'Email' 'empty'"
+    }
+  ],
+  "expect_message": "toHaveAccessibleDescription"
+}

@@ -1,0 +1,23 @@
+{
+  "id": "B-0387",
+  "control": "A blocked doctor link is not made at sign-in (Q-147 3)",
+  "risks": [
+    "R-131"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.DoctorAutoLinkBlocked || !_currentUser.EmailVerified) return;",
+  "replace": "if (!_currentUser.EmailVerified) return;",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Link_RemovingDoctorLink_BlocksDoctorAutoLink_UntilAdminLinksADoctorAgain",
+      "expect_message": "Assert.Null() Failure"
+    },
+    {
+      "test": "UserServiceTests.Sync_DoctorNotEligible_DoesNotLink",
+      "expect_message": "Assert.DoesNotContain() Failure",
+      "row": "link removed by an admin"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

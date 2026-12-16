@@ -713,8 +713,8 @@ describe("an assignment is ended only after confirmation, and a stale one is ref
 // linked by that email at her first sign-in (Q-146). Literals (rule 2): the page's texts and NurseService.cs's 409s.
 describe("a nurse profile carries her email and employee number, and shows its account @R-127 @R-129 @R-112", () => {
   const nursesPageAccountColumnShowsTheLinkedUserNameOrWaitingWithoutAskingTheUserApiRows = [
-    { what: "linked", linkedUserName: "emily.carter", shown: "Povezano: emily.carter" },
-    { what: "waiting", linkedUserName: null, shown: "Čeka prvu prijavu" },
+    { what: "linked", linkedUserName: "emily.carter", shown: "Linked: emily.carter" },
+    { what: "waiting", linkedUserName: null, shown: "Waiting for first sign-in" },
   ];
 
   it.each(nursesPageAccountColumnShowsTheLinkedUserNameOrWaitingWithoutAskingTheUserApiRows)(
@@ -800,11 +800,11 @@ describe("a nurse profile carries her email and employee number, and shows its a
   );
 
   const saveNurseApi409ShowsTheReasonAtTheFieldAndKeepsTheFormOpenRows = [
-    { what: "an email in use", field: "Email", detail: "A nurse with this email already exists." },
+    { what: "an email in use", field: "Email", detail: "An employee with this email already exists." },
     {
       what: "an employee number in use",
       field: "Employee number",
-      detail: "A nurse with this employee number already exists.",
+      detail: "An employee with this employee number already exists.",
     },
     {
       what: "a linked nurse's email",

@@ -1,0 +1,16 @@
+{
+  "id": "B-0392",
+  "control": "A doctor profile linked to another account is not taken at sign-in (R-134)",
+  "risks": [
+    "R-130",
+    "R-134"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (doctor is not { UserId: null }) return;",
+  "replace": "if (doctor is null) return;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_DoctorProfileLinkedToAnotherUser_KeepsThatLink"
+  ],
+  "expect_message": "Assert.DoesNotContain() Failure"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0434",
+  "control": "A failed reload shows its reason (Q-147)",
+  "risks": [
+    "R-135"
+  ],
+  "file": "frontend-web/src/pages/Doctor/Doctor.tsx",
+  "find": "setDrawerTitle(\"Edit doctor\");\n              setIsDrawerOpen(true);\n            })\n            .catch((error: string) => message.error(error))",
+  "replace": "setDrawerTitle(\"Edit doctor\");\n              setIsDrawerOpen(true);\n            })\n            .catch(() => undefined)",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/doctors.test.tsx > EditDoctor_ReloadFails_ShowsTheReasonAndOpensNoForm"
+  ],
+  "expect_message": "Unable to find an element with the text"
+}

@@ -9,7 +9,7 @@
   "replace": "address: values.address ?? \"\",",
   "level": "component",
   "tests": [
-    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorCreate_OnlyNames_SendsNoAddressBirthdayOrServices",
+    "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorCreate_OnlyRequiredFields_SendsNoAddressBirthdayOrServices",
     "src/pages/Doctor/content/Form/DoctorForm.test.tsx > DoctorForm optional fields and limits @R-059 @R-061 DoctorEdit_StoredWithoutOptionalFields_KeepsThemEmpty"
   ],
   "expect_message": "to deeply equal"

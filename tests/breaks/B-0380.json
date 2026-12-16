@@ -1,0 +1,18 @@
+{
+  "id": "B-0380",
+  "control": "Doctor.Updated compares the stored, normalised email and number (R-013)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "var changedFields = ChangedFields(doctor, dto, email, number);",
+  "replace": "var changedFields = ChangedFields(doctor, dto, dto.Email!, dto.EmployeeNumber!);",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DoctorServiceTests.Update_AuditsWhichFieldsChanged_NeverTheirValues",
+      "row": "only case and spaces"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

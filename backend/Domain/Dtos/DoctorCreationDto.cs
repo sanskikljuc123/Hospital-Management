@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Domain.Dtos
 {
@@ -15,9 +16,18 @@ namespace Domain.Dtos
         public string? Address { get; set; }
         public int? DepartmentId { get; set; }
         public int[] ServiceIds { get; set; } = Array.Empty<int>();
+        /// <summary>Official email; stored trimmed and in lower case, unique among doctors and nurses (Q-147).</summary>
+        [Required, EmailAddress, MaxLength(320)]
+        public string? Email { get; set; }
+        /// <summary>HR employee number; stored trimmed, unique among doctors and nurses (Q-147).</summary>
+        [Required, MaxLength(20)]
+        public string? EmployeeNumber { get; set; }
     }
 
-    /// <summary>A doctor as returned by the API. Account links and navigation data are never exposed.</summary>
+    /// <summary>
+    /// A doctor as returned by the API. Navigation data is never exposed. The email, the employee number and the linked
+    /// account's user name are sent to administrators only; for every other role they are left out (Q-147 1, R-132).
+    /// </summary>
     public class DoctorDto
     {
         public int Id { get; set; }
@@ -27,5 +37,21 @@ namespace Domain.Dtos
         public string? Address { get; set; }
         public int? DepartmentId { get; set; }
         public int[] ServiceIds { get; set; } = Array.Empty<int>();
+        /// <summary>Administrators only. Null only on an older profile.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Email { get; set; }
+        /// <summary>Administrators only. Null only on an older profile.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? EmployeeNumber { get; set; }
+        /// <summary>Administrators only: the user name of the linked account; left out while the doctor has not signed in.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? LinkedUserName { get; set; }
+
+        /// <summary>The same doctor without the fields only administrators see (Q-147 1).</summary>
+        public DoctorDto WithoutStaffFields() => new()
+        {
+            Id = Id, FirstName = FirstName, LastName = LastName, Birthday = Birthday, Address = Address,
+            DepartmentId = DepartmentId, ServiceIds = ServiceIds
+        };
     }
 }

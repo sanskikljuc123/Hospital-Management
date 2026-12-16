@@ -81,8 +81,8 @@ The API decides what each role may do; the full list per endpoint is the role ma
 
 | Sign in as | Web frontend (Doctors, Patients, Services, Medical records, Nurses pages) | API only (Swagger) |
 |---|---|---|
-| Admin | Everything: list, add, edit and delete doctors, patients and services; the Nurses page: add and edit nurse profiles (name, official email, employee number, department), assign one to another department for at most 14 days and end it, and see whether each profile is linked to an account ("Povezano: <user name>") or waits for the nurse's first sign-in ("Čeka prvu prijavu") | Departments, users and account links, audit log, appointment status corrections and deletes. No medical records |
-| Doctor | List doctors, patients and services. Add and Edit on the Patients page are still shown but refused (403) until the web frontend hides them (R-067) | Appointments (also marking them `Completed`); medical records (the sample doctors are linked; a new doctor account needs an admin link) |
+| Admin | Everything: list, add, edit and delete doctors (with their official email and employee number, and whether each is linked to an account), patients and services; the Nurses page: add and edit nurse profiles (name, official email, employee number, department), assign one to another department for at most 14 days and end it, and see whether each profile is linked to an account ("Linked: <user name>") or waits for the nurse's first sign-in ("Waiting for first sign-in") | Departments, users and account links, audit log, appointment status corrections and deletes. No medical records |
+| Doctor | List doctors, patients and services. Add and Edit on the Patients page are still shown but refused (403) until the web frontend hides them (R-067) | Appointments (also marking them `Completed`); medical records (the sample doctors are linked; a new doctor account is linked at its first sign-in to the doctor profile with the same email) |
 | Nurse | List doctors, patients and services; add and edit patients (the email of an existing patient only an admin changes) | Appointments; read medical records and their history (a new nurse account is linked at its first sign-in to the nurse profile with the same email) |
 | Patient | List doctors and services. The Patients page stays empty | Own appointments and medical records, once the account is linked to a patient record (at sign-in, by email) |
 
@@ -92,8 +92,9 @@ Things to know when you try the frontend:
   not use them. The API refuses the request with 403, the page shows "You are not allowed to do this.", and the list or form
   does not change. Use an admin account to manage doctors and services.
 - **A new account is linked differently from the sample ones.** A new patient account with a verified email is linked
-  at its first sign-in to the patient with the same email. A new doctor account is linked by an admin
-  (`PUT /api/User/{id}/link` with its `doctorId`); until then it cannot write medical records.
+  at its first sign-in to the patient with the same email. A new doctor account with the Doctor role and a verified
+  email is linked at its first sign-in to the doctor profile with the same email (an admin adds that profile on the
+  Doctors page first); until then it cannot write medical records.
 - Appointments have their own page. Medical records, departments, users and the audit log have no pages yet; use
   Swagger.
 

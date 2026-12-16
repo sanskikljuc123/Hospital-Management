@@ -1,0 +1,15 @@
+{
+  "id": "B-0381",
+  "control": "Doctor.Created holds no email or number (R-017)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "new { doctor.DepartmentId, ServiceIds = dto.ServiceIds.Distinct().ToArray() }, cancellationToken",
+  "replace": "new { doctor.DepartmentId, ServiceIds = dto.ServiceIds.Distinct().ToArray(), doctor.Email }, cancellationToken",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Create_AuditEntryHoldsNoEmailOrNumber"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

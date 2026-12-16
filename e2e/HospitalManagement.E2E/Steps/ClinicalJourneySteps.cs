@@ -69,7 +69,12 @@ public sealed class ClinicalJourneySteps : IDisposable
         Assert.Equal(HttpStatusCode.OK, departmentsStatus);
         var cardiology = departments.EnumerateArray().Single(d => d.GetProperty("name").GetString() == "Cardiology").GetProperty("id").GetInt32();
         var (status, doctor) = await admin.PostAsync("/api/Doctor",
-            new { firstName = "E2E", lastName = "Doctor " + Tag(), departmentId = cardiology, serviceIds = Array.Empty<int>() });
+            new
+            {
+                firstName = "E2E", lastName = "Doctor " + Tag(), departmentId = cardiology, serviceIds = Array.Empty<int>(),
+                // A manual link needs the account's email on the profile (Q-128, R-131).
+                email = _accounts.EmailFor(ScenarioAccounts.Doctor), employeeNumber = "E2E-" + Tag(),
+            });
         Assert.Equal(HttpStatusCode.Created, status);
         _doctorId = doctor.GetProperty("id").GetInt32();
         await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.Doctor).UserName, new { doctorId = _doctorId });
@@ -85,7 +90,11 @@ public sealed class ClinicalJourneySteps : IDisposable
         await _accounts.CreateOtherDoctorAccountAsync();
         var otherDoctor = await ApiFor(ScenarioAccounts.OtherDoctor); // the first API call creates the profile that is linked
         var (doctorStatus, profile) = await admin.PostAsync("/api/Doctor",
-            new { firstName = "E2E", lastName = "Doctor " + Tag(), serviceIds = Array.Empty<int>() });
+            new
+            {
+                firstName = "E2E", lastName = "Doctor " + Tag(), serviceIds = Array.Empty<int>(),
+                email = _accounts.EmailFor(ScenarioAccounts.OtherDoctor), employeeNumber = "E2E-" + Tag(),
+            });
         Assert.Equal(HttpStatusCode.Created, doctorStatus);
         var otherDoctorId = profile.GetProperty("id").GetInt32();
         await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.OtherDoctor).UserName, new { doctorId = otherDoctorId });

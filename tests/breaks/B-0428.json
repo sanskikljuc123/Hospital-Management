@@ -1,0 +1,18 @@
+{
+  "id": "B-0428",
+  "control": "Only a Doctor-only account is linked to a doctor at sign-in (Q-147), over the API",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "|| Roles.All.Any(role => role != Roles.Doctor && _currentUser.IsInRole(role))) return;",
+  "replace": ") return;",
+  "level": "api",
+  "tests": [
+    {
+      "test": "UserAutoLinkTests.GetUserMe_DoctorNotEligible_DoesNotLink",
+      "row": "Doctor and Nurse roles"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

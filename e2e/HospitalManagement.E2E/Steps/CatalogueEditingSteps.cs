@@ -56,6 +56,7 @@ public sealed class CatalogueEditingSteps : IDisposable
         {
             firstName = "Before", lastName = LastName, address = "1 Test Street", birthday,
             departmentId = _departmentId, serviceIds = new[] { _serviceId },
+            email = $"e2e.doctor.before.{_tag}@hospital.test", employeeNumber = $"E2E-B{_tag}",
         });
         _before = await GetAsync($"/api/Doctor/{_doctorId}");
     }
@@ -119,6 +120,8 @@ public sealed class CatalogueEditingSteps : IDisposable
         await page.Field("Doctor First Name").FillAsync("New");
         await page.Field("Doctor Last Name").FillAsync(LastName);
         await page.Field("Doctor Address").FillAsync("2 Test Street");
+        await page.Field("Email").FillAsync($"e2e.doctor.new.{_tag}@hospital.test");
+        await page.Field("Employee number").FillAsync($"E2E-N{_tag}");
         await page.PickDateAsync("Doctor Birthday", birthday);
         await page.SelectAsync("Select Service", ServiceName);
         _lastWrite = await page.SubmitAsync("Create Doctor");

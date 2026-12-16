@@ -132,7 +132,7 @@ public sealed class CatalogRulesTests : IDisposable
         AddDepartment("Cardiology");
         var department = AddDepartment("Neurology");
 
-        var result = await Doctors.CreateAsync(new DoctorCreationDto { FirstName = "Test", LastName = "Doctor", DepartmentId = department });
+        var result = await Doctors.CreateAsync(new DoctorCreationDto { FirstName = "Test", LastName = "Doctor", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001", DepartmentId = department });
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.Null(result.Error);
@@ -147,15 +147,15 @@ public sealed class CatalogRulesTests : IDisposable
         var department = AddDepartment("Cardiology");
         var a = _db.AddService("A").Id;
         var b = _db.AddService("B").Id;
-        var id = (await Doctors.CreateAsync(new DoctorCreationDto { FirstName = "Test", LastName = "Doctor", ServiceIds = new[] { a } })).Value!.Id;
+        var id = (await Doctors.CreateAsync(new DoctorCreationDto { FirstName = "Test", LastName = "Doctor", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001", ServiceIds = new[] { a } })).Value!.Id;
 
         var result = await Doctors.UpdateAsync(id, new DoctorCreationDto
-        { FirstName = "Test", LastName = "Doctor", DepartmentId = department, ServiceIds = new[] { a, b, b } });
+        { FirstName = "Test", LastName = "Doctor", Email = "test.doctor@hospital.test", EmployeeNumber = "TEST-D0001", DepartmentId = department, ServiceIds = new[] { a, b, b } });
 
         Assert.Equal(new[] { a, b }, result.Value!.ServiceIds.OrderBy(i => i).ToArray());
         Assert.Equal(new[] { a, b }, await _db.DoctorServices.Where(ds => ds.DoctorId == id).Select(ds => ds.ServiceId).OrderBy(i => i).ToArrayAsync());
         var entry = _audit.Entries[^1];
-        Assert.Equal((AuditActions.DoctorUpdated, id.ToString(CultureInfo.InvariantCulture), "{\"DepartmentId\":" + department + ",\"ServiceIds\":[" + a + "," + b + "]}"),
+        Assert.Equal((AuditActions.DoctorUpdated, id.ToString(CultureInfo.InvariantCulture), "{\"DepartmentId\":" + department + ",\"ServiceIds\":[" + a + "," + b + "],\"ChangedFields\":[]}"),
             (entry.Action, entry.EntityId, entry.Details));
     }
 

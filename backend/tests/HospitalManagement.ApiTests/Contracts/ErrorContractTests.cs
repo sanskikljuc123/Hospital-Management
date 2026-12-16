@@ -74,6 +74,7 @@ public class ErrorContractTests : IAsyncLifetime
         Assert.Equal("Appointment with ID 2147483647 not found", stillMissing.GetProperty("detail").GetString());
     }
 
+    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-061")]
     [Trait("Risk", "R-017")]
@@ -84,7 +85,11 @@ public class ErrorContractTests : IAsyncLifetime
         var lastName = "Doctor " + Guid.NewGuid().ToString("N")[..8];
 
         var response = await admin.PostAsJsonAsync("/api/Doctor",
-            new { firstName = "Test", lastName, serviceIds = new[] { Missing } }, TestData.Json);
+            new
+            {
+                firstName = "Test", lastName, serviceIds = new[] { Missing },
+                email = $"refused.{Guid.NewGuid():N}@hospital.test", employeeNumber = "TEST-REFUSED"
+            }, TestData.Json);
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.BadRequest);
         Assert.Equal("One or more service IDs do not exist", problem.GetProperty("detail").GetString());

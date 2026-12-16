@@ -19,9 +19,10 @@ namespace Services.NurseService
         public const string OwnDepartment = "The nurse already works in this department";
         public const string AlreadyAssigned = "The nurse already has an active assignment; end it before making a new one";
         public const string NoActiveAssignment = "The nurse has no active assignment";
-        // Fixed texts without the value (R-017), also used for the unique indexes (DbUpdateExceptionHandler, R-127).
-        public const string DuplicateEmail = "A nurse with this email already exists.";
-        public const string DuplicateEmployeeNumber = "A nurse with this employee number already exists.";
+        // Fixed texts without the value (R-017), also used for the unique indexes (DbUpdateExceptionHandler, R-127). One
+        // register with the doctors (Q-147 5), so the text does not say which kind of profile holds the value.
+        public const string DuplicateEmail = StaffRegister.DuplicateEmail;
+        public const string DuplicateEmployeeNumber = StaffRegister.DuplicateEmployeeNumber;
         public const string LinkedEmail = "The email of a nurse who is linked to an account cannot be changed. Remove the link first.";
 
         private readonly ApplicationDbContext _context;
@@ -50,7 +51,8 @@ namespace Services.NurseService
         {
             var error = await ValidateDepartmentAsync<NurseDto>(dto.DepartmentId, cancellationToken);
             if (error != null) return error;
-            var duplicate = await DuplicateAsync(0, NormaliseEmail(dto.Email), dto.EmployeeNumber!.Trim(), cancellationToken);
+            var duplicate = await StaffRegister.DuplicateAsync(_context, null, null, NormaliseEmail(dto.Email), dto.EmployeeNumber!.Trim(),
+                cancellationToken);
             if (duplicate != null) return ServiceResult<NurseDto>.Conflict(duplicate);
 
             var nurse = new Nurse();
@@ -76,7 +78,7 @@ namespace Services.NurseService
             // The email decided which account was linked: it stays until the link is removed (Q-146 4). An older linked
             // profile without one gets it only after the link is removed too (Q-146 6).
             if (nurse.UserId.HasValue && email != nurse.Email) return ServiceResult<NurseDto>.Conflict(LinkedEmail);
-            var duplicate = await DuplicateAsync(id, email, number, cancellationToken);
+            var duplicate = await StaffRegister.DuplicateAsync(_context, null, id, email, number, cancellationToken);
             if (duplicate != null) return ServiceResult<NurseDto>.Conflict(duplicate);
 
             var changedFields = ChangedFields(nurse, dto, email, number);
@@ -169,17 +171,7 @@ namespace Services.NurseService
             nurse.EmployeeNumber = dto.EmployeeNumber!.Trim();
         }
 
-        /// <summary>Trimmed and in lower case, as the account's email is compared at sign-in (Q-146 1).</summary>
-        private static string NormaliseEmail(string? email) => email!.Trim().ToLowerInvariant();
-
-        /// <summary>Another profile with this email or employee number, as the unique indexes would see it (R-127).</summary>
-        private async Task<string?> DuplicateAsync(int exceptId, string email, string number, CancellationToken cancellationToken)
-        {
-            if (await _context.Nurses.AnyAsync(n => n.Id != exceptId && n.Email == email, cancellationToken)) return DuplicateEmail;
-            if (await _context.Nurses.AnyAsync(n => n.Id != exceptId && n.EmployeeNumber == number, cancellationToken))
-                return DuplicateEmployeeNumber;
-            return null;
-        }
+        private static string NormaliseEmail(string? email) => StaffRegister.NormaliseEmail(email);
 
         private static List<string> ChangedFields(Nurse nurse, NurseSaveDto dto, string email, string number)
         {

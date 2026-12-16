@@ -1,0 +1,15 @@
+{
+  "id": "B-0430",
+  "control": "A new doctor link needs the profile's email (Q-147 3), over the API",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (!SameEmail(user.Email, doctor.Email))\n                        return ServiceResult<UserDto>.Conflict(DoctorEmailMismatch);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.LinkDoctor_AccountEmailDiffers_Returns409WithTheFixedDetail_AndLinksNothing"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

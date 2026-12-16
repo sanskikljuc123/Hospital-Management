@@ -1,0 +1,15 @@
+{
+  "id": "B-0395",
+  "control": "The request that loses the first profile insert also links the doctor (R-134)",
+  "risks": [
+    "R-134"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "await TryAutoLinkDoctorAsync(existing, cancellationToken);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_ConcurrentFirstSignIn_DoctorRequestThatLosesTheProfileInsertAlsoLinks"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

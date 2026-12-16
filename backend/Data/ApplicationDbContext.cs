@@ -68,6 +68,12 @@ namespace Data
                 e.HasOne(d => d.User).WithMany()
                     .HasForeignKey(d => d.UserId).OnDelete(DeleteBehavior.SetNull);
                 e.HasIndex(d => d.UserId).IsUnique();
+                // As for nurses (Q-147): one profile per email and per employee number; older profiles keep NULL. The
+                // services also check the nurses, which an index of this table cannot see.
+                e.Property(d => d.Email).HasMaxLength(320);
+                e.Property(d => d.EmployeeNumber).HasMaxLength(20);
+                e.HasIndex(d => d.Email).IsUnique();
+                e.HasIndex(d => d.EmployeeNumber).IsUnique();
             });
 
             modelBuilder.Entity<Service>()

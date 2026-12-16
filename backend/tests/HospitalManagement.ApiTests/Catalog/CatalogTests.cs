@@ -289,6 +289,7 @@ public class CatalogTests : IAsyncLifetime
         Assert.Equal(["Patient.Created"], audit.EnumerateArray().Select(e => e.GetProperty("action").GetString()));
     }
 
+    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Theory]
     [InlineData("serviceIds")]
     [InlineData("departmentId")]
@@ -298,9 +299,10 @@ public class CatalogTests : IAsyncLifetime
         using var admin = _data.Admin;
         await _data.CreateDoctorAsync(); // the list below is not empty, so the absence can be seen
         var lastName = "Refused " + Guid.NewGuid().ToString("N")[..8];
+        var email = $"refused.{Guid.NewGuid():N}@hospital.test";
         object body = field == "serviceIds"
-            ? new { firstName = "Test", lastName, serviceIds = new[] { TestData.MissingId } }
-            : new { firstName = "Test", lastName, departmentId = TestData.MissingId };
+            ? new { firstName = "Test", lastName, serviceIds = new[] { TestData.MissingId }, email, employeeNumber = "TEST-REFUSED" }
+            : new { firstName = "Test", lastName, departmentId = TestData.MissingId, email, employeeNumber = "TEST-REFUSED" };
 
         var response = await admin.PostAsJsonAsync("/api/Doctor", body, TestData.Json);
 

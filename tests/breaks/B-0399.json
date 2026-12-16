@@ -1,0 +1,15 @@
+{
+  "id": "B-0399",
+  "control": "Emails of a doctor link are compared trimmed and in any letter case (Q-147 3)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (!SameEmail(user.Email, doctor.Email))\n                        return ServiceResult<UserDto>.Conflict(DoctorEmailMismatch);",
+  "replace": "if (user.Email != doctor.Email)\n                        return ServiceResult<UserDto>.Conflict(DoctorEmailMismatch);",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_Doctor_EmailsDifferOnlyInLetterCaseOrOuterSpaces_LinksAndAudits"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

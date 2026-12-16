@@ -1,0 +1,15 @@
+{
+  "id": "B-0377",
+  "control": "A linked doctor without an email may be given its account's email (Q-147 2)",
+  "risks": [
+    "R-135"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (doctor.Email != null) return false;",
+  "replace": "if (doctor.Email == null) return false;",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Update_LinkedDoctorWithoutEmail_GivenItsAccountsEmail_Saves"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

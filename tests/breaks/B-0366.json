@@ -1,0 +1,16 @@
+{
+  "id": "B-0366",
+  "control": "A doctor's email is stored trimmed in lower case (Q-147 5)",
+  "risks": [
+    "R-133",
+    "R-130"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "doctor.Email = StaffRegister.NormaliseEmail(dto.Email);",
+  "replace": "doctor.Email = dto.Email!.Trim();",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Create_StoresTheEmailTrimmedInLowerCase_AndTheNumberTrimmedAsTyped"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

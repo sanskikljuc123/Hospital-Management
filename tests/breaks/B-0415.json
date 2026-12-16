@@ -1,0 +1,16 @@
+{
+  "id": "B-0415",
+  "control": "A doctor's linked user name is left out of the JSON before the first sign-in (Q-147 1)",
+  "risks": [
+    "R-132",
+    "R-136"
+  ],
+  "file": "backend/Domain/Dtos/DoctorCreationDto.cs",
+  "find": "[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]\n        public string? LinkedUserName",
+  "replace": "public string? LinkedUserName",
+  "level": "api",
+  "tests": [
+    "DoctorAdministrationTests.GetDoctor_Admin_SeesEmailNumberAndLinkedUserName_LeftOutBeforeTheFirstSignIn"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

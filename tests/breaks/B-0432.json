@@ -1,0 +1,15 @@
+{
+  "id": "B-0432",
+  "control": "A Doctor account with the profile's email is linked (Q-147 3), over the API",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (user.Role != Roles.Doctor)\n                        return ServiceResult<UserDto>.Conflict(DoctorRoleRequired);",
+  "replace": "if (user.Role == Roles.Doctor)\n                        return ServiceResult<UserDto>.Conflict(DoctorRoleRequired);",
+  "level": "api",
+  "tests": [
+    "UserAutoLinkTests.LinkDoctor_DoctorAccountWithTheProfilesEmail_Returns200_AndIsAudited"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

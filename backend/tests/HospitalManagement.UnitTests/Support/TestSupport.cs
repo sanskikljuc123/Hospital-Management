@@ -70,9 +70,15 @@ public static class TestDb
         return patient;
     }
 
-    public static Doctor AddDoctor(this ApplicationDbContext db, string lastName = "Doctor")
+    /// <summary>A doctor profile; <paramref name="email"/> is stored as given (the service would store it trimmed, in lower case).</summary>
+    public static Doctor AddDoctor(this ApplicationDbContext db, string lastName = "Doctor", string? email = null,
+        string? employeeNumber = null)
     {
-        var doctor = new Doctor { FirstName = "Test", LastName = lastName, DoctorServices = new List<Domain.Entities.DoctorService>() };
+        var doctor = new Doctor
+        {
+            FirstName = "Test", LastName = lastName, Email = email, EmployeeNumber = employeeNumber,
+            DoctorServices = new List<Domain.Entities.DoctorService>()
+        };
         db.Doctors.Add(doctor);
         db.SaveChanges();
         return doctor;

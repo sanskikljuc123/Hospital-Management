@@ -1,0 +1,15 @@
+{
+  "id": "B-0370",
+  "control": "A doctor's own email is not a duplicate of itself (R-133)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/Services/Common/StaffRegister.cs",
+  "find": "d.Id != exceptDoctorId && d.Email == email",
+  "replace": "d.Email == email",
+  "level": "unit",
+  "tests": [
+    "DoctorServiceTests.Update_OwnEmailAndNumberSentAgain_IsNotADuplicate_AndSaves"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

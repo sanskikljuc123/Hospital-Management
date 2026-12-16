@@ -1,0 +1,15 @@
+{
+  "id": "B-0433",
+  "control": "Edit starts from the doctor as stored now (Q-147)",
+  "risks": [
+    "R-135"
+  ],
+  "file": "frontend-web/src/pages/Doctor/Doctor.tsx",
+  "find": ".then((current) => {\n              setDoctorToUpdate(current);",
+  "replace": ".then(() => {\n              setDoctorToUpdate(doctor);",
+  "level": "component",
+  "tests": [
+    "src/pages/Doctor/doctors.test.tsx > EditDoctor_ReloadsTheDoctorFirst_SendsTheStoredValuesUnchanged"
+  ],
+  "expect_message": "expected"
+}

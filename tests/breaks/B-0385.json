@@ -1,0 +1,15 @@
+{
+  "id": "B-0385",
+  "control": "A doctor link made before the rules is kept (Q-147 4)",
+  "risks": [
+    "R-130"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (doctor.UserId != id)\n                {",
+  "replace": "if (doctor.UserId.HasValue || doctor.UserId != id)\n                {",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_DoctorLinkMadeBeforeTheRules_SentAgainWithAPatient_IsKept"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

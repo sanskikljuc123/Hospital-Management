@@ -1,0 +1,18 @@
+{
+  "id": "B-0413",
+  "control": "A doctor read by id leaves out the staff fields for non-administrators (Q-147 1)",
+  "risks": [
+    "R-132"
+  ],
+  "file": "backend/api/Controllers/DoctorController.cs",
+  "find": "return Ok(await SeesStaffFieldsAsync() ? doctor : doctor.WithoutStaffFields());",
+  "replace": "return Ok(doctor);",
+  "level": "api",
+  "tests": [
+    {
+      "test": "DoctorAdministrationTests.GetDoctor_NonAdminRole_SeesNoEmailNumberOrLinkedUserName",
+      "row": "by id"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

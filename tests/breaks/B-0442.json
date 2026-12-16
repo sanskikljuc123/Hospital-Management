@@ -1,0 +1,18 @@
+{
+  "id": "B-0442",
+  "control": "A doctor email refused by the unique index gets the register's text (Q-147 5)",
+  "risks": [
+    "R-133"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": "ConstraintName: NurseEmail or DoctorEmail",
+  "replace": "ConstraintName: NurseEmail",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DbUpdateExceptionHandlerTests.StaffRegisterIndexRefusal_Is409_WithTheRegistersText",
+      "row": "IX_Doctors_Email"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

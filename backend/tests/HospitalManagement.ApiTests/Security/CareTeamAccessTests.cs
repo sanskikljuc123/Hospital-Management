@@ -336,7 +336,9 @@ public class CareTeamAccessTests : IAsyncLifetime
             firstName = current.GetProperty("firstName").GetString(),
             lastName = current.GetProperty("lastName").GetString(),
             departmentId = _departmentY,
-            serviceIds = Array.Empty<int>()
+            serviceIds = Array.Empty<int>(),
+            email = current.GetProperty("email").GetString(),
+            employeeNumber = current.GetProperty("employeeNumber").GetString()
         }, TestData.Json);
         Assert.Equal(HttpStatusCode.OK, moved.StatusCode); // rule 18
 

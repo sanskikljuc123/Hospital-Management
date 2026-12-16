@@ -1,0 +1,17 @@
+{
+  "id": "B-0393",
+  "control": "The first request of a new sign-in links the doctor (Q-147)",
+  "risks": [
+    "R-130",
+    "R-134"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "await TryAutoLinkDoctorAsync(user, cancellationToken);\n            }\n\n            _cache.Set",
+  "replace": "}\n\n            _cache.Set",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NewSessionVerifiedDoctorEmailMatches_LinksTheProfileAndAuditsItsIdOnly",
+    "UserServiceTests.Sync_DoctorSameSessionThenNewSession_LinksOnlyAtTheNewSession"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

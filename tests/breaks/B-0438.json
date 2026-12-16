@@ -1,0 +1,18 @@
+{
+  "id": "B-0438",
+  "control": "The Account column shows the linked account's user name (Q-147)",
+  "risks": [
+    "R-136"
+  ],
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "render: (_text: unknown, record: Doctor) => accountLabel(record.linkedUserName),",
+  "replace": "render: () => accountLabel(null),",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/doctors.test.tsx > DoctorsPage_AccountColumn_ShowsTheLinkedUserNameOrWaiting_WithoutAskingTheUserApi ($what)",
+      "row": "linked"
+    }
+  ],
+  "expect_message": "Expected element to have text content"
+}

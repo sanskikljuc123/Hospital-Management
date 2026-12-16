@@ -307,16 +307,40 @@ public sealed class NurseServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(CarterEmail, "TEST-U0009", "A nurse with this email already exists.")]
-    [InlineData(" Carter.Unit@Hospital.Test ", "TEST-U0009", "A nurse with this email already exists.")]
-    [InlineData("other.unit@hospital.test", "TEST-U0001", "A nurse with this employee number already exists.")]
-    [InlineData("other.unit@hospital.test", " TEST-U0001 ", "A nurse with this employee number already exists.")]
+    [InlineData(CarterEmail, "TEST-U0009", "An employee with this email already exists.")]
+    [InlineData(" Carter.Unit@Hospital.Test ", "TEST-U0009", "An employee with this email already exists.")]
+    [InlineData("other.unit@hospital.test", "TEST-U0001", "An employee with this employee number already exists.")]
+    [InlineData("other.unit@hospital.test", " TEST-U0001 ", "An employee with this employee number already exists.")]
     [Trait("Risk", "R-127")]
     [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-17.24")]
     public async Task Create_EmailOrNumberOfAnotherNurse_IsConflictWithTheFixedText_AndStoresNothing(string email, string number, string detail)
     {
         var result = await _service.CreateAsync(Save(email, number, "Second"));
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Conflict, detail), (result.Status, result.Error));
+        Assert.Equal(new (string?, string?)[] { (CarterEmail, "TEST-U0001") }, StoredContacts());
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData("create", "bennett.unit@hospital.test", "TEST-U0009", "An employee with this email already exists.")]
+    [InlineData("create", " Bennett.Unit@Hospital.Test ", "TEST-U0009", "An employee with this email already exists.")]
+    [InlineData("create", "other.unit@hospital.test", "TEST-D0001", "An employee with this employee number already exists.")]
+    [InlineData("update", "bennett.unit@hospital.test", "TEST-U0001", "An employee with this email already exists.")]
+    [InlineData("update", CarterEmail, "TEST-D0001", "An employee with this employee number already exists.")]
+    [Trait("Risk", "R-133")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-18.2")]
+    public async Task CreateOrUpdate_EmailOrNumberOfADoctor_IsConflictWithTheFixedText_AndStoresNothing(string action, string email,
+        string number, string detail)
+    {
+        // Doctors and nurses form one HR register (Q-147 5).
+        _db.AddDoctor("Bennett", email: "bennett.unit@hospital.test", employeeNumber: "TEST-D0001");
+
+        var result = action == "create"
+            ? await _service.CreateAsync(Save(email, number, "Second"))
+            : await _service.UpdateAsync(_nurseId, Save(email, number));
 
         Assert.Equal<(ResultStatus, string?)>((ResultStatus.Conflict, detail), (result.Status, result.Error));
         Assert.Equal(new (string?, string?)[] { (CarterEmail, "TEST-U0001") }, StoredContacts());
