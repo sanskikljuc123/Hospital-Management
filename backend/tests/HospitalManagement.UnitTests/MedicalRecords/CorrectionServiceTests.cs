@@ -665,4 +665,33 @@ public sealed class CorrectionServiceTests : IDisposable
             },
             patient.Select(a => (a.Text, a.AuthorName, a.AuthorRole, a.AuthorNurseId)));
     }
+
+    [Fact]
+    [Trait("Risk", "R-147")]
+    [Trait("Scenario", "F-20.9")]
+    public async Task Request_UnknownRecord_IsNotFound_AndStoresNothing()
+    {
+        var result = await _service.RequestAsync(9_999, new CorrectionRequestCreateDto { Text = "Probe" });
+
+        Assert.Equal((ResultStatus.NotFound, "Medical record with ID 9999 not found"), (result.Status, result.Error));
+        Assert.Empty(_db.CorrectionRequests);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-147")]
+    [Trait("Scenario", "F-20.16")]
+    [Trait("Scenario", "F-20.17")]
+    public async Task Lists_RequestsOfTheSameMoment_AreOrderedById()
+    {
+        // Same time: the patient sees the later one first, the doctor the earlier one first.
+        var earlier = await OpenRequestAsync(Record(), "Earlier");
+        var later = await OpenRequestAsync(Record(), "Later");
+
+        var patients = await _service.GetOfPatientAsync(_patientId);
+        var doctors = await _service.GetOpenForCareTeamAsync(new CareTeam(_signerId, Array.Empty<int>()));
+
+        Assert.Equal(new[] { later, earlier }, patients.Select(r => r.Id));
+        Assert.Equal(new[] { earlier, later }, doctors.Select(r => r.Id));
+    }
 }
+

@@ -1,0 +1,15 @@
+{
+  "id": "B-0620",
+  "control": "A patient's requests of the same moment are listed newest id first (CorrectionService.GetOfPatientAsync)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id))",
+  "replace": ".OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id))",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Lists_RequestsOfTheSameMoment_AreOrderedById"
+  ],
+  "expect_message": "Collections differ"
+}
