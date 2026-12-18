@@ -163,6 +163,8 @@ Design decisions worth knowing:
 - **Admins cannot read medical records.** Administration and clinical access are separate duties.
 - **Medical records keep every version.** Any doctor may edit any record, but each change is stored as a
   new revision (`MedicalRecordRevisions`) with the editing doctor, in the same transaction as the edit.
+- **A signed record is never edited.** Corrections are addenda (`MedicalRecordAddenda`) shown beside the original;
+  a patient's correction request (`CorrectionRequests`) is accepted by writing the addendum, in one transaction (Q-133).
 - **The web frontend signs in through Keycloak** (`frontend-web/src/auth/`, keycloak-js, Authorization Code
   + PKCE). Tokens stay in memory, are refreshed before each API call, and logout ends the Keycloak session.
 - **Doctors and nurses see all patients.** There is no per-department or per-care-team restriction yet.
@@ -306,6 +308,10 @@ erDiagram
     Appointments |o--o{ MedicalRecords : ""
     MedicalRecords ||--|{ MedicalRecordRevisions : "versions"
     Doctors ||--o{ MedicalRecordRevisions : "edited by"
+    MedicalRecords ||--o{ MedicalRecordAddenda : "addenda"
+    MedicalRecords ||--o{ CorrectionRequests : "correction requests"
+    Patients ||--o{ CorrectionRequests : "asked by"
+    CorrectionRequests |o--o| MedicalRecordAddenda : "accepted with"
 ```
 
 `AuditLogs` stands alone on purpose: it has no foreign keys (see the table below).
@@ -318,6 +324,8 @@ erDiagram
 | `Appointments` | Patient–doctor booking | Status stored as text; index on (`DoctorId`, `ScheduledAt`) |
 | `MedicalRecords` | Current diagnosis, treatment, notes | Optional link to the appointment it came from (same patient and doctor); `LastEditedByDoctorId` |
 | `MedicalRecordRevisions` | Every version of a record: content, changed fields, editing doctor, time | Unique (`MedicalRecordId`, `Revision`); revision 1 is the record as created; never updated or deleted |
+| `MedicalRecordAddenda` | Additions to a signed record: field, text, author (doctor or nurse), time | Exactly one author (`CK_MedicalRecordAddenda_OneAuthor`); never updated or deleted |
+| `CorrectionRequests` | A patient's request to correct an own signed record, and its decision | Status stored as text; at most one `Open` request per record (`IX_CorrectionRequests_MedicalRecordId_Open`); `Accepted` exactly when it links an addendum, `Refused` exactly with a reason, a deciding doctor exactly when decided (check constraints) |
 | `AuditLogs` | Append-only audit trail | No foreign keys, so entries survive deletion of what they describe |
 
 Rules enforced by the schema:
@@ -348,7 +356,7 @@ Rules enforced by the schema:
   ```
 
 **Migrations.** `Data/Migrations` holds `InitialPostgres` (the earlier SQL Server migration was replaced)
-and `MedicalRecordRevisions` (record history; gives existing records revision 1). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
+and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `AddendaAndCorrectionRequests` (addenda and correction requests, Q-133). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
 starts, retrying while the database comes up. That is convenient for a single instance. With several
 instances, run migrations as a separate deployment step instead.
 
@@ -384,6 +392,8 @@ unlinked.
 | Appointment deletion | `Appointment.Deleted` | Patient, doctor, time |
 | Medical record creation | `MedicalRecord.Created` | Patient, doctor |
 | Medical record update | `MedicalRecord.Updated` | Patient, revision number, names of changed fields, editing doctor (never the content) |
+| Addendum on a signed record | `MedicalRecord.AddendumAdded` | Patient, addendum id, field name, author doctor or nurse (never the text) |
+| Correction request | `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`, `MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn` | Patient, request id, addendum id and deciding doctor where they apply (never the text or the reason) |
 | User management | `User.Activated`, `User.Deactivated`, `User.Linked` | Target user, linked records |
 | Patient registry | `Patient.Created`, `Patient.Updated`, `Patient.Deleted` | Service id; names of changed fields (no personal data) |
 | Doctor directory | `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted` | Department, service ids |

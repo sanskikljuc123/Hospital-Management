@@ -2,7 +2,8 @@
   "id": "B-0601",
   "control": "The sample addendum is Dr Bennett's (Seed, phase D)",
   "risks": [
-    "R-098"
+    "R-098",
+    "R-146"
   ],
   "file": "backend/Data/Seed.cs",
   "find": "AuthorDoctor = bennett, AuthorUserName = oliverBennett.UserName, CreatedAt = At(-11, 9, 30)",

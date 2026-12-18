@@ -11,5 +11,5 @@
   "tests": [
     "CorrectionServiceTests.GetOpenForCareTeam_OnlyOpenRequestsOfTheTeamsPatients_OldestFirst"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Collections differ"
 }

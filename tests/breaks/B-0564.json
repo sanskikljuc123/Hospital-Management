@@ -11,5 +11,5 @@
   "tests": [
     "CorrectionServiceTests.Accept_ColleagueOfTheTeam_WritesTheLinkedAddendum_AndDecides_AuditIdsOnly"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Assert.Single() Failure"
 }

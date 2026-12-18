@@ -11,5 +11,5 @@
   "tests": [
     "CorrectionServiceTests.GetOfPatient_OnlyOwn_NewestFirst_WithReasonAndAddendum"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Collections differ"
 }
