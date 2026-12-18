@@ -12,7 +12,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import authz_mutants  # noqa: E402
 
 POLICIES = {"AdminOnly": {"Admin"}, "Staff": {"Admin", "Doctor", "Nurse"}, "PatientRegistration": {"Admin", "Nurse"},
-            "ClinicalStaff": {"Doctor", "Nurse"}, "DoctorOnly": {"Doctor"}}
+            "ClinicalStaff": {"Doctor", "Nurse"}, "DoctorOnly": {"Doctor"}, "PatientOnly": {"Patient"},
+            "DoctorOrPatient": {"Doctor", "Patient"}}
 PATH = pathlib.Path("backend/api/Controllers/SampleController.cs")
 
 
