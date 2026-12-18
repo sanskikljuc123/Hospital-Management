@@ -256,6 +256,19 @@ namespace Data
                 "HbA1c result to be added", At(-1, 15));
             _context.MedicalRecords.AddRange(lucyRecord, henryRecord, lucyDraft, henryDraft);
 
+            // Phase D (Q-163 … Q-167): Dr Bennett added an addendum to Lucy's signed record when the cholesterol value came
+            // back; Henry has asked for a correction of his signed record, which his care team has not answered yet.
+            lucyRecord.Addenda.Add(new MedicalRecordAddendum
+            {
+                Field = nameof(MedicalRecord.Notes), Text = "Total cholesterol 6.8 mmol/L; recheck after three months on atorvastatin",
+                AuthorDoctor = bennett, AuthorUserName = oliverBennett.UserName, CreatedAt = At(-11, 9, 30)
+            });
+            _context.CorrectionRequests.Add(new CorrectionRequest
+            {
+                MedicalRecord = henryRecord, Patient = henry, Status = CorrectionRequestStatus.Open, CreatedAt = At(-3, 18),
+                Text = "I was told to take metformin once a day with dinner, not twice daily"
+            });
+
             // One transaction, so a failing row leaves the database empty. The first save gives the departments their
             // ids; each appointment then stores the department its doctor works in, as a booking does (Q-140 3).
             await using var transaction = _context.Database.CurrentTransaction == null

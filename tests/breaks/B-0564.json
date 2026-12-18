@@ -1,0 +1,15 @@
+{
+  "id": "B-0564",
+  "control": "Accepting links the request to the addendum that answers it (CorrectionService.AcceptAsync, R-149)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "request.Addendum = addendum;",
+  "replace": "request.AddendumId = null;",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Accept_ColleagueOfTheTeam_WritesTheLinkedAddendum_AndDecides_AuditIdsOnly"
+  ],
+  "expect_message": "Assert.Single() Failure"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0597",
+  "control": "A withdrawn request is Withdrawn, through the API",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "request!.Status = CorrectionRequestStatus.Withdrawn;",
+  "replace": "request!.Status = CorrectionRequestStatus.Refused;",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Withdraw_OwnOpen_IsWithdrawn"
+  ],
+  "expect_message": "Values differ"
+}

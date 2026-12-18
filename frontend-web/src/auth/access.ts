@@ -41,6 +41,14 @@ export const ENDPOINT_ROLES = {
   "POST /api/MedicalRecord/{id}/sign": ["Doctor"],
   "DELETE /api/MedicalRecord/{id}": ["Doctor", "Nurse"],
   "GET /api/MedicalRecord/{id}/history": ["Doctor", "Nurse"],
+  // Phase D (Q-163 … Q-167): the care team adds addenda to signed records, a nurse only on vital signs and notes; a
+  // patient asks for a correction of an own signed record and may withdraw it; a doctor of the team answers it.
+  "POST /api/MedicalRecord/{id}/addenda": ["Doctor", "Nurse"],
+  "POST /api/MedicalRecord/{id}/correction-requests": ["Patient"],
+  "GET /api/MedicalRecord/correction-requests": ["Doctor", "Patient"],
+  "POST /api/MedicalRecord/correction-requests/{id}/accept": ["Doctor"],
+  "POST /api/MedicalRecord/correction-requests/{id}/refuse": ["Doctor"],
+  "POST /api/MedicalRecord/correction-requests/{id}/withdraw": ["Patient"],
   // Nurse administration (the Nurses page): Admin only (Q-139, Q-140).
   "GET /api/Nurse": ["Admin"],
   "GET /api/Nurse/{id}": ["Admin"],
@@ -64,6 +72,9 @@ export const OWN_ONLY: Partial<Record<Operation, readonly HospitalRole[]>> = {
   "POST /api/Appointment/{id}/cancel": ["Patient"],
   "GET /api/MedicalRecord": ["Patient"],
   "GET /api/MedicalRecord/{id}": ["Patient"],
+  "POST /api/MedicalRecord/{id}/correction-requests": ["Patient"],
+  "GET /api/MedicalRecord/correction-requests": ["Patient"],
+  "POST /api/MedicalRecord/correction-requests/{id}/withdraw": ["Patient"],
 };
 
 /**
@@ -154,6 +165,15 @@ export type MedicalRecordActions = {
   sign: boolean;
   deleteDraft: boolean;
   history: boolean;
+  /** Adds an addendum to a signed record (Q-163). */
+  addAddendum: boolean;
+  /** Asks for a correction of an own signed record (Q-164). */
+  requestCorrection: boolean;
+  /** Sees correction requests: a patient their own, a doctor the open ones of the team (Q-167). */
+  listCorrections: boolean;
+  /** Accepts or refuses a correction request. */
+  decideCorrection: boolean;
+  withdrawCorrection: boolean;
 };
 
 export const medicalRecordActions = (roles: readonly HospitalRole[]): MedicalRecordActions => ({
@@ -163,4 +183,9 @@ export const medicalRecordActions = (roles: readonly HospitalRole[]): MedicalRec
   sign: mayCall(roles, "POST /api/MedicalRecord/{id}/sign"),
   deleteDraft: mayCall(roles, "DELETE /api/MedicalRecord/{id}"),
   history: mayCall(roles, "GET /api/MedicalRecord/{id}/history"),
+  addAddendum: mayCall(roles, "POST /api/MedicalRecord/{id}/addenda"),
+  requestCorrection: mayCall(roles, "POST /api/MedicalRecord/{id}/correction-requests"),
+  listCorrections: mayCall(roles, "GET /api/MedicalRecord/correction-requests"),
+  decideCorrection: mayCall(roles, "POST /api/MedicalRecord/correction-requests/{id}/accept"),
+  withdrawCorrection: mayCall(roles, "POST /api/MedicalRecord/correction-requests/{id}/withdraw"),
 });

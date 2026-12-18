@@ -80,7 +80,7 @@ public class NurseDraftMigrationTests : IAsyncLifetime
             VALUES ({live}, 1, 'Migrated diagnosis', '', {doctor}, 'mig.doctor', now())
             """);
 
-        await db.Database.MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(ThisMigration); // only this migration: later ones are not what this test is about
 
         Assert.Equal((ThisMigration, 1L, 1L), (await LastMigrationAsync(connection), await PulseColumnsAsync(connection), await LiveDraftsAsync(connection)));
         await using var query = new NpgsqlCommand(

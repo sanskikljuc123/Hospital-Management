@@ -1,0 +1,15 @@
+{
+  "id": "B-0619",
+  "control": "A request for an unknown record is refused as not found (CorrectionService.RequestAsync, R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (record == null || record.DeletedAt != null || record.Status != MedicalRecordStatus.Signed)",
+  "replace": "if (record!.DeletedAt != null || record.Status != MedicalRecordStatus.Signed)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Request_UnknownRecord_IsNotFound_AndStoresNothing"
+  ],
+  "expect_message": "NullReferenceException"
+}

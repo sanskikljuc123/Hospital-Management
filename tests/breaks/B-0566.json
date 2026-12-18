@@ -1,0 +1,18 @@
+{
+  "id": "B-0566",
+  "control": "An addendum names a known field (CorrectionService.CheckAuthorAsync, Q-163)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (field == null || !AddendumFields.Doctor.Contains(field))",
+  "replace": "if (field == null)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CorrectionServiceTests.AddAddendum_UnknownField_IsInvalidNamingTheFields_AndStoresNothing",
+      "row": "Status"
+    }
+  ],
+  "expect_message": "Values differ"
+}

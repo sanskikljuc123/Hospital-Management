@@ -1,0 +1,15 @@
+{
+  "id": "B-0616",
+  "control": "A record lists its addenda oldest first (MedicalRecordService projection, Q-163, R-146)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "m.Addenda.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)",
+  "replace": "m.Addenda.OrderByDescending(a => a.CreatedAt).ThenBy(a => a.Id)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Record_ListsAddendaOldestFirst_WithAuthorAndRole_ThePatientsViewHidesTheNurse"
+  ],
+  "expect_message": "Collections differ"
+}

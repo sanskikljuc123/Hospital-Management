@@ -1,0 +1,15 @@
+{
+  "id": "B-0608",
+  "control": "A correction request sends the text only (Corrections.tsx RequestCorrectionForm, R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "onSubmit={(text) => onSubmit({ text })}",
+  "replace": "onSubmit={(text) => onSubmit({ text: text.trim().toUpperCase() })}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > RequestCorrection_PatientOwnSigned_SendsTextOnly"
+  ],
+  "expect_message": "to deeply equal"
+}

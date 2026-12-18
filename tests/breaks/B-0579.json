@@ -1,0 +1,21 @@
+{
+  "id": "B-0579",
+  "control": "The care team is checked before an addendum (MedicalRecordController.AddAddendum, R-111)",
+  "risks": [
+    "R-145",
+    "R-111"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (refused != null) return refused;\n\n            var (editor, notLinked) = await CurrentEditorAsync(cancellationToken);\n            if (notLinked != null) return notLinked;\n\n            var result = await _corrections.AddAddendumAsync",
+  "replace": "var (editor, notLinked) = await CurrentEditorAsync(cancellationToken);\n            if (notLinked != null) return notLinked;\n\n            var result = await _corrections.AddAddendumAsync",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.AddAddendum_OutsiderOrUnknownId_SameEmpty403_StoresNothing",
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "addendum",
+      "expect_message": "P7 addendum"
+    }
+  ],
+  "expect_message": "Values differ"
+}
