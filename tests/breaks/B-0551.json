@@ -1,0 +1,15 @@
+{
+  "id": "B-0551",
+  "control": "The migration stops on two live drafts of one visit, naming the visit (NurseDraftAndVitals, Q-158)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "backend/Data/Migrations/20261216120000_NurseDraftAndVitals.cs",
+  "find": "IF visit IS NOT NULL THEN",
+  "replace": "IF FALSE THEN",
+  "level": "api",
+  "tests": [
+    "NurseDraftMigrationTests.Migration_TwoLiveDraftsOfOneVisit_StopsWithTheVisitsId_AndChangesNothing"
+  ],
+  "expect_message": "Values differ"
+}
