@@ -103,7 +103,8 @@ describe("addenda on a signed record @R-145 @R-146", () => {
       "SpO2 (%)",
       "Weight (kg)",
     ]);
-    await user.click(screen.getAllByTitle("Pulse (bpm)").at(-1)!);
+    const pulseOptions = screen.getAllByTitle("Pulse (bpm)");
+    await user.click(pulseOptions[pulseOptions.length - 1]);
     await user.type(screen.getByLabelText("Addendum"), "Pulse was 92, not 72");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add addendum" }));
 

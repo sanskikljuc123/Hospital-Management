@@ -11,5 +11,5 @@
   "tests": [
     "CorrectionTests.Patient_ReadsNurseAndDoctorAddenda_OldestFirst_NurseShownByRoleOnly"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Collections differ"
 }

@@ -12,5 +12,5 @@
   "tests": [
     "CorrectionTests.Refuse_WithReason_PatientSeesReasonVerbatim"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Collections differ"
 }

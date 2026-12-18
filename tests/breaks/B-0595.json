@@ -11,5 +11,5 @@
   "tests": [
     "CorrectionTests.Decide_AlreadyDecided_Returns409WithReason_Unchanged"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Strings differ"
 }

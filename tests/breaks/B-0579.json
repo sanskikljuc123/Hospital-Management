@@ -14,7 +14,7 @@
     {
       "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
       "row": "addendum",
-      "expect_message": "Values differ"
+      "expect_message": "P7 addendum"
     }
   ],
   "expect_message": "Values differ"

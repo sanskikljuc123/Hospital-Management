@@ -11,5 +11,5 @@
   "tests": [
     "CorrectionTests.ListRequests_Patient_SeesOnlyOwn"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Collections differ"
 }

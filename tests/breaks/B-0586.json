@@ -12,5 +12,5 @@
   "tests": [
     "CorrectionTests.RequestCorrection_OwnSigned_Returns201Open_SignerResponsible_AuditWithoutText"
   ],
-  "expect_message": "Values differ"
+  "expect_message": "Strings differ"
 }
