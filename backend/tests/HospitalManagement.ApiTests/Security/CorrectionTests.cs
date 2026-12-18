@@ -174,12 +174,17 @@ public class CorrectionTests : IAsyncLifetime
     public async Task AddAddendum_AsPatientOrAdmin_Returns403Empty_StoresNothing(string role)
     {
         var id = await SignedAsync();
+        var audit = await _data.AuditActionsAsync("MedicalRecord", id);
 
         using var response = await PostAsync(role == "Patient" ? _patient : TestUser.Create("addendum", role),
             $"/api/MedicalRecord/{id}/addenda", new { field = "Notes", text = "Not staff" });
 
         await AssertEmpty403Async(response);
         Assert.Empty(await AddendaTextsAsync(_nurse, id));
+        Assert.Equal(audit, await _data.AuditActionsAsync("MedicalRecord", id));
+        // Positive control (rule 4): a doctor of the team adds one to the same record.
+        await AddendumAsync(_colleague, id, "Allowed");
+        Assert.Equal(new[] { "Allowed" }, await AddendaTextsAsync(_nurse, id));
     }
 
     [Theory]
@@ -289,7 +294,9 @@ public class CorrectionTests : IAsyncLifetime
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
         var requestId = body.GetProperty("id").GetInt32();
         Assert.Equal(("Open", null, null, null), await StoredRequestAsync(requestId));
-        Assert.Equal(JsonValueKind.String, body.GetProperty("responsibleDoctorName").ValueKind);
+        // The record's doctor, read back independently (rule 2); every test doctor has a unique name.
+        Assert.Equal((await ReadAsync(_nurse, $"/api/MedicalRecord/{id}")).GetProperty("doctorName").GetString(),
+            body.GetProperty("responsibleDoctorName").GetString());
         Assert.Equal(new[] { "MedicalRecord.CorrectionRequested", "MedicalRecord.Signed", "MedicalRecord.Created" },
             await _data.AuditActionsAsync("MedicalRecord", id));
         Assert.Equal($"{{\"PatientId\":{_patientId},\"CorrectionRequestId\":{requestId}}}",
@@ -333,10 +340,16 @@ public class CorrectionTests : IAsyncLifetime
         // The doctor and the nurse are in the care team, so the empty 403 is the role check (Q-140 4).
         var user = role switch { "Doctor" => _signer, "Nurse" => _nurse, _ => TestUser.Create("request", role) };
 
+        var audit = await _data.AuditActionsAsync("MedicalRecord", id);
+
         using var response = await PostAsync(user, $"/api/MedicalRecord/{id}/correction-requests", new { text = "Staff" });
 
         await AssertEmpty403Async(response);
         Assert.Empty(await RequestIdsOfRecordAsync(id));
+        Assert.Equal(audit, await _data.AuditActionsAsync("MedicalRecord", id));
+        // Positive control (rule 4): the patient asks for a correction of the same record.
+        var allowed = await RequestAsync(_patient, id);
+        Assert.Equal(new[] { allowed }, await RequestIdsOfRecordAsync(id));
     }
 
     // Break exception: the service's check (B-0556) and the unique index (B-0577) each give this 409 alone, as for drafts (Q-158).
@@ -509,8 +522,8 @@ public class CorrectionTests : IAsyncLifetime
         using var response = await PostAsync(_colleague, $"/api/MedicalRecord/correction-requests/{requestId}/accept", new { field = "Notes", text = "Late" });
 
         await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict, "This correction request has already been decided");
-        Assert.Equal(("Refused", "No", (int?)null), ((await StoredRequestAsync(requestId)).Status, (await StoredRequestAsync(requestId)).Reason,
-            (await StoredRequestAsync(requestId)).AddendumId));
+        var stored = await StoredRequestAsync(requestId);
+        Assert.Equal(("Refused", "No", (int?)null), (stored.Status, stored.Reason, stored.AddendumId));
     }
 
     [Fact]
@@ -519,14 +532,18 @@ public class CorrectionTests : IAsyncLifetime
     [Trait("Scenario", "F-20.14")]
     public async Task Accept_DoctorOutsideTeamOrUnknownRequest_SameEmpty403_StaysOpen()
     {
-        var requestId = await RequestAsync(_patient, await SignedAsync());
+        var recordId = await SignedAsync();
+        var requestId = await RequestAsync(_patient, recordId);
+        var audit = await _data.AuditActionsAsync("MedicalRecord", recordId);
 
         using var outside = await PostAsync(_outsider, $"/api/MedicalRecord/correction-requests/{requestId}/accept", new { field = "Notes", text = "Outsider" });
         using var unknown = await PostAsync(_signer, $"/api/MedicalRecord/correction-requests/{TestData.MissingId}/accept", new { field = "Notes", text = "Unknown" });
 
         await AssertEmpty403Async(outside);
         await AssertEmpty403Async(unknown);
-        Assert.Equal("Open", (await StoredRequestAsync(requestId)).Status);
+        Assert.Equal(("Open", (int?)null, (string?)null, (int?)null), await StoredRequestAsync(requestId));
+        Assert.Empty(await AddendaTextsAsync(_nurse, recordId));
+        Assert.Equal(audit, await _data.AuditActionsAsync("MedicalRecord", recordId));
     }
 
     // Break exception: the role check is the DoctorOnly policy, which authz_mutants.py removes and loosens role by role (G10).
@@ -539,7 +556,9 @@ public class CorrectionTests : IAsyncLifetime
     [Trait("Scenario", "F-20.14")]
     public async Task AcceptOrRefuse_AsNursePatientAdmin_Returns403Empty_StaysOpen(string role)
     {
-        var requestId = await RequestAsync(_patient, await SignedAsync());
+        var recordId = await SignedAsync();
+        var requestId = await RequestAsync(_patient, recordId);
+        var audit = await _data.AuditActionsAsync("MedicalRecord", recordId);
         var user = role switch { "Nurse" => _nurse, "Patient" => _patient, _ => TestUser.Create("decider", role) };
 
         using var accept = await PostAsync(user, $"/api/MedicalRecord/correction-requests/{requestId}/accept", new { field = "Notes", text = "No" });
@@ -547,7 +566,9 @@ public class CorrectionTests : IAsyncLifetime
 
         await AssertEmpty403Async(accept);
         await AssertEmpty403Async(refuse);
-        Assert.Equal("Open", (await StoredRequestAsync(requestId)).Status);
+        Assert.Equal(("Open", (int?)null, (string?)null, (int?)null), await StoredRequestAsync(requestId));
+        Assert.Empty(await AddendaTextsAsync(_nurse, recordId));
+        Assert.Equal(audit, await _data.AuditActionsAsync("MedicalRecord", recordId));
     }
 
     [Fact]
@@ -568,14 +589,17 @@ public class CorrectionTests : IAsyncLifetime
     [Trait("Scenario", "F-20.15")]
     public async Task Withdraw_OtherPatientsRequestOrUnknown_SameEmpty403_StaysOpen()
     {
-        var requestId = await RequestAsync(_otherPatient, await SignedAsync(_otherPatientId));
+        var recordId = await SignedAsync(_otherPatientId);
+        var requestId = await RequestAsync(_otherPatient, recordId);
+        var audit = await _data.AuditActionsAsync("MedicalRecord", recordId);
 
         using var others = await PostAsync(_patient, $"/api/MedicalRecord/correction-requests/{requestId}/withdraw");
         using var unknown = await PostAsync(_patient, $"/api/MedicalRecord/correction-requests/{TestData.MissingId}/withdraw");
 
         await AssertEmpty403Async(others);
         await AssertEmpty403Async(unknown);
-        Assert.Equal("Open", (await StoredRequestAsync(requestId)).Status);
+        Assert.Equal(("Open", (int?)null, (string?)null, (int?)null), await StoredRequestAsync(requestId));
+        Assert.Equal(audit, await _data.AuditActionsAsync("MedicalRecord", recordId));
     }
 
     // ---- Lists ----

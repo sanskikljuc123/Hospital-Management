@@ -294,8 +294,11 @@ public class SampleDataSeedTests : IAsyncLifetime
 
         await using var db = Context(cs);
         var addendum = await db.MedicalRecordAddenda.AsNoTracking()
-            .Select(a => new { Patient = a.MedicalRecord!.Patient!.LastName, a.MedicalRecord.Status, a.MedicalRecord.SignedAt, a.Field,
-                Author = a.AuthorDoctor!.LastName, a.AuthorNurseId, a.AuthorUserName, a.CreatedAt })
+            .Select(a => new
+            {
+                Patient = a.MedicalRecord!.Patient!.LastName, a.MedicalRecord.Status, a.MedicalRecord.SignedAt, a.Field,
+                Author = a.AuthorDoctor!.LastName, a.AuthorNurseId, a.AuthorUserName, a.CreatedAt
+            })
             .SingleAsync();
         // Added by Dr Bennett on Lucy's signed record, after the signature and before the seed, as the API allows (F-20.1).
         Assert.Equal(("Fletcher", MedicalRecordStatus.Signed, "Notes", "Bennett", (int?)null, "oliver.bennett"),
@@ -304,8 +307,11 @@ public class SampleDataSeedTests : IAsyncLifetime
             $"the addendum must follow the signature and precede the seed: {addendum.SignedAt:O}, {addendum.CreatedAt:O}");
 
         var request = await db.CorrectionRequests.AsNoTracking()
-            .Select(r => new { Patient = r.Patient!.LastName, RecordPatient = r.MedicalRecord!.Patient!.LastName, r.MedicalRecord.Status,
-                Request = r.Status, r.DecidedByDoctorId, r.AddendumId, r.RefusalReason })
+            .Select(r => new
+            {
+                Patient = r.Patient!.LastName, RecordPatient = r.MedicalRecord!.Patient!.LastName, r.MedicalRecord.Status,
+                Request = r.Status, r.DecidedByDoctorId, r.AddendumId, r.RefusalReason
+            })
             .SingleAsync();
         // Henry's own signed record, still open: nobody has decided it (F-20.8).
         Assert.Equal(("Walsh", "Walsh", MedicalRecordStatus.Signed, CorrectionRequestStatus.Open, (int?)null, (int?)null, (string?)null),
