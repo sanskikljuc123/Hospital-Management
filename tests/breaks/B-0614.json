@@ -11,5 +11,5 @@
   "tests": [
     "CorrectionServiceTests.AddAddendum_ArchivedPatient_IsStored"
   ],
-  "expect_message": "Assert.True() Failure"
+  "expect_message": "The patient is archived"
 }
