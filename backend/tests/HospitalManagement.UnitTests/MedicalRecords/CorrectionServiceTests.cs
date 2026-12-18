@@ -557,10 +557,12 @@ public sealed class CorrectionServiceTests : IDisposable
     public async Task GetOfPatient_OnlyOwn_NewestFirst_WithReasonAndAddendum()
     {
         var refused = await OpenRequestAsync(Record(), "First");
-        Assert.True((await _service.RefuseAsync(refused, new CorrectionRequestRefuseDto { Reason = "Correct as written" }, _signerId)).Success);
+        var refuse = (await _service.RefuseAsync(refused, new CorrectionRequestRefuseDto { Reason = "Correct as written" }, _signerId));
+        Assert.True(refuse.Success, refuse.Error);
         _clock.Advance(TimeSpan.FromMinutes(1));
         var accepted = await OpenRequestAsync(Record(), "Second");
-        Assert.True((await _service.AcceptAsync(accepted, Addendum(), _colleagueId)).Success);
+        var accept = (await _service.AcceptAsync(accepted, Addendum(), _colleagueId));
+        Assert.True(accept.Success, accept.Error);
         _clock.Advance(TimeSpan.FromMinutes(1));
         await OpenRequestAsync(Record(patientId: _otherPatientId), "Someone else's");
 
@@ -583,7 +585,8 @@ public sealed class CorrectionServiceTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(1));
         var second = await OpenRequestAsync(Record(), "Second");
         var decided = await OpenRequestAsync(Record(), "Decided");
-        Assert.True((await _service.WithdrawAsync(decided)).Success);
+        var withdraw = (await _service.WithdrawAsync(decided));
+        Assert.True(withdraw.Success, withdraw.Error);
         // The other patient's only visit is with another doctor, outside department X.
         var outsider = _db.AddDoctor("Outsider").Id;
         var visit = new Appointment

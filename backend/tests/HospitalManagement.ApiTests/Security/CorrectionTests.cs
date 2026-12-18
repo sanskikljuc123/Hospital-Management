@@ -101,6 +101,9 @@ public class CorrectionTests : IAsyncLifetime
         return await db.CorrectionRequests.AsNoTracking().Where(r => r.MedicalRecordId == recordId).OrderBy(r => r.Id).Select(r => r.Id).ToArrayAsync();
     }
 
+    private static async Task<string[]> ErrorFieldsAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("errors").EnumerateObject().Select(e => e.Name).ToArray();
+
     private static async Task AssertEmpty403Async(HttpResponseMessage response) =>
         Assert.Equal((HttpStatusCode.Forbidden, ""), (response.StatusCode, await response.Content.ReadAsStringAsync()));
 
@@ -267,14 +270,11 @@ public class CorrectionTests : IAsyncLifetime
         var id = await SignedAsync();
 
         using var addendum = await PostAsync(_colleague, $"/api/MedicalRecord/{id}/addenda", new { field = "Notes", text = new string('a', 2001) });
-        using var refusal = await PostAsync(_patient, $"/api/MedicalRecord/{id}/correction-requests", new { text = "  " });
+        using var request = await PostAsync(_patient, $"/api/MedicalRecord/{id}/correction-requests", new { text = "  " });
 
-        foreach (var response in new[] { addendum, refusal })
-        {
-            var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json);
-            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-            Assert.Equal(new[] { "Text" }, problem.GetProperty("errors").EnumerateObject().Select(e => e.Name).ToArray());
-        }
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.BadRequest), (addendum.StatusCode, request.StatusCode));
+        Assert.Equal(new[] { "Text" }, await ErrorFieldsAsync(addendum));
+        Assert.Equal(new[] { "Text" }, await ErrorFieldsAsync(request));
         Assert.Empty(await AddendaTextsAsync(_nurse, id));
         Assert.Empty(await RequestIdsOfRecordAsync(id));
     }

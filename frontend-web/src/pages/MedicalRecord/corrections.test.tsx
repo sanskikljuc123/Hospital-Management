@@ -201,28 +201,32 @@ describe("what a patient sees and asks @R-147 @R-148 @R-150", () => {
     expect(sent).toEqual(['POST /api/MedicalRecord/51/correction-requests {"text":"My allergy is missing"}']);
   });
 
-  it.each([
+  const lengths = [
     { length: 2000, sends: 1 },
     { length: 2001, sends: 0 },
-  ])("RequestCorrection_TextOfLength_SendsOrShowsTheRule ($length characters)", async ({ length, sends }) => {
-    const requests = recordRequests();
-    answerRecords({ list: [signed(51)], me: { patientId: 31 } });
-    correctionWrites();
-    const { user } = openAs(["Patient"]);
-    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Request correction" }));
-    await user.click(screen.getByLabelText("What should be corrected?"));
-    await user.paste("x".repeat(length));
+  ];
+  it.each(lengths)(
+    "RequestCorrection_TextOfLength_SendsOrShowsTheRule ($length characters)",
+    async ({ length, sends }) => {
+      const requests = recordRequests();
+      answerRecords({ list: [signed(51)], me: { patientId: 31 } });
+      correctionWrites();
+      const { user } = openAs(["Patient"]);
+      await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Request correction" }));
+      await user.click(screen.getByLabelText("What should be corrected?"));
+      await user.paste("x".repeat(length));
 
-    await user.click(screen.getByRole("button", { name: "Send request" }));
+      await user.click(screen.getByRole("button", { name: "Send request" }));
 
-    await waitFor(() =>
-      expect(screen.queryByText(TEXT_RULE) !== null || writes(requests).length > 0, "a result of the submit").toBe(
-        true,
-      ),
-    );
-    expect(writes(requests)).toHaveLength(sends);
-    expect(screen.queryAllByText(TEXT_RULE)).toHaveLength(1 - sends);
-  });
+      await waitFor(() =>
+        expect(screen.queryByText(TEXT_RULE) !== null || writes(requests).length > 0, "a result of the submit").toBe(
+          true,
+        ),
+      );
+      expect(writes(requests)).toHaveLength(sends);
+      expect(screen.queryAllByText(TEXT_RULE)).toHaveLength(1 - sends);
+    },
+  );
 
   it("PatientRequests_ShowsTheRefusalReasonVerbatim_TheAnsweringAddendum_AndWithdrawOnlyWhenOpen", async () => {
     answerRecords({
