@@ -1,0 +1,15 @@
+{
+  "id": "B-0612",
+  "control": "The contract check prefers a literal path segment over {id} (contract.ts, Q-167)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": ".sort((a, b) => parameters(a.template) - parameters(b.template))[0];",
+  "replace": ".sort(() => 0)[0];",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > prefers a literal segment over a path parameter, as the API's routing does (Q-167)"
+  ],
+  "expect_message": "to deeply equal"
+}

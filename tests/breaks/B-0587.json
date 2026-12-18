@@ -1,0 +1,19 @@
+{
+  "id": "B-0587",
+  "control": "A patient's own draft is as unknown for a correction request (MedicalRecordController.RequestCorrection, R-148)",
+  "risks": [
+    "R-148",
+    "R-101"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "var refused = await RefuseOutsideCareTeamAsync(id, staffView: false, cancellationToken);",
+  "replace": "var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CorrectionTests.RequestCorrection_OtherPatientsRecord_OwnDraft_UnknownId_SameEmpty403_StoresNothing",
+      "row": "own draft"
+    }
+  ],
+  "expect_message": "Values differ"
+}

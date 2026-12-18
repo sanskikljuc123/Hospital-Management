@@ -19,6 +19,14 @@ namespace Domain.Constants
         public const string MedicalRecordSigned = "MedicalRecord.Signed";
         /// <summary>The author deleted a draft; it is hidden, its history is kept (Q-135, R-105).</summary>
         public const string MedicalRecordDraftDeleted = "MedicalRecord.DraftDeleted";
+        /// <summary>An addendum was added to a signed record (Q-163); the entry holds ids and the field, never the text.</summary>
+        public const string MedicalRecordAddendumAdded = "MedicalRecord.AddendumAdded";
+        /// <summary>A patient asked for a correction of a signed record (Q-164); never the text.</summary>
+        public const string MedicalRecordCorrectionRequested = "MedicalRecord.CorrectionRequested";
+        public const string MedicalRecordCorrectionAccepted = "MedicalRecord.CorrectionAccepted";
+        /// <summary>A doctor refused a correction request; never the reason (Q-167).</summary>
+        public const string MedicalRecordCorrectionRefused = "MedicalRecord.CorrectionRefused";
+        public const string MedicalRecordCorrectionWithdrawn = "MedicalRecord.CorrectionWithdrawn";
         public const string PatientCreated = "Patient.Created";
         public const string PatientUpdated = "Patient.Updated";
         /// <summary>A patient was archived instead of deleted (RISK_REGISTER Q-094, Q-095 I).</summary>

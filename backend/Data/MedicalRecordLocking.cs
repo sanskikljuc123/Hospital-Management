@@ -27,5 +27,22 @@ namespace Data
                 .ToListAsync(cancellationToken);
             return rows.SingleOrDefault();
         }
+
+        /// <summary>
+        /// The same for a correction request: accepting, refusing and withdrawing each check that it is still open, so two
+        /// decisions at the same moment are serialized and the second sees the first (Q-164, R-149).
+        /// </summary>
+        public static async Task<CorrectionRequest?> FindCorrectionRequestForUpdateAsync(this ApplicationDbContext context, int id,
+            CancellationToken cancellationToken)
+        {
+            if (!context.Database.IsRelational())
+                return await context.CorrectionRequests.FindAsync(new object[] { id }, cancellationToken);
+
+            var rows = await context.CorrectionRequests
+                .FromSqlInterpolated($"SELECT * FROM \"CorrectionRequests\" WHERE \"Id\" = {id} FOR UPDATE")
+                .ToListAsync(cancellationToken);
+            // The id is the key, so there is at most one row.
+            return rows.FirstOrDefault();
+        }
     }
 }

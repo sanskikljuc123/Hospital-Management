@@ -54,6 +54,12 @@ namespace api.Infrastructure
                 SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: Data.ApplicationDbContext.LiveDraftIndex
             };
 
+            // Two open correction requests for one record that both passed the service's check (Q-166, R-149).
+            var requestOpen = postgres is
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: Data.ApplicationDbContext.OpenCorrectionIndex
+            };
+
             await Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "The change conflicts with existing data",
@@ -62,6 +68,7 @@ namespace api.Infrastructure
                     : staffEmailTaken ? Services.Common.StaffRegister.DuplicateEmail
                     : staffNumberTaken ? Services.Common.StaffRegister.DuplicateEmployeeNumber
                     : draftTaken ? Services.MedicalRecordService.MedicalRecordService.VisitHasDraft
+                    : requestOpen ? Services.MedicalRecordService.CorrectionService.RecordHasOpenRequest
                     : deadlock ? "Another change to the same data was saved at the same moment; reload and try again."
                     : "The record is referenced by other data or violates a uniqueness rule.").ExecuteAsync(httpContext);
             return true;

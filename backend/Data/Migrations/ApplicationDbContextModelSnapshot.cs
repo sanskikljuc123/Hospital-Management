@@ -143,6 +143,69 @@ namespace Data.Migrations
                     b.ToTable("AuditLogs");
                 });
 
+            modelBuilder.Entity("Domain.Entities.CorrectionRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AddendumId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("DecidedByDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MedicalRecordId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PatientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RefusalReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AddendumId")
+                        .IsUnique();
+
+                    b.HasIndex("DecidedByDoctorId");
+
+                    b.HasIndex("PatientId");
+
+                    b.HasIndex(new[] { "MedicalRecordId" }, "IX_CorrectionRequests_MedicalRecordId_Open")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Open'");
+
+                    b.ToTable("CorrectionRequests", t =>
+                        {
+                            t.HasCheckConstraint("CK_CorrectionRequests_AcceptedHasAddendum", "(\"Status\" = 'Accepted') = (\"AddendumId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_CorrectionRequests_DecidedByDoctor", "(\"Status\" IN ('Accepted', 'Refused')) = (\"DecidedByDoctorId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_CorrectionRequests_RefusedHasReason", "(\"Status\" = 'Refused') = (\"RefusalReason\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.Department", b =>
                 {
                     b.Property<int>("Id")
@@ -329,6 +392,54 @@ namespace Data.Migrations
                     b.ToTable("MedicalRecords", t =>
                         {
                             t.HasCheckConstraint("CK_MedicalRecords_OneLastEditor", "\"LastEditedByDoctorId\" IS NULL OR \"LastEditedByNurseId\" IS NULL");
+                        });
+                });
+
+            modelBuilder.Entity("Domain.Entities.MedicalRecordAddendum", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("AuthorDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AuthorNurseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("AuthorUserName")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Field")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("MedicalRecordId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuthorDoctorId");
+
+                    b.HasIndex("AuthorNurseId");
+
+                    b.HasIndex("MedicalRecordId");
+
+                    b.ToTable("MedicalRecordAddenda", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MedicalRecordAddenda_OneAuthor", "(\"AuthorDoctorId\" IS NULL) <> (\"AuthorNurseId\" IS NULL)");
                         });
                 });
 
@@ -706,6 +817,39 @@ namespace Data.Migrations
                     b.Navigation("Service");
                 });
 
+            modelBuilder.Entity("Domain.Entities.CorrectionRequest", b =>
+                {
+                    b.HasOne("Domain.Entities.MedicalRecordAddendum", "Addendum")
+                        .WithOne("CorrectionRequest")
+                        .HasForeignKey("Domain.Entities.CorrectionRequest", "AddendumId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Doctor", "DecidedByDoctor")
+                        .WithMany()
+                        .HasForeignKey("DecidedByDoctorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.MedicalRecord", "MedicalRecord")
+                        .WithMany()
+                        .HasForeignKey("MedicalRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Addendum");
+
+                    b.Navigation("DecidedByDoctor");
+
+                    b.Navigation("MedicalRecord");
+
+                    b.Navigation("Patient");
+                });
+
             modelBuilder.Entity("Domain.Entities.Doctor", b =>
                 {
                     b.HasOne("Domain.Entities.Department", "Department")
@@ -787,6 +931,31 @@ namespace Data.Migrations
                     b.Navigation("Patient");
 
                     b.Navigation("SignedByDoctor");
+                });
+
+            modelBuilder.Entity("Domain.Entities.MedicalRecordAddendum", b =>
+                {
+                    b.HasOne("Domain.Entities.Doctor", "AuthorDoctor")
+                        .WithMany()
+                        .HasForeignKey("AuthorDoctorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Nurse", "AuthorNurse")
+                        .WithMany()
+                        .HasForeignKey("AuthorNurseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.MedicalRecord", "MedicalRecord")
+                        .WithMany("Addenda")
+                        .HasForeignKey("MedicalRecordId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AuthorDoctor");
+
+                    b.Navigation("AuthorNurse");
+
+                    b.Navigation("MedicalRecord");
                 });
 
             modelBuilder.Entity("Domain.Entities.MedicalRecordRevision", b =>
@@ -891,7 +1060,14 @@ namespace Data.Migrations
 
             modelBuilder.Entity("Domain.Entities.MedicalRecord", b =>
                 {
+                    b.Navigation("Addenda");
+
                     b.Navigation("Revisions");
+                });
+
+            modelBuilder.Entity("Domain.Entities.MedicalRecordAddendum", b =>
+                {
+                    b.Navigation("CorrectionRequest");
                 });
 
             modelBuilder.Entity("Domain.Entities.Nurse", b =>

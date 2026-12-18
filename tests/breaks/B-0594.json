@@ -1,0 +1,15 @@
+{
+  "id": "B-0594",
+  "control": "A refusal needs its reason at the API (CorrectionRequestRefuseDto, Q-133)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "public class CorrectionRequestRefuseDto\n    {\n        [Required]",
+  "replace": "public class CorrectionRequestRefuseDto\n    {",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Refuse_BlankReason_Returns400NamingTheReason_StaysOpen"
+  ],
+  "expect_message": "The given key was not present"
+}

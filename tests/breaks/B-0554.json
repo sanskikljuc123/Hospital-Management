@@ -1,0 +1,19 @@
+{
+  "id": "B-0554",
+  "control": "A nurse's addendum may not correct the treatment (AddendumFields.Nurse, Q-163)",
+  "risks": [
+    "R-145",
+    "R-140"
+  ],
+  "file": "backend/Domain/Entities/MedicalRecord.cs",
+  "find": ".Where(f => f is not (nameof(MedicalRecord.Diagnosis) or nameof(MedicalRecord.Treatment))).ToArray();",
+  "replace": ".Where(f => f is not nameof(MedicalRecord.Diagnosis)).ToArray();",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CorrectionServiceTests.AddAddendum_NurseOnDiagnosisOrTreatment_IsForbiddenWithReason_AndStoresNothing",
+      "row": "Treatment"
+    }
+  ],
+  "expect_message": "Values differ"
+}

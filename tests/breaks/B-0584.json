@@ -1,0 +1,18 @@
+{
+  "id": "B-0584",
+  "control": "A request's text has at most 2000 characters (CorrectionRequestCreateDto, Q-166)",
+  "risks": [
+    "R-150"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "[MaxLength(2000)]\n        public string? Text { get; set; }\n    }\n\n    /// <summary>Body of POST /api/MedicalRecord/correction-requests",
+  "replace": "[MaxLength(2001)]\n        public string? Text { get; set; }\n    }\n\n    /// <summary>Body of POST /api/MedicalRecord/correction-requests",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CorrectionTests.AddAddendumOrRequest_TextAtAndAboveTheLimit",
+      "row": "2001"
+    }
+  ],
+  "expect_message": "Values differ"
+}

@@ -42,6 +42,58 @@ export type MedicalRecord = {
   lastEditedByName?: string | null;
   lastEditedByRole?: "Doctor" | "Nurse" | null;
   revision: number;
+  /** Corrections added after signing, oldest first (Q-163); empty for a draft. */
+  addenda?: Addendum[] | null;
+};
+
+/** The fields an addendum can correct (Q-163); a nurse only the vital signs and the notes. */
+export const ADDENDUM_FIELDS = [
+  "Diagnosis",
+  "Treatment",
+  "Notes",
+  "SystolicMmHg",
+  "DiastolicMmHg",
+  "PulseBpm",
+  "TemperatureC",
+  "SpO2Percent",
+  "WeightKg",
+] as const;
+export type AddendumField = (typeof ADDENDUM_FIELDS)[number];
+
+/** An addendum of a signed record (MedicalRecordAddendumDto). For a patient a nurse has no name (Q-165). */
+export type Addendum = {
+  id: number;
+  field: string;
+  text: string;
+  authorDoctorId?: number | null;
+  authorNurseId?: number | null;
+  authorName?: string | null;
+  authorRole: "Doctor" | "Nurse";
+  createdAt: string;
+  correctionRequestId?: number | null;
+};
+
+/** The body of POST /api/MedicalRecord/{id}/addenda and of accepting a correction request. */
+export type AddendumCreate = { field: AddendumField; text: string };
+
+/** A patient's correction request with its outcome (CorrectionRequestDto, Q-164, Q-165). */
+export type CorrectionRequest = {
+  id: number;
+  medicalRecordId: number;
+  patientId: number;
+  patientName?: string | null;
+  text: string;
+  status: "Open" | "Accepted" | "Refused" | "Withdrawn";
+  createdAt: string;
+  responsibleDoctorName?: string | null;
+  decidedByDoctorId?: number | null;
+  decidedByDoctorName?: string | null;
+  decidedAt?: string | null;
+  refusalReason?: string | null;
+  /** The addendum that answered an accepted request. */
+  addendumId?: number | null;
+  addendumField?: string | null;
+  addendumText?: string | null;
 };
 
 /** The body of POST /api/MedicalRecord (MedicalRecordCreateDto). The author is the caller, so it has no doctorId. */

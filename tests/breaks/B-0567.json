@@ -1,0 +1,15 @@
+{
+  "id": "B-0567",
+  "control": "A deleted record takes no addendum (CorrectionService.AddAddendumAsync)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (record == null || record.DeletedAt != null)\n                return ServiceResult<MedicalRecordAddendumDto>.NotFound",
+  "replace": "if (record == null)\n                return ServiceResult<MedicalRecordAddendumDto>.NotFound",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.AddAddendum_DeletedOrUnknownRecord_IsNotFound_AndStoresNothing"
+  ],
+  "expect_message": "Values differ"
+}

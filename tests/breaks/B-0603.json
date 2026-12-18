@@ -1,0 +1,16 @@
+{
+  "id": "B-0603",
+  "control": "A nurse is offered only vital signs and notes for an addendum (Corrections.tsx, Q-163)",
+  "risks": [
+    "R-145",
+    "R-140"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "editor === \"Doctor\" || (field !== \"Diagnosis\" && field !== \"Treatment\")",
+  "replace": "editor === \"Doctor\" || field !== \"Diagnosis\"",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_Nurse_OffersOnlyVitalSignsAndNotes_SendsFieldAndText"
+  ],
+  "expect_message": "to deeply equal"
+}

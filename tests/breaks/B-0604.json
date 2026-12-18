@@ -1,0 +1,19 @@
+{
+  "id": "B-0604",
+  "control": "A correction text has at most 2000 characters on the page (Corrections.tsx, Q-166)",
+  "risks": [
+    "R-150",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "export const TEXT_LIMIT = 2000;",
+  "replace": "export const TEXT_LIMIT = 2001;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/corrections.test.tsx > RequestCorrection_TextOfLength_SendsOrShowsTheRule ($length characters)",
+      "row": "2001"
+    }
+  ],
+  "expect_message": "expected"
+}

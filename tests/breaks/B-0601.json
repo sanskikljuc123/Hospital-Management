@@ -1,0 +1,15 @@
+{
+  "id": "B-0601",
+  "control": "The sample addendum is Dr Bennett's (Seed, phase D)",
+  "risks": [
+    "R-098"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "AuthorDoctor = bennett, AuthorUserName = oliverBennett.UserName, CreatedAt = At(-11, 9, 30)",
+  "replace": "AuthorDoctor = holloway, AuthorUserName = oliverBennett.UserName, CreatedAt = At(-11, 9, 30)",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_LucysSignedRecordHasAnAddendum_HenryHasAnOpenRequest"
+  ],
+  "expect_message": "Values differ"
+}

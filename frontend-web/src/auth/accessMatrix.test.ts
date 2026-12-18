@@ -39,6 +39,12 @@ const OPERATIONS = [
   "POST /api/MedicalRecord/{id}/sign",
   "DELETE /api/MedicalRecord/{id}",
   "GET /api/MedicalRecord/{id}/history",
+  "POST /api/MedicalRecord/{id}/addenda",
+  "POST /api/MedicalRecord/{id}/correction-requests",
+  "GET /api/MedicalRecord/correction-requests",
+  "POST /api/MedicalRecord/correction-requests/{id}/accept",
+  "POST /api/MedicalRecord/correction-requests/{id}/refuse",
+  "POST /api/MedicalRecord/correction-requests/{id}/withdraw",
   "GET /api/Department",
   "GET /api/Nurse",
   "GET /api/Nurse/{id}",
@@ -120,7 +126,8 @@ describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => 
 
   it("SecurityMatrix_CatalogueAppointmentAndMedicalRecordOperations_AreEachFoundExactlyOnce", () => {
     expect(OPERATIONS.map((op) => operations.filter(([key]) => key === op).length)).toEqual([
-      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      1, 1, 1,
     ]);
   });
 

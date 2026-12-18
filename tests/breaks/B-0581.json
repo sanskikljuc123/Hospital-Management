@@ -1,0 +1,15 @@
+{
+  "id": "B-0581",
+  "control": "A patient sees a nurse's addendum without her name (MedicalRecordService.WithoutNurse, Q-165)",
+  "risks": [
+    "R-148"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "addendum.AuthorNurseId = null;\n                addendum.AuthorName = null;",
+  "replace": "addendum.AuthorNurseId = null;",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Patient_ReadsNurseAndDoctorAddenda_OldestFirst_NurseShownByRoleOnly"
+  ],
+  "expect_message": "Values differ"
+}

@@ -74,6 +74,12 @@ namespace Services.MedicalRecordService
         /// <summary>The patient's view of a signed record: a nurse who edited last is not named (Q-161, R-101).</summary>
         private static MedicalRecordDto WithoutNurse(MedicalRecordDto record)
         {
+            // An addendum by a nurse is shown as the role "Nurse", without her name or id (Q-165, R-148).
+            foreach (var addendum in record.Addenda.Where(a => a.AuthorNurseId != null))
+            {
+                addendum.AuthorNurseId = null;
+                addendum.AuthorName = null;
+            }
             if (record.LastEditedByNurseId == null) return record;
             record.LastEditedByNurseId = null;
             record.LastEditedByName = null;
@@ -450,7 +456,22 @@ namespace Services.MedicalRecordService
                     : m.LastEditedByNurse != null ? m.LastEditedByNurse.FirstName + " " + m.LastEditedByNurse.LastName : null,
                 LastEditedByRole = m.LastEditedByDoctorId != null ? Roles.Doctor
                     : m.LastEditedByNurseId != null ? Roles.Nurse : null,
-                Revision = m.Revisions.Max(r => (int?)r.Revision) ?? 1
+                Revision = m.Revisions.Max(r => (int?)r.Revision) ?? 1,
+                // Oldest first, after the signed content they correct (Q-163, R-146).
+                Addenda = m.Addenda.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id).Select(a => new MedicalRecordAddendumDto
+                {
+                    Id = a.Id,
+                    Field = a.Field,
+                    Text = a.Text,
+                    AuthorDoctorId = a.AuthorDoctorId,
+                    AuthorNurseId = a.AuthorNurseId,
+                    AuthorName = a.AuthorDoctor != null
+                        ? a.AuthorDoctor.FirstName + " " + a.AuthorDoctor.LastName
+                        : a.AuthorNurse!.FirstName + " " + a.AuthorNurse.LastName,
+                    AuthorRole = a.AuthorDoctorId != null ? Roles.Doctor : Roles.Nurse,
+                    CreatedAt = a.CreatedAt,
+                    CorrectionRequestId = a.CorrectionRequest == null ? null : a.CorrectionRequest.Id
+                }).ToList()
             });
     }
 }

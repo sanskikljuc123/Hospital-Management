@@ -1,0 +1,16 @@
+{
+  "id": "B-0586",
+  "control": "The request's audit entry holds ids only, through the API (Q-167)",
+  "risks": [
+    "R-147",
+    "R-104"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "new { record.PatientId, CorrectionRequestId = request.Id }",
+  "replace": "new { record.PatientId, CorrectionRequestId = request.Id, request.Text }",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.RequestCorrection_OwnSigned_Returns201Open_SignerResponsible_AuditWithoutText"
+  ],
+  "expect_message": "Values differ"
+}

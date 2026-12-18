@@ -3,7 +3,15 @@ import { useSelector } from "react-redux";
 import { Alert, Button, Form, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip, message } from "antd";
 import type { TableProps } from "antd";
 import Title from "antd/es/typography/Title";
-import { HiOutlineBadgeCheck, HiOutlineClock, HiOutlinePencilAlt, HiOutlinePlus, HiOutlineTrash } from "react-icons/hi";
+import {
+  HiOutlineAnnotation,
+  HiOutlineBadgeCheck,
+  HiOutlineClock,
+  HiOutlineFlag,
+  HiOutlinePencilAlt,
+  HiOutlinePlus,
+  HiOutlineTrash,
+} from "react-icons/hi";
 import api from "../../api/AxiosConfig";
 import { apiErrorMessage } from "../../api/apiError";
 import { medicalRecordActions } from "../../auth/access";
@@ -24,12 +32,18 @@ import {
 import { fetchPatients, selectPatients } from "../../features/patient/patientSlice";
 import { store } from "../../store/store";
 import type { Appointment } from "../../types/Appointment";
-import type { MedicalRecord, MedicalRecordRevision } from "../../types/MedicalRecord";
+import type {
+  AddendumCreate,
+  CorrectionRequest,
+  MedicalRecord,
+  MedicalRecordRevision,
+} from "../../types/MedicalRecord";
 import { UNLINKED_PATIENT } from "../Appointment/Appointment";
 import { formatLocal } from "../Appointment/localTime";
 import MedicalRecordForm from "./MedicalRecordForm";
 import type { Editor } from "./MedicalRecordForm";
 import RecordHistory from "./RecordHistory";
+import { AddendaList, AddendumForm, CorrectionRequestList, RefuseForm, RequestCorrectionForm } from "./Corrections";
 import { formatVitals, recordableAppointments } from "./medicalRecordRules";
 import "./MedicalRecord.scss";
 
@@ -44,6 +58,19 @@ export const DELETE_DRAFT_CONFIRM = "Delete this draft?";
 /** The caller's links from /User/me, needed by a patient (own records) and by a doctor or nurse (create and edit). */
 type Me = { patientId: number | null; doctorId: number | null; nurseId: number | null };
 type Drawer = { mode: "create"; appointments: Appointment[] } | { mode: "edit"; record: MedicalRecord } | undefined;
+/** The open correction dialog (Q-163, Q-164). */
+type Correction =
+  | { kind: "addendum"; record: MedicalRecord }
+  | { kind: "request"; record: MedicalRecord }
+  | { kind: "accept"; request: CorrectionRequest }
+  | { kind: "refuse"; request: CorrectionRequest }
+  | undefined;
+const CORRECTION_TITLES = {
+  addendum: "Add an addendum",
+  request: "Request a correction",
+  accept: "Accept the correction request",
+  refuse: "Refuse the correction request",
+};
 
 const MedicalRecordPage: React.FC = () => {
   // Read from the current token on every render (Q-015): each role sees only what it may use (R-067).
@@ -60,6 +87,9 @@ const MedicalRecordPage: React.FC = () => {
   const [patientId, setPatientId] = useState<number>();
   const [drawer, setDrawer] = useState<Drawer>();
   const [history, setHistory] = useState<MedicalRecordRevision[]>();
+  const [correction, setCorrection] = useState<Correction>();
+  // Undefined until loaded: a patient's own requests, or a doctor's open requests of the team (Q-167).
+  const [requests, setRequests] = useState<CorrectionRequest[]>();
 
   // Stryker disable ArrayDeclaration: the empty dependency list runs the effect once; a constant one does the same.
   useEffect(() => {
@@ -86,6 +116,18 @@ const MedicalRecordPage: React.FC = () => {
     else if (!actions.listOwnOnly && patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the request follows these two values only
   }, [patientId, ownLinked]);
+
+  // A linked patient sees their requests, a linked doctor the open requests of the team; a nurse sees none (Q-167).
+  const seesRequests = actions.listCorrections && (me?.patientId != null || me?.doctorId != null);
+  const loadRequests = () =>
+    api
+      .get<CorrectionRequest[]>("/MedicalRecord/correction-requests")
+      .then(({ data }) => setRequests(data))
+      .catch((failure: unknown) => message.error(apiErrorMessage(failure)));
+  useEffect(() => {
+    if (seesRequests) loadRequests();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loaded once the account's links are known
+  }, [seesRequests]);
 
   if (actions.listOwnOnly && me !== undefined && me.patientId === null) return <p>{UNLINKED_PATIENT}</p>;
 
@@ -135,6 +177,28 @@ const MedicalRecordPage: React.FC = () => {
       .then(() => message.success("Draft deleted"))
       .catch((reason: string) => message.error(reason));
 
+  // After an addendum or a decision the list shows the record with its addenda as stored now.
+  const reload = () => {
+    if (actions.listOwnOnly) store.dispatch(fetchMedicalRecords({}));
+    else if (patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));
+    if (seesRequests) loadRequests();
+  };
+
+  /** Sends a correction call; the dialog closes only once the API accepted it, a refusal keeps the input (R-062). */
+  const send = async (url: string, body: object | undefined, done: string) => {
+    try {
+      await api.post(url, body);
+      message.success(done);
+      setCorrection(undefined);
+      reload();
+    } catch (failure) {
+      message.error(apiErrorMessage(failure));
+    }
+  };
+
+  const withdraw = (request: CorrectionRequest) =>
+    send(`/MedicalRecord/correction-requests/${request.id}/withdraw`, undefined, "Correction request withdrawn");
+
   const openHistory = (record: MedicalRecord) =>
     store
       .dispatch(fetchMedicalRecordHistory(record.id))
@@ -160,6 +224,8 @@ const MedicalRecordPage: React.FC = () => {
     { title: "Notes", dataIndex: "notes", key: "notes" },
     // With their units (Q-160); a patient sees them on signed records only, as the API sends no draft (Q-161).
     { title: "Vital signs", key: "vitals", render: (_, row) => formatVitals(row) },
+    // Corrections added after signing, under the original (Q-163, R-146).
+    { title: "Addenda", key: "addenda", render: (_, row) => <AddendaList addenda={row.addenda} /> },
     {
       title: "Action",
       key: "action",
@@ -183,6 +249,24 @@ const MedicalRecordPage: React.FC = () => {
                 <Button aria-label='Delete draft' danger icon={<HiOutlineTrash />} />
               </Tooltip>
             </Popconfirm>
+          )}
+          {actions.addAddendum && editor !== undefined && !isDraft(row) && (
+            <Tooltip title='Add addendum'>
+              <Button
+                aria-label='Add addendum'
+                onClick={() => setCorrection({ kind: "addendum", record: row })}
+                icon={<HiOutlineAnnotation />}
+              />
+            </Tooltip>
+          )}
+          {actions.requestCorrection && !isDraft(row) && (
+            <Tooltip title='Request correction'>
+              <Button
+                aria-label='Request correction'
+                onClick={() => setCorrection({ kind: "request", record: row })}
+                icon={<HiOutlineFlag />}
+              />
+            </Tooltip>
           )}
           {actions.history && (
             <Tooltip title='History'>
@@ -231,6 +315,68 @@ const MedicalRecordPage: React.FC = () => {
       ) : (
         <Table loading={status === "loading"} columns={columns} dataSource={records} rowKey='id' pagination={false} />
       )}
+      {seesRequests && requests !== undefined && (
+        <CorrectionRequestList
+          requests={requests}
+          view={actions.listOwnOnly ? "patient" : "doctor"}
+          onWithdraw={actions.withdrawCorrection ? withdraw : undefined}
+          onAccept={actions.decideCorrection ? (request) => setCorrection({ kind: "accept", request }) : undefined}
+          onRefuse={actions.decideCorrection ? (request) => setCorrection({ kind: "refuse", request }) : undefined}
+        />
+      )}
+      <Modal
+        open={correction !== undefined}
+        title={correction ? CORRECTION_TITLES[correction.kind] : undefined}
+        footer={null}
+        destroyOnClose
+        onCancel={() => setCorrection(undefined)}
+      >
+        {correction?.kind === "addendum" && (
+          <AddendumForm
+            editor={editor!}
+            onSubmit={(body: AddendumCreate) =>
+              send(`/MedicalRecord/${correction.record.id}/addenda`, body, "Addendum added")
+            }
+          />
+        )}
+        {correction?.kind === "request" && (
+          <RequestCorrectionForm
+            onSubmit={(body) =>
+              send(`/MedicalRecord/${correction.record.id}/correction-requests`, body, "Correction request sent")
+            }
+          />
+        )}
+        {correction?.kind === "accept" && (
+          <>
+            <p>{correction.request.text}</p>
+            <AddendumForm
+              editor='Doctor'
+              submit='Accept with this addendum'
+              onSubmit={(body: AddendumCreate) =>
+                send(
+                  `/MedicalRecord/correction-requests/${correction.request.id}/accept`,
+                  body,
+                  "Correction request accepted",
+                )
+              }
+            />
+          </>
+        )}
+        {correction?.kind === "refuse" && (
+          <>
+            <p>{correction.request.text}</p>
+            <RefuseForm
+              onSubmit={(body) =>
+                send(
+                  `/MedicalRecord/correction-requests/${correction.request.id}/refuse`,
+                  body,
+                  "Correction request refused",
+                )
+              }
+            />
+          </>
+        )}
+      </Modal>
       <DrawerComponent
         isOpen={drawer !== undefined}
         title={drawer?.mode === "edit" ? "Edit medical record" : "Create a medical record"}

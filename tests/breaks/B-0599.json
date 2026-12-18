@@ -1,0 +1,15 @@
+{
+  "id": "B-0599",
+  "control": "A patient lists only own requests, through the API (R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".Where(r => r.PatientId == patientId)",
+  "replace": ".Where(r => r.PatientId != -patientId)",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.ListRequests_Patient_SeesOnlyOwn"
+  ],
+  "expect_message": "Values differ"
+}
