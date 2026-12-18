@@ -1,0 +1,18 @@
+{
+  "id": "B-0512",
+  "control": "A diastolic value one below the systolic is accepted (MedicalRecordVitalsDto, Q-160)",
+  "risks": [
+    "R-143"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "diastolic >= systolic)",
+  "replace": "diastolic >= systolic - 1)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseDraftTests.CreateRecord_VitalAtEachLimit_IsStored",
+      "row": "diastolic one below the systolic"
+    }
+  ],
+  "expect_message": "Created"
+}

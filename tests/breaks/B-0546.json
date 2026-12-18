@@ -1,0 +1,19 @@
+{
+  "id": "B-0546",
+  "control": "Only staff who may write get the unlinked notice (MedicalRecord.tsx, Q-158)",
+  "risks": [
+    "R-067",
+    "R-112"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{actions.create && me !== undefined && editor === undefined && (",
+  "replace": "{me !== undefined && editor === undefined && (",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_Actions_FollowRole ($name)",
+      "row": "Patient"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

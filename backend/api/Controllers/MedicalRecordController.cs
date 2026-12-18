@@ -13,9 +13,10 @@ namespace api.Controllers
     /// <summary>
     /// Clinical content. Doctors and nurses reach the records of their care team's patients, drafts included (Q-139,
     /// Q-140); patients only their own signed records (R-101). The care team is checked before anything else, and
-    /// outside it, as for an unknown id, every call is an empty 403 (Q-140 4, R-111). Only doctors write: a record is a
-    /// draft until the doctor of its appointment signs it, and a signed record never changes (R-100). Admins have no
-    /// access to clinical content.
+    /// outside it, as for an unknown id, every call is an empty 403 (Q-140 4, R-111). Doctors and nurses write drafts: a
+    /// nurse only the vital signs and notes of visits in her departments (Q-158, Q-159). A record is a draft until the
+    /// doctor of its appointment signs it, and a signed record never changes (R-100). Admins have no access to clinical
+    /// content.
     /// </summary>
     [Route("api/[controller]")]
     [ApiController]
@@ -67,30 +68,30 @@ namespace api.Controllers
 
         [HttpPost]
         [ProducesResponseType<MedicalRecordDto>(StatusCodes.Status201Created)]
-        [Authorize(Policy = Policies.DoctorOnly)]
+        [Authorize(Policy = Policies.ClinicalStaff)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
         public async Task<IActionResult> CreateMedicalRecord([FromBody] MedicalRecordCreateDto dto, CancellationToken cancellationToken)
         {
-            // The author comes from the caller's account, so a doctor cannot sign as someone else.
-            var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);
-            if (doctorId == null)
-                return ForbiddenProblem("This account is not linked to a doctor profile");
+            // The author comes from the caller's account, so nobody writes as someone else.
+            var (editor, refused) = await CurrentEditorAsync(cancellationToken);
+            if (refused != null) return refused;
 
-            var result = await _records.CreateAsync(dto, doctorId.Value, cancellationToken);
+            var result = await _records.CreateAsync(dto, editor!, cancellationToken);
             return result.Success
                 ? CreatedAtAction(nameof(GetMedicalRecordById), new { id = result.Value!.Id }, result.Value)
                 : FromResult(result);
         }
 
         /// <summary>
-        /// Any doctor of the care team may edit a draft; every change is kept as a new revision with its editor. A signed
-        /// record (409) and a stale revision (409, R-056) are refused.
+        /// Any doctor of the care team, and a nurse of the visit's department, may edit a draft; a nurse only its vital signs
+        /// and notes (Q-159). Every change is kept as a new revision with its editor. A signed record (409) and a stale
+        /// revision (409, R-056) are refused.
         /// </summary>
         [HttpPut("{id}")]
         [ProducesResponseType<MedicalRecordDto>(StatusCodes.Status200OK)]
-        [Authorize(Policy = Policies.DoctorOnly)]
+        [Authorize(Policy = Policies.ClinicalStaff)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
@@ -101,11 +102,10 @@ namespace api.Controllers
             var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
             if (refused != null) return refused;
 
-            var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);
-            if (doctorId == null)
-                return ForbiddenProblem("This account is not linked to a doctor profile");
+            var (editor, notLinked) = await CurrentEditorAsync(cancellationToken);
+            if (notLinked != null) return notLinked;
 
-            return FromResult(await _records.UpdateAsync(id, dto, doctorId.Value, cancellationToken));
+            return FromResult(await _records.UpdateAsync(id, dto, editor!, cancellationToken));
         }
 
         /// <summary>
@@ -131,10 +131,13 @@ namespace api.Controllers
             return FromResult(await _records.SignAsync(id, dto, doctorId.Value, cancellationToken));
         }
 
-        /// <summary>The author deletes a draft written by mistake; it is hidden and its history kept (Q-135, R-105).</summary>
+        /// <summary>
+        /// The record's doctor, or the nurse who started it, deletes a draft written by mistake; it is hidden and its history
+        /// kept (Q-135, R-105).
+        /// </summary>
         [HttpDelete("{id}")]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
-        [Authorize(Policy = Policies.DoctorOnly)]
+        [Authorize(Policy = Policies.ClinicalStaff)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
@@ -143,11 +146,10 @@ namespace api.Controllers
             var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
             if (refused != null) return refused;
 
-            var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);
-            if (doctorId == null)
-                return ForbiddenProblem("This account is not linked to a doctor profile");
+            var (editor, notLinked) = await CurrentEditorAsync(cancellationToken);
+            if (notLinked != null) return notLinked;
 
-            var result = await _records.DeleteDraftAsync(id, doctorId.Value, cancellationToken);
+            var result = await _records.DeleteDraftAsync(id, editor!, cancellationToken);
             return result.Success ? NoContent() : FromResult(result);
         }
 
@@ -177,6 +179,17 @@ namespace api.Controllers
             var patientId = await _records.GetPatientIdAsync(id, staffView, cancellationToken);
             var decision = await _access.CheckAsync(patientId, StaffScope.ClinicalStaff, cancellationToken);
             return decision == AccessDecision.Allow ? null : Denied(decision, NotFoundMessage(id));
+        }
+
+        /// <summary>
+        /// The doctor or the nurse linked to the caller, with the nurse's departments from her care team (Q-140); a 403 with
+        /// the reason when the account is not linked to a profile of its role.
+        /// </summary>
+        private async Task<(RecordEditor? Editor, IActionResult? Refused)> CurrentEditorAsync(CancellationToken cancellationToken)
+        {
+            var team = (await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken)).Team;
+            var editor = await _records.GetCurrentEditorAsync(team, cancellationToken);
+            return editor.Success ? (editor.Value, null) : (null, FromResult(editor));
         }
 
         private static string NotFoundMessage(int id) => $"Medical record with ID {id} not found";

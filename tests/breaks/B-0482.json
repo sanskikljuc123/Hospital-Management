@@ -1,0 +1,23 @@
+{
+  "id": "B-0482",
+  "control": "A nurse's full-body save that repeats the doctor's texts is accepted (MedicalRecordService.UpdateAsync, Q-159)",
+  "risks": [
+    "R-140",
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment))",
+  "replace": "if (editor.NurseId.HasValue && (dto.Diagnosis != null || dto.Treatment != null))",
+  "level": "unit",
+  "expect_message": "A nurse can change only vital signs and notes",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Update_ByNurse_SameDiagnosisAndTreatment_VitalsAndNotesSaved_RevisionNamesTheNurse",
+      "expect_message": "A nurse can change only vital signs and notes"
+    },
+    {
+      "test": "NurseDraftServiceTests.LastEditor_NurseThenDoctorThenNurse_NamesOnlyTheLatest",
+      "expect_message": "A nurse can change only vital signs and notes"
+    }
+  ]
+}

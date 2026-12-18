@@ -5,7 +5,7 @@
     "R-011"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "record.Revisions.Add(NewRevision(1, record, Array.Empty<string>(), doctorId, now));",
+  "find": "record.Revisions.Add(NewRevision(1, record, Array.Empty<string>(), editor, now));",
   "replace": "",
   "level": "api",
   "tests": [

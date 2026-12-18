@@ -1,0 +1,15 @@
+{
+  "id": "B-0517",
+  "control": "Only the nurse who started a draft deletes it (MedicalRecordService.DeleteDraftAsync)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (!startedByHer || !await VisitInDepartmentsAsync(record, editor, cancellationToken))",
+  "replace": "if (!await VisitInDepartmentsAsync(record, editor, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.DeleteDraft_ByANurseWhoDidNotStartIt_OrOutsideHerDepartments_IsForbiddenWithReason"
+  ],
+  "expect_message": "Only the nurse who started"
+}

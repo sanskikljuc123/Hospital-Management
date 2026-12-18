@@ -67,6 +67,24 @@ public class DbUpdateExceptionHandlerTests
         Assert.Equal((true, 409, expected), (handled, status, detail));
     }
 
+    [Theory]
+    [InlineData("IX_MedicalRecords_AppointmentId_LiveDraft", "This visit already has a draft medical record")]
+    // Positive control: another unique index of the same table gets the generic text.
+    [InlineData("IX_MedicalRecordRevisions_MedicalRecordId_Revision", "The record is referenced by other data or violates a uniqueness rule.")]
+    [Trait("Risk", "R-122")]
+    [Trait("Risk", "R-117")]
+    [Trait("Scenario", "F-19.2")]
+    public async Task LiveDraftIndexRefusal_Is409_WithTheServicesText(string index, string expected)
+    {
+        // Two drafts for one visit that both passed the service's check (Q-158).
+        var error = new DbUpdateException("Simulated", new PostgresException("duplicate key value violates unique constraint",
+            "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: index));
+
+        var (handled, status, detail) = await HandleAsync(error);
+
+        Assert.Equal((true, 409, expected), (handled, status, detail));
+    }
+
     /// <summary>Positive control for the tests above: an error that is neither a database update nor a deadlock is left to the 500 handler.</summary>
     [Fact]
     [Trait("Risk", "R-117")]

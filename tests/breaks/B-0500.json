@@ -1,0 +1,16 @@
+{
+  "id": "B-0500",
+  "control": "The audit of a save holds no vital sign (MedicalRecordService.UpdateAsync, R-013)",
+  "risks": [
+    "R-142",
+    "R-013"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "EditedByDoctorId = editor.DoctorId, EditedByNurseId = editor.NurseId\n                },",
+  "replace": "EditedByDoctorId = editor.DoctorId, EditedByNurseId = editor.NurseId, dto.PulseBpm\n                },",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Update_ByNurse_IsAudited_WithEditedByNurseIdAndFieldNamesOnly"
+  ],
+  "expect_message": "Values differ"
+}

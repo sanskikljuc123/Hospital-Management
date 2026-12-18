@@ -1,0 +1,15 @@
+{
+  "id": "B-0485",
+  "control": "A nurse starts a draft only for a visit of her departments (MedicalRecordService.CreateAsync, Q-158)",
+  "risks": [
+    "R-144"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (!InDepartments(appointment.DepartmentId, editor))",
+  "replace": "if (editor.DepartmentIds.Count == 0)",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Create_ByNurse_VisitOfAnotherDepartmentOrWithoutDepartment_IsForbiddenWithReason_AndStoresNothing"
+  ],
+  "expect_message": "A nurse can write only"
+}

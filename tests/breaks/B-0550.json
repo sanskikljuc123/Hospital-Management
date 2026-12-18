@@ -1,0 +1,19 @@
+{
+  "id": "B-0550",
+  "control": "Without a systolic value the diastolic one is not compared with it (MedicalRecordForm, Q-160)",
+  "risks": [
+    "R-143",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "systolic !== null && value! >= systolic",
+  "replace": "value! >= systolic!",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > VitalsField_OtherBloodPressureValueCorrected_RemovesTheMessage ($name)",
+      "row": "diastolic cleared"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

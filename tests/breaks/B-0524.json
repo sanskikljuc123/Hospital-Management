@@ -1,0 +1,16 @@
+{
+  "id": "B-0524",
+  "control": "A nurse's form sends the doctor's texts back as loaded (MedicalRecordForm, Q-159)",
+  "risks": [
+    "R-140",
+    "R-141"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "? { diagnosis: props.record.diagnosis ?? null, treatment: props.record.treatment ?? null }",
+  "replace": "? { diagnosis: props.record.diagnosis ?? null, treatment: null }",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Nurse_DiagnosisAndTreatmentReadOnly_SendsThemUnchangedWithTheVitals"
+  ],
+  "expect_message": "to deeply equal"
+}

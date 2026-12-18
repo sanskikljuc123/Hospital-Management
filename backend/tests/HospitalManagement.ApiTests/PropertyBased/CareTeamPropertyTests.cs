@@ -165,6 +165,65 @@ public class CareTeamPropertyTests
         });
     }
 
+    public sealed record ReopenCase(WorldSpec World, int Target, bool ConfirmedFirst)
+    {
+        public override string ToString() =>
+            $"{World}; outside patient #{Target}: visit {(ConfirmedFirst ? "Confirmed -> " : "")}Cancelled, then reopened";
+    }
+
+    /// <summary>
+    /// Q-141 (7), accepted behaviour (analysis A4): an administrator who corrects a cancelled visit back to Scheduled
+    /// gives the access back. Cancelling changes no answer (Q-140 1); the correction gives exactly that patient back.
+    /// </summary>
+    [Theory]
+    [InlineData(CallerKind.DoctorInDepartment)]
+    [InlineData(CallerKind.DoctorWithoutDepartment)]
+    [InlineData(CallerKind.NurseInDepartment)]
+    [InlineData(CallerKind.NurseAtAssignmentStart)]
+    [Trait("Risk", "R-108")]
+    [Trait("Risk", "R-113")]
+    [Trait("Scenario", "F-11.2")]
+    [Trait("Scenario", "F-17.13")]
+    public void CareTeam_AdminReopensACancelledFutureVisit_GivesExactlyThatPatientsAccessBack(CallerKind caller)
+    {
+        var cases = from world in CareTeamWorlds.For(caller).Generator
+                    from target in Gen.Choose(0, 99)
+                    from confirmedFirst in Gen.Elements(true, false)
+                    select new ReopenCase(world, target, confirmedFirst);
+        PropertyRun.Check("P6 a reopened visit counts again", 6, Arb.From(cases), async c =>
+        {
+            await using var world = await ServiceWorld.OpenAsync(_factory);
+            var built = await CareTeamWorldBuilder.BuildAsync(world, c.World);
+            var outside = built.Patients.Where(p => !p.InTeam).ToArray();
+            var patient = outside[c.Target % outside.Length];
+            // A doctor of the caller's team: the caller, or the colleague of the caller's department (Q-140 2).
+            var teamDoctor = built.Staff.CallerDoctorId ?? built.Staff.ColleagueInA;
+
+            var before = await AnswersAsync(world, built);
+            // Booked one day ahead of the world's clock: a cancelled visit can be reopened only before it starts.
+            var visit = await BookAsync(world, patient.PatientId, teamDoctor, built.Staff.ServiceId, "book the visit");
+            if (c.ConfirmedFirst)
+                await CareTeamWorldBuilder.UpdateAsync(world, visit, d => d.Status = AppointmentStatus.Confirmed, "confirm the visit");
+            await CareTeamWorldBuilder.UpdateAsync(world, visit, d => d.Status = AppointmentStatus.Cancelled, "cancel the visit");
+            var cancelled = await AnswersAsync(world, built);
+            ServiceWorld.Ok(await world.Appointments.CorrectStatusAsync(visit, new AppointmentStatusCorrectionDto
+            {
+                Status = AppointmentStatus.Scheduled, Reason = "Cancelled by mistake (property P6)"
+            }), "the administrator reopens the visit");
+            var reopened = await AnswersAsync(world, built);
+
+            // Every link of this caller was built, so no risky case was left out by the generator or the shrinker (R-113).
+            Assert.Equal(CareTeamWorlds.LinksOf(caller).Order(), built.Patients.Where(p => p.Required).Select(p => p.Link).Order());
+            // A cancelled visit changes nothing (Q-140 1), so what changes below comes from the correction alone.
+            Assert.Equal(Array.Empty<string>(),
+                before.Zip(cancelled).Where(p => p.First != p.Second).Select(p => $"{p.First} -> {p.Second}").ToArray());
+            // Exactly that patient comes back: included, and listed unless its record is a deleted draft (Q-135). This is
+            // also the positive control (rule 4) for the absence above.
+            Assert.Equal(new[] { new Answer(Name(patient), true, !patient.Deleted) },
+                cancelled.Zip(reopened).Where(p => p.First != p.Second).Select(p => p.Second).ToArray());
+        });
+    }
+
     public sealed record MoveCase(WorldSpec World, bool ToDepartmentB, bool Reschedule)
     {
         public override string ToString() =>

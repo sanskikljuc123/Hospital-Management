@@ -1,0 +1,15 @@
+{
+  "id": "B-0486",
+  "control": "A nurse starts a draft only for a visit of her departments, seen through the API (Q-158)",
+  "risks": [
+    "R-144"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (!InDepartments(appointment.DepartmentId, editor))",
+  "replace": "if (editor.DepartmentIds.Count == 0)",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.WriteRecord_TeamNurseOfAnotherDepartment_Returns403WithReason_AndChangesNothing"
+  ],
+  "expect_message": "Forbidden"
+}

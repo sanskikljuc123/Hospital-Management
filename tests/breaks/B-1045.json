@@ -5,11 +5,11 @@
     "R-011"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "new { record.PatientId, Revision = lastRevision + 1, ChangedFields",
-  "replace": "new { record.PatientId, Revision = lastRevision, ChangedFields",
+  "find": "record.PatientId, Revision = lastRevision + 1, ChangedFields",
+  "replace": "record.PatientId, Revision = lastRevision, ChangedFields",
   "level": "unit",
   "tests": [
     "MedicalRecordServiceTests.Update_AuditCarriesTheNewRevisionNumberAndEditor"
   ],
-  "expect_message": "Not found: \"\"Revision\":2\""
+  "expect_message": "Strings differ"
 }

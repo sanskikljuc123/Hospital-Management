@@ -1,0 +1,19 @@
+{
+  "id": "B-0537",
+  "control": "The editor is the nurse linked to the caller's own account (MedicalRecordService.GetCurrentEditorAsync, Q-158)",
+  "risks": [
+    "R-112",
+    "R-010"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "n.User != null && n.User.KeycloakId == subject",
+  "replace": "n.User != null",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.CurrentEditor_OnlyAnotherAccountIsLinked_IsForbiddenWithReason",
+      "row": "role: \"Nurse\""
+    }
+  ],
+  "expect_message": "Values differ"
+}

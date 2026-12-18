@@ -1,0 +1,18 @@
+{
+  "id": "B-0510",
+  "control": "Blood pressure is both values or neither (MedicalRecordVitalsDto, Q-160)",
+  "risks": [
+    "R-143"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "if (SystolicMmHg.HasValue != DiastolicMmHg.HasValue)",
+  "replace": "if (SystolicMmHg.HasValue && !DiastolicMmHg.HasValue)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "NurseDraftTests.CreateRecord_BloodPressureHalfMissingOrDiastolicNotBelowSystolic_Returns400",
+      "row": "systolic: null"
+    }
+  ],
+  "expect_message": "BadRequest"
+}

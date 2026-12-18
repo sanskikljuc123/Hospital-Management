@@ -8,8 +8,15 @@
   "find": "if (changedFields.Count == 0) return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(id, cancellationToken: cancellationToken))!);",
   "replace": "",
   "level": "unit",
+  "expect_message": "Expected: 1",
   "tests": [
-    "MedicalRecordServiceTests.Update_WithoutChanges_AddsNoRevisionAndNoAuditEntry"
-  ],
-  "expect_message": "Expected: 1"
+    {
+      "test": "MedicalRecordServiceTests.Update_WithoutChanges_AddsNoRevisionAndNoAuditEntry",
+      "expect_message": "Expected: 1"
+    },
+    {
+      "test": "NurseDraftServiceTests.Update_VitalsSentUnchanged_AddsNoRevisionAndNoAudit",
+      "expect_message": "Values differ"
+    }
+  ]
 }

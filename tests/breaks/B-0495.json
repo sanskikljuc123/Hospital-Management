@@ -1,0 +1,22 @@
+{
+  "id": "B-0495",
+  "control": "The latest editor is the nurse after her save (MedicalRecordService.UpdateAsync, Q-162)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "record.LastEditedByNurseId = editor.NurseId;",
+  "replace": "",
+  "level": "unit",
+  "expect_message": "Collections differ",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.LastEditor_NurseThenDoctorThenNurse_NamesOnlyTheLatest",
+      "expect_message": "Collections differ"
+    },
+    {
+      "test": "NurseDraftServiceTests.Update_ByNurse_SameDiagnosisAndTreatment_VitalsAndNotesSaved_RevisionNamesTheNurse",
+      "expect_message": "Values differ"
+    }
+  ]
+}

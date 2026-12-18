@@ -1,0 +1,15 @@
+{
+  "id": "B-0549",
+  "control": "Systolic and diastolic each have one input, outside the generic vital-sign fields (MedicalRecordForm, Q-160)",
+  "risks": [
+    "R-143"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "field !== \"systolicMmHg\" && field !== \"diastolicMmHg\"",
+  "replace": "field !== \"systolicMmHg\"",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > VitalsField_EachVitalSignHasExactlyOneInput"
+  ],
+  "expect_message": "to deeply equal"
+}

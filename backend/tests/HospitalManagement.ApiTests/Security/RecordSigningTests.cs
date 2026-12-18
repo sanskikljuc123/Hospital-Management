@@ -332,19 +332,18 @@ public class RecordSigningTests : IAsyncLifetime
         Assert.Equal(new[] { "MedicalRecord.Signed", "MedicalRecord.Created" }, await _data.AuditActionsAsync("MedicalRecord", id));
     }
 
-    // Break exception: the role check is the controller's DoctorOnly attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
+    // Break exception: the role check is the controller's ClinicalStaff attribute, which authz_mutants.py removes and loosens role by role (G10); a find/replace break would repeat that mutant.
     [Theory]
-    [InlineData("Nurse")]
     [InlineData("Admin")]
     [InlineData("Patient")]
     [Trait("Risk", "R-105")]
     [Trait("Risk", "R-020")]
     [Trait("Scenario", "F-16.8")]
-    public async Task DeleteRecord_AsNurseAdminOrPatient_Returns403_AndTheDraftStays(string role)
+    public async Task DeleteRecord_AsAdminOrPatient_Returns403_AndTheDraftStays(string role)
     {
         var id = await _data.CreateRecordAsync(_d1, _patientId);
-        // The nurse is in the care team, so the empty 403 is the role check, not the team check (Q-140 4).
-        using var client = _factory.ClientFor(role switch { "Patient" => _patient, "Nurse" => _nurse, _ => TestUser.Create("remover", role) });
+        // A nurse of the team may delete only a draft she started (NurseDraftTests, Q-158).
+        using var client = _factory.ClientFor(role switch { "Patient" => _patient, _ => TestUser.Create("remover", role) });
 
         var response = await client.DeleteAsync($"/api/MedicalRecord/{id}");
 

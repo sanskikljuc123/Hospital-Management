@@ -1,0 +1,18 @@
+{
+  "id": "B-0525",
+  "control": "Every save sends the vital signs, untouched ones as loaded (MedicalRecordForm, R-141)",
+  "risks": [
+    "R-141",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "const texts = { ...doctorsTexts, notes: orNull(values.notes), ...vitalsOf(values) };",
+  "replace": "const texts = { ...doctorsTexts, notes: orNull(values.notes), ...vitalsOf({}) };",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Doctor_VitalsUntouched_SentUnchanged",
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > EditRecord_Nurse_DiagnosisAndTreatmentReadOnly_SendsThemUnchangedWithTheVitals",
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > CreateRecord_Nurse_SendsPatientVisitVitalsAndNotes_WithoutTheDoctorsTexts"
+  ],
+  "expect_message": "to deeply equal"
+}

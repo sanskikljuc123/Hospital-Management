@@ -1,0 +1,15 @@
+{
+  "id": "B-0515",
+  "control": "The patient's view does not name a nurse (MedicalRecordService.WithoutNurse, Q-161)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.LastEditedByNurseId == null) return record;",
+  "replace": "if (record.LastEditedByNurseId != null) return record;",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.PatientView_SignedRecordLastEditedByNurse_CarriesVitals_NoNurseName"
+  ],
+  "expect_message": "Collections differ"
+}

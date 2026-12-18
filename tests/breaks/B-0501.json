@@ -1,0 +1,15 @@
+{
+  "id": "B-0501",
+  "control": "The audit of a new draft names the nurse who started it (MedicalRecordService.CreateAsync)",
+  "risks": [
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "CreatedByNurseId = editor.NurseId",
+  "replace": "CreatedByNurseId = (int?)null",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Create_ByNurseOfTheVisitsDepartment_RecordDoctorIsTheAppointmentsDoctor_RevisionOneNamesTheNurse"
+  ],
+  "expect_message": "Values differ"
+}

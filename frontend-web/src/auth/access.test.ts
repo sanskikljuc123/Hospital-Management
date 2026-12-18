@@ -82,7 +82,8 @@ const recordCases: {
   {
     name: "Nurse",
     roles: ["Nurse"],
-    expected: { listOwnOnly: false, create: false, edit: false, sign: false, deleteDraft: false, history: true },
+    // A nurse writes drafts (Q-158) but never signs; the page offers her no Delete (MedicalRecord.tsx).
+    expected: { listOwnOnly: false, create: true, edit: true, sign: false, deleteDraft: true, history: true },
   },
   {
     name: "Doctor",

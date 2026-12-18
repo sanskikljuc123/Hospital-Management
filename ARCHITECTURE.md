@@ -131,8 +131,8 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    | `AdminOnly` | Admin | Master data writes, user management, audit log, hard deletes |
    | `Staff` | Admin, Doctor, Nurse | Reading patients, appointment updates |
    | `PatientRegistration` | Admin, Nurse | Registering and editing patients (BUSINESS_FLOWS F-02; a doctor may not, RISK_REGISTER Q-017) |
-   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history (each only in their care team, below) |
-   | `DoctorOnly` | Doctor | Writing medical records |
+   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history, writing and deleting drafts (each only in their care team, below; a nurse writes only vital signs and notes of visits of her departments, Q-158, Q-159) |
+   | `DoctorOnly` | Doctor | Signing medical records |
 
 3. **Ownership: `IPatientAccessPolicy`** (`api/Auth/PatientAccessPolicy.cs`). The only place that decides
    *which patient's data* a caller may reach. For the patient registry and appointments (`Staff` = Admin, Doctor,

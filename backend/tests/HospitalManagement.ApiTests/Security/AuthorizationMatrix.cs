@@ -41,9 +41,10 @@ public static class AuthorizationMatrix
 
         new("GET", "/api/MedicalRecord", "DN", PatientOwnOnly: true),
         new("GET", "/api/MedicalRecord/{id}", "DN", PatientOwnOnly: true, TeamOnly: true),
-        new("POST", "/api/MedicalRecord", "D"),
-        new("PUT", "/api/MedicalRecord/{id}", "D"),
-        new("DELETE", "/api/MedicalRecord/{id}", "D", TeamOnly: true),
+        // Q-158: a linked nurse writes drafts of visits in her department, only their vital signs and notes (Q-159).
+        new("POST", "/api/MedicalRecord", "DN"),
+        new("PUT", "/api/MedicalRecord/{id}", "DN"),
+        new("DELETE", "/api/MedicalRecord/{id}", "DN", TeamOnly: true),
         new("POST", "/api/MedicalRecord/{id}/sign", "D"),
         new("GET", "/api/MedicalRecord/{id}/history", "DN", TeamOnly: true),
 

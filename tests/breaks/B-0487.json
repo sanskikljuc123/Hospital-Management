@@ -1,0 +1,15 @@
+{
+  "id": "B-0487",
+  "control": "A nurse saves only drafts of visits of her departments (MedicalRecordService.UpdateAsync, R-144)",
+  "risks": [
+    "R-144"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && !await VisitInDepartmentsAsync(record, editor, cancellationToken))\n                return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Update_ByNurse_VisitOfAnotherDepartmentOrRecordWithoutVisit_IsForbiddenWithReason"
+  ],
+  "expect_message": "A nurse can write only"
+}

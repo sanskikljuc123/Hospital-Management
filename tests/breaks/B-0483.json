@@ -1,0 +1,17 @@
+{
+  "id": "B-0483",
+  "control": "A nurse's full-body save that repeats the doctor's texts is accepted, seen through the API (Q-159)",
+  "risks": [
+    "R-140",
+    "R-142"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (editor.NurseId.HasValue && (record.Diagnosis != dto.Diagnosis || record.Treatment != dto.Treatment))",
+  "replace": "if (editor.NurseId.HasValue && (dto.Diagnosis != null || dto.Treatment != null))",
+  "level": "api",
+  "tests": [
+    "NurseDraftTests.UpdateRecord_TeamNurseSavesVitalsAndNotes_Returns200_AndHistoryNamesHer",
+    "NurseDraftTests.Patient_ReadsOwnSignedRecord_SeesVitals_NurseNotNamed"
+  ],
+  "expect_message": "Forbidden"
+}

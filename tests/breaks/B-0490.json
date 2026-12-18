@@ -1,0 +1,19 @@
+{
+  "id": "B-0490",
+  "control": "A nurse's departments come from her care team (MedicalRecordService.GetCurrentEditorAsync)",
+  "risks": [
+    "R-144",
+    "R-109"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "RecordEditor.Nurse(nurse, team?.DepartmentIds ?? Array.Empty<int>())",
+  "replace": "RecordEditor.Nurse(nurse, Array.Empty<int>())",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.CurrentEditor_IsTheLinkedProfileOfTheCallersRole_OrForbiddenWithReason",
+      "row": "linked: \"nurse\""
+    }
+  ],
+  "expect_message": "Values differ"
+}

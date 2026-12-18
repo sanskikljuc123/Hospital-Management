@@ -1,0 +1,16 @@
+{
+  "id": "B-0531",
+  "control": "History names the editor with their role (RecordHistory, Q-162)",
+  "risks": [
+    "R-065",
+    "R-142"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/RecordHistory.tsx",
+  "find": "editorLabel(revision.editedByName, revision.editedByRole) ?? revision.editedByUserName",
+  "replace": "revision.editedByDoctorName ?? revision.editedByUserName",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecords.test.tsx > RecordHistory_Opened_ShowsVersionsFieldsEditorLocalTime"
+  ],
+  "expect_message": "to deeply equal"
+}

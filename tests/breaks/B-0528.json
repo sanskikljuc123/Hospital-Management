@@ -1,0 +1,19 @@
+{
+  "id": "B-0528",
+  "control": "The form needs both blood pressure values or neither (MedicalRecordForm, Q-160)",
+  "risks": [
+    "R-143",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "(value ?? null) === null && (getFieldValue(\"diastolicMmHg\") ?? null) !== null",
+  "replace": "false",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/medicalRecords.test.tsx > VitalsField_BloodPressureHalfOrDiastolicNotBelow_ShowsRuleSendsNothing ($systolic/$diastolic)",
+      "row": "''/'80'"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

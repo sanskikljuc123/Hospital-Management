@@ -1,0 +1,23 @@
+{
+  "id": "B-0502",
+  "control": "A visit gets no second live draft (MedicalRecordService.CreateAsync, Q-158)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "&& m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))",
+  "replace": "&& m.Status == MedicalRecordStatus.Signed && m.DeletedAt == null, cancellationToken))",
+  "level": "unit",
+  "expect_message": "Values differ",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Create_SecondLiveDraftForTheVisit_IsConflict_AndStoresNothing",
+      "expect_message": "Values differ"
+    },
+    {
+      "test": "NurseDraftServiceTests.Create_VisitWhoseDraftWasDeletedOrSigned_OrAnotherVisitsDraft_IsCreated",
+      "row": "signed record",
+      "expect_message": "This visit already has a draft medical record"
+    }
+  ]
+}

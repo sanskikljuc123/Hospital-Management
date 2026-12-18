@@ -32,13 +32,14 @@ export const ENDPOINT_ROLES = {
   "POST /api/Appointment/{id}/correct-status": ["Admin"],
   "GET /api/MedicalRecord": ["Doctor", "Nurse", "Patient"],
   "GET /api/MedicalRecord/{id}": ["Doctor", "Nurse", "Patient"],
-  // "Linked" in §2: the API also needs the account linked to a doctor profile, which the page reads from /User/me.
-  "POST /api/MedicalRecord": ["Doctor"],
-  "PUT /api/MedicalRecord/{id}": ["Doctor"],
-  // Signing also needs the doctor of the record's visit, deleting the draft's author; the page compares the record's
-  // doctor with the account's (Q-131, Q-135).
+  // "Linked" in §2: the API also needs the account linked to a doctor or nurse profile, which the page reads from
+  // /User/me. A nurse writes only vital signs and notes of visits in her department (Q-158, Q-159).
+  "POST /api/MedicalRecord": ["Doctor", "Nurse"],
+  "PUT /api/MedicalRecord/{id}": ["Doctor", "Nurse"],
+  // Signing also needs the doctor of the record's visit, deleting the draft's doctor or the nurse who started it; the
+  // page compares the record's doctor with the account's and offers a nurse no Delete (Q-131, Q-135).
   "POST /api/MedicalRecord/{id}/sign": ["Doctor"],
-  "DELETE /api/MedicalRecord/{id}": ["Doctor"],
+  "DELETE /api/MedicalRecord/{id}": ["Doctor", "Nurse"],
   "GET /api/MedicalRecord/{id}/history": ["Doctor", "Nurse"],
   // Nurse administration (the Nurses page): Admin only (Q-139, Q-140).
   "GET /api/Nurse": ["Admin"],

@@ -1,0 +1,15 @@
+{
+  "id": "B-0520",
+  "control": "A nurse's delete is audited with her id (MedicalRecordService.DeleteDraftAsync)",
+  "risks": [
+    "R-105"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "DeletedByNurseId = editor.NurseId }",
+  "replace": "DeletedByNurseId = (int?)null }",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.DeleteDraft_ByTheNurseWhoStartedIt_HidesIt_AndIsAudited"
+  ],
+  "expect_message": "Values differ"
+}

@@ -336,6 +336,25 @@ Only an administrator sees a doctor's email, employee number, linked account, bi
 | F-18.10 | A doctor (also on their own profile), nurse or patient lists the doctors, reads one, opens the Doctors page or a doctor's View panel; an administrator does the same and edits a doctor | Every role but Admin gets only `id`, `firstName`, `lastName`, `departmentId` and `serviceIds` and sees no birthday or address column or line; the administrator gets and sees both, and an edit sends them back unchanged; no endpoint but `/api/Doctor` answers with a doctor's birthday or address; nurses store neither (Q-148 … Q-152) | R-068, R-137, R-059 |
 | F-18.11 | Any role opens the Doctors page or a doctor's View panel; the service list is loading, fails or lacks a service; a service read or save fails elsewhere; an administrator edits a doctor while the list fails | The "Services" column and "Services:" line show the names, alphabetical and comma-separated; "No services", "Unknown service", "Services unavailable", nothing while loading; the same text in row and panel; never ids; an edit sends `serviceIds` unchanged; the API answer for doctors is unchanged (Q-150, Q-153 … Q-156) | R-065, R-138, R-064, R-059 |
 
+### F-19 Vital signs and the nurse's draft
+
+Steps: a nurse of the visit's department starts the draft or opens the doctor's, enters the vital signs and notes; the
+doctor of the visit adds the diagnosis and treatment and signs. Both save the draft at the revision they saw; every
+version names its editor with the role (Q-158 … Q-162). API ✅ · UI ✅ (Medical records page)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-19.1 | A linked nurse starts a draft for a started visit of her department (her own or her active assignment's); an unlinked nurse tries | 201; the record's doctor is the visit's doctor, revision 1 names the nurse, `MedicalRecord.Created` holds ids only (`CreatedByNurseId`); an unlinked nurse gets 403 "This account is not linked to a nurse profile" | R-142, R-112 |
+| F-19.2 | A second draft is started for a visit that has a live draft, by the doctor or a nurse; the earlier draft was deleted or signed, or belongs to another visit | 409 "This visit already has a draft medical record", exactly one draft stays (also when two requests pass the check at once: the index `IX_MedicalRecords_AppointmentId_LiveDraft` refuses one with the same text); a deleted draft or a signed record does not block a new draft | R-122 |
+| F-19.3 | A nurse saves vital signs and notes on a draft, sending the diagnosis and treatment back unchanged; the doctor saves any field, vital signs included | 200, a new revision naming the editor and the changed fields; "last edited" names only the latest editor; nothing changed gives no revision and no audit entry; the audit holds field names and ids, never a value | R-140, R-141, R-142 |
+| F-19.4 | A nurse's save or new draft writes, changes or clears the diagnosis or the treatment | 403 "A nurse can change only vital signs and notes", nothing stored (vital signs in the same request neither) | R-140, R-141 |
+| F-19.5 | A vital sign outside its limits (systolic 50–300, diastolic 20–200 mmHg, pulse 20–300 bpm, temperature 30.0–45.0 °C, SpO2 50–100 %, weight 0.2–500.0 kg), with a second decimal, one blood pressure value without the other, or the diastolic not below the systolic | 400 naming the field, nothing stored; at the limits stored as sent; every vital sign is optional, also to sign | R-143 |
+| F-19.6 | A nurse in the patient's team through a visit of another department starts or saves a draft of a visit outside her departments; her assignment to that department starts or ends | 403 "A nurse can write only records of visits in her department", nothing changes; while the assignment is active she writes, after its end she does not | R-144, R-109 |
+| F-19.7 | The nurse who started a draft deletes it; another nurse, or the nurse once the visit is outside her departments, tries; a nurse signs | 204, hidden and audited with `DeletedByNurseId`; otherwise 403 "Only the nurse who started the draft or the record's doctor can delete it"; signing stays the visit's doctor's (403 for a nurse) | R-105, R-144 |
+| F-19.8 | Staff open a record's history; the patient reads a signed record a nurse edited | History shows "Doctor <name>" or "Nurse <name>" per version with the vital signs; the patient sees the vital signs with units but no nurse's name or id, and never a draft | R-142, R-101 |
+| F-19.9 | The Medical records page as a linked nurse, an unlinked nurse and a doctor | The nurse gets Create and Edit (diagnosis and treatment read-only, sent back as loaded), never Sign or Delete; an unlinked nurse reads with the explanation; every form checks the API's limits; the table shows the vital signs with units | R-140, R-141, R-143, R-067 |
+| F-19.10 | The database is migrated | Existing revisions keep their doctor; every revision names exactly one editor (`CK_MedicalRecordRevisions_OneEditor`); a database with two live drafts of one visit stops the migration with the visit's id | R-142, R-122 |
+
 ## 4. Synthetic data rules
 
 | Rule | Why |

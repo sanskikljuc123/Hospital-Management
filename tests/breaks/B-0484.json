@@ -1,0 +1,15 @@
+{
+  "id": "B-0484",
+  "control": "A nurse's new draft carries no treatment (MedicalRecordService.CreateAsync, Q-159)",
+  "risks": [
+    "R-140"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (dto.Diagnosis != null || dto.Treatment != null)",
+  "replace": "if (dto.Diagnosis != null)",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Create_ByNurse_WithADiagnosisOrTreatment_IsForbiddenWithReason_AndStoresNothing"
+  ],
+  "expect_message": "A nurse can change only"
+}

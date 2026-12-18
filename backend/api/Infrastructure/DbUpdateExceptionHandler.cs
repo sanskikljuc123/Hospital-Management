@@ -47,6 +47,13 @@ namespace api.Infrastructure
                 SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: NurseEmployeeNumber or DoctorEmployeeNumber
             };
 
+            // Two drafts for one visit that both passed the service's check: the partial unique index refused one
+            // (Q-158, R-122). Same `detail` as the service's own check.
+            var draftTaken = postgres is
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: Data.ApplicationDbContext.LiveDraftIndex
+            };
+
             await Results.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "The change conflicts with existing data",
@@ -54,6 +61,7 @@ namespace api.Infrastructure
                     : emailTaken ? Services.PatientService.PatientServiceImp.DuplicateEmail
                     : staffEmailTaken ? Services.Common.StaffRegister.DuplicateEmail
                     : staffNumberTaken ? Services.Common.StaffRegister.DuplicateEmployeeNumber
+                    : draftTaken ? Services.MedicalRecordService.MedicalRecordService.VisitHasDraft
                     : deadlock ? "Another change to the same data was saved at the same moment; reload and try again."
                     : "The record is referenced by other data or violates a uniqueness rule.").ExecuteAsync(httpContext);
             return true;

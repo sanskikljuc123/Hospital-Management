@@ -1,0 +1,18 @@
+{
+  "id": "B-0521",
+  "control": "A visit missed by the patient gets no draft from a nurse either (MedicalRecordService.CreateAsync, R-053)",
+  "risks": [
+    "R-053"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "|| appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)",
+  "replace": "|| appointment.Status is AppointmentStatus.Cancelled)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "NurseDraftServiceTests.Create_ByNurse_VisitNotStartedCancelledOrMissed_IsConflict",
+      "row": "missed"
+    }
+  ],
+  "expect_message": "A medical record can only be attached"
+}

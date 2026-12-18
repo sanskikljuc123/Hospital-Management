@@ -163,6 +163,10 @@ public class CareTeamAccessTests : IAsyncLifetime
     [InlineData("save changed")]
     [InlineData("sign")]
     [InlineData("delete")]
+    // A nurse writes drafts too (Q-158): outside the team her saves and deletes get the same empty 403.
+    [InlineData("nurse save unchanged")]
+    [InlineData("nurse save changed")]
+    [InlineData("nurse delete")]
     [Trait("Risk", "R-111")]
     [Trait("Risk", "R-107")]
     [Trait("Scenario", "F-17.11")]
@@ -173,19 +177,19 @@ public class CareTeamAccessTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.NoContent, (await d1.DeleteAsync($"/api/MedicalRecord/{deleted}")).StatusCode); // rule 18
         var targets = new[] { _r2, _r, deleted, MissingId };
         var before = await StateAsync(targets);
-        using var d2 = _factory.ClientFor(_d2);
+        using var d2 = _factory.ClientFor(action.StartsWith("nurse ", StringComparison.Ordinal) ? _ny : _d2);
 
         var answers = new List<(HttpStatusCode, string)>();
         foreach (var id in targets)
         {
             // The draft is at revision 1, so an unchanged save names the right revision: before phase B its 200 answer
             // returned the whole draft.
-            using var response = action switch
+            using var response = action.Replace("nurse ", "", StringComparison.Ordinal) switch
             {
                 "save unchanged" => await d2.PutAsJsonAsync($"/api/MedicalRecord/{id}",
                     new { revision = 1, diagnosis = "Team diagnosis draft" }, TestData.Json),
                 "save changed" => await d2.PutAsJsonAsync($"/api/MedicalRecord/{id}",
-                    new { revision = 1, diagnosis = "Changed by an outsider" }, TestData.Json),
+                    new { revision = 1, diagnosis = "Changed by an outsider", pulseBpm = 72 }, TestData.Json),
                 "sign" => await d2.PostAsJsonAsync($"/api/MedicalRecord/{id}/sign", new { revision = 1 }, TestData.Json),
                 _ => await d2.DeleteAsync($"/api/MedicalRecord/{id}")
             };

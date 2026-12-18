@@ -5,7 +5,7 @@
     "R-011"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "record.LastEditedByDoctorId = doctorId;",
+  "find": "record.LastEditedByDoctorId = editor.DoctorId;",
   "replace": "record.LastEditedByDoctorId = record.DoctorId;",
   "level": "unit",
   "tests": [

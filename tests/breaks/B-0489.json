@@ -1,0 +1,16 @@
+{
+  "id": "B-0489",
+  "control": "Every department of the nurse counts, her assignment's too (MedicalRecordService.InDepartments, Q-140 5)",
+  "risks": [
+    "R-144",
+    "R-109"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "departmentId is { } department && editor.DepartmentIds.Contains(department)",
+  "replace": "departmentId is { } department && editor.DepartmentIds.Count > 0 && editor.DepartmentIds[0] == department",
+  "level": "unit",
+  "tests": [
+    "NurseDraftServiceTests.Create_ByNurse_VisitOfHerAssignmentsDepartment_IsCreated"
+  ],
+  "expect_message": "A nurse can write only"
+}
