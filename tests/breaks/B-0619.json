@@ -6,7 +6,7 @@
   ],
   "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
   "find": "if (record == null || record.DeletedAt != null || record.Status != MedicalRecordStatus.Signed)",
-  "replace": "if (record == null && record.DeletedAt != null || record.Status != MedicalRecordStatus.Signed)",
+  "replace": "if (record!.DeletedAt != null || record.Status != MedicalRecordStatus.Signed)",
   "level": "unit",
   "tests": [
     "CorrectionServiceTests.Request_UnknownRecord_IsNotFound_AndStoresNothing"
