@@ -268,7 +268,9 @@ public sealed class CorrectionServiceTests : IDisposable
         var request = Assert.Single(_db.CorrectionRequests);
         Assert.Equal((recordId, _patientId, "The diagnosis is not mine", CorrectionRequestStatus.Open, Now.UtcDateTime, (int?)null),
             (request.MedicalRecordId, request.PatientId, request.Text, request.Status, request.CreatedAt, request.DecidedByDoctorId));
-        Assert.Equal("Test Signer", result.Value!.ResponsibleDoctorName);
+        // Undecided: no deciding doctor and no addendum yet (Q-165).
+        Assert.Equal(("Test Signer", (string?)null, (string?)null, (string?)null),
+            (result.Value!.ResponsibleDoctorName, result.Value.DecidedByDoctorName, result.Value.AddendumField, result.Value.AddendumText));
         var entry = Assert.Single(_audit.Entries);
         Assert.Equal((AuditActions.MedicalRecordCorrectionRequested, $"{{\"PatientId\":{_patientId},\"CorrectionRequestId\":{request.Id}}}"),
             (entry.Action, entry.Details));
@@ -610,5 +612,57 @@ public sealed class CorrectionServiceTests : IDisposable
 
         Assert.Equal(new[] { (first, (string?)"Test Patient"), (second, (string?)"Test Patient") }, signersList.Select(r => (r.Id, r.PatientName)));
         Assert.Equal(new[] { notInTeam }, outsidersList.Select(r => r.Id));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-147")]
+    [Trait("Scenario", "F-20.17")]
+    public async Task GetOpenForCareTeam_EveryPatientOfTheTeam_IsListed()
+    {
+        // The signer's team holds both patients: one visit each.
+        var own = await OpenRequestAsync(Record(), "Own");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var other = await OpenRequestAsync(Record(patientId: _otherPatientId), "Other");
+
+        var list = await _service.GetOpenForCareTeamAsync(new CareTeam(_signerId, Array.Empty<int>()));
+
+        Assert.Equal(new[] { own, other }, list.Select(r => r.Id));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-146")]
+    [Trait("Risk", "R-148")]
+    [Trait("Scenario", "F-20.6")]
+    public async Task Record_ListsAddendaOldestFirst_WithAuthorAndRole_ThePatientsViewHidesTheNurse()
+    {
+        var recordId = Record();
+        async Task AddAsync(RecordEditor editor, string text)
+        {
+            var result = await _service.AddAddendumAsync(recordId, Addendum("Notes", text), editor);
+            Assert.True(result.Success, result.Error);
+        }
+        await AddAsync(Colleague, "First");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await AddAsync(Nurse, "Second");
+        await AddAsync(Colleague, "Third"); // same time as Second: the id decides
+        var records = new MedicalRecordService(_db, _audit, _caller, _clock);
+
+        var staff = (await records.GetByIdAsync(recordId, includeDrafts: true))!.Addenda;
+        var patient = (await records.GetByIdAsync(recordId, includeDrafts: false))!.Addenda;
+
+        Assert.Equal(new[]
+            {
+                ("First", (string?)"Test Colleague", "Doctor", (int?)null),
+                ("Second", (string?)"Emily Carter", "Nurse", (int?)_nurseId),
+                ("Third", (string?)"Test Colleague", "Doctor", (int?)null)
+            },
+            staff.Select(a => (a.Text, a.AuthorName, a.AuthorRole, a.AuthorNurseId)));
+        Assert.Equal(new[]
+            {
+                ("First", (string?)"Test Colleague", "Doctor", (int?)null),
+                ("Second", (string?)null, "Nurse", (int?)null),
+                ("Third", (string?)"Test Colleague", "Doctor", (int?)null)
+            },
+            patient.Select(a => (a.Text, a.AuthorName, a.AuthorRole, a.AuthorNurseId)));
     }
 }

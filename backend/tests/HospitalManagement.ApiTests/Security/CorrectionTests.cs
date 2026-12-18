@@ -584,6 +584,32 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(("Withdrawn", null, null, null), await StoredRequestAsync(requestId));
     }
 
+    // Break exception: the role check is the PatientOnly policy, which authz_mutants.py removes and loosens role by role (G10).
+    [Theory]
+    [InlineData("Doctor")]
+    [InlineData("Nurse")]
+    [InlineData("Admin")]
+    [Trait("Risk", "R-147")]
+    [Trait("Risk", "R-020")]
+    [Trait("Scenario", "F-20.15")]
+    public async Task Withdraw_AsStaff_Returns403Empty_StaysOpen(string role)
+    {
+        var recordId = await SignedAsync();
+        var requestId = await RequestAsync(_patient, recordId);
+        var audit = await _data.AuditActionsAsync("MedicalRecord", recordId);
+        // The doctor and the nurse are in the care team, so the empty 403 is the role check (Q-140 4).
+        var user = role switch { "Doctor" => _signer, "Nurse" => _nurse, _ => TestUser.Create("withdraw", role) };
+
+        using var response = await PostAsync(user, $"/api/MedicalRecord/correction-requests/{requestId}/withdraw");
+
+        await AssertEmpty403Async(response);
+        Assert.Equal(("Open", (int?)null, (string?)null, (int?)null), await StoredRequestAsync(requestId));
+        Assert.Equal(audit, await _data.AuditActionsAsync("MedicalRecord", recordId));
+        // Positive control (rule 4): the patient withdraws the same request.
+        using var own = await PostAsync(_patient, $"/api/MedicalRecord/correction-requests/{requestId}/withdraw");
+        Assert.Equal((HttpStatusCode.OK, "Withdrawn"), (own.StatusCode, (await StoredRequestAsync(requestId)).Status));
+    }
+
     [Fact]
     [Trait("Risk", "R-147")]
     [Trait("Scenario", "F-20.15")]

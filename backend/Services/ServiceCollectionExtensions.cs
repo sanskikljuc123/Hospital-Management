@@ -33,6 +33,7 @@ namespace Services
             services.AddScoped<IUserService, UserService.UserService>();
             services.AddScoped<IAppointmentService, AppointmentService.AppointmentService>();
             services.AddScoped<IMedicalRecordService, MedicalRecordService.MedicalRecordService>();
+            // Stryker disable once Statement : registrations are resolved only in the API host, whose tests Stryker does not run here; CorrectionTests fail without it
             services.AddScoped<ICorrectionService, MedicalRecordService.CorrectionService>();
             services.AddScoped<ICareTeamService, CareTeamService.CareTeamService>();
             services.AddScoped<INurseService, NurseService.NurseService>();

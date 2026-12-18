@@ -239,8 +239,8 @@ namespace Services.MedicalRecordService
                         ? a.AuthorDoctor.FirstName + " " + a.AuthorDoctor.LastName
                         : a.AuthorNurse!.FirstName + " " + a.AuthorNurse.LastName,
                     AuthorRole = a.AuthorDoctorId != null ? Roles.Doctor : Roles.Nurse,
-                    CreatedAt = a.CreatedAt,
-                    CorrectionRequestId = a.CorrectionRequest == null ? null : a.CorrectionRequest.Id
+                    // A plain addendum answers no request, so CorrectionRequestId stays null.
+                    CreatedAt = a.CreatedAt
                 })
                 .FirstOrDefaultAsync(cancellationToken);
 
@@ -257,6 +257,7 @@ namespace Services.MedicalRecordService
                 Text = r.Text,
                 Status = r.Status,
                 CreatedAt = r.CreatedAt,
+                // Stryker disable once Conditional : equivalent; a request exists only on a signed record, which names its signing doctor
                 ResponsibleDoctorName = r.MedicalRecord!.SignedByDoctor == null
                     ? null
                     : r.MedicalRecord.SignedByDoctor.FirstName + " " + r.MedicalRecord.SignedByDoctor.LastName,
@@ -265,7 +266,9 @@ namespace Services.MedicalRecordService
                 DecidedAt = r.DecidedAt,
                 RefusalReason = r.RefusalReason,
                 AddendumId = r.AddendumId,
+                // Stryker disable once Conditional : equivalent in a query; EF propagates the null of a missing addendum to its field
                 AddendumField = r.Addendum == null ? null : r.Addendum.Field,
+                // Stryker disable once Conditional : as above, for the text
                 AddendumText = r.Addendum == null ? null : r.Addendum.Text
             });
     }

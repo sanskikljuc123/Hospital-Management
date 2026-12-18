@@ -470,6 +470,7 @@ namespace Services.MedicalRecordService
                         : a.AuthorNurse!.FirstName + " " + a.AuthorNurse.LastName,
                     AuthorRole = a.AuthorDoctorId != null ? Roles.Doctor : Roles.Nurse,
                     CreatedAt = a.CreatedAt,
+                    // Stryker disable once Conditional : equivalent in a query; EF propagates the null of a missing request to its id
                     CorrectionRequestId = a.CorrectionRequest == null ? null : a.CorrectionRequest.Id
                 }).ToList()
             });
