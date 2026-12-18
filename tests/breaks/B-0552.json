@@ -1,0 +1,15 @@
+{
+  "id": "B-0552",
+  "control": "A deleted draft does not stop the migration (NurseDraftAndVitals, Q-158)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "backend/Data/Migrations/20261216120000_NurseDraftAndVitals.cs",
+  "find": "WHERE \"Status\" = 'Draft' AND \"DeletedAt\" IS NULL AND \"AppointmentId\" IS NOT NULL",
+  "replace": "WHERE \"Status\" = 'Draft' AND \"AppointmentId\" IS NOT NULL",
+  "level": "api",
+  "tests": [
+    "NurseDraftMigrationTests.Migration_OneLiveDraftPerVisit_IsApplied_AndExistingVersionsKeepTheirDoctor"
+  ],
+  "expect_message": "more than one live draft"
+}
