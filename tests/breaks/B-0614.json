@@ -1,0 +1,15 @@
+{
+  "id": "B-0614",
+  "control": "An archived patient's signed record still takes addenda (CorrectionService.AddAddendumAsync, Q-163, R-146)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "var addendum = NewAddendum(record.Id, dto, editor);",
+  "replace": "if (await _context.Patients.AnyAsync(p => p.Id == record.PatientId && p.ArchivedAt != null, cancellationToken)) return ServiceResult<MedicalRecordAddendumDto>.Conflict(PatientRules.Archived); var addendum = NewAddendum(record.Id, dto, editor);",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.AddAddendum_ArchivedPatient_IsStored"
+  ],
+  "expect_message": "Assert.True() Failure"
+}

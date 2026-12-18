@@ -220,6 +220,7 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(new[] { "First", "Second" }, await AddendaTextsAsync(_patient, id));
     }
 
+    // Break exception: no code routes PUT or DELETE on an addendum; a break would have to add an endpoint, not change a line.
     [Fact]
     [Trait("Risk", "R-146")]
     [Trait("Scenario", "F-20.1")]
@@ -338,6 +339,7 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Empty(await RequestIdsOfRecordAsync(id));
     }
 
+    // Break exception: the service's check (B-0556) and the unique index (B-0577) each give this 409 alone, as for drafts (Q-158).
     [Fact]
     [Trait("Risk", "R-149")]
     [Trait("Scenario", "F-20.10")]
