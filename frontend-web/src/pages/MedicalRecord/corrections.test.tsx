@@ -358,6 +358,7 @@ describe("the correction dialog and the lists after a change @R-147 @R-062", () 
     await choosePatient(user);
     await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Add addendum" }));
     expect(screen.getByRole("dialog").querySelector(".ant-modal-title")?.textContent).toBe("Add an addendum");
+    expect(within(screen.getByRole("dialog")).queryByLabelText("What should be corrected?")).toBeNull();
     const before = gets(requests, "/MedicalRecord").length;
     await choose(user, "Field", "Notes");
     await user.type(screen.getByLabelText("Addendum"), "Recheck");
@@ -404,6 +405,25 @@ describe("the correction dialog and the lists after a change @R-147 @R-062", () 
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(sent).toEqual([]);
+  });
+
+  it("NurseAddendum_Saved_ReloadsNoCorrectionRequests", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [signed(51)], me: { nurseId: 12 }, corrections: [correction(4)] });
+    correctionWrites(() => HttpResponse.json(addendum(1), { status: 201 }));
+    const { user } = openAs(["Nurse"]);
+    await choosePatient(user);
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Add addendum" }));
+    const before = gets(requests, "/MedicalRecord").length;
+    await choose(user, "Field", "Notes");
+    await user.type(screen.getByLabelText("Addendum"), "Recheck");
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add addendum" }));
+
+    expect(await screen.findByText("Addendum added")).toBeInTheDocument();
+    // Positive control (rule 4): the records are reloaded, so the reload ran.
+    await waitFor(() => expect(gets(requests, "/MedicalRecord")).toHaveLength(before + 1));
+    expect(gets(requests, "/MedicalRecord/correction-requests")).toEqual([]);
   });
 
   it("UnlinkedDoctor_LoadsNoCorrectionRequests", async () => {
