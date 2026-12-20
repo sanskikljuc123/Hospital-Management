@@ -317,3 +317,115 @@ describe("a doctor answers a request @R-149", () => {
     // Positive control (rule 4): a linked doctor with the same answers loads and shows them (DoctorRequests_* above).
   });
 });
+
+describe("the correction dialog and the lists after a change @R-147 @R-062", () => {
+  const gets = (requests: string[], path: string) => requests.filter((r) => r.split("?")[0] === `GET /api${path}`);
+
+  it("RequestDialog_SentRequest_ClosesAndReloadsRecordsAndRequests", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [signed(51)], me: { patientId: 31 } });
+    correctionWrites();
+    const { user } = openAs(["Patient"]);
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Request correction" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.querySelector(".ant-modal-title")?.textContent).toBe("Request a correction");
+    expect(within(dialog).queryByLabelText("Field")).toBeNull();
+    const before = [
+      gets(requests, "/MedicalRecord").length,
+      gets(requests, "/MedicalRecord/correction-requests").length,
+    ];
+    await user.type(screen.getByLabelText("What should be corrected?"), "My allergy is missing");
+
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+
+    expect(await screen.findByText("Correction request sent")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect([
+        gets(requests, "/MedicalRecord").length,
+        gets(requests, "/MedicalRecord/correction-requests").length,
+      ]).toEqual([before[0] + 1, before[1] + 1]),
+    );
+    // The patient's own records: no patientId in the query (the API takes it from the token).
+    expect(gets(requests, "/MedicalRecord").slice(-1)[0]).toBe("GET /api/MedicalRecord");
+  });
+
+  it("AddendumDialog_Saved_ReloadsTheChosenPatientsRecords", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [signed(51)], me: { doctorId: 7 } });
+    correctionWrites(() => HttpResponse.json(addendum(1), { status: 201 }));
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Add addendum" }));
+    expect(screen.getByRole("dialog").querySelector(".ant-modal-title")?.textContent).toBe("Add an addendum");
+    const before = gets(requests, "/MedicalRecord").length;
+    await choose(user, "Field", "Notes");
+    await user.type(screen.getByLabelText("Addendum"), "Recheck");
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add addendum" }));
+
+    expect(await screen.findByText("Addendum added")).toBeInTheDocument();
+    await waitFor(() => expect(gets(requests, "/MedicalRecord")).toHaveLength(before + 1));
+    expect(gets(requests, "/MedicalRecord").slice(-1)[0]).toBe("GET /api/MedicalRecord?patientId=31");
+  });
+
+  it("AcceptWithoutAChosenPatient_ReloadsOnlyTheRequests", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [signed(51)], me: { doctorId: 7 }, corrections: [correction(4)] });
+    correctionWrites(() => HttpResponse.json(correction(4, { status: "Accepted" })));
+    const { user } = openAs(["Doctor"]);
+    await user.click(
+      within(await screen.findByRole("listitem", { name: "Correction request 4" })).getByRole("button", {
+        name: "Accept",
+      }),
+    );
+    const before = [
+      gets(requests, "/MedicalRecord").length,
+      gets(requests, "/MedicalRecord/correction-requests").length,
+    ];
+    await choose(user, "Field", "Notes");
+    await user.type(screen.getByLabelText("Addendum"), "Corrected");
+
+    await user.click(screen.getByRole("button", { name: "Accept with this addendum" }));
+
+    expect(await screen.findByText("Correction request accepted")).toBeInTheDocument();
+    await waitFor(() => expect(gets(requests, "/MedicalRecord/correction-requests")).toHaveLength(before[1] + 1));
+    expect(gets(requests, "/MedicalRecord")).toHaveLength(before[0]);
+  });
+
+  it("CorrectionDialog_Cancel_ClosesWithoutSending", async () => {
+    answerRecords({ list: [signed(51)], me: { patientId: 31 } });
+    const sent = correctionWrites();
+    const { user } = openAs(["Patient"]);
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Request correction" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(sent).toEqual([]);
+  });
+
+  it("UnlinkedDoctor_LoadsNoCorrectionRequests", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [signed(51)], me: {}, corrections: [correction(4)] });
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await findRecordRow(51);
+
+    expect(gets(requests, "/MedicalRecord/correction-requests")).toEqual([]);
+    // Positive control (rule 4): a linked doctor loads them (DoctorRequests_* above).
+  });
+
+  it("RequestList_LoadFails_ShowsTheError", async () => {
+    answerRecords({ list: [signed(51)], me: { doctorId: 7 } });
+    server.use(
+      http.get(`${API}/MedicalRecord/correction-requests`, () =>
+        problem(500, "Server error", "The requests could not be loaded"),
+      ),
+    );
+    openAs(["Doctor"]);
+
+    expect(await screen.findByText("The requests could not be loaded")).toBeInTheDocument();
+  });
+});

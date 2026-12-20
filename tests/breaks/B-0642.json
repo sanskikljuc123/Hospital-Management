@@ -1,0 +1,15 @@
+{
+  "id": "B-0642",
+  "control": "Without a chosen patient no records are reloaded (MedicalRecord.tsx reload)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "else if (patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));",
+  "replace": "else store.dispatch(fetchMedicalRecords({ patientId }));",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AcceptWithoutAChosenPatient_ReloadsOnlyTheRequests"
+  ],
+  "expect_message": "length"
+}

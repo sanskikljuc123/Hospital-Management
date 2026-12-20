@@ -173,7 +173,8 @@ export const CorrectionRequestList: React.FC<ListProps> = ({ requests, view, onW
               {view === "doctor" && <span>{request.patientName}</span>}
               <span>{request.text}</span>
               <span>{`Sent ${formatLocal(request.createdAt)}; responsible: ${request.responsibleDoctorName}`}</span>
-              {outcomeOf(request) && <span>{outcomeOf(request)}</span>}
+              {/* Space leaves out a null child, so an open request shows no outcome. */}
+              {outcomeOf(request)}
               {view === "patient" && request.status === "Open" && onWithdraw && (
                 <Button size='small' onClick={() => onWithdraw(request)}>
                   Withdraw

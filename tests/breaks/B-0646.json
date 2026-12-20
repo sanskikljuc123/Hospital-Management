@@ -1,0 +1,15 @@
+{
+  "id": "B-0646",
+  "control": "The request dialog holds only the request form (MedicalRecord.tsx)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{correction?.kind === \"addendum\" && (",
+  "replace": "{correction !== undefined && (",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > RequestDialog_SentRequest_ClosesAndReloadsRecordsAndRequests"
+  ],
+  "expect_message": "to be null"
+}

@@ -126,7 +126,6 @@ const MedicalRecordPage: React.FC = () => {
       .catch((failure: unknown) => message.error(apiErrorMessage(failure)));
   useEffect(() => {
     if (seesRequests) loadRequests();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loaded once the account's links are known
   }, [seesRequests]);
 
   if (actions.listOwnOnly && me !== undefined && me.patientId === null) return <p>{UNLINKED_PATIENT}</p>;

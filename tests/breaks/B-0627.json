@@ -1,0 +1,15 @@
+{
+  "id": "B-0627",
+  "control": "Only a decided request has an outcome (Corrections.tsx outcomeOf, Q-165)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "request.status === \"Accepted\"",
+  "replace": "true",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > outcomeOf_OnlyADecidedRequestHasAnOutcome"
+  ],
+  "expect_message": "deeply equal"
+}

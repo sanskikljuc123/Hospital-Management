@@ -1,0 +1,15 @@
+{
+  "id": "B-0639",
+  "control": "A failed request list is reported (MedicalRecord.tsx loadRequests)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".catch((failure: unknown) => message.error(apiErrorMessage(failure)));",
+  "replace": ".catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > RequestList_LoadFails_ShowsTheError"
+  ],
+  "expect_message": "Unable to find"
+}
