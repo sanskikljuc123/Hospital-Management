@@ -346,7 +346,9 @@ def cs_tests(text):
         if method_line is None:
             index += 1
             continue
-        class_name = next((m.group(1) for line in reversed(lines[:index]) for m in [CS_CLASS.search(line)] if m), "?")
+        # A comment that says "the class data" is not a declaration: only code lines name the class.
+        class_name = next((m.group(1) for line in reversed(lines[:index]) if not line.lstrip().startswith("//")
+                           for m in [CS_CLASS.search(line)] if m), "?")
         body = next((i for i in range(method_line, len(lines)) if "{" in lines[i] or "=>" in lines[i]), method_line)
         last = block_end(lines, body) if "{" in lines[body] else next(
             (i for i in range(body, len(lines)) if lines[i].rstrip().endswith(";")), body)
