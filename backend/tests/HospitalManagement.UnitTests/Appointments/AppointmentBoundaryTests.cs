@@ -149,6 +149,7 @@ public sealed class AppointmentBoundaryTests : IDisposable
     [Trait("Scenario", "F-03.10")]
     public async Task Book_LocalTime_IsConvertedToUtc()
     {
+        OutsideUtc.Require(At(1, 9));
         var local = DateTime.SpecifyKind(At(1, 9), DateTimeKind.Utc).ToLocalTime();
 
         var a = await _bed.BookAsync(local);
@@ -165,6 +166,7 @@ public sealed class AppointmentBoundaryTests : IDisposable
     [Trait("Scenario", "F-03.10")]
     public async Task Update_LocalTime_IsConvertedToUtc()
     {
+        OutsideUtc.Require(At(2, 9));
         var a = await _bed.BookAsync(At(1, 9));
         var update = AppointmentTestBed.UpdateOf(a, AppointmentStatus.Scheduled);
         update.ScheduledAt = DateTime.SpecifyKind(At(2, 9), DateTimeKind.Utc).ToLocalTime();

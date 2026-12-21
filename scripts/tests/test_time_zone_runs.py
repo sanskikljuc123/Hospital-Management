@@ -67,6 +67,13 @@ class TimeZoneOfTheTestRuns(unittest.TestCase):
              "TZ=Europe/Sarajevo dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release || fail \"G3 API tests\""],
             lines)
 
+    def test_verify_ps1_stops_on_a_utc_machine_before_the_gates(self):
+        # Windows ignores TZ, so verify.ps1 checks the machine's zone itself (test owner, 2026-12-21, Q-175).
+        text = (ROOT / "scripts" / "verify.ps1").read_text(encoding="utf-8")
+        check = text.index("[TimeZoneInfo]::Local.BaseUtcOffset -eq [TimeSpan]::Zero")
+        self.assertLess(check, text.index("verify.sh') @args"), "the zone is checked before verify.sh runs")
+        self.assertIn("throw \"This machine's time zone", text[check:])
+
     def test_red_evidence_runs_dotnet_in_the_zone(self):
         # The run itself is tested in test_red_evidence.TimeZone; here only that the constant is the same zone.
         text = (ROOT / "scripts" / "red_evidence.py").read_text(encoding="utf-8")

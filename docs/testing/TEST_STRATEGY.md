@@ -295,7 +295,9 @@ must produce the same shape, and the test host must trust only the test key.
 - **No network** outside the containers the test starts.
 - **Fixed time zone:** the unit and API tests run with `TZ=Europe/Sarajevo` in CI (`ci.yml`, `flaky.yml`, `smoke.yml`), in the
   mutation runs, in `scripts/verify.sh` and in the .NET runs of `scripts/red_evidence.py`, so a time that is relabelled
-  instead of converted to UTC fails (R-051, R-109, Q-175). The component tests set their own zone (`render.tsx`).
+  instead of converted to UTC fails (R-051, R-109, Q-175). The four time tests fail on a host in UTC (`OutsideUtc.Require`),
+  and `scripts/verify.ps1` stops on a Windows machine without a UTC offset, where `TZ` is not read. The component tests
+  set their own zone (`render.tsx`).
 - A failure that cannot be reproduced is handled by the flaky-test policy in [QUALITY_GATES.md](QUALITY_GATES.md#3-flaky-tests).
 
 ### Test independence
