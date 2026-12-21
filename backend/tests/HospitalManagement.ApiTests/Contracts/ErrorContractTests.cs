@@ -74,7 +74,6 @@ public class ErrorContractTests : IAsyncLifetime
         Assert.Equal("Appointment with ID 2147483647 not found", stillMissing.GetProperty("detail").GetString());
     }
 
-    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-061")]
     [Trait("Risk", "R-017")]
