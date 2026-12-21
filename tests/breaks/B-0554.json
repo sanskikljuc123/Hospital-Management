@@ -1,0 +1,16 @@
+{
+  "id": "B-0554",
+  "control": "A nurse writes only for a visit of the record's patient, seen over HTTP (MedicalRecordService.CreateAsync, Q-158, F-08.3)",
+  "risks": [
+    "R-010",
+    "R-144"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (appointment == null || appointment.PatientId != dto.PatientId)\n",
+  "replace": "if (appointment == null)\n",
+  "level": "api",
+  "tests": [
+    "RecordAuthorTests.CreateRecord_AsNurse_ForAVisitOfAnotherPatient_Returns400_AndWritesNothingForEitherPatient"
+  ],
+  "expect_message": "Expected: BadRequest"
+}

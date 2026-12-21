@@ -1,0 +1,15 @@
+{
+  "id": "B-0561",
+  "control": "A changed time with a time zone is converted to UTC, not relabelled as UTC (AppointmentService.UpdateAsync, F-03.10)",
+  "risks": [
+    "R-051"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "var scheduledAt = dto.ScheduledAt.ToUniversalTime();\n            var now = UtcNow;",
+  "replace": "var scheduledAt = DateTime.SpecifyKind(dto.ScheduledAt, DateTimeKind.Utc);\n            var now = UtcNow;",
+  "level": "unit",
+  "tests": [
+    "AppointmentBoundaryTests.Update_LocalTime_IsConvertedToUtc"
+  ],
+  "expect_message": "2027-03-03T10:00:00"
+}

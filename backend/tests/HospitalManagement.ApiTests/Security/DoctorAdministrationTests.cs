@@ -251,7 +251,7 @@ public class DoctorAdministrationTests
 
         // The values TestData.CreateDoctorAsync stores; the birthday compared as a date (rule 17).
         Assert.Equal((new DateTime(1980, 1, 1), "1 Test Street"),
-            (doctor.GetProperty("birthday").GetDateTime().Date, doctor.GetProperty("address").GetString()));
+            (JsonBody.Member(doctor, "birthday").GetDateTime().Date, JsonBody.Member(doctor, "address").GetString()));
     }
 
     /// <summary>
@@ -308,9 +308,9 @@ public class DoctorAdministrationTests
         var waiting = await ReadAsync(waitingId);
 
         Assert.Equal<(string?, string?, string?, bool)>((account.Email, account.UserName, waitingEmail, false),
-            (linked.GetProperty("email").GetString(), linked.GetProperty("linkedUserName").GetString(),
-                waiting.GetProperty("email").GetString(), waiting.TryGetProperty("linkedUserName", out _)));
-        Assert.StartsWith("TEST-D", linked.GetProperty("employeeNumber").GetString());
+            (JsonBody.Member(linked, "email").GetString(), JsonBody.Member(linked, "linkedUserName").GetString(),
+                JsonBody.Member(waiting, "email").GetString(), waiting.TryGetProperty("linkedUserName", out _)));
+        Assert.StartsWith("TEST-D", JsonBody.Member(linked, "employeeNumber").GetString());
     }
 
     [Fact]

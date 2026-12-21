@@ -1,0 +1,15 @@
+{
+  "id": "B-0557",
+  "control": "A refused business rule (400) carries its message in detail (HospitalControllerBase.FromResult, R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "backend/api/Infrastructure/HospitalControllerBase.cs",
+  "find": "_ => Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest)",
+  "replace": "_ => Problem(title: result.Error, statusCode: StatusCodes.Status400BadRequest)",
+  "level": "api",
+  "tests": [
+    "ErrorContractTests.BusinessRuleBroken_Returns400ProblemDetails_WithMessage"
+  ],
+  "expect_message": "The problem has no detail"
+}

@@ -363,7 +363,7 @@ now first proves the record exists and belongs to the other patient (R-001). Bot
 ## 2026-12-08: break catalog back-fill for the Critical and High risks (Q-099 (4)), local, then G11 in CI
 
 Not a status change. Q-099 (4): once G11 worked, the existing unit and API tests of the Critical and High risks get
-breaks in the catalog. The 76 breaks are `tests/breaks/B-1001.json` … `B-1077.json`, without B-1008 (dropped, below); the B-1xxx range keeps them apart
+breaks in the catalog. The 76 breaks are `tests/breaks/B-1001.json` … `B-1077.json`, B-1008 dropped on 2026-12-08 and restored on 2026-12-21 (below); the B-1xxx range keeps them apart
 from the breaks other branches add below it. Some also name tests of Medium or Low risks that fail on the same control
 (R-013, R-017, R-020, R-082). Each was found by applying a candidate break and running every test that
 carries its risks, then kept only for the tests that failed on it for the control's own reason; then every break ran
@@ -372,7 +372,7 @@ again in G11 on the pull request. Component tests (R-059 … R-062, R-087, R-095
 
 | Area | Breaks | Production file |
 |---|---|---|
-| Patient access (R-001 … R-004) | B-1001 … B-1010 (no B-1008) | `backend/api/Auth/PatientAccessPolicy.cs` |
+| Patient access (R-001 … R-004) | B-1001 … B-1010 | `backend/api/Auth/PatientAccessPolicy.cs` |
 | Role policies (R-002, R-005, R-069) | B-1011 … B-1014, B-1074 | `backend/api/Auth/Policies.cs` |
 | Accounts and patient links (R-007, R-091) | B-1015 … B-1024 | `backend/Services/UserService/UserService.cs` |
 | Booking (R-009, R-013, R-051, R-087) | B-1025 … B-1032, B-1073 | `backend/Services/AppointmentService/AppointmentService.cs` |
@@ -408,7 +408,7 @@ B-1074.
   R-057 above has the same shape).
 - R-005, R-020: letting Admin into `ClinicalStaff` in `PatientAccessPolicy` fails no test since the care teams
   (Q-139, Q-140): the controller's own attribute refuses Admin, and an admin has no care team, so
-  `PatientAccessPolicyTests.Admin_IsNotClinicalStaff` stays green as well. That break (B-1008) was dropped; the role check
+  `PatientAccessPolicyTests.Admin_IsNotClinicalStaff` stays green as well. That break (B-1008) was dropped (restored 2026-12-21, below); the role check
   inside the policy has no test that sees it alone.
 - R-061: 39 API assertions read `problem.GetProperty("detail")`, so a missing `detail` fails with a
   `KeyNotFoundException` instead of a message that names the control (`ErrorContractTests.MissingRecord_…` and
@@ -488,3 +488,33 @@ patient, so only its API step saw the break. The browser steps are held by the f
 
 After these, 63 unit and API tests and 96 component tests of the Critical and High risks are named by no break; some
 of them carry an approved `Break exception`.
+
+## 2026-12-21: the findings of 2026-12-08 that no test saw (R-005, R-010, R-020, R-049, R-051, R-061, R-069, R-091, R-109), local, then G11 in CI
+
+Not a status change. The product owner and the test owner accepted every recommendation of the analysis of the findings
+listed under 2026-12-08 (`qe-analyst`, 2026-12-21; decisions in RISK_REGISTER Q-175). All seven still held on
+`952898e`. Before the time-zone breaks, the whole unit (616) and API (741) suites ran green with `TZ=Europe/Sarajevo`;
+the unit and API tests now run in that zone in CI (`ci.yml`, `flaky.yml`, `smoke.yml`), in the mutation runs
+(`mutation.yml`), in `scripts/verify.sh` and in the .NET runs of `scripts/red_evidence.py`
+(`scripts/tests/test_time_zone_runs.py` keeps it so). Each break below ran through `scripts/red_evidence.py` locally
+under that zone: 17 of 17 test results failed as expected, in 14 breaks.
+
+| Break | Control broken | Test that failed, and how |
+|---|---|---|
+| B-0553 | A doctor's record attached to his own visit of another patient (R-010) | `RecordAuthorTests.CreateRecord_ForOwnStartedVisitOfAnotherPatient_…` (new): `Expected: BadRequest`, `Actual: Created` |
+| B-0554 | A nurse's record attached to a visit of another patient (R-010, R-144) | `RecordAuthorTests.CreateRecord_AsNurse_ForAVisitOfAnotherPatient_…` (new): `Expected: BadRequest`, `Actual: Created` |
+| B-0555 | An archived patient's email free for an update (R-049) | `PatientModelTests.Update_ToAnArchivedPatientsEmail_…` (new): `(Ok, null)` instead of the conflict |
+| B-1008 | Admin counted as clinical staff in the access policy (R-020, R-005), restored | `PatientAccessPolicyTests.Admin_IsNotClinicalStaff` (its fake care team now offers a team, with a doctor as positive control): `Allow` instead of `Forbidden` |
+| B-0559, B-0560 | A booked time relabelled as UTC instead of converted (R-051) | `Book_LocalTime_IsConvertedToUtc`: 10:00Z instead of 09:00Z; `TimeZoneTests.Booking_TimeWithOffset_…`: 09:00Z instead of 08:00Z |
+| B-0561 | A changed time relabelled as UTC (R-051) | `AppointmentBoundaryTests.Update_LocalTime_IsConvertedToUtc` (new; no test sent a local time to an update before): 10:00Z instead of 09:00Z |
+| B-0562 | A nurse assignment's end relabelled as UTC (R-109) | `NurseServiceTests.Assign_StartsNow_…`: the end 09:00Z instead of 08:00Z |
+| B-0556, B-0557 | A 404 or 400 message in `title` instead of `detail` (R-061) | `ErrorContractTests.MissingRecord_…`, `BusinessRuleBroken_…`: "The problem has no detail; expected …" |
+| B-0414, B-0447 (changed) | Staff fields left out for an administrator (R-068, R-132, R-136) | now `The body has no "email"` / `"birthday"` with the members it has, instead of a `KeyNotFoundException` |
+| B-0558 | The `Authorization` header written to the log (R-006, R-005, R-017) | the three `DataExposureTests` log tests: "JWT in [Debug] api.Auth.AuthenticationExtensions …" (the kind and the category, never the value) |
+| B-1024 (changed) | The patient block lifted by a nurse link instead of a patient link (R-091), the nearest wrong rule | `UserServiceTests.Link_RemovingPatientLink_…`: "an admin's new patient link must lift the block" |
+
+R-069: `PatientWriteAccessTests.UpdatePatient_AsRefusedRole_ToAnotherPatientsEmail_…` carries a `Break exception`: two
+controls in two files refuse with the same empty 403, and each has its own breaks (B-1012, B-1074; B-1075, B-1076).
+R-061: G4 (g) refuses a new `GetProperty("detail")` in an API test beyond the file's count on 2026-12-21 (53 reads in
+18 files, `DETAIL_READ_BASELINE` in `scripts/check_assertion_rules.py`); the others move to `ErrorBody.AssertDetail`,
+`ErrorBody.AssertRefusedAsync` or `JsonBody.Member` when their test changes, and the count only goes down.

@@ -1,0 +1,16 @@
+{
+  "id": "B-1008",
+  "control": "Only a doctor or a nurse is clinical staff in the access policy; an administrator never reaches clinical data through it (PatientAccessPolicy, R-020)",
+  "risks": [
+    "R-020",
+    "R-005"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "scope == StaffScope.ClinicalStaff && (_caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse));",
+  "replace": "scope == StaffScope.ClinicalStaff && (_caller.IsInRole(Roles.Doctor) || _caller.IsInRole(Roles.Nurse) || _caller.IsInRole(Roles.Admin));",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.Admin_IsNotClinicalStaff"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

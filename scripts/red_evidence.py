@@ -439,6 +439,12 @@ def same_test(level, named, declared):
 
 # ---------------------------------------------------------------- running tests
 
+# R-051, R-109 (test owner P2, 2026-12-21): the unit and API tests run outside UTC, so a time stored with SpecifyKind
+# instead of ToUniversalTime fails them (B-0559 … B-0562). Only the .NET runs: the component tests set their own zone
+# (frontend-web/src/test/render.tsx). .NET reads TZ on Linux, where G11 runs.
+DOTNET_TIME_ZONE = "Europe/Sarajevo"
+
+
 def run_dotnet(level, names, results):
     """{test name: [(outcome, message)]} of one dotnet test run filtered to `names`, or None when it did not run."""
     trx_dir = pathlib.Path(tempfile.mkdtemp(prefix="red-evidence-"))
@@ -446,7 +452,7 @@ def run_dotnet(level, names, results):
         selection = "|".join(f"FullyQualifiedName~.{name}" for name in sorted(names))
         process = subprocess.run(["dotnet", "test", PROJECTS[level], "-c", "Release", "--filter", selection,
                                   "--logger", "trx;LogFileName=result.trx", "--results-directory", str(trx_dir)],
-                                 cwd=ROOT, capture_output=True, text=True)
+                                 cwd=ROOT, capture_output=True, text=True, env={**os.environ, "TZ": DOTNET_TIME_ZONE})
         trx = trx_dir / "result.trx"
         if not trx.is_file():
             results.append(process.stdout[-2000:] + process.stderr[-2000:])

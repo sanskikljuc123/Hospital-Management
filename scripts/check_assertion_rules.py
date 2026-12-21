@@ -37,6 +37,10 @@ In the API and E2E tests (backend/tests/HospitalManagement.ApiTests, e2e), where
            another reason, or not at all. (GetFromJsonAsync throws on an error status and is not flagged.)
   rule 16  Assert.Contains / StartsWith / EndsWith of a literal in an error answer (its detail or title, or the
            body read as text): the whole message is known, so assert it with Equal.
+  rule 21  (API tests) problem.GetProperty("detail"): a missing detail throws a KeyNotFoundException that names no control
+           (R-061). New code uses ErrorBody.AssertRefusedAsync or ErrorBody.AssertDetail. The reads of 2026-12-21 are
+           allowed per file (DETAIL_READ_BASELINE); a file with more is flagged on every read, a file with fewer asks for
+           its baseline to be lowered, so a removed read cannot come back unseen.
 
 A finding is accepted only with a comment on the assertion's line or directly above it (it covers the next
 assertion within ten lines, and only that one):
@@ -58,6 +62,29 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+API_TEST_FOLDER = "backend/tests/HospitalManagement.ApiTests/"
+DETAIL_READ = re.compile(r"\.GetProperty\s*\(\s*\"detail\"\s*\)")
+# Test owner P3, 2026-12-21 (RED_EVIDENCE 2026-12-08, R-061): the reads that existed then. Only ever lowered.
+DETAIL_READ_BASELINE = {
+    "backend/tests/HospitalManagement.ApiTests/Catalog/CatalogTests.cs": 3,
+    "backend/tests/HospitalManagement.ApiTests/Catalog/PatientArchiveTests.cs": 6,
+    "backend/tests/HospitalManagement.ApiTests/Catalog/PatientDuplicateTests.cs": 4,
+    "backend/tests/HospitalManagement.ApiTests/Contracts/ErrorContractTests.cs": 5,
+    "backend/tests/HospitalManagement.ApiTests/Contracts/FinalAppointmentMoveTests.cs": 1,
+    "backend/tests/HospitalManagement.ApiTests/Contracts/RecordLinkedCorrectionTests.cs": 2,
+    "backend/tests/HospitalManagement.ApiTests/Contracts/TimeZoneTests.cs": 1,
+    "backend/tests/HospitalManagement.ApiTests/PropertyBased/RecordAnswerPropertyTests.cs": 1,
+    "backend/tests/HospitalManagement.ApiTests/Reliability/ConcurrentRegistrationTests.cs": 1,
+    "backend/tests/HospitalManagement.ApiTests/Reliability/PatientEmailMigrationTests.cs": 1,
+    "backend/tests/HospitalManagement.ApiTests/Security/CareTeamAccessTests.cs": 1,
+    "backend/tests/HospitalManagement.ApiTests/Security/DataExposureTests.cs": 1,
+    "backend/tests/HospitalManagement.ApiTests/Security/DoctorAdministrationTests.cs": 4,
+    "backend/tests/HospitalManagement.ApiTests/Security/NurseAdministrationTests.cs": 4,
+    "backend/tests/HospitalManagement.ApiTests/Security/PatientEmailChangeTests.cs": 6,
+    "backend/tests/HospitalManagement.ApiTests/Security/RecordAuthorTests.cs": 2,
+    "backend/tests/HospitalManagement.ApiTests/Security/UserAutoLinkTests.cs": 4,
+    "backend/tests/HospitalManagement.ApiTests/Security/UserLinkTests.cs": 6,
+}
 SKIPPED_DIRS = {"bin", "obj", "node_modules", ".git", "worktrees"}
 
 EXCEPTION = re.compile(r"Assertion rule (\d+) exception:(.*)")
@@ -470,8 +497,41 @@ def check_file(path, text):
                     findings.append((index, 16, "toMatchObject on a submitted body accepts missing and extra fields; "
                                                 "use toEqual on the whole body"))
 
+    findings.extend(detail_read_findings(path, lines, excepted))
     return [(index, rule, message) for index, rule, message in findings
             if rule == "exception" or rule not in excepted.get(index, set())]
+
+
+def detail_read_findings(path, lines, excepted):
+    """Rule 21 (R-061): GetProperty("detail") in an API test beyond the file's baseline, or fewer than it (lower it). A
+    read with an `Assertion rule 21 exception` is not counted."""
+    name = pathlib.PurePath(path).as_posix()
+    if not name.startswith(API_TEST_FOLDER):
+        return []
+    reads = [index for index, line in enumerate(lines) for match in DETAIL_READ.finditer(line)
+             if match.start() < comment_start(line) and 21 not in excepted.get(index, set())]
+    allowed = DETAIL_READ_BASELINE.get(name, 0)
+    if len(reads) > allowed:
+        return [(index, 21, f'GetProperty("detail") fails with a KeyNotFoundException that names no control when the '
+                            f'detail is missing ({len(reads)} in this file, {allowed} allowed): use '
+                            'ErrorBody.AssertRefusedAsync or ErrorBody.AssertDetail') for index in reads]
+    if len(reads) < allowed:
+        return [(0, 21, f'{len(reads)} GetProperty("detail") in this file, baseline {allowed}: lower its entry in '
+                        f'DETAIL_READ_BASELINE (scripts/check_assertion_rules.py) to {len(reads)}')]
+    return []
+
+
+def comment_start(line):
+    """Where a // comment starts in the line, or its length. A read in a string literal is never matched: its quotes are
+    escaped (\\"detail\\") or doubled (""detail""); a read in an interpolated string ($"{x.GetProperty("detail")}") is code."""
+    mask = code_mask(line)
+    return next((i for i in range(len(line) - 1) if line.startswith("//", i) and not any(mask[i:])), len(line))
+
+
+def stale_baseline(files):
+    """Baseline entries whose file is gone: remove them, so a new file of that name does not inherit the allowance."""
+    return [f"G4(g) {path}:1 rule 21: in DETAIL_READ_BASELINE but no such test file; remove the entry"
+            for path in sorted(set(DETAIL_READ_BASELINE) - set(files))]
 
 
 def attribute_lines(codes, start):
@@ -656,7 +716,7 @@ def check(files):
 
 def main():
     files = {path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8") for path in source_files()}
-    findings = check(files)
+    findings = check(files) + stale_baseline(files)
     for finding in findings:
         print(finding)
     if findings:
@@ -665,7 +725,8 @@ def main():
               "Assertion rules).")
         return 1
     print(f"G4 (g) passed: {len(files)} test files, rules 7, 12, 13 (a test with no assertion), 15, 16 and 19 checked, "
-          "and in the API and E2E tests rules 5, 16, 18 and 21 on HTTP answers.")
+          "and in the API and E2E tests rules 5, 16, 18 and 21 on HTTP answers, and the GetProperty(\"detail\") "
+          "baseline of the API tests (rule 21).")
     return 0
 
 

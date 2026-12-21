@@ -5,6 +5,7 @@ Risk: R-074
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import check_assertion_rules  # noqa: E402
@@ -235,6 +236,13 @@ E2E = "e2e/HospitalManagement.E2E/Steps/SampleSteps.cs"
 class Rule21RefusalReason(unittest.TestCase):
     """A refusal asserted by its status alone passes when another check refuses with the same status."""
 
+    def setUp(self):
+        # These samples read the detail on purpose; the GetProperty("detail") baseline has its own tests (Rule21DetailRead).
+        patcher = mock.patch.object(check_assertion_rules, "detail_read_findings", return_value=[])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+
     def test_status_alone_is_flagged_in_an_api_test(self):
         text = cs_test("var response = await client.GetAsync(path);\nAssert.Equal(HttpStatusCode.Forbidden, response.StatusCode);")
         self.assertEqual(["rule 21"], rules(text, API))
@@ -361,6 +369,12 @@ class Rule18DiscardedStatus(unittest.TestCase):
 
 
 class Rule16PartialErrorMessage(unittest.TestCase):
+    def setUp(self):
+        # These samples read the detail on purpose; the GetProperty("detail") baseline has its own tests (Rule21DetailRead).
+        patcher = mock.patch.object(check_assertion_rules, "detail_read_findings", return_value=[])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_part_of_an_error_message_is_flagged(self):
         for line in ('Assert.Contains("not found", problem.GetProperty("detail").GetString());',
                      'Assert.Contains("Account deactivated", await response.Content.ReadAsStringAsync());',
@@ -388,3 +402,50 @@ class Report(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Rule21DetailRead(unittest.TestCase):
+    """R-061 (test owner P3, 2026-12-21): a new GetProperty("detail") in an API test is refused; the reads of that day are
+    allowed per file, and the baseline only goes down."""
+    READ = 'Assert.Equal("Gone", problem.GetProperty("detail").GetString());'
+    OTHER = "backend/tests/HospitalManagement.ApiTests/Sample/OtherTests.cs"
+
+    def setUp(self):
+        self._baseline = check_assertion_rules.DETAIL_READ_BASELINE
+        check_assertion_rules.DETAIL_READ_BASELINE = {API: 1}
+
+    def tearDown(self):
+        check_assertion_rules.DETAIL_READ_BASELINE = self._baseline
+
+    def test_a_read_in_a_file_without_a_baseline_is_flagged(self):
+        self.assertEqual(["rule 21"], rules(cs_test(self.READ), self.OTHER))
+
+    def test_the_baseline_count_passes(self):
+        self.assertEqual([], rules(cs_test(self.READ), API))
+
+    def test_one_more_than_the_baseline_flags_every_read_in_the_file(self):
+        self.assertEqual(["rule 21", "rule 21"], rules(cs_test(self.READ + "\n" + self.READ), API))
+
+    def test_fewer_than_the_baseline_asks_to_lower_it(self):
+        check_assertion_rules.DETAIL_READ_BASELINE = {API: 2}
+        found = findings(cs_test(self.READ), API)
+        self.assertEqual(1, len(found))
+        self.assertIn("baseline 2: lower its entry in DETAIL_READ_BASELINE", found[0])
+
+    def test_the_helpers_a_comment_and_a_string_are_not_reads(self):
+        text = cs_test('await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.NotFound, "Gone");\n'
+                       '// problem.GetProperty("detail") throws when it is missing\n'
+                       'var s = "problem.GetProperty(\\"detail\\")";\n'
+                       'ErrorBody.AssertDetail(problem, "Gone");\nAssert.Equal(1, x);')
+        self.assertEqual([], rules(text, self.OTHER))
+
+    def test_an_excepted_read_is_not_counted(self):
+        text = cs_test("// Assertion rule 21 exception: the detail is the data under test here, not a refusal\n" + self.READ)
+        self.assertEqual([], rules(text, self.OTHER))
+
+    def test_a_unit_test_is_not_checked(self):
+        self.assertEqual([], rules(cs_test(self.READ), CS))
+
+    def test_a_baseline_entry_without_its_file_is_reported(self):
+        self.assertEqual([f"G4(g) {API}:1 rule 21: in DETAIL_READ_BASELINE but no such test file; remove the entry"],
+                         check_assertion_rules.stale_baseline({}))

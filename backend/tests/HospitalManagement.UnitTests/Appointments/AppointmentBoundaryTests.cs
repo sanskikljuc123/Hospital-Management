@@ -153,11 +153,29 @@ public sealed class AppointmentBoundaryTests : IDisposable
 
         var a = await _bed.BookAsync(local);
 
-        // CI runs in UTC, where ToLocalTime() changes no digits, so the value alone would pass without the
-        // conversion. Its Kind does not: a time stored without ToUniversalTime() stays Local (assertion rule 17).
+        // The unit tests run with TZ=Europe/Sarajevo (R-051, test owner P2, 2026-12-21), where ToLocalTime() moves the hour,
+        // so the value fails without the conversion; on a UTC host only its Kind does (assertion rule 17).
         Assert.Equal(At(1, 9), a.ScheduledAt);
         Assert.Equal(DateTimeKind.Utc, a.ScheduledAt.Kind);
         Assert.Equal(DateTimeKind.Utc, (await _bed.Db.Appointments.FindAsync(a.Id))!.ScheduledAt.Kind);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-051")]
+    [Trait("Scenario", "F-03.10")]
+    public async Task Update_LocalTime_IsConvertedToUtc()
+    {
+        var a = await _bed.BookAsync(At(1, 9));
+        var update = AppointmentTestBed.UpdateOf(a, AppointmentStatus.Scheduled);
+        update.ScheduledAt = DateTime.SpecifyKind(At(2, 9), DateTimeKind.Utc).ToLocalTime();
+
+        var result = await _bed.Service.UpdateAsync(a.Id, update);
+
+        // As Book_LocalTime_IsConvertedToUtc: the unit tests run with TZ=Europe/Sarajevo, where the local time has other
+        // digits than UTC, so a time stored without ToUniversalTime() moves by the offset (assertion rule 17).
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        var stored = (await _bed.Db.Appointments.FindAsync(a.Id))!;
+        Assert.Equal((At(2, 9), DateTimeKind.Utc, At(2, 9, 30)), (stored.ScheduledAt, stored.ScheduledAt.Kind, stored.EndsAt));
     }
 
     // ---------- Lists ----------

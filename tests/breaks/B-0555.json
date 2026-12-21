@@ -1,0 +1,16 @@
+{
+  "id": "B-0555",
+  "control": "An archived patient's email stays taken when another patient is changed to it (PatientServiceImp.UpdateAsync, Q-094 (5))",
+  "risks": [
+    "R-049",
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "AnyAsync(p => p.Id != id && p.Email == email, cancellationToken))",
+  "replace": "AnyAsync(p => p.Id != id && p.Email == email && p.ArchivedAt == null, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Update_ToAnArchivedPatientsEmail_IsConflict_AndChangesNothing"
+  ],
+  "expect_message": "Expected: Tuple (Conflict"
+}

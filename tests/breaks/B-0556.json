@@ -1,0 +1,15 @@
+{
+  "id": "B-0556",
+  "control": "A 404 carries its message in detail (HospitalControllerBase.NotFoundProblem, R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "backend/api/Infrastructure/HospitalControllerBase.cs",
+  "find": "Problem(detail: detail, statusCode: StatusCodes.Status404NotFound);",
+  "replace": "Problem(title: detail, statusCode: StatusCodes.Status404NotFound);",
+  "level": "api",
+  "tests": [
+    "ErrorContractTests.MissingRecord_Returns404ProblemDetails_WithMessage"
+  ],
+  "expect_message": "The problem has no detail"
+}

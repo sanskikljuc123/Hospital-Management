@@ -1,0 +1,15 @@
+{
+  "id": "B-0562",
+  "control": "A nurse assignment's end with a time zone is converted to UTC, not relabelled as UTC (NurseService.AssignAsync, Q-140 5)",
+  "risks": [
+    "R-109"
+  ],
+  "file": "backend/Services/NurseService/NurseService.cs",
+  "find": "var endsAt = requestedEnd.ToUniversalTime();",
+  "replace": "var endsAt = DateTime.SpecifyKind(requestedEnd, DateTimeKind.Utc);",
+  "level": "unit",
+  "tests": [
+    "NurseServiceTests.Assign_StartsNow_StoresTheEndInUtc_AndAuditsOnlyIds"
+  ],
+  "expect_message": "2027-03-05T09:00:00"
+}

@@ -369,6 +369,32 @@ public sealed class PatientModelTests : IDisposable
         Assert.Empty(_audit.Entries);
     }
 
+    // Q-094 (5): an archived patient's email stays taken, also when another patient is changed to it. The database's unique
+    // index refuses it as well, so only this test sees the service's own check (PatientServiceImp.UpdateAsync, RED_EVIDENCE 2026-12-08).
+    [Fact]
+    [Trait("Risk", "R-049")]
+    [Trait("Risk", "R-044")]
+    [Trait("Scenario", "F-02.7")]
+    public async Task Update_ToAnArchivedPatientsEmail_IsConflict_AndChangesNothing()
+    {
+        var archived = _db.AddPatient(_serviceId, "Ana Example", "ana@hospital.test");
+        var active = _db.AddPatient(_serviceId, "Ben Example", "ben@hospital.test");
+        Assert.Equal(ResultStatus.Ok, (await Service.ArchiveAsync(archived.Id)).Status); // rule 18
+        _audit.Entries.Clear();
+        // Rule 21 c: the archived patient holds the email.
+        Assert.Equal(new (int, string?, bool)[] { (archived.Id, "ana@hospital.test", true), (active.Id, "ben@hospital.test", false) }, Stored());
+
+        var result = await Service.UpdateAsync(active.Id, TestDb.PatientDto("Ben Example", " ANA@hospital.test ", _serviceId));
+
+        Assert.Equal((ResultStatus.Conflict, "A patient with this email is already registered."), Status(result));
+        Assert.Equal(new (int, string?, bool)[] { (archived.Id, "ana@hospital.test", true), (active.Id, "ben@hospital.test", false) }, Stored());
+        Assert.Empty(_audit.Entries); // positive control: Update_AnArchivedPatient_IsConflict_AndChangesNothing finds Patient.Updated (rule 4)
+    }
+
+    private (int, string?, bool)[] Stored() =>
+        _db.Patients.AsNoTracking().OrderBy(p => p.Id).AsEnumerable()
+            .Select(p => (p.Id, p.Email, p.ArchivedAt != null)).ToArray();
+
     // ---------- Lists (Q-095 C, G) ----------
 
     [Fact]
