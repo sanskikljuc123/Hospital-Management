@@ -22,8 +22,9 @@
   or the approved `// Break exception`; E2E steps: pasted output in a fenced block, or a GitHub Actions run link. For a
   refusal, the reason it asserts (detail, field or empty body) and what shows that nothing changed. "Not applicable –
   <why>" when no test changes. -->
-- **New or changed lines without a test that fails when they break?** No / Yes — which (G9 checks services, the
-  `backend/api/Auth/` and `frontend-web/src`; a `Stryker disable` or `eslint-disable` needs its reason here):
+- **New or changed lines without a test that fails when they break?** No / Yes — which (G9 checks the eight areas of
+  TEST_STRATEGY §11: services, `backend/api/Auth/`, `frontend-web/src`, `[Authorize]` attributes, `backend/api/Infrastructure/`,
+  row locks in `backend/Data/`, DTO validation attributes; a `Stryker disable` or `eslint-disable` needs its reason here):
 - **Known gaps closed?** (removed `Skip = "Known gap R-xxx"`): No / Yes — which:
 - **Risk set to `Covered`?** No / Yes — **red evidence** for each: link to a CI run (or pasted output) where its
   test failed on the old or deliberately broken code, then passed with the change. No red evidence, no `Covered`.
