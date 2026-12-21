@@ -242,7 +242,6 @@ class Rule21RefusalReason(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
-
     def test_status_alone_is_flagged_in_an_api_test(self):
         text = cs_test("var response = await client.GetAsync(path);\nAssert.Equal(HttpStatusCode.Forbidden, response.StatusCode);")
         self.assertEqual(["rule 21"], rules(text, API))
@@ -400,9 +399,6 @@ class Report(unittest.TestCase):
         self.assertFalse(any("bin" in p.parts or "node_modules" in p.parts for p in files))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class Rule21DetailRead(unittest.TestCase):
     """R-061 (test owner P3, 2026-12-21): a new GetProperty("detail") in an API test is refused; the reads of that day are
@@ -449,3 +445,16 @@ class Rule21DetailRead(unittest.TestCase):
     def test_a_baseline_entry_without_its_file_is_reported(self):
         self.assertEqual([f"G4(g) {API}:1 rule 21: in DETAIL_READ_BASELINE but no such test file; remove the entry"],
                          check_assertion_rules.stale_baseline({}))
+
+    def test_a_read_in_an_interpolated_string_is_counted(self):
+        self.assertEqual(["rule 21"], rules(cs_test('var s = $"{status} {problem.GetProperty("detail").GetString()}";\nAssert.Equal(1, x);'), self.OTHER))
+
+    def test_a_slash_pair_in_a_string_before_a_read_does_not_hide_it(self):
+        self.assertEqual(["rule 21"], rules(cs_test('Assert.Equal("http://x", problem.GetProperty("detail").GetString());'), self.OTHER))
+
+    def test_a_read_followed_by_a_comment_is_counted(self):
+        self.assertEqual(["rule 21"], rules(cs_test(self.READ + " // the exact message"), self.OTHER))
+
+
+if __name__ == "__main__":
+    unittest.main()

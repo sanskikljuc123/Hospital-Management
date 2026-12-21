@@ -27,6 +27,10 @@ def steps(name):
         yield lines[i].split("- name:", 1)[1].strip(), lines[i + 1:end]
 
 
+def body_of(name, step):
+    return next(body for found, body in steps(name) if found == step)
+
+
 def dotnet_test_steps(name):
     return [(step, body) for step, body in steps(name)
             if any(DOTNET_TESTS.search(line) and not line.strip().startswith("#") for line in body)]
@@ -42,6 +46,18 @@ class TimeZoneOfTheTestRuns(unittest.TestCase):
                 self.assertEqual(count, len(steps))
                 self.assertEqual([], [step for step, body in steps
                                       if not any(re.match(r"\s+TZ: Europe/Sarajevo(\s|$)", line) for line in body)])
+
+    def test_no_frontend_step_sets_the_zone(self):
+        # The component tests and StrykerJS set their own zone where a test needs one (render.tsx); a step-wide TZ would
+        # move every other component test into Europe/Sarajevo.
+        frontend = re.compile(r"npm test|npx vitest|npx stryker")
+        for name in ("ci.yml", "flaky.yml", "smoke.yml", "mutation.yml"):
+            found = [step for step, body in steps(name) if any(frontend.search(line) for line in body)]
+            with self.subTest(workflow=name):
+                self.assertEqual([], [step for step in found if any("TZ:" in line for line in body_of(name, step))])
+        # Positive control (rule 4): the frontend steps exist, so the check above ran over something.
+        self.assertTrue(any(re.search(r"npx stryker", line) for _, body in steps("mutation.yml") for line in body),
+                        "mutation.yml has a StrykerJS step")
 
     def test_verify_sh_runs_the_unit_and_api_tests_in_the_zone(self):
         lines = [line for line in (ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8").splitlines()

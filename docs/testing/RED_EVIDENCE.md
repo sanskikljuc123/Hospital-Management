@@ -392,17 +392,19 @@ B-1074.
 - R-069: `PatientWriteAccessTests.UpdatePatient_AsRefusedRole_ToAnotherPatientsEmail_Returns403_AndChangesNothing` has
   the same shape as the two tests fixed above, but cannot keep the email: it checks that a refused role learns nothing
   about another patient's email (R-049). With the doctor or patient let in by the policy, the email rule still answers
-  the same empty 403, so the test does not see the policy; B-1012 and B-1074 do not name it.
+  the same empty 403, so the test does not see the policy; B-1012 and B-1074 do not name it. Resolved 2026-12-21: a `Break exception`
+  (Q-175 (1)), below.
 - B-1024 (the admin's new link lifts the sign-in block) keeps the old value instead of a nearest wrong rule: the
-  tried wrong rules also broke the setting of the block, so the test failed on the other half of the control.
+  tried wrong rules also broke the setting of the block, so the test failed on the other half of the control. Resolved
+  2026-12-21: a nurse link instead of a patient link, below.
 
 - R-051: `AppointmentBoundaryTests.Book_LocalTime_IsConvertedToUtc`, `Book_UtcTime_IsStoredUnchanged` and
   `TimeZoneTests.Booking_TimeWithOffset_IsStoredAsTheSameInstantInUtc` stay green when `ToUniversalTime()` is replaced
   by `DateTime.SpecifyKind(…, Utc)`: the test host runs in UTC, so a local time is already UTC. They can fail only on a
-  host in another time zone (for example `TZ=Europe/Sarajevo` in the test job).
-- R-010: no API test attaches a record to another patient's appointment; only the unit test sees that check.
+  host in another time zone (for example `TZ=Europe/Sarajevo` in the test job). Resolved 2026-12-21: the tests run in that zone, below.
+- R-010: no API test attaches a record to another patient's appointment; only the unit test sees that check. Resolved 2026-12-21 (B-0553, B-0554), below.
 - R-049: no unit test updates a patient to an archived patient's email; at the API level the unique index refuses it
-  as well, so the service's own check has no test that sees it alone.
+  as well, so the service's own check has no test that sees it alone. Resolved 2026-12-21 (B-0555), below.
 - R-009, R-049: the service's overlap and duplicate-email checks are held a second time by the database (exclusion
   constraint, unique index), so their breaks name unit tests only; the API tests see the database control (RED_EVIDENCE
   R-057 above has the same shape).
@@ -413,7 +415,8 @@ B-1074.
 - R-061: 39 API assertions read `problem.GetProperty("detail")`, so a missing `detail` fails with a
   `KeyNotFoundException` instead of a message that names the control (`ErrorContractTests.MissingRecord_…` and
   `BusinessRuleBroken_…` fail like that). `DataExposureTests` token and log tests fail on these breaks only by the way
-  ("Collections differ"); their own control needs a break that writes a token to the log.
+  ("Collections differ"); their own control needs a break that writes a token to the log. Resolved 2026-12-21 (B-0556 … B-0558 and the
+  G4 (g) baseline), below.
 - 68 unit and API tests of Critical and High risks have no break yet (2026-12-15): list and order tests, the archive and restore
   tests of R-044, the migrations, the R-054 DTO tests, the R-061 contract tests, `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`
   and the matrix meta-tests among them. They are reported only (G11 asks for a break or a `Break exception` when a test
@@ -497,7 +500,8 @@ listed under 2026-12-08 (`qe-analyst`, 2026-12-21; decisions in RISK_REGISTER Q-
 the unit and API tests now run in that zone in CI (`ci.yml`, `flaky.yml`, `smoke.yml`), in the mutation runs
 (`mutation.yml`), in `scripts/verify.sh` and in the .NET runs of `scripts/red_evidence.py`
 (`scripts/tests/test_time_zone_runs.py` keeps it so). Each break below ran through `scripts/red_evidence.py` locally
-under that zone: 17 of 17 test results failed as expected, in 14 breaks.
+under that zone: 17 of 17 test results failed as expected, in 14 breaks; the pull-request selection
+(`--changed-since origin/master`) also ran B-0415, which names a changed test: 18 of 18 in 15 breaks.
 
 | Break | Control broken | Test that failed, and how |
 |---|---|---|

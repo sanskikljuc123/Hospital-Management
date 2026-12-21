@@ -382,18 +382,18 @@ public sealed class PatientModelTests : IDisposable
         Assert.Equal(ResultStatus.Ok, (await Service.ArchiveAsync(archived.Id)).Status); // rule 18
         _audit.Entries.Clear();
         // Rule 21 c: the archived patient holds the email.
-        Assert.Equal(new (int, string?, bool)[] { (archived.Id, "ana@hospital.test", true), (active.Id, "ben@hospital.test", false) }, Stored());
+        Assert.Equal(new (int, string, string?, string, bool)[] { (archived.Id, "Ana Example", "ana@hospital.test", TestDb.Phone, true), (active.Id, "Ben Example", "ben@hospital.test", TestDb.Phone, false) }, Stored());
 
         var result = await Service.UpdateAsync(active.Id, TestDb.PatientDto("Ben Example", " ANA@hospital.test ", _serviceId));
 
         Assert.Equal((ResultStatus.Conflict, "A patient with this email is already registered."), Status(result));
-        Assert.Equal(new (int, string?, bool)[] { (archived.Id, "ana@hospital.test", true), (active.Id, "ben@hospital.test", false) }, Stored());
+        Assert.Equal(new (int, string, string?, string, bool)[] { (archived.Id, "Ana Example", "ana@hospital.test", TestDb.Phone, true), (active.Id, "Ben Example", "ben@hospital.test", TestDb.Phone, false) }, Stored());
         Assert.Empty(_audit.Entries); // positive control: Update_AnArchivedPatient_IsConflict_AndChangesNothing finds Patient.Updated (rule 4)
     }
 
-    private (int, string?, bool)[] Stored() =>
+    private (int, string, string?, string, bool)[] Stored() =>
         _db.Patients.AsNoTracking().OrderBy(p => p.Id).AsEnumerable()
-            .Select(p => (p.Id, p.Email, p.ArchivedAt != null)).ToArray();
+            .Select(p => (p.Id, p.FullName(), p.Email, p.Phone, p.ArchivedAt != null)).ToArray();
 
     // ---------- Lists (Q-095 C, G) ----------
 
