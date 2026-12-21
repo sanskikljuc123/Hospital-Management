@@ -42,6 +42,7 @@ namespace Data
                 .FromSqlInterpolated($"SELECT * FROM \"CorrectionRequests\" WHERE \"Id\" = {id} FOR UPDATE")
                 .ToListAsync(cancellationToken);
             // The id is the key, so there is at most one row.
+            // Stryker disable once Linq : equivalent; every caller first finds the request's record by its id (GetRecordIdAsync) and refuses an unknown one, and requests are never deleted, so the row is always there
             return rows.FirstOrDefault();
         }
     }
