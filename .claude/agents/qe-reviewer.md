@@ -37,10 +37,11 @@ Check and report each item:
 2. **Traceability.** New or changed tests without a `Risk` trait; traits pointing to IDs missing from the
    register.
 3. **Access changes without security tests.** Any change to `[Authorize]`, `[AllowAnonymous]`,
-   `backend/api/Auth/` (`Policies.cs`, `PatientAccessPolicy.cs`, `AuthenticationExtensions.cs`,
-   `UserSyncMiddleware.cs`), a controller's use of `IPatientAccessPolicy` (`ListScopeAsync`, `CheckAsync`,
+   any file in `backend/api/Auth/` (e.g. `Policies.cs`, `PatientAccessPolicy.cs`, `AuthenticationExtensions.cs`,
+   `HttpCurrentUserContext.cs`, `UserSyncMiddleware.cs`), a controller's use of `IPatientAccessPolicy` (`ListScopeAsync`, `CheckAsync`,
    `StaffScope`), or how a doctor is resolved (`GetCurrentDoctorIdAsync`) — with no matching change in
-   `PatientAccessPolicyTests`, `BolaTests`, `AuthorizationMatrix.cs` or the SECURITY_TESTING matrix.
+   `PatientAccessPolicyTests`, the tests in `HospitalManagement.ApiTests/Security/` (`BolaTests`, `DataExposureTests`,
+   `AuthorizationMatrix.cs` and the rest) or the SECURITY_TESTING matrix.
 4. **New endpoints** missing from `AuthorizationMatrix.cs` (the API test `EveryEndpoint_HasAMatrixRow`
    fails then) and from the matrix in SECURITY_TESTING §2.
 5. **Architecture rules** (`ARCHITECTURE.md` §11):
@@ -58,9 +59,10 @@ Check and report each item:
    test that uses data it did not create, asserts on a total or an empty list of a shared database, leaves state
    another test can see, or fixes the order of tests (an xUnit test case orderer, `shuffle: false`) without an exception
    listed in §8.
-8. **Mutation testing (G9, TEST_STRATEGY §11):** a changed line in `backend/Services/`,
-   `backend/api/Auth/` or `frontend-web/src/` (not tests) with no test that would fail if the
-   line broke — the pull request's check `Mutation testing of changed code` fails then. Also a new
+8. **Mutation testing (G9, TEST_STRATEGY §11):** a changed line in any of the eight G9 areas
+   (`backend/Services/`, `backend/api/Auth/`, `frontend-web/src/` outside the tests, the `[Authorize]` attributes of
+   controllers, `backend/api/Infrastructure/`, the row locks of `backend/Data/`, the validation attributes of DTOs in
+   `backend/Domain/Dtos/`) with no test that would fail if the line broke — the pull request's check `Mutation testing of changed code` fails then. Also a new
    `Stryker disable` comment: its reason must show the mutant is truly equivalent, not just inconvenient.
 9. **Frontend and the API contract (R-061):** a changed route, method, query parameter or field in
    `frontend-web/src/` or in a controller without the matching change in `contracts/openapi.json`; a component test
