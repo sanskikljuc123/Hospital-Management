@@ -342,6 +342,63 @@ public sealed class EmergencyAccessServiceTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.1")]
+    public async Task Grant_ByTheSecondOfTwoLinkedNurses_IsHeldByThatNurse()
+    {
+        var firstUser = _db.AddUser("sub-first-nurse", "first.nurse").Id;
+        _db.Nurses.Add(new Nurse { FirstName = "First", LastName = "Nurse", UserId = firstUser });
+        var nurseUser = _db.AddUser("sub-nurse", "nurse.user").Id;
+        var nurse = new Nurse { FirstName = "Test", LastName = "Nurse", UserId = nurseUser };
+        _db.Nurses.Add(nurse);
+        _db.SaveChanges();
+        _caller.As(Roles.Nurse).Subject = "sub-nurse";
+        _careTeams.Current = null;
+
+        var grant = await GrantAsync();
+
+        var stored = _db.EmergencyAccessGrants.AsNoTracking().Single();
+        Assert.Equal((nurseUser, (int?)nurse.Id), (stored.HolderUserId, stored.NurseId)); // the caller's own nurse profile
+        Assert.Equal(grant.Id, await Service.GetActiveGrantIdAsync(_patientId)); // a linked nurse reads under it
+
+        nurse.UserId = null;
+        _db.SaveChanges();
+        Assert.Null(await Service.GetActiveGrantIdAsync(_patientId)); // unlinked, the nurse reads no more (Q-170)
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.8")]
+    public async Task Grant_AnotherPersonsActiveGrants_DoNotCountTowardTheLimit()
+    {
+        var otherUser = _db.AddUser("sub-other", "other.user").Id;
+        for (var i = 0; i < 3; i++)
+            _db.EmergencyAccessGrants.Add(new EmergencyAccessGrant
+            {
+                HolderUserId = otherUser, DoctorId = _doctorId, PatientId = NewPatient(),
+                Reason = EmergencyAccessReason.UrgentConsultation, StartsAt = Start, EndsAt = Start.AddHours(24)
+            });
+        _db.SaveChanges();
+
+        var result = await Service.GrantAsync(Request(_patientId));
+
+        Assert.Equal(ResultStatus.Ok, result.Status);
+        Assert.Equal(4, _db.EmergencyAccessGrants.AsNoTracking().Count());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.1")]
+    public async Task Grant_StartingBetweenTwoMicroseconds_StartsAndEndsOnTheWholeMicrosecond()
+    {
+        _clock.SetUtcNow(new DateTimeOffset(Start).AddTicks(5)); // half a microsecond past the start
+
+        var grant = await GrantAsync();
+
+        Assert.Equal((Start, Start.AddHours(24)), (grant.StartsAt, grant.EndsAt));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-153")]
     [Trait("Scenario", "F-21.6")]
     public async Task End_ByHolder_EndsItNow_AndAudits()
     {

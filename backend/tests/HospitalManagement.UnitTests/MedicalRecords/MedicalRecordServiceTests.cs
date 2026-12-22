@@ -294,6 +294,24 @@ public sealed class MedicalRecordServiceTests : IDisposable
 
     // ---------- Added after mutation testing (phase 5) ----------
 
+    [Fact]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.3")]
+    public async Task ListForEmergencyAccess_OnePatientsRecords_DraftsIncluded_NewestFirst()
+    {
+        var first = (await _service.CreateAsync(NewRecord("first"), _doctorA)).Value!.Id;
+        Assert.True((await _service.SignAsync(first, new MedicalRecordSignDto { Revision = 1 }, _doctorA)).Success, "the first record must be signed");
+        _clock.Advance(TimeSpan.FromHours(1));
+        var draft = (await _service.CreateAsync(NewRecord("second"), _doctorA)).Value!.Id;
+        _clock.Advance(TimeSpan.FromHours(1));
+        await _service.CreateAsync(NewRecord("other", _otherPatientId), _doctorA);
+
+        var listed = await _service.GetOfPatientForStaffAsync(_patientId);
+
+        Assert.Equal(new[] { (draft, MedicalRecordStatus.Draft), (first, MedicalRecordStatus.Signed) },
+            listed.Select(r => (r.Id, r.Status)).ToArray());
+    }
+
     // Break exception: only the set-up changed for drafts (an appointment for every new record, the revision on every save, Q-131); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-001")]

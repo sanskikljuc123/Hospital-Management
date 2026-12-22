@@ -139,7 +139,7 @@ public class EmergencyAccessHostTests : IAsyncLifetime
         await using var host = new ApiFactory(_fixture.ConnectionString, services =>
         {
             services.RemoveAll<IEmergencyAccessService>();
-            services.AddScoped<IEmergencyAccessService>(sp => ActivatorUtilities.CreateInstance<EmergencyAccessService>(sp, (TimeProvider)clock));
+            services.AddScoped<IEmergencyAccessService>(sp => ActivatorUtilities.CreateInstance<EmergencyAccessService>(sp, clock));
         });
         var (_, endsAt) = await _data.GrantEmergencyAccessAsync(_d2, _p, "PatientUnconscious", host: host);
         Assert.Equal(start.UtcDateTime.AddHours(24), endsAt);
@@ -173,7 +173,7 @@ public class EmergencyAccessHostTests : IAsyncLifetime
         await using var host = new ApiFactory(_fixture.ConnectionString, services =>
         {
             services.RemoveAll<IEmergencyAccessService>();
-            services.AddScoped<IEmergencyAccessService>(sp => ActivatorUtilities.CreateInstance<EmergencyAccessService>(sp, (TimeProvider)clock));
+            services.AddScoped<IEmergencyAccessService>(sp => ActivatorUtilities.CreateInstance<EmergencyAccessService>(sp, clock));
         });
 
         var (grantId, endsAt) = await _data.GrantEmergencyAccessAsync(_d2, _p, "UrgentConsultation", host: host);

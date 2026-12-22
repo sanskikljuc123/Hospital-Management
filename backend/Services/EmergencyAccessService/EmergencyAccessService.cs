@@ -138,6 +138,7 @@ namespace Services.EmergencyAccessService
 
             await _audit.LogAsync(AuditActions.EmergencyAccessEnded, nameof(Patient), grant.PatientId,
                 new { GrantId = grant.Id, EndedByAdmin = !byHolder }, cancellationToken: cancellationToken);
+            // Stryker disable once Boolean : equivalent; the controller reads only the status (EmergencyAccessController answers 204), never the value
             return ServiceResult<bool>.Ok(true);
         }
 
@@ -170,17 +171,21 @@ namespace Services.EmergencyAccessService
             var subject = _caller.Subject;
             if (_caller.IsInRole(Roles.Doctor))
             {
+                // Stryker disable once Conditional : equivalent; KeycloakId is required, so no account matches a null subject
                 var doctor = subject == null ? null : await _context.Doctors.AsNoTracking()
                     .Where(d => d.User != null && d.User.KeycloakId == subject)
                     .Select(d => new { d.Id, UserId = d.UserId!.Value }).FirstOrDefaultAsync(cancellationToken);
                 if (doctor == null) return (0, null, null, MedicalRecordService.MedicalRecordService.NotLinkedToDoctor);
+                // Stryker disable once Statement : only a race shows the lock; EmergencyAccessLimitTests.Grant_TwoAtOnceWhileTwoAreActive_ExactlyOneIsAccepted_ThreeStayActive (Doctor) fails without it on PostgreSQL
                 await _context.FindDoctorForUpdateAsync(doctor.Id, cancellationToken);
                 return (doctor.UserId, doctor.Id, null, null);
             }
+            // Stryker disable once Conditional : equivalent; KeycloakId is required, so no account matches a null subject
             var nurse = subject == null ? null : await _context.Nurses.AsNoTracking()
                 .Where(n => n.User != null && n.User.KeycloakId == subject)
                 .Select(n => new { n.Id, UserId = n.UserId!.Value }).FirstOrDefaultAsync(cancellationToken);
             if (nurse == null) return (0, null, null, MedicalRecordService.MedicalRecordService.NotLinkedToNurse);
+            // Stryker disable once Statement : only a race shows the lock; EmergencyAccessLimitTests.Grant_TwoAtOnceWhileTwoAreActive_ExactlyOneIsAccepted_ThreeStayActive (Nurse) fails without it on PostgreSQL
             await _context.FindNurseForUpdateAsync(nurse.Id, cancellationToken);
             return (nurse.UserId, null, nurse.Id, null);
         }

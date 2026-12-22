@@ -67,6 +67,8 @@ namespace api.Controllers
 
         /// <summary>The holder or an administrator ends the access at once; anyone else, and an unknown id, get an empty 403.</summary>
         [HttpPost("{id}/end")]
+        // Authorization mutant accepted: removed : EmergencyAccessService.EndAsync refuses everyone but the holder and an administrator with the same empty 403 (EndEmergencyAccess_ByOtherStaffPatientOrUnknownId_SameEmpty403_AccessStays)
+        // Authorization mutant accepted: role+:Patient : a patient never holds a grant, so EndAsync refuses them with the same empty 403 (EndEmergencyAccess_ByOtherStaffPatientOrUnknownId_SameEmpty403_AccessStays)
         [Authorize(Policy = Policies.Staff)]
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
