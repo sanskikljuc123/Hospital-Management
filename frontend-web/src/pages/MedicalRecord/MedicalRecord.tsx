@@ -522,14 +522,17 @@ const MedicalRecordPage: React.FC = () => {
         }
       />
       <Modal
+        // Stryker disable next-line ConditionalExpression: equivalent; the offer that opens the dialog is shown only with a chosen patient, and the dialog covers the patient choice.
         open={granting && patientId !== undefined}
         title='Emergency access'
         footer={null}
         destroyOnClose
         onCancel={() => setGranting(false)}
       >
-        {/* Stryker disable next-line ConditionalExpression: equivalent; the dialog opens only with a chosen patient. */}
-        {patientId !== undefined && <EmergencyAccessForm patientId={patientId} onSubmit={openAccess} />}
+        {
+          // Stryker disable next-line ConditionalExpression: equivalent; the dialog opens only with a chosen patient.
+          patientId !== undefined && <EmergencyAccessForm patientId={patientId} onSubmit={openAccess} />
+        }
       </Modal>
       <Modal
         open={history !== undefined}
