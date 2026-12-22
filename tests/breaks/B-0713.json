@@ -1,0 +1,15 @@
+{
+  "id": "B-0713",
+  "control": "In the care team the rows keep their write actions (readOnly only under emergency access)",
+  "risks": [
+    "R-151"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const readOnly = emergency !== undefined;",
+  "replace": "const readOnly = asksAccess;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > InTheCareTeam_TheSameRowsOfferTheirWriteActions"
+  ],
+  "expect_message": "expected"
+}

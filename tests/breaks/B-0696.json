@@ -1,0 +1,15 @@
+{
+  "id": "B-0696",
+  "control": "A wait above setTimeout's limit is taken in steps (MAX_TIMER_DELAY)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "Math.min(left, MAX_TIMER_DELAY)",
+  "replace": "left",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyAccess_EndingIn30Days_KeepsTheRecords"
+  ],
+  "expect_message": "expected"
+}

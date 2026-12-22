@@ -50,6 +50,11 @@ namespace Services.MedicalRecordService
             return await Project(query.OrderByDescending(m => m.CreatedAt)).ToListAsync(cancellationToken);
         }
 
+        public async Task<IReadOnlyList<MedicalRecordDto>> GetOfPatientForStaffAsync(int patientId,
+            CancellationToken cancellationToken = default) =>
+            await Project(Visible(includeDrafts: true).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt))
+                .ToListAsync(cancellationToken);
+
         public async Task<IReadOnlyList<MedicalRecordDto>> GetSignedOfPatientAsync(int patientId,
             CancellationToken cancellationToken = default) =>
             (await Project(Visible(includeDrafts: false).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt))

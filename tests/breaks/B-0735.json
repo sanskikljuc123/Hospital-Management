@@ -1,0 +1,15 @@
+{
+  "id": "B-0735",
+  "control": "The dialog accepts 200 characters other than spaces (validOtherText)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/emergencyRules.ts",
+  "find": "characters <= 200",
+  "replace": "characters < 200",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_%s_%s_SendsOnlyThatReason"
+  ],
+  "expect_message": "expected"
+}

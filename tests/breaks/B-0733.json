@@ -1,0 +1,15 @@
+{
+  "id": "B-0733",
+  "control": "The start is kept in whole microseconds, as PostgreSQL stores it",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessHostTests.Grant_StartingBetweenTwoMicroseconds_AnswersTheEndThatIsStored"
+  ],
+  "expect_message": "Assert."
+}

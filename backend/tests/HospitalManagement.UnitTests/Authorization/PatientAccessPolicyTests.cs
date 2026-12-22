@@ -4,6 +4,7 @@ using Domain.Dtos;
 using HospitalManagement.UnitTests.Appointments;
 using Services.CareTeamService;
 using Services.Common;
+using Services.EmergencyAccessService;
 using Services.UserService;
 
 namespace HospitalManagement.UnitTests.Authorization;
@@ -20,7 +21,8 @@ public class PatientAccessPolicyTests
     private readonly AppointmentTestBed.FakeUser _caller = new();
     private readonly FakeUsers _users = new();
     private readonly FakeCareTeams _careTeams = new();
-    private PatientAccessPolicy Policy => new(_caller, _users, _careTeams);
+    private readonly FakeEmergencyGrants _grants = new();
+    private PatientAccessPolicy Policy => new(_caller, _users, _careTeams, _grants);
 
     // Break exception: only the clinical rows moved to the care-team tests below (Q-140); the registry rows assert as before and B-0005 still applies.
     [Theory]
@@ -131,6 +133,84 @@ public class PatientAccessPolicyTests
         Assert.Equal(new PatientScope(AllPatients: false, OnlyPatientId: null), list);
         Assert.True(list.IsEmpty, "an unlinked patient reaches nothing, so the scope is empty");
         Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(OwnPatient, StaffScope.Staff));
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
+    [Trait("Risk", "R-151")]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.3")]
+    [Trait("Scenario", "F-21.4")]
+    public async Task WithAnActiveEmergencyAccess_ReadIsAllowed_WriteAndListStayTheTeams(string role)
+    {
+        _caller.ActAs(role);
+        _careTeams.Current = new CareTeam(5, new[] { 3 });
+        _careTeams.Members.Add(OwnPatient);
+        _grants.Active[OtherPatient] = 41;
+
+        Assert.Equal(new ReadDecision(AccessDecision.Allow, 41), await Policy.CheckReadAsync(OtherPatient, StaffScope.ClinicalStaff));
+        // Every write asks CheckAsync, which emergency access never opens (R-151).
+        Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(OtherPatient, StaffScope.ClinicalStaff));
+        Assert.Equal(new PatientScope(AllPatients: false, OnlyPatientId: null, Team: new CareTeam(5, new[] { 3 })),
+            await Policy.ListScopeAsync(StaffScope.ClinicalStaff));
+        // Without a grant for the patient, and for an unknown record, the read stays refused.
+        Assert.Equal(new ReadDecision(AccessDecision.Forbidden), await Policy.CheckReadAsync(OtherPatient + 1, StaffScope.ClinicalStaff));
+        Assert.Equal(new ReadDecision(AccessDecision.Forbidden), await Policy.CheckReadAsync(null, StaffScope.ClinicalStaff));
+        Assert.Equal(new[] { OtherPatient, OtherPatient + 1 }, _grants.Asked);
+        Assert.True(Policy.ReadsAsClinicalStaff, "a doctor or nurse reads drafts and history");
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
+    [Trait("Risk", "R-152")]
+    [Trait("Scenario", "F-21.3")]
+    public async Task TeamRead_IsAllowedWithoutAskingForAGrant(string role)
+    {
+        _caller.ActAs(role);
+        _careTeams.Current = new CareTeam(5, new[] { 3 });
+        _careTeams.Members.Add(OwnPatient);
+        _grants.Active[OwnPatient] = 41;
+
+        // A team read is never an emergency read, so it is not audited as one (Q-172).
+        Assert.Equal(new ReadDecision(AccessDecision.Allow), await Policy.CheckReadAsync(OwnPatient, StaffScope.ClinicalStaff));
+        Assert.Empty(_grants.Asked);
+    }
+
+    [Theory]
+    [InlineData(Roles.Admin)]
+    [InlineData(Roles.Patient)]
+    [Trait("Risk", "R-154")]
+    [Trait("Scenario", "F-21.7")]
+    public async Task AdminOrPatient_NeverReadUnderEmergencyAccess(string role)
+    {
+        _caller.ActAs(role);
+        _users.OwnPatientId = OwnPatient;
+        _grants.Active[OtherPatient] = 41;
+        _grants.Active[OwnPatient] = 42;
+
+        Assert.Equal(new ReadDecision(AccessDecision.Forbidden), await Policy.CheckReadAsync(OtherPatient, StaffScope.ClinicalStaff));
+        Assert.Empty(_grants.Asked);
+        Assert.False(Policy.ReadsAsClinicalStaff, "an administrator or patient never reads drafts");
+    }
+
+    /// <summary>The caller's active emergency accesses by patient, set by the test; records which patients it was asked about.</summary>
+    private sealed class FakeEmergencyGrants : IEmergencyAccessService
+    {
+        public Dictionary<int, int> Active { get; } = new();
+        public List<int> Asked { get; } = new();
+
+        public Task<int?> GetActiveGrantIdAsync(int patientId, CancellationToken cancellationToken = default)
+        {
+            Asked.Add(patientId);
+            return Task.FromResult(Active.TryGetValue(patientId, out var id) ? id : (int?)null);
+        }
+
+        public Task<ServiceResult<EmergencyAccessGrantDto>> GrantAsync(EmergencyAccessCreateDto dto, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<EmergencyAccessGrantDto?> GetActiveGrantAsync(int patientId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<ServiceResult<bool>> EndAsync(int grantId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task AuditReadAsync(int grantId, int patientId, EmergencyRead read, int? recordId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     }
 
     /// <summary>The caller's care team and its patients, set by the test; records which patients it was asked about.</summary>

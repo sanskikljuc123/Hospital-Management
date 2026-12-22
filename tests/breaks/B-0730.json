@@ -1,0 +1,15 @@
+{
+  "id": "B-0730",
+  "control": "A nurse without a department may open emergency access (no care team is not \"in the team\"), over HTTP",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (team != null && await _careTeams.IncludesPatientAsync(team, patientId, cancellationToken))",
+  "replace": "if (team == null || await _careTeams.IncludesPatientAsync(team, patientId, cancellationToken))",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.Grant_NurseWithoutADepartment_ReadsAfterwards"
+  ],
+  "expect_message": "Assert."
+}

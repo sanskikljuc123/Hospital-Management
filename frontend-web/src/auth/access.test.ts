@@ -67,6 +67,7 @@ const recordCases: {
     listCorrections: boolean;
     decideCorrection: boolean;
     withdrawCorrection: boolean;
+    emergency: boolean;
   };
 }[] = [
   {
@@ -84,6 +85,7 @@ const recordCases: {
       listCorrections: false,
       decideCorrection: false,
       withdrawCorrection: false,
+      emergency: false,
     },
   },
   {
@@ -101,6 +103,7 @@ const recordCases: {
       listCorrections: false,
       decideCorrection: false,
       withdrawCorrection: false,
+      emergency: false,
     },
   },
   {
@@ -118,6 +121,7 @@ const recordCases: {
       listCorrections: true,
       decideCorrection: false,
       withdrawCorrection: true,
+      emergency: false,
     },
   },
   {
@@ -136,6 +140,7 @@ const recordCases: {
       listCorrections: false,
       decideCorrection: false,
       withdrawCorrection: false,
+      emergency: true,
     },
   },
   {
@@ -153,6 +158,7 @@ const recordCases: {
       listCorrections: true,
       decideCorrection: true,
       withdrawCorrection: false,
+      emergency: true,
     },
   },
   // Admin may not read records, so only the Patient role counts: own records only (Q-115).
@@ -171,6 +177,7 @@ const recordCases: {
       listCorrections: true,
       decideCorrection: false,
       withdrawCorrection: true,
+      emergency: false,
     },
   },
 ];

@@ -15,6 +15,9 @@
     <PackageReference Include="Aspire.Hosting.JavaScript" Version="13.6.5" />
     <PackageReference Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />
     <PackageReference Include="Aspire.Hosting.Keycloak" Version="13.6.5-preview.1.26559.7" />
+    <!-- Aspire 13.6.5 brings YamlDotNet 18.1.0, which has a high severity advisory (GHSA-r5w3-c3gf-w53h, NU1903 fails
+         the restore). Pinned to the patched release until an Aspire update brings it; remove the line then. -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>

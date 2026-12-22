@@ -1,0 +1,15 @@
+{
+  "id": "B-0714",
+  "control": "The dialog sends the description with Other (EmergencyAccessForm)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/EmergencyAccessForm.tsx",
+  "find": "{ patientId, reason: \"Other\", reasonText: values.reasonText }",
+  "replace": "{ patientId, reason: \"Other\" }",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_%s_%s_SendsOnlyThatReason"
+  ],
+  "expect_message": "expected"
+}

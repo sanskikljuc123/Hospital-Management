@@ -30,6 +30,8 @@ export const ENDPOINT_ROLES = {
   "PUT /api/Appointment/{id} status: Completed": ["Doctor"],
   "POST /api/Appointment/{id}/cancel": ["Admin", "Doctor", "Nurse", "Patient"],
   "POST /api/Appointment/{id}/correct-status": ["Admin"],
+  // "Team or emergency" in §2: a doctor or nurse outside the team reads a patient's records under emergency access
+  // (Q-170); the page asks the status endpoint first.
   "GET /api/MedicalRecord": ["Doctor", "Nurse", "Patient"],
   "GET /api/MedicalRecord/{id}": ["Doctor", "Nurse", "Patient"],
   // "Linked" in §2: the API also needs the account linked to a doctor or nurse profile, which the page reads from
@@ -49,6 +51,11 @@ export const ENDPOINT_ROLES = {
   "POST /api/MedicalRecord/correction-requests/{id}/accept": ["Doctor"],
   "POST /api/MedicalRecord/correction-requests/{id}/refuse": ["Doctor"],
   "POST /api/MedicalRecord/correction-requests/{id}/withdraw": ["Patient"],
+  // Emergency access (Q-170 … Q-174): a linked doctor or nurse outside the team opens it with a reason; the page reads
+  // the caller's own access to the chosen patient, and the holder ends it (an administrator too, through Swagger).
+  "POST /api/EmergencyAccess": ["Doctor", "Nurse"],
+  "GET /api/EmergencyAccess/patient/{id}": ["Doctor", "Nurse"],
+  "POST /api/EmergencyAccess/{id}/end": ["Admin", "Doctor", "Nurse"],
   // Nurse administration (the Nurses page): Admin only (Q-139, Q-140).
   "GET /api/Nurse": ["Admin"],
   "GET /api/Nurse/{id}": ["Admin"],
@@ -174,6 +181,8 @@ export type MedicalRecordActions = {
   /** Accepts or refuses a correction request. */
   decideCorrection: boolean;
   withdrawCorrection: boolean;
+  /** Opens emergency access to a patient outside the care team, and reads the own access to the chosen patient (Q-170). */
+  emergency: boolean;
 };
 
 export const medicalRecordActions = (roles: readonly HospitalRole[]): MedicalRecordActions => ({
@@ -188,4 +197,5 @@ export const medicalRecordActions = (roles: readonly HospitalRole[]): MedicalRec
   listCorrections: mayCall(roles, "GET /api/MedicalRecord/correction-requests"),
   decideCorrection: mayCall(roles, "POST /api/MedicalRecord/correction-requests/{id}/accept"),
   withdrawCorrection: mayCall(roles, "POST /api/MedicalRecord/correction-requests/{id}/withdraw"),
+  emergency: mayCall(roles, "POST /api/EmergencyAccess"),
 });

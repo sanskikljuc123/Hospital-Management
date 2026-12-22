@@ -1,0 +1,15 @@
+{
+  "id": "B-0667",
+  "control": "No emergency access to a patient in the caller's care team",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (team != null && await _careTeams.IncludesPatientAsync(team, patientId, cancellationToken))\n                return ServiceResult<EmergencyAccessGrantDto>.Conflict(InCareTeam);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_PatientInCallersTeam_Returns409_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

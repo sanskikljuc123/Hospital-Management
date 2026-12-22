@@ -1,0 +1,18 @@
+{
+  "id": "B-0731",
+  "control": "A number that names no listed reason is refused ([EnumDataType] on EmergencyAccessCreateDto.Reason)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Domain/Dtos/EmergencyAccessDtos.cs",
+  "find": "[EnumDataType(typeof(EmergencyAccessReason))]",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "EmergencyAccessTests.Grant_MissingOrUnknownReason_Returns400NamingTheField_StoresNothing",
+      "row": "7"
+    }
+  ],
+  "expect_message": "Assert."
+}

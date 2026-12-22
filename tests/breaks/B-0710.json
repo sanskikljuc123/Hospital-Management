@@ -1,0 +1,15 @@
+{
+  "id": "B-0710",
+  "control": "A team read is not audited as an emergency read (GetMedicalRecordById)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (grantId is { } recordGrant)\n                await _emergency.AuditReadAsync(recordGrant,",
+  "replace": "if (grantId is var recordGrant)\n                await _emergency.AuditReadAsync(recordGrant ?? 0,",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.TeamRead_IsNotAuditedAsEmergency"
+  ],
+  "expect_message": "Assert."
+}

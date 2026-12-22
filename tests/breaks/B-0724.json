@@ -1,0 +1,15 @@
+{
+  "id": "B-0724",
+  "control": "A listed reason takes no description, over HTTP",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "return text == null ? null : TextOnlyWithOther;",
+  "replace": "return null;",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.Grant_InvalidDescription_Returns400WithTheRule_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

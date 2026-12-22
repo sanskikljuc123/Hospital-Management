@@ -1,0 +1,15 @@
+{
+  "id": "B-0694",
+  "control": "Under emergency access the page offers no write (readOnly, R-151)",
+  "risks": [
+    "R-151"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const readOnly = emergency !== undefined;",
+  "replace": "const readOnly = false;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > DuringEmergencyAccess_ShowsTheBannerWithItsLocalEnd_AndOffersNoWriteAction"
+  ],
+  "expect_message": "expected"
+}

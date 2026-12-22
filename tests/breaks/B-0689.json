@@ -1,0 +1,15 @@
+{
+  "id": "B-0689",
+  "control": "The list of a patient under emergency access shows that patient's records (GetMedicalRecords)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (read.EmergencyGrantId is { } grantId)",
+  "replace": "if (read.EmergencyGrantId is { } grantId && false)",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyHolder_ReadsTheListByIdAndHistory_DraftsAndAddendaIncluded"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0695",
+  "control": "At the end of the access the records leave the screen (MedicalRecord.tsx timer)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "if (left <= 0) setAccess(NO_ACCESS);",
+  "replace": "if (left <= 0) return;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyAccess_AtItsEnd_ThePageRemovesTheRecords"
+  ],
+  "expect_message": "Unable to find"
+}

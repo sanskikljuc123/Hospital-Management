@@ -140,6 +140,13 @@ export const correction = (id: number, over: Partial<CorrectionDto> = {}): Corre
   ...over,
 });
 
+/** The caller's access to one patient, as GET /api/EmergencyAccess/patient/{id} returns it (EmergencyAccessStatusDto). */
+export type EmergencyStatusDto = {
+  access: "CareTeam" | "Emergency" | "None";
+  grantId: number | null;
+  endsAt: string | null;
+};
+
 /** The vital signs of a record or a body, all null: nothing measured. */
 export const NO_VITALS = {
   systolicMmHg: null,
@@ -169,6 +176,7 @@ export function answerRecords({
   byId,
   appointments,
   corrections = [],
+  emergency = { access: "CareTeam", grantId: null, endsAt: null },
 }: {
   list: RecordDto[] | (() => Response);
   me?: Links;
@@ -176,8 +184,13 @@ export function answerRecords({
   appointments?: Dto[];
   /** GET /api/MedicalRecord/correction-requests, which a linked doctor or patient loads (Q-167); none by default. */
   corrections?: CorrectionDto[];
+  /** GET /api/EmergencyAccess/patient/{id}, which a doctor or nurse asks first (Q-170); in the care team by default. */
+  emergency?: EmergencyStatusDto | (() => Response);
 }) {
   server.use(
+    http.get(`${API}/EmergencyAccess/patient/:id`, () =>
+      typeof emergency === "function" ? emergency() : HttpResponse.json(emergency),
+    ),
     http.get(`${API}/MedicalRecord/correction-requests`, () => HttpResponse.json(corrections)),
     http.get(`${API}/Patient`, () => HttpResponse.json([patient])),
     http.get(`${API}/MedicalRecord`, () => (typeof list === "function" ? list() : HttpResponse.json(list))),

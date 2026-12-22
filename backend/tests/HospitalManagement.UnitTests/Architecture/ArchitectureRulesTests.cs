@@ -100,7 +100,7 @@ public class ArchitectureRulesTests
     /// database (SaveChangesAsync, itself or through a private helper of its class) calls IAuditService.LogAsync, itself
     /// or through such a helper; whatever its name or return type. A LogAsync in one branch only is not seen (known limit).
     /// </summary>
-    // Break exception: only the expected count changed, for the five correction writes this PR adds (addendum, request, accept, refuse, withdraw); the offenders check is unchanged, and CorrectionServiceTests and CorrectionTests assert each of their audit entries.
+    // Break exception: only the expected count changed, for the two emergency-access writes this PR adds (grant and early end); the offenders check is unchanged, and EmergencyAccessServiceTests and EmergencyAccessTests assert each of their audit entries.
     [Fact]
     [Trait("Risk", "R-013")]
     public void ServiceWrites_AreAudited()
@@ -132,13 +132,14 @@ public class ArchitectureRulesTests
         // The service methods that save, on 2026-11-30, and on 2026-12-07 the patient's delete replaced by archive and
         // restore (both audited, Q-095 I), and on 2026-12-09 signing a medical record and deleting a draft (both
         // audited, R-100, R-105), and on 2026-12-10 a nurse's profile and her assignments (all audited, R-109, R-112), and
-        // on 2026-12-18 an addendum and a correction request's request, accept, refuse and withdraw (all audited, Q-167). A
-        // new one changes this number on purpose: review its audit.
+        // on 2026-12-18 an addendum and a correction request's request, accept, refuse and withdraw (all audited, Q-167), and
+        // on 2026-12-22 an emergency access's grant and early end (both audited, Q-172). A new one changes this number on
+        // purpose: review its audit.
         Assert.Equal(ServiceWrites, writes.Count);
         Assert.True(offenders.Count == 0, "Service writes without an audit entry:\n" + string.Join("\n", offenders));
     }
 
-    private const int ServiceWrites = 34;
+    private const int ServiceWrites = 36;
 
     /// <summary>
     /// The classes of a C# file: name, header (with a primary constructor's parameters), base list, body and the whole

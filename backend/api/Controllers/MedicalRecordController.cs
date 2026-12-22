@@ -5,6 +5,7 @@ using Domain.Dtos;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Services.EmergencyAccessService;
 using Services.MedicalRecordService;
 using Services.UserService;
 
@@ -16,7 +17,9 @@ namespace api.Controllers
     /// outside it, as for an unknown id, every call is an empty 403 (Q-140 4, R-111). Doctors and nurses write drafts: a
     /// nurse only the vital signs and notes of visits in her departments (Q-158, Q-159). A record is a draft until the
     /// doctor of its appointment signs it, and a signed record never changes (R-100). Admins have no access to clinical
-    /// content.
+    /// content. A doctor or nurse outside the team who holds an active emergency access to the patient reads the list of
+    /// that patient, a record and its history, each read audited before it is returned; every write still asks the team
+    /// only (Q-170, Q-172, R-151).
     /// </summary>
     [Route("api/[controller]")]
     [ApiController]
@@ -27,24 +30,40 @@ namespace api.Controllers
         private readonly IUserService _users;
         private readonly IPatientAccessPolicy _access;
         private readonly ICorrectionService _corrections;
+        private readonly IEmergencyAccessService _emergency;
 
         public MedicalRecordController(IMedicalRecordService records, IUserService users, IPatientAccessPolicy access,
-            ICorrectionService corrections)
+            ICorrectionService corrections, IEmergencyAccessService emergency)
         {
             _records = records;
             _users = users;
             _access = access;
             _corrections = corrections;
+            _emergency = emergency;
         }
 
         /// <summary>
         /// Doctors and nurses see the records of their care team (optionally of one patient); patients only their own
-        /// signed ones. A patient outside the team is simply left out.
+        /// signed ones. A patient outside the team is simply left out, unless the caller holds an emergency access to the
+        /// patient of <paramref name="patientId"/>: then that patient's records, drafts included, audited (Q-170). The list
+        /// without a patient shows the team only.
         /// </summary>
         [HttpGet]
         [ProducesResponseType<IReadOnlyList<MedicalRecordDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetMedicalRecords([FromQuery] int? patientId, CancellationToken cancellationToken)
         {
+            if (patientId is { } onlyPatient && _access.ReadsAsClinicalStaff)
+            {
+                var read = await _access.CheckReadAsync(onlyPatient, StaffScope.ClinicalStaff, cancellationToken);
+                if (read.EmergencyGrantId is { } grantId)
+                {
+                    var records = await _records.GetOfPatientForStaffAsync(onlyPatient, cancellationToken);
+                    // Recorded before anything is returned: without its trace the read fails with no content (Q-172).
+                    await _emergency.AuditReadAsync(grantId, onlyPatient, EmergencyRead.List, null, cancellationToken);
+                    return Ok(records);
+                }
+            }
+
             var scope = await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken);
             // Only clinical staff see drafts (R-101), and only of their team (Q-140).
             if (scope.Team is { } team) return Ok(await _records.GetForCareTeamAsync(team, patientId, cancellationToken));
@@ -53,7 +72,8 @@ namespace api.Controllers
         }
 
         /// <summary>
-        /// 404 only for the care team asking for a deleted draft (Q-135); an unknown id is 403, as outside the team.
+        /// 404 only for the care team asking for a deleted draft (Q-135); an unknown id is 403, as outside the team. Under
+        /// emergency access the read is audited before it is returned (Q-172).
         /// </summary>
         [HttpGet("{id}")]
         [ProducesResponseType<MedicalRecordDto>(StatusCodes.Status200OK)]
@@ -61,12 +81,15 @@ namespace api.Controllers
         public async Task<IActionResult> GetMedicalRecordById([FromRoute] int id, CancellationToken cancellationToken)
         {
             // For a patient a draft does not exist: their own draft gets the same answer as an unknown id (R-101).
-            var staffView = (await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken)).Team != null;
-            var refused = await RefuseOutsideCareTeamAsync(id, staffView, cancellationToken);
+            var staffView = _access.ReadsAsClinicalStaff;
+            var (refused, grantId, patientId) = await RefuseOutsideReadAccessAsync(id, staffView, cancellationToken);
             if (refused != null) return refused;
 
             var record = await _records.GetByIdAsync(id, includeDrafts: staffView, cancellationToken);
-            return record == null ? NotFoundProblem(NotFoundMessage(id)) : Ok(record);
+            if (record == null) return NotFoundProblem(NotFoundMessage(id));
+            if (grantId is { } recordGrant)
+                await _emergency.AuditReadAsync(recordGrant, patientId!.Value, EmergencyRead.Record, id, cancellationToken);
+            return Ok(record);
         }
 
         [HttpPost]
@@ -158,7 +181,7 @@ namespace api.Controllers
 
         /// <summary>
         /// Every version of the record with who changed what and when, also of a deleted draft (Q-135). Doctors and
-        /// nurses of the care team only.
+        /// nurses of the care team only, and a holder of an emergency access to the patient, audited (Q-170, Q-172).
         /// </summary>
         [HttpGet("{id}/history")]
         [ProducesResponseType<IReadOnlyList<MedicalRecordRevisionDto>>(StatusCodes.Status200OK)]
@@ -166,11 +189,14 @@ namespace api.Controllers
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
         public async Task<IActionResult> GetMedicalRecordHistory([FromRoute] int id, CancellationToken cancellationToken)
         {
-            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
+            var (refused, grantId, patientId) = await RefuseOutsideReadAccessAsync(id, staffView: true, cancellationToken);
             if (refused != null) return refused;
 
             var history = await _records.GetHistoryAsync(id, cancellationToken);
-            return history == null ? NotFoundProblem(NotFoundMessage(id)) : Ok(history);
+            if (history == null) return NotFoundProblem(NotFoundMessage(id));
+            if (grantId is { } historyGrant)
+                await _emergency.AuditReadAsync(historyGrant, patientId!.Value, EmergencyRead.History, id, cancellationToken);
+            return Ok(history);
         }
 
         /// <summary>
@@ -288,8 +314,23 @@ namespace api.Controllers
         }
 
         /// <summary>
-        /// The empty 403 for a record outside the caller's care team, or one that does not exist (Q-140 4); null when
-        /// the caller may go on. <paramref name="staffView"/> as in <see cref="IMedicalRecordService.GetPatientIdAsync"/>.
+        /// For a read: the empty 403 for a record outside the caller's care team without an active emergency access to its
+        /// patient, or one that does not exist (Q-140 4, Q-170); otherwise null, with the emergency access to audit (null
+        /// for a team read) and the record's patient.
+        /// </summary>
+        private async Task<(IActionResult? Refused, int? GrantId, int? PatientId)> RefuseOutsideReadAccessAsync(int id,
+            bool staffView, CancellationToken cancellationToken)
+        {
+            var patientId = await _records.GetPatientIdAsync(id, staffView, cancellationToken);
+            var read = await _access.CheckReadAsync(patientId, StaffScope.ClinicalStaff, cancellationToken);
+            return read.Decision == AccessDecision.Allow
+                ? (null, read.EmergencyGrantId, patientId)
+                : (Denied(read.Decision, NotFoundMessage(id)), null, null);
+        }
+
+        /// <summary>
+        /// For a write: the empty 403 for a record outside the caller's care team, or one that does not exist (Q-140 4);
+        /// emergency access never counts (R-151). Null when the caller may go on. <paramref name="staffView"/> as in <see cref="IMedicalRecordService.GetPatientIdAsync"/>.
         /// </summary>
         private async Task<IActionResult?> RefuseOutsideCareTeamAsync(int? id, bool staffView, CancellationToken cancellationToken)
         {

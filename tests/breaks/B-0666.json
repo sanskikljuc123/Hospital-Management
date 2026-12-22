@@ -1,0 +1,15 @@
+{
+  "id": "B-0666",
+  "control": "A second access to the same patient while one is active is refused",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (await active.AnyAsync(g => g.PatientId == patientId, cancellationToken))\n                return ServiceResult<EmergencyAccessGrantDto>.Conflict(AlreadyHeld);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_SecondForTheSamePatientWhileActive_Returns409_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

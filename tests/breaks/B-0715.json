@@ -1,0 +1,15 @@
+{
+  "id": "B-0715",
+  "control": "The dialog's submit stays disabled until a reason is chosen",
+  "risks": [
+    "R-152"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/EmergencyAccessForm.tsx",
+  "find": "disabled={reason === undefined}",
+  "replace": "disabled={false}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_SubmitIsDisabledUntilAReasonIsChosen"
+  ],
+  "expect_message": "is not disabled"
+}

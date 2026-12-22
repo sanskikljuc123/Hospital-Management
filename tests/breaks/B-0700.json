@@ -1,0 +1,15 @@
+{
+  "id": "B-0700",
+  "control": "Outside the team the page loads no records (readsPatient)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const readsPatient = !asksAccess || (access !== undefined && access.access !== \"None\");",
+  "replace": "const readsPatient = true;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > MedicalRecordsPage_OutsideTheCareTeam_ShowsTheMessageAndTheOffer_AndLoadsNoRecords"
+  ],
+  "expect_message": "expected"
+}

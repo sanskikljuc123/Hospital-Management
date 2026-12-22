@@ -1,6 +1,7 @@
 using Domain.Constants;
 using Services.CareTeamService;
 using Services.Common;
+using Services.EmergencyAccessService;
 using Services.UserService;
 
 namespace api.Auth
@@ -37,6 +38,9 @@ namespace api.Auth
         public bool IsEmpty => !AllPatients && OnlyPatientId == null && Team == null;
     }
 
+    /// <summary>A read decision; <paramref name="EmergencyGrantId"/> is set when only an emergency access allows it (Q-170).</summary>
+    public readonly record struct ReadDecision(AccessDecision Decision, int? EmergencyGrantId = null);
+
     /// <summary>
     /// The single place that decides whether the caller may reach data that belongs to a patient
     /// (ARCHITECTURE.md §3, decision D-9). Role attributes decide which endpoints a role may call; this policy
@@ -59,6 +63,17 @@ namespace api.Auth
         /// pass <c>null</c> when the resource does not exist.
         /// </summary>
         Task<AccessDecision> CheckAsync(int? resourcePatientId, StaffScope scope, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// As <see cref="CheckAsync"/>, for a read only: a doctor or nurse outside the care team is also allowed while they
+        /// hold an active emergency access to the patient, and the decision names that access so the read is audited
+        /// (Q-170, Q-172). The team is asked first, so a team read is never an emergency read. Every write asks
+        /// <see cref="CheckAsync"/>, which emergency access never opens (R-151).
+        /// </summary>
+        Task<ReadDecision> CheckReadAsync(int? resourcePatientId, StaffScope scope, CancellationToken cancellationToken = default);
+
+        /// <summary>Whether the caller reads clinical content as a doctor or nurse: drafts and history included (R-101).</summary>
+        bool ReadsAsClinicalStaff { get; }
     }
 
     public sealed class PatientAccessPolicy : IPatientAccessPolicy
@@ -66,13 +81,18 @@ namespace api.Auth
         private readonly ICurrentUserContext _caller;
         private readonly IUserService _users;
         private readonly ICareTeamService _careTeams;
+        private readonly IEmergencyAccessService _emergency;
 
-        public PatientAccessPolicy(ICurrentUserContext caller, IUserService users, ICareTeamService careTeams)
+        public PatientAccessPolicy(ICurrentUserContext caller, IUserService users, ICareTeamService careTeams,
+            IEmergencyAccessService emergency)
         {
             _caller = caller;
             _users = users;
             _careTeams = careTeams;
+            _emergency = emergency;
         }
+
+        public bool ReadsAsClinicalStaff => IsClinicalStaffAsking(StaffScope.ClinicalStaff);
 
         public async Task<PatientScope> ListScopeAsync(StaffScope scope, CancellationToken cancellationToken = default)
         {
@@ -103,6 +123,17 @@ namespace api.Auth
 
             var own = await _users.GetCurrentPatientIdAsync(cancellationToken);
             return own == resourcePatientId ? AccessDecision.Allow : AccessDecision.Forbidden;
+        }
+
+        public async Task<ReadDecision> CheckReadAsync(int? resourcePatientId, StaffScope scope,
+            CancellationToken cancellationToken = default)
+        {
+            var decision = await CheckAsync(resourcePatientId, scope, cancellationToken);
+            // The team first: its reads are not emergency reads. Administrators and patients never hold emergency access.
+            if (decision == AccessDecision.Allow || !resourcePatientId.HasValue || !IsClinicalStaffAsking(scope))
+                return new ReadDecision(decision);
+            var grantId = await _emergency.GetActiveGrantIdAsync(resourcePatientId.Value, cancellationToken);
+            return grantId is { } grant ? new ReadDecision(AccessDecision.Allow, grant) : new ReadDecision(decision);
         }
 
         private bool IsClinicalStaffAsking(StaffScope scope) =>

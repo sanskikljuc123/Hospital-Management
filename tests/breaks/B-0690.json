@@ -1,0 +1,16 @@
+{
+  "id": "B-0690",
+  "control": "Emergency access never counts for a write (RefuseOutsideCareTeamAsync, R-151)",
+  "risks": [
+    "R-151"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "var decision = await _access.CheckAsync(patientId, StaffScope.ClinicalStaff, cancellationToken);\n            return decision == AccessDecision.Allow ? null : Denied(decision, NotFoundMessage(id ?? 0));",
+  "replace": "var decision = (await _access.CheckReadAsync(patientId, StaffScope.ClinicalStaff, cancellationToken)).Decision;\n            return decision == AccessDecision.Allow ? null : Denied(decision, NotFoundMessage(id ?? 0));",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyDoctor_EveryWrite_GetsTheEmptyOutsider403_AndChangesNothing",
+    "EmergencyAccessTests.EmergencyNurse_EveryWrite_GetsTheEmptyOutsider403_AndChangesNothing"
+  ],
+  "expect_message": "Assert."
+}

@@ -5,8 +5,8 @@
     "R-107"
   ],
   "file": "backend/api/Controllers/MedicalRecordController.cs",
-  "find": "            var refused = await RefuseOutsideCareTeamAsync(id, staffView, cancellationToken);\n            if (refused != null) return refused;\n",
-  "replace": "",
+  "find": "            var (refused, grantId, patientId) = await RefuseOutsideReadAccessAsync(id, staffView, cancellationToken);\n            if (refused != null) return refused;\n",
+  "replace": "            var (_, grantId, patientId) = await RefuseOutsideReadAccessAsync(id, staffView, cancellationToken);\n",
   "level": "api",
   "tests": [
     {

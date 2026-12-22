@@ -1,0 +1,15 @@
+{
+  "id": "B-0679",
+  "control": "Ending an access is audited (Q-172)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "await _audit.LogAsync(AuditActions.EmergencyAccessEnded,",
+  "replace": "await Task.CompletedTask; _ = (AuditActions.EmergencyAccessEnded,",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.End_ByHolder_EndsItNow_AndAudits"
+  ],
+  "expect_message": "Assert."
+}

@@ -13,14 +13,30 @@ public sealed class RowLockHolder : IAsyncDisposable
     private RowLockHolder(NpgsqlConnection c, NpgsqlTransaction t) { _connection = c; _transaction = t; }
     public int ProcessId => _connection.ProcessID;
 
-    public static async Task<RowLockHolder> LockPatientAsync(string connectionString, int patientId)
+    public static Task<RowLockHolder> LockPatientAsync(string connectionString, int patientId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Patients" WHERE "Id" = @id FOR UPDATE""", patientId);
+
+    /// <summary>A doctor's row: an emergency access locks its holder's profile before it counts (R-155).</summary>
+    public static Task<RowLockHolder> LockDoctorAsync(string connectionString, int doctorId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Doctors" WHERE "Id" = @id FOR UPDATE""", doctorId);
+
+    /// <summary>Holds a lock on a nurse row, as a grant of emergency access by that nurse takes it (R-155).</summary>
+    public static Task<RowLockHolder> LockNurseAsync(string connectionString, int nurseId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Nurses" WHERE "Id" = @id FOR UPDATE""", nurseId);
+
+    /// <summary>Holds a lock on an emergency access row, as ending it takes it (Q-173).</summary>
+    public static Task<RowLockHolder> LockEmergencyAccessAsync(string connectionString, int grantId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "EmergencyAccessGrants" WHERE "Id" = @id FOR UPDATE""", grantId);
+
+    private static async Task<RowLockHolder> LockAsync(string connectionString, string sql, int id)
     {
         var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
-        await using var command = new NpgsqlCommand("""SELECT 1 FROM "Patients" WHERE "Id" = @id FOR UPDATE""", connection, transaction);
-        command.Parameters.AddWithValue("id", patientId);
-        await command.ExecuteNonQueryAsync();
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        command.Parameters.AddWithValue("id", id);
+        // Assertion rule 18: the row must exist, or nothing is locked and a race test proves nothing.
+        Assert.Equal(1, Convert.ToInt32(await command.ExecuteScalarAsync() ?? 0, System.Globalization.CultureInfo.InvariantCulture));
         return new RowLockHolder(connection, transaction);
     }
 

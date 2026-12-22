@@ -1,0 +1,17 @@
+{
+  "id": "B-0725",
+  "control": "Opening an emergency access is audited (Q-172), over HTTP",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "await _audit.LogAsync(AuditActions.EmergencyAccessGranted,",
+  "replace": "await Task.CompletedTask; _ = (AuditActions.EmergencyAccessGranted,",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessHostTests.Grant_AuditFails_Returns500_AndNoAccessIsStored",
+    "EmergencyAccessTests.Grant_IsAuditedOnThePatient_WithTheReasonAndTheEnd",
+    "EmergencyAccessTests.AuditLog_AdminFiltersEmergencyEntriesByPatientAndAction"
+  ],
+  "expect_message": "Assert."
+}

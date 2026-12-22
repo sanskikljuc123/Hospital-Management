@@ -1,0 +1,15 @@
+{
+  "id": "B-0701",
+  "control": "The reason of an emergency access is required ([Required] on EmergencyAccessCreateDto.Reason)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Domain/Dtos/EmergencyAccessDtos.cs",
+  "find": "[Required]\n        // A number that names no listed reason",
+  "replace": "// A number that names no listed reason",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.Grant_MissingOrUnknownReason_Returns400NamingTheField_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

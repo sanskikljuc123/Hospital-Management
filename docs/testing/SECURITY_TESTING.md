@@ -14,6 +14,7 @@ Security tests are API-level tests tagged `[Trait("Category", "Security")]`.
 | Patient asks for an ID that is not theirs — whether it exists or not | **403** | anything from the database |
 | Staff asks for an ID that does not exist (patient registry, appointments, catalogue) | **404** | stack trace, SQL, connection details |
 | Doctor or nurse asks for a medical record outside their care team — whether it exists or not | **403**, empty body (Q-140 4, R-111) | anything from the database |
+| Doctor or nurse writes (save, sign, delete, addendum, decide a correction) with an active emergency access | **403**, empty body, the same as outside the team (R-151) | anything from the database |
 | Allowed | **2xx** | another patient's data (for patient callers) |
 
 ## 2. Role-by-endpoint matrix
@@ -25,7 +26,11 @@ account linked to a doctor profile; 403 otherwise. **Team** — allowed only for
 care team (Q-139, Q-140): the doctors of the patient's counting appointments and the doctors and nurses of the
 departments they were booked in; outside it, and for an unknown id, an empty 403, and a list leaves the record out
 (R-107, R-111). Signing also needs the doctor of the record's appointment, and
-deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
+deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **Team or emergency** — as
+Team, or for a patient to whom the caller holds an active emergency access (Q-170): read only, for 24 hours, each read
+audited on the patient (Q-172); it never counts as Team for a write or for the open correction requests (R-151).
+**Linked, outside the team** — a linked doctor or nurse, for a patient who is not in their care team (409 inside it).
+**Holder** — only the holder of that emergency access; anyone else, and an unknown id, an empty 403 (R-156). **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
 deactivated accounts and for tokens without a hospital role (R-015: `DefaultPolicy` and `FallbackPolicy` in
 `backend/api/Auth/Policies.cs`). Source: the `[Authorize]` attributes in `backend/api/Controllers/` and
 `backend/api/Auth/Policies.cs`.
@@ -45,18 +50,21 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `POST/PUT/DELETE /api/Department…` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/Doctor`, `GET /api/Doctor/{id}` | Yes | Yes | Yes | Yes | 403 | R-015, R-132, R-068 |
 | `POST/PUT/DELETE /api/Doctor…` | Yes | 403 | 403 | 403 | 403 | R-005 |
-| `GET /api/MedicalRecord` | 403 | Team (filtered list) | Team (filtered list) | Own, signed only (filtered list) | 403 | R-001, R-020, R-101, R-107 |
-| `GET /api/MedicalRecord/{id}` | 403 | Team | Team | Own, signed only | 403 | R-001, R-004, R-020, R-101, R-107, R-111 |
+| `GET /api/MedicalRecord` | 403 | Team or emergency (filtered list) | Team or emergency (filtered list) | Own, signed only (filtered list) | 403 | R-001, R-020, R-101, R-107 |
+| `GET /api/MedicalRecord/{id}` | 403 | Team or emergency | Team or emergency | Own, signed only | 403 | R-001, R-004, R-020, R-101, R-107, R-111, R-152 |
 | `POST /api/MedicalRecord` | 403 | Linked | Linked, visit's department | 403 | 403 | R-010, R-021, R-122, R-140, R-144 |
 | `PUT /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, visit's department | 403 | 403 | R-011, R-021, R-100, R-107, R-140, R-141, R-144 |
 | `POST /api/MedicalRecord/{id}/sign` | 403 | Linked, Team | 403 | 403 | 403 | R-100, R-107 |
 | `DELETE /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, own draft | 403 | 403 | R-105, R-107, R-144 |
-| `GET /api/MedicalRecord/{id}/history` | 403 | Team | Team | 403 | 403 | R-011, R-020, R-107 |
+| `GET /api/MedicalRecord/{id}/history` | 403 | Team or emergency | Team or emergency | 403 | 403 | R-011, R-020, R-107, R-152 |
 | `POST /api/MedicalRecord/{id}/addenda` | 403 | Linked, Team | Linked, Team, visit's department | 403 | 403 | R-145, R-146, R-150 |
 | `POST /api/MedicalRecord/{id}/correction-requests` | 403 | 403 | 403 | Own, signed only | 403 | R-147, R-148, R-150 |
 | `GET /api/MedicalRecord/correction-requests` | 403 | Team (filtered list) | 403 | Own (filtered list) | 403 | R-147, R-148 |
 | `POST /api/MedicalRecord/correction-requests/{id}/accept`, `POST /api/MedicalRecord/correction-requests/{id}/refuse` | 403 | Linked, Team | 403 | 403 | 403 | R-146, R-149 |
 | `POST /api/MedicalRecord/correction-requests/{id}/withdraw` | 403 | 403 | 403 | Own | 403 | R-147, R-149 |
+| `POST /api/EmergencyAccess` | 403 | Linked, outside the team | Linked, outside the team | 403 | 403 | R-151, R-152, R-153, R-154, R-155 |
+| `GET /api/EmergencyAccess/patient/{id}` | 403 | Yes | Yes | 403 | 403 | R-156 |
+| `POST /api/EmergencyAccess/{id}/end` | Yes | Holder | Holder | 403 | 403 | R-153, R-155, R-156 |
 | `GET /api/Nurse`, `GET /api/Nurse/{id}`, `POST /api/Nurse`, `PUT /api/Nurse/{id}` | Yes | 403 | 403 | 403 | 403 | R-005, R-112 |
 | `POST /api/Nurse/{id}/assignment`, `DELETE /api/Nurse/{id}/assignment` | Yes | 403 | 403 | 403 | 403 | R-005, R-109 |
 | `GET /api/Patient` | Yes | Yes | Yes | 403 | 403 | R-003 |
@@ -165,6 +173,32 @@ Two departments X and Y: doctor D1 and nurse NX work in X, doctor D2 and nurse N
 | NY is assigned to X, then the assignment is ended early | NY reads P's records while assigned; an empty 403 at once after the end; `Nurse.Assigned`, `Nurse.AssignmentEnded` audited |
 | An assignment without a department or end, an end without a time zone, in the past or 15 days away, a second while one is active | 400 with the field or reason; 409; nothing stored |
 | The patient and P's appointments, read by NY | 200: the patient registry and appointments stay open to all staff (Q-139 5) |
+
+### Emergency access (R-151 … R-156; RISK_REGISTER Q-170 … Q-174)
+
+Department X: doctor D1, who wrote patient P's records. Department Y: doctor D2 and nurse NY, who hold an emergency
+access to P in the cases below, and doctor D3 and nurse NY2, who never do (`EmergencyAccessTests`,
+`EmergencyAccessHostTests`, `EmergencyAccessLimitTests`, `RecordAnswerPropertyTests` P3 and P7; the rules in
+`EmergencyAccessServiceTests` and `PatientAccessPolicyTests`):
+
+| Case | Expected |
+|---|---|
+| D2 or NY saves, signs or deletes P's draft, adds an addendum, accepts or refuses P's correction request | The empty 403 that D3 and NY2 get; content, history, requests and audit unchanged |
+| D2 or NY creates a record for P's visit | The same answer, with its reason, that D3 and NY2 get; nothing stored |
+| D2 lists P's records, reads one by id and its history | 200, drafts and addenda included; each read audited `EmergencyAccess.Read` on the patient, with ids only |
+| D2 lists without a patient, or lists the open correction requests | The team's only: none of P's |
+| D2 reads another patient's record; D3 reads P's, even with a body naming D2 as holder | An empty 403; D3's own grant is D3's |
+| A reason missing or not listed; Other with fewer than 10 or more than 200 characters other than spaces; a description with a listed reason; more than 500 characters in all | 400 with the field or the rule; nothing stored, nothing audited |
+| An administrator or a patient opens one; an unlinked doctor or nurse | An empty 403; 403 with the not-linked reason |
+| D1 (in the team); an archived patient; an unknown patient; a second one to P; a fourth active one, also two at once | 409, 409, 404, 409, 409 with the reason; nothing stored |
+| A nurse without a department | 201, then she reads P's records |
+| 1 µs before 24 hours; at 24 hours; a new one after the end | 200; an empty 403; a new grant with its own reason and audit entry |
+| The holder ends it; an administrator ends it; D3, NY or the patient ends it, or an unknown id | 204 and an empty 403 on the next read, `EmergencyAccess.Ended` audited; the same with the administrator; an empty 403, the access stays |
+| The audit store fails for a read; for the grant | 500 without content, the team still reads; 500 and nothing stored |
+| The status endpoint for D2, D3, D1 and the patient | `Emergency` with its end; `None`; `CareTeam`; an empty 403 |
+| A deactivated holder | 403 "Account deactivated" on the next read |
+| The description given with Other | In the audit entry, never in a log entry |
+| The patient's own list and record | Unchanged (Q-174 A) |
 
 ## 4. Token validation (R-006)
 

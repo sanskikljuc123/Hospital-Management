@@ -32,6 +32,7 @@ import {
 import { fetchPatients, selectPatients } from "../../features/patient/patientSlice";
 import { store } from "../../store/store";
 import type { Appointment } from "../../types/Appointment";
+import type { EmergencyAccessCreate, EmergencyAccessGrant, EmergencyAccessStatus } from "../../types/EmergencyAccess";
 import type {
   AddendumCreate,
   CorrectionRequest,
@@ -45,6 +46,7 @@ import type { Editor } from "./MedicalRecordForm";
 import RecordHistory from "./RecordHistory";
 import { AddendaList, AddendumForm, CorrectionRequestList, RefuseForm, RequestCorrectionForm } from "./Corrections";
 import { formatVitals, recordableAppointments } from "./medicalRecordRules";
+import { EmergencyAccessForm } from "./EmergencyAccessForm";
 import "./MedicalRecord.scss";
 
 /** What a doctor whose account has no doctor profile sees; they can still read (RISK_REGISTER Q-108). */
@@ -54,6 +56,15 @@ export const UNLINKED_NURSE = "Your account is not linked to a nurse profile. As
 export const CHOOSE_PATIENT = "Choose a patient to see their medical records.";
 export const SIGN_CONFIRM = "Sign this record? A signed record can no longer be changed.";
 export const DELETE_DRAFT_CONFIRM = "Delete this draft?";
+/** The longest delay setTimeout keeps (a signed 32-bit number of milliseconds). */
+const MAX_TIMER_DELAY = 2 ** 31 - 1;
+
+/** A doctor or nurse outside the chosen patient's care team, with no emergency access to them (Q-170). */
+export const OUTSIDE_TEAM = "You are not in this patient's care team";
+export const emergencyBanner = (endsAt: string) => `Emergency access until ${formatLocal(endsAt)}, read only`;
+const NO_ACCESS: EmergencyAccessStatus = { access: "None", grantId: null, endsAt: null };
+// If the status cannot be read, the page asks for the list as before; the API decides what it holds (R-107).
+const STATUS_UNKNOWN: EmergencyAccessStatus = { access: "CareTeam", grantId: null, endsAt: null };
 
 /** The caller's links from /User/me, needed by a patient (own records) and by a doctor or nurse (create and edit). */
 type Me = { patientId: number | null; doctorId: number | null; nurseId: number | null };
@@ -90,6 +101,10 @@ const MedicalRecordPage: React.FC = () => {
   const [correction, setCorrection] = useState<Correction>();
   // Undefined until loaded: a patient's own requests, or a doctor's open requests of the team (Q-167).
   const [requests, setRequests] = useState<CorrectionRequest[]>();
+  // The caller's own access to the chosen patient (Q-170); undefined until the API answered for this patient.
+  const [access, setAccess] = useState<EmergencyAccessStatus>();
+  const [granting, setGranting] = useState(false);
+  const asksAccess = actions.emergency;
 
   // Stryker disable ArrayDeclaration: the empty dependency list runs the effect once; a constant one does the same.
   useEffect(() => {
@@ -109,13 +124,57 @@ const MedicalRecordPage: React.FC = () => {
   }, []);
   // Stryker restore ArrayDeclaration
 
+  // A doctor or nurse first asks how they reach the chosen patient's records: in the team, under their own emergency
+  // access, or not at all (Q-170). An answer for an earlier choice is dropped.
+  useEffect(() => {
+    setAccess(undefined);
+    if (!asksAccess || patientId === undefined) return;
+    let current = true;
+    api
+      .get<EmergencyAccessStatus>(`/EmergencyAccess/patient/${patientId}`)
+      .then(({ data }) => current && setAccess(data))
+      .catch((failure: unknown) => {
+        if (!current) return;
+        setAccess(STATUS_UNKNOWN);
+        message.error(apiErrorMessage(failure));
+      });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the status follows the chosen patient only
+  }, [patientId]);
+  const emergency = access?.access === "Emergency" ? access : undefined;
+  const outsideTeam = asksAccess && access?.access === "None";
+  const readsPatient = !asksAccess || (access !== undefined && access.access !== "None");
+
+  // When the access ends, the records leave the screen at that instant (Q-170). A browser runs a delay above 2^31 - 1 ms
+  // at once, so a longer wait is taken in steps of at most that.
+  useEffect(() => {
+    if (emergency?.endsAt == null) return;
+    const endsAt = Date.parse(emergency.endsAt);
+    let timer: ReturnType<typeof setTimeout>;
+    const wait = () => {
+      const left = endsAt - Date.now();
+      if (left <= 0) setAccess(NO_ACCESS);
+      else timer = setTimeout(wait, Math.min(left, MAX_TIMER_DELAY));
+    };
+    wait();
+    return () => clearTimeout(timer);
+  }, [emergency?.endsAt]);
+
+  // When the records leave the screen, an open history of one leaves with them (Q-170).
+  useEffect(() => {
+    if (!readsPatient) setHistory(undefined);
+  }, [readsPatient]);
+
   // A patient's own list needs no patientId: the API filters it (F-10.1). Staff always send the chosen patient.
   const ownLinked = actions.listOwnOnly && me?.patientId != null;
   useEffect(() => {
     if (ownLinked) store.dispatch(fetchMedicalRecords({}));
-    else if (!actions.listOwnOnly && patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request follows these two values only
-  }, [patientId, ownLinked]);
+    else if (!actions.listOwnOnly && patientId !== undefined && readsPatient)
+      store.dispatch(fetchMedicalRecords({ patientId }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request follows these three values only
+  }, [patientId, ownLinked, readsPatient]);
 
   // A linked patient sees their requests, a linked doctor the open requests of the team; a nurse sees none (Q-167).
   const seesRequests = actions.listCorrections && (me?.patientId != null || me?.doctorId != null);
@@ -135,10 +194,12 @@ const MedicalRecordPage: React.FC = () => {
   const doctorId = me?.doctorId ?? null;
   const nurseId = me?.nurseId ?? null;
   const editor: Editor | undefined = doctorId !== null ? "Doctor" : nurseId !== null ? "Nurse" : undefined;
-  const mayEdit = actions.edit && editor !== undefined;
+  // Emergency access reads only: no write is offered (R-151); the API refuses one anyway.
+  const readOnly = emergency !== undefined;
+  const mayEdit = actions.edit && editor !== undefined && !readOnly;
   // Only a draft changes (R-100). Its doctor (the author, always the doctor of its visit) signs or deletes it.
   const isDraft = (row: MedicalRecord) => row.status === "Draft";
-  const ownDraft = (row: MedicalRecord) => isDraft(row) && row.doctorId === doctorId;
+  const ownDraft = (row: MedicalRecord) => !readOnly && isDraft(row) && row.doctorId === doctorId;
   const mayCreate = mayEdit && patientId !== undefined;
   const choosing = !actions.listOwnOnly && patientId === undefined;
 
@@ -195,6 +256,27 @@ const MedicalRecordPage: React.FC = () => {
     }
   };
 
+  /** Opens emergency access; the dialog closes only once the API opened it, a refusal keeps the input (R-062). */
+  const openAccess = async (body: EmergencyAccessCreate) => {
+    try {
+      const { data } = await api.post<EmergencyAccessGrant>("/EmergencyAccess", body);
+      setGranting(false);
+      setAccess({ access: "Emergency", grantId: data.id, endsAt: data.endsAt });
+      message.success("Emergency access opened");
+    } catch (failure) {
+      message.error(apiErrorMessage(failure));
+    }
+  };
+
+  const endAccess = (grantId: number) =>
+    api
+      .post(`/EmergencyAccess/${grantId}/end`)
+      .then(() => {
+        setAccess(NO_ACCESS);
+        message.success("Emergency access ended");
+      })
+      .catch((failure: unknown) => message.error(apiErrorMessage(failure)));
+
   const withdraw = (request: CorrectionRequest) =>
     send(`/MedicalRecord/correction-requests/${request.id}/withdraw`, undefined, "Correction request withdrawn");
 
@@ -249,7 +331,7 @@ const MedicalRecordPage: React.FC = () => {
               </Tooltip>
             </Popconfirm>
           )}
-          {actions.addAddendum && editor !== undefined && !isDraft(row) && (
+          {actions.addAddendum && editor !== undefined && !readOnly && !isDraft(row) && (
             <Tooltip title='Add addendum'>
               <Button
                 aria-label='Add addendum'
@@ -307,12 +389,33 @@ const MedicalRecordPage: React.FC = () => {
           </Form.Item>
         </Form>
       )}
+      {emergency && (
+        <Alert
+          type='warning'
+          showIcon
+          message={emergencyBanner(emergency.endsAt!)}
+          action={<Button onClick={() => endAccess(emergency.grantId!)}>End emergency access</Button>}
+        />
+      )}
       {choosing ? (
         <p>{CHOOSE_PATIENT}</p>
+      ) : outsideTeam ? (
+        <div>
+          <p>{OUTSIDE_TEAM}</p>
+          <Button danger onClick={() => setGranting(true)}>
+            Emergency access
+          </Button>
+        </div>
       ) : status === "failed" ? (
         <Alert type='error' showIcon message='The medical records could not be loaded.' description={error} />
       ) : (
-        <Table loading={status === "loading"} columns={columns} dataSource={records} rowKey='id' pagination={false} />
+        <Table
+          loading={status === "loading" || !readsPatient}
+          columns={columns}
+          dataSource={readsPatient ? records : []}
+          rowKey='id'
+          pagination={false}
+        />
       )}
       {seesRequests && requests !== undefined && (
         <CorrectionRequestList
@@ -416,6 +519,15 @@ const MedicalRecordPage: React.FC = () => {
           ) : null
         }
       />
+      <Modal
+        open={granting && patientId !== undefined}
+        title='Emergency access'
+        footer={null}
+        destroyOnClose
+        onCancel={() => setGranting(false)}
+      >
+        {patientId !== undefined && <EmergencyAccessForm patientId={patientId} onSubmit={openAccess} />}
+      </Modal>
       <Modal
         open={history !== undefined}
         title='Record history'

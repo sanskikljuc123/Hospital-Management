@@ -5,8 +5,8 @@
     "R-064"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "<Table loading={status === \"loading\"} columns={columns} dataSource={records} rowKey='id' pagination={false} />",
-  "replace": "<Table loading={false} columns={columns} dataSource={records} rowKey='id' />",
+  "find": "        <Table\n          loading={status === \"loading\" || !readsPatient}\n          columns={columns}\n          dataSource={readsPatient ? records : []}\n          rowKey='id'\n          pagination={false}\n        />",
+  "replace": "        <Table loading={false} columns={columns} dataSource={readsPatient ? records : []} rowKey='id' />",
   "level": "component",
   "tests": [
     {

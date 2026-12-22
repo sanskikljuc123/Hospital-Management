@@ -1,0 +1,15 @@
+{
+  "id": "B-0665",
+  "control": "The fourth active access is refused, not the fifth (>= MaxActive)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "CountAsync(cancellationToken) >= MaxActive",
+  "replace": "CountAsync(cancellationToken) > MaxActive",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_WithThreeActive_Returns409WithTheReason_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

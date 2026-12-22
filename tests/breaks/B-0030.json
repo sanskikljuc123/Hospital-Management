@@ -5,8 +5,8 @@
     "R-067"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "const mayEdit = actions.edit && editor !== undefined;",
-  "replace": "const mayEdit = actions.edit;",
+  "find": "const mayEdit = actions.edit && editor !== undefined && !readOnly;",
+  "replace": "const mayEdit = actions.edit && !readOnly;",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/medicalRecords.test.tsx > MedicalRecordsPage_UnlinkedDoctor_ReadsButHasNoCreateOrEdit",

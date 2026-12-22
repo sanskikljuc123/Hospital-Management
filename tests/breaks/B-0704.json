@@ -1,0 +1,15 @@
+{
+  "id": "B-0704",
+  "control": "An unlinked doctor is told the doctor profile is missing (LockHolderAsync)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (doctor == null) return (0, null, null, MedicalRecordService.MedicalRecordService.NotLinkedToDoctor);",
+  "replace": "if (doctor == null) return (0, null, null, MedicalRecordService.MedicalRecordService.NotLinkedToNurse);",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_UnlinkedOrOtherRolesProfile_IsRefusedWithTheReason_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

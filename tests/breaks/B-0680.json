@@ -1,0 +1,15 @@
+{
+  "id": "B-0680",
+  "control": "The end's audit says whether an administrator ended it",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "EndedByAdmin = !byHolder",
+  "replace": "EndedByAdmin = byHolder",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.End_ByAdmin_EndsItNow_AndAuditsTheAdmin"
+  ],
+  "expect_message": "Assert."
+}
