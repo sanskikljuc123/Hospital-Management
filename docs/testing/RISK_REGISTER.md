@@ -430,6 +430,7 @@ expected result in the test. An agent or the implementer may recommend an answer
 | Q-167 | Notifications and audit for phase D | R-147, R-013 | (2026-12-18, product owner) In the application only, no e-mail: a doctor sees the open requests of the team, the patient the outcome on the records page; a nurse sees none. Audit `MedicalRecord.AddendumAdded`, `CorrectionRequested`, `CorrectionAccepted`, `CorrectionRefused`, `CorrectionWithdrawn`, with ids (and the addendum's field) only, never a text or a reason. Same day, test owner: R-145, R-146 High (8), R-147 Critical (12), R-148 High (9), R-149, R-150 Medium (6). Retention of addenda and requests follows D-14, which stays Open. |
 | Q-168 | Phase D (`qe-test-designer`, 2026-12-18): an empty or over-long text gets 400 from model validation before the care-team check, for any id | R-145, R-147 | (2026-12-18, product owner) Accepted: the 400 is the same for every id and reveals nothing. |
 | Q-169 | The length of a refusal reason | R-150 | (2026-12-18, product owner) At most 2000 characters, as the other texts. |
+| Q-176 | Does F-03.8 also cover a patient who books with an **unknown** `patientId`, like F-06.4 and F-10.2 for an unknown ID? | R-002, R-004 | (2026-12-22, product owner) **Yes**: an unknown patient ID gets the same empty 403 as another patient's, and nothing is created. |
 
 ## 5. Accepted risks
 
