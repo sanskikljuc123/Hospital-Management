@@ -1,0 +1,15 @@
+{
+  "id": "B-0637",
+  "control": "The request dialog is titled (MedicalRecord.tsx CORRECTION_TITLES)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "request: \"Request a correction\",",
+  "replace": "request: \"Request\",",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > RequestDialog_SentRequest_ClosesAndReloadsRecordsAndRequests"
+  ],
+  "expect_message": "Request a correction"
+}

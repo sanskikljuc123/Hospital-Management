@@ -1,0 +1,18 @@
+{
+  "id": "B-0565",
+  "control": "A nurse's addendum names her as its author (CorrectionService.NewAddendum, Q-163)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "AuthorNurseId = editor.NurseId,",
+  "replace": "AuthorNurseId = null,",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CorrectionServiceTests.AddAddendum_NurseOnVitalOrNotes_VisitOfHerDepartment_IsStoredWithTheNurse",
+      "row": "Notes"
+    }
+  ],
+  "expect_message": "Values differ"
+}

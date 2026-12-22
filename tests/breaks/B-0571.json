@@ -1,0 +1,15 @@
+{
+  "id": "B-0571",
+  "control": "An accept with an unknown field changes nothing (CorrectionService.AcceptAsync)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (invalid != null) return invalid;",
+  "replace": "if (invalid != null && requestId < 0) return invalid;",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Accept_UnknownField_IsInvalid_AndTheRequestStaysOpen"
+  ],
+  "expect_message": "Values differ"
+}

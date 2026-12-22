@@ -1,0 +1,15 @@
+{
+  "id": "B-0644",
+  "control": "The dialog closes once the API accepted the change (MedicalRecord.tsx send, R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "setCorrection(undefined);",
+  "replace": "/* kept open */",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > RequestDialog_SentRequest_ClosesAndReloadsRecordsAndRequests"
+  ],
+  "expect_message": "to be null"
+}

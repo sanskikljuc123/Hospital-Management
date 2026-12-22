@@ -1,0 +1,15 @@
+{
+  "id": "B-0591",
+  "control": "The database refuses a refused request without its reason (CK_CorrectionRequests_RefusedHasReason)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Data/Migrations/20261218120000_AddendaAndCorrectionRequests.cs",
+  "find": "\"(\\\"Status\\\" = 'Refused') = (\\\"RefusalReason\\\" IS NOT NULL)\"",
+  "replace": "\"TRUE\"",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.AcceptedWithoutAddendum_OrRefusedWithoutReason_IsRefusedByTheDatabase"
+  ],
+  "expect_message": "Assert.Throws() Failure"
+}

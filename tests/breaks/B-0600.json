@@ -1,0 +1,15 @@
+{
+  "id": "B-0600",
+  "control": "The doctor's list holds open requests only, through the API (Q-167)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".Where(r => r.Status == CorrectionRequestStatus.Open)\n                    .Where(r => teamAppointments",
+  "replace": ".Where(r => teamAppointments",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.ListRequests_Doctor_OnlyOpenOfTheTeam"
+  ],
+  "expect_message": "DoesNotContain"
+}

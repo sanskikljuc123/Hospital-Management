@@ -85,6 +85,24 @@ public class DbUpdateExceptionHandlerTests
         Assert.Equal((true, 409, expected), (handled, status, detail));
     }
 
+    [Theory]
+    [InlineData("IX_CorrectionRequests_MedicalRecordId_Open", "This medical record already has an open correction request")]
+    // Positive control: another unique index of the same table gets the generic text.
+    [InlineData("IX_CorrectionRequests_AddendumId", "The record is referenced by other data or violates a uniqueness rule.")]
+    [Trait("Risk", "R-149")]
+    [Trait("Risk", "R-117")]
+    [Trait("Scenario", "F-20.10")]
+    public async Task OpenCorrectionIndexRefusal_Is409_WithTheServicesText(string index, string expected)
+    {
+        // Two open requests for one record that both passed the service's check (Q-166).
+        var error = new DbUpdateException("Simulated", new PostgresException("duplicate key value violates unique constraint",
+            "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: index));
+
+        var (handled, status, detail) = await HandleAsync(error);
+
+        Assert.Equal((true, 409, expected), (handled, status, detail));
+    }
+
     /// <summary>Positive control for the tests above: an error that is neither a database update nor a deadlock is left to the 500 handler.</summary>
     [Fact]
     [Trait("Risk", "R-117")]

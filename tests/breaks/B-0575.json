@@ -1,0 +1,15 @@
+{
+  "id": "B-0575",
+  "control": "A request's record is the record it was sent for (CorrectionService.GetRecordIdAsync)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".Select(r => (int?)r.MedicalRecordId)",
+  "replace": ".Select(r => (int?)r.PatientId)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetRecordId_IsTheRequestsRecord_OrNullForAnUnknownRequest"
+  ],
+  "expect_message": "Values differ"
+}

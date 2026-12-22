@@ -1,0 +1,16 @@
+{
+  "id": "B-0568",
+  "control": "The request's audit entry holds ids only, never the patient's text (CorrectionService.RequestAsync, Q-167)",
+  "risks": [
+    "R-147",
+    "R-104"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "new { record.PatientId, CorrectionRequestId = request.Id }",
+  "replace": "new { record.PatientId, CorrectionRequestId = request.Id, request.Text }",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Request_OwnSignedRecord_IsOpen_WithTheSignerResponsible_AuditWithoutText"
+  ],
+  "expect_message": "Values differ"
+}

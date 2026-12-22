@@ -113,6 +113,8 @@ namespace Domain.Dtos
         public string? LastEditedByRole { get; set; }
         /// <summary>Number of the current version; 1 means never edited.</summary>
         public int Revision { get; set; }
+        /// <summary>Corrections added after signing, oldest first (Q-163); empty for a draft.</summary>
+        public IReadOnlyList<MedicalRecordAddendumDto> Addenda { get; set; } = Array.Empty<MedicalRecordAddendumDto>();
     }
 
     /// <summary>One version of a medical record, as returned by GET /api/MedicalRecord/{id}/history.</summary>
@@ -138,5 +140,75 @@ namespace Domain.Dtos
         public string? EditedByRole { get; set; }
         public string? EditedByUserName { get; set; }
         public DateTime EditedAt { get; set; }
+    }
+
+    /// <summary>
+    /// Body of POST /api/MedicalRecord/{id}/addenda, and of accepting a correction request: the field the addendum
+    /// corrects (a record field name, Q-163) and its text. The author comes from the caller's account.
+    /// </summary>
+    public class MedicalRecordAddendumCreateDto
+    {
+        [Required]
+        [MaxLength(50)]
+        public string? Field { get; set; }
+        [Required]
+        [MaxLength(2000)]
+        public string? Text { get; set; }
+    }
+
+    /// <summary>One addendum of a signed record. For a patient a nurse is shown by role only (Q-165).</summary>
+    public class MedicalRecordAddendumDto
+    {
+        public int Id { get; set; }
+        public string Field { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+        public int? AuthorDoctorId { get; set; }
+        public int? AuthorNurseId { get; set; }
+        /// <summary>The author's name; null for a patient when the author is a nurse.</summary>
+        public string? AuthorName { get; set; }
+        /// <summary>"Doctor" or "Nurse".</summary>
+        public string AuthorRole { get; set; } = string.Empty;
+        public DateTime CreatedAt { get; set; }
+        /// <summary>The correction request this addendum answered, if any.</summary>
+        public int? CorrectionRequestId { get; set; }
+    }
+
+    /// <summary>Body of POST /api/MedicalRecord/{id}/correction-requests: what the patient asks to correct.</summary>
+    public class CorrectionRequestCreateDto
+    {
+        [Required]
+        [MaxLength(2000)]
+        public string? Text { get; set; }
+    }
+
+    /// <summary>Body of POST /api/MedicalRecord/correction-requests/{id}/refuse: the reason the patient will read (Q-133).</summary>
+    public class CorrectionRequestRefuseDto
+    {
+        [Required]
+        [MaxLength(2000)]
+        public string? Reason { get; set; }
+    }
+
+    /// <summary>A patient's correction request with its outcome (Q-164, Q-165).</summary>
+    public class CorrectionRequestDto
+    {
+        public int Id { get; set; }
+        public int MedicalRecordId { get; set; }
+        public int PatientId { get; set; }
+        public string? PatientName { get; set; }
+        public string Text { get; set; } = string.Empty;
+        public CorrectionRequestStatus Status { get; set; }
+        public DateTime CreatedAt { get; set; }
+        /// <summary>The doctor who signed the record, shown as responsible for the answer (Q-164).</summary>
+        public string? ResponsibleDoctorName { get; set; }
+        public int? DecidedByDoctorId { get; set; }
+        public string? DecidedByDoctorName { get; set; }
+        public DateTime? DecidedAt { get; set; }
+        /// <summary>The reason given with a refusal, word for word.</summary>
+        public string? RefusalReason { get; set; }
+        /// <summary>The addendum that answered an accepted request: its id, field and text; null otherwise.</summary>
+        public int? AddendumId { get; set; }
+        public string? AddendumField { get; set; }
+        public string? AddendumText { get; set; }
     }
 }

@@ -56,6 +56,14 @@ describe("API contract check: URL parameters @R-061", () => {
     ]);
   });
 
+  it("prefers a literal segment over a path parameter, as the API's routing does (Q-167)", async () => {
+    expect(await get("/MedicalRecord/correction-requests")).toEqual([]);
+    // Positive control (rule 4): the same depth with a word that is no literal path is still read as {id}.
+    expect(await get("/MedicalRecord/requests")).toEqual([
+      'GET /api/MedicalRecord/{id} path parameter id="requests" should be a 32-bit integer',
+    ]);
+  });
+
   it("checks the type of a path parameter", async () => {
     expect(await get("/doctor/9")).toEqual([]);
     expect(await get("/doctor/abc")).toEqual([

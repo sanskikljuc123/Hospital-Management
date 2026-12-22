@@ -1,0 +1,15 @@
+{
+  "id": "B-0558",
+  "control": "A patient's fifth open request is accepted (CorrectionService.RequestAsync, Q-166)",
+  "risks": [
+    "R-150"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ">= MaxOpenPerPatient)",
+  "replace": ">= MaxOpenPerPatient - 1)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Request_FifthOpenOfThePatient_IsAccepted"
+  ],
+  "expect_message": "You already have 5 open correction requests"
+}

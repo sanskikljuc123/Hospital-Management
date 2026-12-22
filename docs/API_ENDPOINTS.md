@@ -236,6 +236,12 @@ department, reaches no record.
 | POST | `/api/MedicalRecord` | Create a draft. A doctor writes for an own visit; a nurse writes vital signs and notes for a visit of her department (Q-158 … Q-162) | Doctor (linked); Nurse (linked, care team, visit's department) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
 | PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes and vital signs. Any doctor of the care team may edit a draft; a nurse of the visit's department changes only vital signs and notes; every change becomes a new revision | Doctor (linked, care team); Nurse (linked, care team, visit's department) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
 | GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when, also of a deleted draft | Doctor, Nurse (care team) | – | `MedicalRecordRevisionDto[]` |
+| POST | `/api/MedicalRecord/{id}/addenda` | Add an addendum to a signed record; the signed content never changes (Q-133, Q-163) | Doctor (linked, care team); Nurse (linked, care team, visit's department; vital signs and notes only) | `MedicalRecordAddendumCreateDto` | 201 + `MedicalRecordAddendumDto` |
+| POST | `/api/MedicalRecord/{id}/correction-requests` | The patient asks for a correction of an own signed record | Patient (own signed records only) | `CorrectionRequestCreateDto` | 201 + `CorrectionRequestDto` |
+| GET | `/api/MedicalRecord/correction-requests` | A patient's own requests, newest first; a doctor's open requests of the care team's patients, oldest first | Doctor (linked); Patient (own only) | – | `CorrectionRequestDto[]` |
+| POST | `/api/MedicalRecord/correction-requests/{id}/accept` | Accept an open request by writing the addendum that corrects the record | Doctor (linked, care team) | `MedicalRecordAddendumCreateDto` | `CorrectionRequestDto` |
+| POST | `/api/MedicalRecord/correction-requests/{id}/refuse` | Refuse an open request with a reason | Doctor (linked, care team) | `CorrectionRequestRefuseDto` | `CorrectionRequestDto` |
+| POST | `/api/MedicalRecord/correction-requests/{id}/withdraw` | The patient withdraws an own open request | Patient (own only) | – | `CorrectionRequestDto` |
 
 - **Author.** The record's `doctorId` is the doctor linked to the caller's account (for a nurse's draft, the
   visit's doctor); a `doctorId` sent in the body is ignored. `appointmentId` is optional and must be an appointment of the same patient **and** the
@@ -258,6 +264,19 @@ department, reaches no record.
 - **Audit.** Create and update are audited. The audit entry lists the revision number and which fields
   changed, never their content.
 - There is no delete endpoint: medical records are retained.
+- **Addenda** (Q-133, Q-163 … Q-165). A signed record is never edited; a doctor or nurse of the care team adds an
+  addendum instead: one field (`Diagnosis`, `Treatment`, `Notes` or a vital sign; a nurse only vital signs and
+  `Notes`, for a visit of her department) and a text of at most 2000 characters. A draft is 409 "An addendum can be
+  added only to a signed medical record"; an unknown field is 400. The addendum stores the author and the time, and
+  `MedicalRecordDto.addenda` lists them oldest first. A patient sees the addenda of an own signed record, but not a
+  nurse's name. An archived patient's record still takes addenda. Addenda are never changed or deleted.
+- **Correction requests** (Q-166 … Q-169). A patient asks for a correction of an own signed record (text of at most
+  2000 characters). A record has at most one open request (409 "This medical record already has an open correction
+  request", also when two requests race: unique index `IX_CorrectionRequests_MedicalRecordId_Open`), and a patient at
+  most 5 open requests (409). An archived patient cannot ask (409). A doctor of the care team accepts by writing the
+  addendum, linked to the request, in the same transaction, or refuses with a reason (400 without one, at most 2000
+  characters). A decided or withdrawn request is 409 "This correction request has already been decided". The patient
+  may withdraw an own open request. An unknown request id is 403 for a doctor or patient outside it.
 
 ```jsonc
 // MedicalRecordCreateDto (no doctorId: the author comes from the caller's account)
@@ -275,6 +294,26 @@ department, reaches no record.
   "lastEditedByDoctorId": 2, "lastEditedByDoctorName": "Jane Smith", "lastEditedByNurseId": null,
   "lastEditedByName": "Jane Smith", "lastEditedByRole": "Doctor", "systolicMmHg": 120, "diastolicMmHg": 80,
   "pulseBpm": 72, "temperatureC": 37.2, "spO2Percent": 98, "weightKg": 70.5, "revision": 2 }
+
+// MedicalRecordAddendumCreateDto — field: Diagnosis, Treatment, Notes, SystolicMmHg, DiastolicMmHg, PulseBpm, TemperatureC, SpO2Percent, WeightKg
+{ "field": "Notes", "text": "Total cholesterol 6.8 mmol/L; recheck after three months on atorvastatin" }
+
+// MedicalRecordAddendumDto (in MedicalRecordDto.addenda; correctionRequestId is set when it accepted a request)
+{ "id": 1, "field": "Notes", "text": "Total cholesterol 6.8 mmol/L; recheck after three months on atorvastatin",
+  "authorDoctorId": 1, "authorNurseId": null, "authorName": "Oliver Bennett", "authorRole": "Doctor",
+  "createdAt": "2026-12-07T09:30:00Z", "correctionRequestId": null }
+
+// CorrectionRequestCreateDto
+{ "text": "I was told to take metformin once a day with dinner, not twice daily" }
+
+// CorrectionRequestRefuseDto
+{ "reason": "The note records what you told us at the visit." }
+
+// CorrectionRequestDto — status: Open, Accepted, Refused or Withdrawn; addendum* is set once accepted
+{ "id": 1, "medicalRecordId": 3, "patientId": 2, "patientName": "Henry Walsh", "text": "I was told to take metformin once a day with dinner, not twice daily",
+  "status": "Open", "createdAt": "2026-12-15T18:00:00Z", "responsibleDoctorName": "Oliver Bennett",
+  "decidedByDoctorId": null, "decidedByDoctorName": null, "decidedAt": null, "refusalReason": null,
+  "addendumId": null, "addendumField": null, "addendumText": null }
 
 // MedicalRecordRevisionDto
 { "revision": 2, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg", "notes": "Dose increased",
@@ -359,7 +398,9 @@ Status changes and links are audited.
 
 Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`, `User.Linked`, `User.AutoLinked`,
 `Appointment.Created`, `Appointment.Updated`, `Appointment.StatusCorrected`, `Appointment.Deleted`,
-`MedicalRecord.Created`, `MedicalRecord.Updated`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`,
+`MedicalRecord.Created`, `MedicalRecord.Updated`, `MedicalRecord.Signed`, `MedicalRecord.DraftDeleted`,
+`MedicalRecord.AddendumAdded`, `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`,
+`MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
 `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted`, `Service.Created`, `Service.Updated`, `Service.Deleted`,
 `Department.Created`, `Department.Updated`, `Department.Deleted`, `Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
 `Nurse.AssignmentEnded`.

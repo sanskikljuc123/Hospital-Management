@@ -14,6 +14,8 @@ namespace Data
         public const string PhoneCheckSql = "\"Phone\" ~ '" + PhoneNumber.E164Pattern + "'";
         /// <summary>The partial unique index that allows one live draft per appointment (Q-158, R-122).</summary>
         public const string LiveDraftIndex = "IX_MedicalRecords_AppointmentId_LiveDraft";
+        /// <summary>At most one open correction request per record (Q-166, R-149).</summary>
+        public const string OpenCorrectionIndex = "IX_CorrectionRequests_MedicalRecordId_Open";
 
         public DbSet<Doctor> Doctors { get; set; }
         public DbSet<Service> Services { get; set; }
@@ -26,6 +28,8 @@ namespace Data
         public DbSet<NurseAssignment> NurseAssignments { get; set; }
         public DbSet<MedicalRecord> MedicalRecords { get; set; }
         public DbSet<MedicalRecordRevision> MedicalRecordRevisions { get; set; }
+        public DbSet<MedicalRecordAddendum> MedicalRecordAddenda { get; set; }
+        public DbSet<CorrectionRequest> CorrectionRequests { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
 
@@ -215,6 +219,53 @@ namespace Data
                 // Every version names exactly one editor, a doctor or a nurse (Q-162, R-142).
                 e.ToTable(t => t.HasCheckConstraint("CK_MedicalRecordRevisions_OneEditor",
                     "(\"EditedByDoctorId\" IS NULL) <> (\"EditedByNurseId\" IS NULL)"));
+            });
+
+            modelBuilder.Entity<MedicalRecordAddendum>(e =>
+            {
+                e.ToTable("MedicalRecordAddenda");
+                e.Property(a => a.Field).HasMaxLength(50);
+                e.Property(a => a.Text).HasMaxLength(2000);
+                e.Property(a => a.AuthorUserName).HasMaxLength(255);
+                // Addenda are never deleted, and neither is the record they correct (R-146).
+                e.HasOne(a => a.MedicalRecord).WithMany(m => m.Addenda)
+                    .HasForeignKey(a => a.MedicalRecordId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(a => a.AuthorDoctor).WithMany()
+                    .HasForeignKey(a => a.AuthorDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(a => a.AuthorNurse).WithMany()
+                    .HasForeignKey(a => a.AuthorNurseId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(a => a.MedicalRecordId);
+                // Every addendum names exactly one author, a doctor or a nurse (Q-163, R-145).
+                e.ToTable(t => t.HasCheckConstraint("CK_MedicalRecordAddenda_OneAuthor",
+                    "(\"AuthorDoctorId\" IS NULL) <> (\"AuthorNurseId\" IS NULL)"));
+            });
+
+            modelBuilder.Entity<CorrectionRequest>(e =>
+            {
+                e.Property(r => r.Text).HasMaxLength(2000);
+                e.Property(r => r.RefusalReason).HasMaxLength(2000);
+                e.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+                e.HasOne(r => r.MedicalRecord).WithMany()
+                    .HasForeignKey(r => r.MedicalRecordId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(r => r.Patient).WithMany()
+                    .HasForeignKey(r => r.PatientId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(r => r.DecidedByDoctor).WithMany()
+                    .HasForeignKey(r => r.DecidedByDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(r => r.Addendum).WithOne(a => a.CorrectionRequest)
+                    .HasForeignKey<CorrectionRequest>(r => r.AddendumId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(r => r.PatientId);
+                // One open request per record (Q-166); a decided or withdrawn one does not count.
+                e.HasIndex(r => r.MedicalRecordId, OpenCorrectionIndex).IsUnique()
+                    .HasFilter("\"Status\" = 'Open'");
+                // An accepted request always has the addendum that answered it, and only then (Q-164, R-149)...
+                e.ToTable(t => t.HasCheckConstraint("CK_CorrectionRequests_AcceptedHasAddendum",
+                    "(\"Status\" = 'Accepted') = (\"AddendumId\" IS NOT NULL)"));
+                // ...a refused one its reason (Q-133)...
+                e.ToTable(t => t.HasCheckConstraint("CK_CorrectionRequests_RefusedHasReason",
+                    "(\"Status\" = 'Refused') = (\"RefusalReason\" IS NOT NULL)"));
+                // ...and a decision a doctor exactly when it is accepted or refused.
+                e.ToTable(t => t.HasCheckConstraint("CK_CorrectionRequests_DecidedByDoctor",
+                    "(\"Status\" IN ('Accepted', 'Refused')) = (\"DecidedByDoctorId\" IS NOT NULL)"));
             });
 
             modelBuilder.Entity<OutboxMessage>(e =>

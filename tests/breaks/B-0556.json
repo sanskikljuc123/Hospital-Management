@@ -1,0 +1,15 @@
+{
+  "id": "B-0556",
+  "control": "A record gets no second open correction request (CorrectionService.RequestAsync, Q-166)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (await open.AnyAsync(r => r.MedicalRecordId == recordId, cancellationToken))",
+  "replace": "if (await open.AnyAsync(r => r.MedicalRecordId == -recordId, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Request_SecondOpenOnRecord_IsConflict_AndStoresNothing"
+  ],
+  "expect_message": "Values differ"
+}

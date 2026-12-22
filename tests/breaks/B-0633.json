@@ -1,0 +1,15 @@
+{
+  "id": "B-0633",
+  "control": "An empty request list says so (Corrections.tsx CorrectionRequestList)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "requests.length === 0 ?",
+  "replace": "requests.length < 0 ?",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_Empty_SaysSo"
+  ],
+  "expect_message": "to be"
+}

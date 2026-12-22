@@ -1,0 +1,19 @@
+{
+  "id": "B-0577",
+  "control": "Two open requests of one record caught by the index get the service's text (DbUpdateExceptionHandler, Q-166)",
+  "risks": [
+    "R-149",
+    "R-117"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": ": requestOpen ? Services.MedicalRecordService.CorrectionService.RecordHasOpenRequest",
+  "replace": ": requestOpen ? \"Conflict\"",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DbUpdateExceptionHandlerTests.OpenCorrectionIndexRefusal_Is409_WithTheServicesText",
+      "row": "IX_CorrectionRequests_MedicalRecordId_Open"
+    }
+  ],
+  "expect_message": "Values differ"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0617",
+  "control": "The patient's view does not name the nurse who wrote an addendum (MedicalRecordService.WithoutNurse, Q-165, R-148)",
+  "risks": [
+    "R-148"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "addendum.AuthorName = null;",
+  "replace": "addendum.AuthorName = addendum.AuthorName;",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Record_ListsAddendaOldestFirst_WithAuthorAndRole_ThePatientsViewHidesTheNurse"
+  ],
+  "expect_message": "Collections differ"
+}

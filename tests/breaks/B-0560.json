@@ -1,0 +1,18 @@
+{
+  "id": "B-0560",
+  "control": "Only an open request is decided or withdrawn (CorrectionService.OpenRequestAsync, Q-164)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "return request.Status == CorrectionRequestStatus.Open",
+  "replace": "return request.Status != CorrectionRequestStatus.Accepted",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CorrectionServiceTests.Decide_RequestNoLongerOpen_IsConflict_AndNothingChanges",
+      "row": "state: \"refused\", action: \"accept\""
+    }
+  ],
+  "expect_message": "Values differ"
+}

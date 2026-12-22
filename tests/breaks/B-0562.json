@@ -1,0 +1,16 @@
+{
+  "id": "B-0562",
+  "control": "The addendum's audit entry holds ids and the field, never the text (CorrectionService.LogAddendumAsync, Q-167)",
+  "risks": [
+    "R-146",
+    "R-104"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "record.PatientId, AddendumId = addendum.Id, addendum.Field, addendum.AuthorDoctorId",
+  "replace": "record.PatientId, AddendumId = addendum.Id, addendum.Field, addendum.Text, addendum.AuthorDoctorId",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.AddAddendum_ColleagueOnSignedRecord_IsStoredWithAuthorAndTime_OriginalUnchanged_AuditIdsOnly"
+  ],
+  "expect_message": "Values differ"
+}

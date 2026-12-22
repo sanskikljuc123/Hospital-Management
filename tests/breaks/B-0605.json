@@ -1,0 +1,15 @@
+{
+  "id": "B-0605",
+  "control": "After an addendum the page reloads the records (MedicalRecord.tsx send)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "setCorrection(undefined);\n      reload();",
+  "replace": "setCorrection(undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_Doctor_CanCorrectTheDiagnosis_AndTheRowShowsTheReloadedAddenda"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0635",
+  "control": "Each status has its colour (Corrections.tsx STATUS_COLORS)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "Accepted: \"green\",",
+  "replace": "Accepted: \"blue\",",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_StatusTagsHaveTheirColours"
+  ],
+  "expect_message": "deeply equal"
+}

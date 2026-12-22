@@ -1,0 +1,18 @@
+{
+  "id": "B-0561",
+  "control": "A refusal without a reason is refused, also a blank one (CorrectionService.RefuseAsync, Q-133)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (string.IsNullOrWhiteSpace(dto.Reason))",
+  "replace": "if (dto.Reason == null)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CorrectionServiceTests.Refuse_WithoutReason_IsInvalid_AndTheRequestStaysOpen",
+      "row": "reason: \"   \""
+    }
+  ],
+  "expect_message": "Values differ"
+}

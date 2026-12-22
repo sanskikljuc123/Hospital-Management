@@ -1,0 +1,18 @@
+{
+  "id": "B-0588",
+  "control": "A patient asks only about an own record (MedicalRecordController.RequestCorrection, R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (refused != null) return refused;\n\n            var result = await _corrections.RequestAsync",
+  "replace": "var result = await _corrections.RequestAsync",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CorrectionTests.RequestCorrection_OtherPatientsRecord_OwnDraft_UnknownId_SameEmpty403_StoresNothing",
+      "row": "another patient's record"
+    }
+  ],
+  "expect_message": "Values differ"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0624",
+  "control": "An addendum needs the field it corrects (Corrections.tsx AddendumForm, R-145)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "rules={[{ required: true, message: \"Choose the field it corrects\" }]}",
+  "replace": "rules={[]}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > AddendumForm_WithoutAField_ShowsTheRule_AndSendsNothing"
+  ],
+  "expect_message": "Unable to find"
+}

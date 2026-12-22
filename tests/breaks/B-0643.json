@@ -1,0 +1,15 @@
+{
+  "id": "B-0643",
+  "control": "After a decision the requests are reloaded (MedicalRecord.tsx reload, R-149)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "else if (patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));\n    if (seesRequests) loadRequests();",
+  "replace": "else if (patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AcceptWithoutAChosenPatient_ReloadsOnlyTheRequests"
+  ],
+  "expect_message": "length"
+}

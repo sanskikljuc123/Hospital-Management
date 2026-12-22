@@ -1,0 +1,15 @@
+{
+  "id": "B-0553",
+  "control": "An addendum is added only to a signed record (CorrectionService.AddAddendumAsync, Q-163)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (record.Status != MedicalRecordStatus.Signed)\n                return ServiceResult<MedicalRecordAddendumDto>.Conflict(AddendumOnlyOnSigned);",
+  "replace": "if (record.DeletedAt != null)\n                return ServiceResult<MedicalRecordAddendumDto>.Conflict(AddendumOnlyOnSigned);",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.AddAddendum_Draft_IsConflict_AndStoresNothing"
+  ],
+  "expect_message": "Values differ"
+}

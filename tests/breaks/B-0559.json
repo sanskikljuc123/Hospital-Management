@@ -1,0 +1,15 @@
+{
+  "id": "B-0559",
+  "control": "An archived patient sends no correction request (CorrectionService.RequestAsync, Q-166)",
+  "risks": [
+    "R-150"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (archived) return ServiceResult<CorrectionRequestDto>.Conflict(PatientRules.Archived);",
+  "replace": "if (archived && recordId < 0) return ServiceResult<CorrectionRequestDto>.Conflict(PatientRules.Archived);",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Request_ArchivedPatient_IsConflict_AndStoresNothing"
+  ],
+  "expect_message": "Values differ"
+}
