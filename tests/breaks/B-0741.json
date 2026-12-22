@@ -1,0 +1,15 @@
+{
+  "id": "B-0741",
+  "control": "Only the caller's own active emergency accesses count toward the limit of 3",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "Where(g => g.HolderUserId == holderUserId && g.StartsAt",
+  "replace": "Where(g => g.StartsAt",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_AnotherPersonsActiveGrants_DoNotCountTowardTheLimit"
+  ],
+  "expect_message": "Assert."
+}
