@@ -1,0 +1,16 @@
+{
+  "id": "B-0745",
+  "control": "After a refused request the dialog sends again on the next click",
+  "risks": [
+    "R-155",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/EmergencyAccessForm.tsx",
+  "find": "sending.current = false;",
+  "replace": "sending.current = true;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_WhileSending_ButtonIsBusy_AfterARefusal_SendsAgain"
+  ],
+  "expect_message": "expected"
+}

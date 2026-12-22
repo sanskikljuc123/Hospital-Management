@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { message } from "antd";
+import api from "../../api/AxiosConfig";
 import { API, server } from "../../test/server";
 import { inBrowserTimeZone, renderWithStore } from "../../test/render";
 import type { HospitalRole } from "../../auth/keycloak";
@@ -9,6 +11,7 @@ import {
   choose,
   clickTwiceBeforeARender,
   fixClock,
+  patient,
   problem,
   recordRequests,
   signedInAs,
@@ -257,6 +260,7 @@ describe("emergency access is read only @R-151", () => {
     expect(actionNames(await findRecordRow(51))).toEqual(["History"]);
     expect(screen.getByText(/^Emergency access until .*, read only$/)).toBeInTheDocument();
     expect(screen.queryByText(OUTSIDE)).toBeNull();
+    expect(await screen.findByText("Emergency access opened")).toBeInTheDocument();
   });
 
   it("EndingEmergencyAccess_SendsTheEnd_AndRemovesTheRecords", async () => {
@@ -272,6 +276,7 @@ describe("emergency access is read only @R-151", () => {
     expect(await screen.findByText(OUTSIDE)).toBeInTheDocument();
     expect(screen.queryByRole("row", { name: /Synthetic diagnosis 51/ })).toBeNull();
     expect(writes(requests)).toEqual(["POST /api/EmergencyAccess/9/end"]);
+    expect(await screen.findByText("Emergency access ended")).toBeInTheDocument();
   });
 });
 
@@ -377,5 +382,200 @@ describe("the reason stays in the request body @R-152", () => {
     expect(JSON.stringify({ ...localStorage })).not.toContain(marker);
     expect(JSON.stringify({ ...sessionStorage })).not.toContain(marker);
     expect(document.title).not.toContain(marker);
+  });
+});
+
+/** A promise and the function that settles it, to hold an answer until the test lets it go. */
+function gate() {
+  let open!: () => void;
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { open, opened };
+}
+
+describe("the dialog shows a request on its way and allows another after a refusal @R-155 @R-062", () => {
+  it("EmergencyDialog_WhileSending_ButtonIsBusy_AfterARefusal_SendsAgain", async () => {
+    const first = gate();
+    const holds = [first.opened, Promise.resolve()];
+    const requests = recordRequests();
+    const user = await openDialog();
+    server.use(
+      http.post(`${API}/EmergencyAccess`, async () => {
+        await holds.shift();
+        return problem(409, "Conflict", LIMIT);
+      }),
+    );
+    await chooseReason(user, "Urgent consultation");
+    const submit = screen.getByRole("button", { name: "Open emergency access" });
+
+    await user.click(submit);
+    expect(await within(submit).findByRole("img", { name: "loading" })).toBeInTheDocument(); // on its way
+    first.open();
+    expect(await screen.findByText(LIMIT)).toBeInTheDocument();
+    expect(within(submit).queryByRole("img", { name: "loading" })).toBeNull(); // refused: no longer busy
+    await user.click(submit);
+
+    await waitFor(() => expect(writes(requests)).toHaveLength(2));
+    expect(writes(requests)).toEqual(["POST /api/EmergencyAccess", "POST /api/EmergencyAccess"]);
+  });
+});
+
+describe("closing the dialog sends nothing @R-153", () => {
+  it("EmergencyDialog_Cancel_ClosesIt_AndSendsNothing", async () => {
+    const requests = recordRequests();
+    const user = await openDialog(); // open: the warning is shown (rule 4)
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+
+    await waitFor(() => expect(screen.queryByText(WARNING)).toBeNull());
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(writes(requests)).toEqual([]);
+  });
+});
+
+describe("a refused end keeps the access @R-153", () => {
+  it("EndingEmergencyAccess_Api409_ShowsTheReason_AndKeepsTheRecords", async () => {
+    server.use(
+      http.post(`${API}/EmergencyAccess/:id/end`, () =>
+        problem(409, "Conflict", "This emergency access has already ended"),
+      ),
+    );
+    answerRecords({ list: [record(51)], me: { doctorId: 8 }, emergency: UNTIL_20 });
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await findRecordRow(51);
+
+    await user.click(screen.getByRole("button", { name: "End emergency access" }));
+
+    expect(await screen.findByText("This emergency access has already ended")).toBeInTheDocument();
+    expect(await findRecordRow(51)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "End emergency access" })).toBeInTheDocument();
+    expect(screen.queryByText(OUTSIDE)).toBeNull();
+  });
+});
+
+describe("if the access cannot be read, the API decides what the list holds @R-107", () => {
+  it("MedicalRecordsPage_AccessStatusFails_ShowsTheReason_AndAsksForTheList", async () => {
+    const requests = recordRequests();
+    answerRecords({
+      list: [record(51)],
+      me: { doctorId: 8 },
+      emergency: () => problem(503, "Service Unavailable", "The access could not be read"),
+    });
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+
+    expect(await screen.findByText("The access could not be read")).toBeInTheDocument();
+    expect(await findRecordRow(51)).toBeInTheDocument();
+    expect(requests.filter((r) => r.startsWith("GET /api/MedicalRecord?"))).toEqual([
+      "GET /api/MedicalRecord?patientId=31",
+    ]);
+  });
+});
+
+const PATIENT_32 = { ...patient, id: 32, lastName: "Patient 32", email: "test.32@hospital.test" };
+
+/** Two patients to choose from, and the access to each as `answers` gives it. */
+function answerTwoPatients(answers: Record<number, () => Promise<Response> | Response>) {
+  server.use(
+    http.get(`${API}/Patient`, () => HttpResponse.json([patient, PATIENT_32])),
+    http.get(`${API}/EmergencyAccess/patient/:id`, ({ params }) => answers[Number(params.id)]()),
+  );
+}
+
+describe("the access shown is always the chosen patient's @R-153", () => {
+  it("ChoosingAnotherPatient_RemovesTheEarlierEmergencyBanner_BeforeTheNewAnswer", async () => {
+    const never = gate();
+    answerRecords({ list: [record(51)], me: { doctorId: 8 } });
+    answerTwoPatients({
+      31: () => HttpResponse.json(UNTIL_20),
+      32: async () => {
+        await never.opened; // patient 32's answer is still on its way
+        return HttpResponse.json(NONE);
+      },
+    });
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await screen.findByText(/^Emergency access until .*, read only$/); // shown for patient 31 (rule 4)
+
+    await choose(user, "Patient", "Test Patient 32");
+
+    await waitFor(() => expect(screen.queryByText(/^Emergency access until .*, read only$/)).toBeNull());
+    expect(screen.queryByRole("button", { name: "End emergency access" })).toBeNull();
+    never.open();
+  });
+
+  it("ChoosingAnotherPatient_ALateFailureForTheEarlierOne_IsDropped", async () => {
+    const late = gate();
+    const errors = vi.spyOn(message, "error");
+    const gets = vi.spyOn(api, "get");
+    const requests = recordRequests();
+    answerRecords({ list: [record(51)], me: { doctorId: 8 } });
+    answerTwoPatients({
+      31: async () => {
+        await late.opened;
+        return problem(503, "Service Unavailable", "The access could not be read");
+      },
+      32: () => HttpResponse.json(NONE),
+    });
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await choose(user, "Patient", "Test Patient 32");
+    expect(await screen.findByText(OUTSIDE)).toBeInTheDocument(); // patient 32's answer is shown
+
+    late.open();
+    const status31 = gets.mock.results[gets.mock.calls.findIndex(([url]) => url === "/EmergencyAccess/patient/31")];
+    // Settles after the page's own handler of the same request has run (it was attached first).
+    await expect(status31.value).rejects.toThrow("503");
+
+    // The failure for patient 31 shows no error and does not turn patient 32's page into a list (positive control:
+    // MedicalRecordsPage_AccessStatusFails_ShowsTheReason_AndAsksForTheList, where the failure is the chosen patient's).
+    expect(errors).not.toHaveBeenCalled();
+    expect(screen.getByText(OUTSIDE)).toBeInTheDocument();
+    expect(requests.filter((r) => r.startsWith("GET /api/MedicalRecord?"))).toEqual([]);
+  });
+
+  it("ChoosingAnotherPatient_StopsTheEarlierAccessTimer", async () => {
+    fixClock("2027-03-01T08:00:00Z");
+    const timeouts = vi.spyOn(globalThis, "setTimeout");
+    const clears = vi.spyOn(globalThis, "clearTimeout");
+    answerRecords({ list: [record(51)], me: { doctorId: 8 } });
+    answerTwoPatients({
+      31: () => HttpResponse.json({ access: "Emergency", grantId: 9, endsAt: "2027-03-01T08:00:01.500Z" }),
+      32: () => HttpResponse.json({ access: "CareTeam", grantId: null, endsAt: null }),
+    });
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await screen.findByText(/^Emergency access until .*, read only$/);
+    const index = timeouts.mock.calls.findIndex(([, delay]) => delay === 1500);
+    const timer = timeouts.mock.results[index].value; // the wait for patient 31's end (rule 4: it was set)
+
+    await choose(user, "Patient", "Test Patient 32");
+
+    // Assertion rule 1 exception: the timer is the behavior; a timer left running fires at an instant a test can only
+    // wait for with a fixed sleep (rule 9), so the test asserts that it was stopped.
+    await waitFor(() => expect(clears).toHaveBeenCalledWith(timer));
+    expect(await findRecordRow(51)).toBeInTheDocument(); // patient 32's records, in the team
+  });
+});
+
+describe("an administrator lists records only for a chosen patient @R-154", () => {
+  it("MedicalRecordsPage_AdminBeforeChoosingAPatient_RequestsNoList", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [record(51)], me: {} });
+    const settled = trackDispatches();
+    const { user } = openAs(["Admin"]);
+    await settled();
+    expect(await screen.findByText("Choose a patient to see their medical records.")).toBeInTheDocument();
+    expect(requests.filter((r) => r.startsWith("GET /api/MedicalRecord"))).toEqual([]);
+
+    await choosePatient(user);
+
+    // Positive control (rule 4): the same filter finds the request once a patient is chosen.
+    await waitFor(() => expect(requests.filter((r) => r.startsWith("GET /api/MedicalRecord?"))).toHaveLength(1));
+    expect(requests.filter((r) => r.startsWith("GET /api/MedicalRecord"))).toEqual([
+      "GET /api/MedicalRecord?patientId=31",
+    ]);
   });
 });

@@ -64,6 +64,7 @@ export const OUTSIDE_TEAM = "You are not in this patient's care team";
 export const emergencyBanner = (endsAt: string) => `Emergency access until ${formatLocal(endsAt)}, read only`;
 const NO_ACCESS: EmergencyAccessStatus = { access: "None", grantId: null, endsAt: null };
 // If the status cannot be read, the page asks for the list as before; the API decides what it holds (R-107).
+// Stryker disable next-line ObjectLiteral: equivalent; an empty status, like CareTeam, is neither Emergency nor None, so the page reads the list.
 const STATUS_UNKNOWN: EmergencyAccessStatus = { access: "CareTeam", grantId: null, endsAt: null };
 
 /** The caller's links from /User/me, needed by a patient (own records) and by a doctor or nurse (create and edit). */
@@ -164,6 +165,7 @@ const MedicalRecordPage: React.FC = () => {
 
   // When the records leave the screen, an open history of one leaves with them (Q-170).
   useEffect(() => {
+    // Stryker disable next-line ConditionalExpression: equivalent; a history opens only from a listed record, so none is open when the records appear.
     if (!readsPatient) setHistory(undefined);
   }, [readsPatient]);
 
@@ -526,6 +528,7 @@ const MedicalRecordPage: React.FC = () => {
         destroyOnClose
         onCancel={() => setGranting(false)}
       >
+        {/* Stryker disable next-line ConditionalExpression: equivalent; the dialog opens only with a chosen patient. */}
         {patientId !== undefined && <EmergencyAccessForm patientId={patientId} onSubmit={openAccess} />}
       </Modal>
       <Modal

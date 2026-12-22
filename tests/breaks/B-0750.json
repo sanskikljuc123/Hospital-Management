@@ -1,0 +1,15 @@
+{
+  "id": "B-0750",
+  "control": "Opening emergency access is confirmed to the user",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "message.success(\"Emergency access opened\");",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > OpeningEmergencyAccess_ShowsTheRecordsAndTheBanner"
+  ],
+  "expect_message": "Unable to find"
+}

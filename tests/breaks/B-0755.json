@@ -1,0 +1,15 @@
+{
+  "id": "B-0755",
+  "control": "A late failure for an earlier patient is dropped",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "if (!current) return;\n        setAccess(STATUS_UNKNOWN);",
+  "replace": "setAccess(STATUS_UNKNOWN);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > ChoosingAnotherPatient_ALateFailureForTheEarlierOne_IsDropped"
+  ],
+  "expect_message": "expected"
+}

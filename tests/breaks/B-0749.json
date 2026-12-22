@@ -1,0 +1,15 @@
+{
+  "id": "B-0749",
+  "control": "A refused end of emergency access shows the API's reason",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "message.success(\"Emergency access ended\");\n      })\n      .catch((failure: unknown) => message.error(apiErrorMessage(failure)));",
+  "replace": "message.success(\"Emergency access ended\");\n      })\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EndingEmergencyAccess_Api409_ShowsTheReason_AndKeepsTheRecords"
+  ],
+  "expect_message": "Unable to find"
+}
