@@ -18,6 +18,10 @@ namespace api.Auth
         public const string ClinicalStaff = nameof(ClinicalStaff);
         /// <summary>People allowed to write clinical content: Doctor.</summary>
         public const string DoctorOnly = nameof(DoctorOnly);
+        /// <summary>A patient acting on their own data: asking for a correction of a record, withdrawing it (Q-164).</summary>
+        public const string PatientOnly = nameof(PatientOnly);
+        /// <summary>Correction requests: a doctor answers them, a patient sends them (Q-164, Q-167).</summary>
+        public const string DoctorOrPatient = nameof(DoctorOrPatient);
 
         public static void Configure(AuthorizationOptions options)
         {
@@ -36,6 +40,8 @@ namespace api.Auth
             options.AddPolicy(PatientRegistration, p => p.RequireRole(Roles.Admin, Roles.Nurse));
             options.AddPolicy(ClinicalStaff, p => p.RequireRole(Roles.Doctor, Roles.Nurse));
             options.AddPolicy(DoctorOnly, p => p.RequireRole(Roles.Doctor));
+            options.AddPolicy(PatientOnly, p => p.RequireRole(Roles.Patient));
+            options.AddPolicy(DoctorOrPatient, p => p.RequireRole(Roles.Doctor, Roles.Patient));
         }
     }
 }

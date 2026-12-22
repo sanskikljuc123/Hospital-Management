@@ -1,0 +1,15 @@
+{
+  "id": "B-0621",
+  "control": "A doctor's open requests of the same moment are listed oldest id first (CorrectionService.GetOpenForCareTeamAsync)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))",
+  "replace": ".OrderBy(r => r.CreatedAt).ThenByDescending(r => r.Id))",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Lists_RequestsOfTheSameMoment_AreOrderedById"
+  ],
+  "expect_message": "Collections differ"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0609",
+  "control": "A refusal reason is shown word for word (Corrections.tsx outcomeOf, Q-165)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "`Refused by ${request.decidedByDoctorName}: ${request.refusalReason}`",
+  "replace": "`Refused by ${request.decidedByDoctorName}`",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > PatientRequests_ShowsTheRefusalReasonVerbatim_TheAnsweringAddendum_AndWithdrawOnlyWhenOpen"
+  ],
+  "expect_message": "Unable to find"
+}

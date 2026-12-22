@@ -1,15 +1,15 @@
 {
   "id": "B-0556",
-  "control": "A 404 carries its message in detail (HospitalControllerBase.NotFoundProblem, R-061)",
+  "control": "A record gets no second open correction request (CorrectionService.RequestAsync, Q-166)",
   "risks": [
-    "R-061"
+    "R-149"
   ],
-  "file": "backend/api/Infrastructure/HospitalControllerBase.cs",
-  "find": "Problem(detail: detail, statusCode: StatusCodes.Status404NotFound);",
-  "replace": "Problem(title: detail, statusCode: StatusCodes.Status404NotFound);",
-  "level": "api",
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (await open.AnyAsync(r => r.MedicalRecordId == recordId, cancellationToken))",
+  "replace": "if (await open.AnyAsync(r => r.MedicalRecordId == -recordId, cancellationToken))",
+  "level": "unit",
   "tests": [
-    "ErrorContractTests.MissingRecord_Returns404ProblemDetails_WithMessage"
+    "CorrectionServiceTests.Request_SecondOpenOnRecord_IsConflict_AndStoresNothing"
   ],
-  "expect_message": "The problem has no detail"
+  "expect_message": "Values differ"
 }

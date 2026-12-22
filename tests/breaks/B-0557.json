@@ -1,15 +1,15 @@
 {
   "id": "B-0557",
-  "control": "A refused business rule (400) carries its message in detail (HospitalControllerBase.FromResult, R-061)",
+  "control": "A patient has at most five open requests: the sixth is refused (CorrectionService.RequestAsync, Q-166)",
   "risks": [
-    "R-061"
+    "R-150"
   ],
-  "file": "backend/api/Infrastructure/HospitalControllerBase.cs",
-  "find": "_ => Problem(detail: result.Error, statusCode: StatusCodes.Status400BadRequest)",
-  "replace": "_ => Problem(title: result.Error, statusCode: StatusCodes.Status400BadRequest)",
-  "level": "api",
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ">= MaxOpenPerPatient)",
+  "replace": "> MaxOpenPerPatient)",
+  "level": "unit",
   "tests": [
-    "ErrorContractTests.BusinessRuleBroken_Returns400ProblemDetails_WithMessage"
+    "CorrectionServiceTests.Request_SixthOpenOfThePatient_IsConflict_AndStoresNothing"
   ],
-  "expect_message": "The problem has no detail"
+  "expect_message": "Values differ"
 }

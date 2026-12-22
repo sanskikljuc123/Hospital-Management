@@ -1,0 +1,15 @@
+{
+  "id": "B-0607",
+  "control": "A nurse's addendum is shown to a patient by role only (Corrections.tsx authorOf, Q-165)",
+  "risks": [
+    "R-148"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "addendum.authorName ? `${addendum.authorName} (${addendum.authorRole})` : addendum.authorRole",
+  "replace": "`${addendum.authorName} (${addendum.authorRole})`",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > Patient_SignedRecord_SeesAddendaWithANurseShownByRoleOnly"
+  ],
+  "expect_message": "to deeply equal"
+}

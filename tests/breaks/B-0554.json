@@ -1,16 +1,19 @@
 {
   "id": "B-0554",
-  "control": "A nurse writes only for a visit of the record's patient, seen over HTTP (MedicalRecordService.CreateAsync, Q-158, F-08.3)",
+  "control": "A nurse's addendum may not correct the treatment (AddendumFields.Nurse, Q-163)",
   "risks": [
-    "R-010",
-    "R-144"
+    "R-145",
+    "R-140"
   ],
-  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (appointment == null || appointment.PatientId != dto.PatientId)\n",
-  "replace": "if (appointment == null)\n",
-  "level": "api",
+  "file": "backend/Domain/Entities/MedicalRecord.cs",
+  "find": ".Where(f => f is not (nameof(MedicalRecord.Diagnosis) or nameof(MedicalRecord.Treatment))).ToArray();",
+  "replace": ".Where(f => f is not nameof(MedicalRecord.Diagnosis)).ToArray();",
+  "level": "unit",
   "tests": [
-    "RecordAuthorTests.CreateRecord_AsNurse_ForAVisitOfAnotherPatient_Returns400_AndWritesNothingForEitherPatient"
+    {
+      "test": "CorrectionServiceTests.AddAddendum_NurseOnDiagnosisOrTreatment_IsForbiddenWithReason_AndStoresNothing",
+      "row": "Treatment"
+    }
   ],
-  "expect_message": "Expected: BadRequest"
+  "expect_message": "Values differ"
 }

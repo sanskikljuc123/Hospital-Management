@@ -1,0 +1,15 @@
+{
+  "id": "B-0626",
+  "control": "The addendum form is free again once saved (Corrections.tsx AddendumForm, R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "await onSubmit({ field: values.field, text: values.text });\n        } finally {\n          setSaving(false);",
+  "replace": "await onSubmit({ field: values.field, text: values.text });\n        } finally {\n          setSaving(true);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > AddendumForm_WhileSaving_TheButtonIsBusy_ThenFree"
+  ],
+  "expect_message": "ant-btn-loading"
+}

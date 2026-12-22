@@ -1,0 +1,15 @@
+{
+  "id": "B-0640",
+  "control": "After a change the patient's own records are reloaded (MedicalRecord.tsx reload, R-146)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "if (actions.listOwnOnly) store.dispatch(fetchMedicalRecords({}));",
+  "replace": "if (actions.listOwnOnly) void 0;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > RequestDialog_SentRequest_ClosesAndReloadsRecordsAndRequests"
+  ],
+  "expect_message": "deeply equal"
+}

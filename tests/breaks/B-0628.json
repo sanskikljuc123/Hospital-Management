@@ -1,0 +1,15 @@
+{
+  "id": "B-0628",
+  "control": "A patient's own list does not repeat the patient's name (Corrections.tsx CorrectionRequestList)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "{view === \"doctor\" && <span>{request.patientName}</span>}",
+  "replace": "<span>{request.patientName}</span>",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_PatientView_WithdrawOnlyOnOpen_NoPatientName_NoAcceptOrRefuse"
+  ],
+  "expect_message": "Test Patient 31"
+}

@@ -402,9 +402,9 @@ B-1074.
   `TimeZoneTests.Booking_TimeWithOffset_IsStoredAsTheSameInstantInUtc` stay green when `ToUniversalTime()` is replaced
   by `DateTime.SpecifyKind(…, Utc)`: the test host runs in UTC, so a local time is already UTC. They can fail only on a
   host in another time zone (for example `TZ=Europe/Sarajevo` in the test job). Resolved 2026-12-21: the tests run in that zone, below.
-- R-010: no API test attaches a record to another patient's appointment; only the unit test sees that check. Resolved 2026-12-21 (B-0553, B-0554), below.
+- R-010: no API test attaches a record to another patient's appointment; only the unit test sees that check. Resolved 2026-12-21 (B-0649, B-0650), below.
 - R-049: no unit test updates a patient to an archived patient's email; at the API level the unique index refuses it
-  as well, so the service's own check has no test that sees it alone. Resolved 2026-12-21 (B-0555), below.
+  as well, so the service's own check has no test that sees it alone. Resolved 2026-12-21 (B-0651), below.
 - R-009, R-049: the service's overlap and duplicate-email checks are held a second time by the database (exclusion
   constraint, unique index), so their breaks name unit tests only; the API tests see the database control (RED_EVIDENCE
   R-057 above has the same shape).
@@ -415,7 +415,7 @@ B-1074.
 - R-061: 39 API assertions read `problem.GetProperty("detail")`, so a missing `detail` fails with a
   `KeyNotFoundException` instead of a message that names the control (`ErrorContractTests.MissingRecord_…` and
   `BusinessRuleBroken_…` fail like that). `DataExposureTests` token and log tests fail on these breaks only by the way
-  ("Collections differ"); their own control needs a break that writes a token to the log. Resolved 2026-12-21 (B-0556 … B-0558 and the
+  ("Collections differ"); their own control needs a break that writes a token to the log. Resolved 2026-12-21 (B-0652 … B-0654 and the
   G4 (g) baseline), below.
 - 68 unit and API tests of Critical and High risks have no break yet (2026-12-15): list and order tests, the archive and restore
   tests of R-044, the migrations, the R-054 DTO tests, the R-061 contract tests, `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`
@@ -505,16 +505,16 @@ under that zone: 17 of 17 test results failed as expected, in 14 breaks; the pul
 
 | Break | Control broken | Test that failed, and how |
 |---|---|---|
-| B-0553 | A doctor's record attached to his own visit of another patient (R-010) | `RecordAuthorTests.CreateRecord_ForOwnStartedVisitOfAnotherPatient_…` (new): `Expected: BadRequest`, `Actual: Created` |
-| B-0554 | A nurse's record attached to a visit of another patient (R-010, R-144) | `RecordAuthorTests.CreateRecord_AsNurse_ForAVisitOfAnotherPatient_…` (new): `Expected: BadRequest`, `Actual: Created` |
-| B-0555 | An archived patient's email free for an update (R-049) | `PatientModelTests.Update_ToAnArchivedPatientsEmail_…` (new): `(Ok, null)` instead of the conflict |
+| B-0649 | A doctor's record attached to his own visit of another patient (R-010) | `RecordAuthorTests.CreateRecord_ForOwnStartedVisitOfAnotherPatient_…` (new): `Expected: BadRequest`, `Actual: Created` |
+| B-0650 | A nurse's record attached to a visit of another patient (R-010, R-144) | `RecordAuthorTests.CreateRecord_AsNurse_ForAVisitOfAnotherPatient_…` (new): `Expected: BadRequest`, `Actual: Created` |
+| B-0651 | An archived patient's email free for an update (R-049) | `PatientModelTests.Update_ToAnArchivedPatientsEmail_…` (new): `(Ok, null)` instead of the conflict |
 | B-1008 | Admin counted as clinical staff in the access policy (R-020, R-005), restored | `PatientAccessPolicyTests.Admin_IsNotClinicalStaff` (its fake care team now offers a team, with a doctor as positive control): `Allow` instead of `Forbidden` |
-| B-0559, B-0560 | A booked time relabelled as UTC instead of converted (R-051) | `Book_LocalTime_IsConvertedToUtc`: 10:00Z instead of 09:00Z; `TimeZoneTests.Booking_TimeWithOffset_…`: 09:00Z instead of 08:00Z |
-| B-0561 | A changed time relabelled as UTC (R-051) | `AppointmentBoundaryTests.Update_LocalTime_IsConvertedToUtc` (new; no test sent a local time to an update before): 10:00Z instead of 09:00Z |
-| B-0562 | A nurse assignment's end relabelled as UTC (R-109) | `NurseServiceTests.Assign_StartsNow_…`: the end 09:00Z instead of 08:00Z |
-| B-0556, B-0557 | A 404 or 400 message in `title` instead of `detail` (R-061) | `ErrorContractTests.MissingRecord_…`, `BusinessRuleBroken_…`: "The problem has no detail; expected …" |
+| B-0655, B-0656 | A booked time relabelled as UTC instead of converted (R-051) | `Book_LocalTime_IsConvertedToUtc`: 10:00Z instead of 09:00Z; `TimeZoneTests.Booking_TimeWithOffset_…`: 09:00Z instead of 08:00Z |
+| B-0657 | A changed time relabelled as UTC (R-051) | `AppointmentBoundaryTests.Update_LocalTime_IsConvertedToUtc` (new; no test sent a local time to an update before): 10:00Z instead of 09:00Z |
+| B-0658 | A nurse assignment's end relabelled as UTC (R-109) | `NurseServiceTests.Assign_StartsNow_…`: the end 09:00Z instead of 08:00Z |
+| B-0652, B-0653 | A 404 or 400 message in `title` instead of `detail` (R-061) | `ErrorContractTests.MissingRecord_…`, `BusinessRuleBroken_…`: "The problem has no detail; expected …" |
 | B-0414, B-0447 (changed) | Staff fields left out for an administrator (R-068, R-132, R-136) | now `The body has no "email"` / `"birthday"` with the members it has, instead of a `KeyNotFoundException` |
-| B-0558 | The `Authorization` header written to the log (R-006, R-005, R-017) | the three `DataExposureTests` log tests: "JWT in [Debug] api.Auth.AuthenticationExtensions …" (the kind and the category, never the value) |
+| B-0654 | The `Authorization` header written to the log (R-006, R-005, R-017) | the three `DataExposureTests` log tests: "JWT in [Debug] api.Auth.AuthenticationExtensions …" (the kind and the category, never the value) |
 | B-1024 (changed) | The patient block lifted by a nurse link instead of a patient link (R-091), the nearest wrong rule | `UserServiceTests.Link_RemovingPatientLink_…`: "an admin's new patient link must lift the block" |
 
 R-069: `PatientWriteAccessTests.UpdatePatient_AsRefusedRole_ToAnotherPatientsEmail_…` carries a `Break exception`: two

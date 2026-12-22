@@ -168,12 +168,15 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     [InlineData("PUT")]
     [InlineData("sign")]
     [InlineData("DELETE")]
+    [InlineData("addendum")]
     [Trait("Risk", "R-111")]
     [Trait("Risk", "R-107")]
     [Trait("Risk", "R-113")]
     [Trait("Scenario", "F-17.6")]
     [Trait("Scenario", "F-17.11")]
     [Trait("Scenario", "F-17.12")]
+    [Trait("Risk", "R-145")]
+    [Trait("Scenario", "F-20.3")]
     public void OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges(string endpoint)
     {
         var x = Run(() => _data.CreateDepartmentAsync());
@@ -281,6 +284,8 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
             "PUT" => await client.PutAsJsonAsync($"/api/MedicalRecord/{id}", body, TestData.Json),
             "sign" => await client.PostAsJsonAsync($"/api/MedicalRecord/{id}/sign", new { revision }, TestData.Json),
             "DELETE" => await client.DeleteAsync($"/api/MedicalRecord/{id}"),
+            "addendum" => await client.PostAsJsonAsync($"/api/MedicalRecord/{id}/addenda",
+                new { field = "Notes", text = diagnosis ?? "Synthetic property addendum" }, TestData.Json),
             _ => throw new ArgumentOutOfRangeException(nameof(endpoint))
         };
         return (response.StatusCode, await response.Content.ReadAsStringAsync());

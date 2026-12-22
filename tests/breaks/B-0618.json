@@ -1,0 +1,15 @@
+{
+  "id": "B-0618",
+  "control": "An undecided request names no deciding doctor (CorrectionService projection, Q-165)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "DecidedByDoctorName = r.DecidedByDoctor == null ? null :",
+  "replace": "DecidedByDoctorName = r.DecidedByDoctor == null ? \"\" :",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Request_OwnSignedRecord_IsOpen_WithTheSignerResponsible_AuditWithoutText"
+  ],
+  "expect_message": "Values differ"
+}

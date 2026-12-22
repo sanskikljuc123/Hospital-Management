@@ -1,16 +1,19 @@
 {
   "id": "B-0555",
-  "control": "An archived patient's email stays taken when another patient is changed to it (PatientServiceImp.UpdateAsync, Q-094 (5))",
+  "control": "A nurse adds addenda only for visits of her departments (CorrectionService.CheckAuthorAsync, R-144)",
   "risks": [
-    "R-049",
-    "R-044"
+    "R-145",
+    "R-144"
   ],
-  "file": "backend/Services/PatientService/PatientServiceImp.cs",
-  "find": "AnyAsync(p => p.Id != id && p.Email == email, cancellationToken))",
-  "replace": "AnyAsync(p => p.Id != id && p.Email == email && p.ArchivedAt == null, cancellationToken))",
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "departmentId is { } department && editor.DepartmentIds.Contains(department)",
+  "replace": "departmentId is { } department && editor.DepartmentIds.Count > 0",
   "level": "unit",
   "tests": [
-    "PatientModelTests.Update_ToAnArchivedPatientsEmail_IsConflict_AndChangesNothing"
+    {
+      "test": "CorrectionServiceTests.AddAddendum_NurseOnVisitOutsideHerDepartments_IsForbiddenWithReason_AndStoresNothing",
+      "row": "another department"
+    }
   ],
-  "expect_message": "Expected: Tuple (Conflict"
+  "expect_message": "Values differ"
 }

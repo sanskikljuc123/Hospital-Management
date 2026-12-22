@@ -1,0 +1,15 @@
+{
+  "id": "B-0648",
+  "control": "A nurse's reload asks for no correction requests (MedicalRecord.tsx reload, Q-167)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "else if (patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));\n    if (seesRequests) loadRequests();",
+  "replace": "else if (patientId !== undefined) store.dispatch(fetchMedicalRecords({ patientId }));\n    loadRequests();",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > NurseAddendum_Saved_ReloadsNoCorrectionRequests"
+  ],
+  "expect_message": "deeply equal"
+}

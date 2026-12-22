@@ -1,0 +1,15 @@
+{
+  "id": "B-0592",
+  "control": "Accepting links the request to its addendum, through the API (R-149)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "request.Addendum = addendum;",
+  "replace": "request.AddendumId = null;",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Accept_TeamDoctor_AddendumAndAcceptedLinked_PatientSeesBoth"
+  ],
+  "expect_message": "Values differ"
+}

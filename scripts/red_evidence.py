@@ -440,7 +440,7 @@ def same_test(level, named, declared):
 # ---------------------------------------------------------------- running tests
 
 # R-051, R-109 (test owner P2, 2026-12-21): the unit and API tests run outside UTC, so a time stored with SpecifyKind
-# instead of ToUniversalTime fails them (B-0559 … B-0562). Only the .NET runs: the component tests set their own zone
+# instead of ToUniversalTime fails them (B-0655 … B-0658). Only the .NET runs: the component tests set their own zone
 # (frontend-web/src/test/render.tsx). .NET reads TZ on Linux, where G11 runs.
 DOTNET_TIME_ZONE = "Europe/Sarajevo"
 

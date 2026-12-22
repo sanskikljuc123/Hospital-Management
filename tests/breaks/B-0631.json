@@ -1,0 +1,15 @@
+{
+  "id": "B-0631",
+  "control": "A decided request offers no Refuse (Corrections.tsx CorrectionRequestList, R-149)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "view === \"doctor\" && request.status === \"Open\" && onRefuse &&",
+  "replace": "view === \"doctor\" && onRefuse &&",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_DoctorView_AcceptAndRefuseOnlyOnOpen_NeverWithdraw"
+  ],
+  "expect_message": "deeply equal"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0576",
+  "control": "A patient lists only their own requests (CorrectionService.GetOfPatientAsync, R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".Where(r => r.PatientId == patientId)",
+  "replace": ".Where(r => r.PatientId != -patientId)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetOfPatient_OnlyOwn_NewestFirst_WithReasonAndAddendum"
+  ],
+  "expect_message": "Collections differ"
+}

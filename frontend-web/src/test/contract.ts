@@ -93,7 +93,12 @@ export function validate(schema: Schema, value: unknown, at = "$"): string[] {
 
 function find(method: string, url: string) {
   const path = new URL(url).pathname;
-  const route = routes.find((r) => r.pattern.test(path));
+  // As in ASP.NET Core routing, a literal segment wins over a parameter: /api/MedicalRecord/correction-requests is not
+  // /api/MedicalRecord/{id} (RISK_REGISTER Q-167).
+  const parameters = (template: string) => (template.match(/\{/g) ?? []).length;
+  const route = routes
+    .filter((r) => r.pattern.test(path))
+    .sort((a, b) => parameters(a.template) - parameters(b.template))[0];
   if (!route) return { problem: `${method} ${path}: the API has no such path` };
   const operation = route.item[method.toLowerCase()];
   if (!operation) {

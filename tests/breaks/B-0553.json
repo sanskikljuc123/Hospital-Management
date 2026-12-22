@@ -1,15 +1,15 @@
 {
   "id": "B-0553",
-  "control": "A doctor attaches a record only to an appointment of the record's patient, seen over HTTP (MedicalRecordService.CreateAsync, F-08.3)",
+  "control": "An addendum is added only to a signed record (CorrectionService.AddAddendumAsync, Q-163)",
   "risks": [
-    "R-010"
+    "R-145"
   ],
-  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "else if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != editor.DoctorId)",
-  "replace": "else if (appointment == null || appointment.DoctorId != editor.DoctorId)",
-  "level": "api",
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (record.Status != MedicalRecordStatus.Signed)\n                return ServiceResult<MedicalRecordAddendumDto>.Conflict(AddendumOnlyOnSigned);",
+  "replace": "if (record.DeletedAt != null)\n                return ServiceResult<MedicalRecordAddendumDto>.Conflict(AddendumOnlyOnSigned);",
+  "level": "unit",
   "tests": [
-    "RecordAuthorTests.CreateRecord_ForOwnStartedVisitOfAnotherPatient_Returns400_AndWritesNothingForEitherPatient"
+    "CorrectionServiceTests.AddAddendum_Draft_IsConflict_AndStoresNothing"
   ],
-  "expect_message": "Expected: BadRequest"
+  "expect_message": "Values differ"
 }

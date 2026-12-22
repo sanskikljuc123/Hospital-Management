@@ -1,0 +1,15 @@
+{
+  "id": "B-0563",
+  "control": "The doctor's list holds open requests only (CorrectionService.GetOpenForCareTeamAsync, Q-167)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".Where(r => r.Status == CorrectionRequestStatus.Open)\n                    .Where(r => teamAppointments",
+  "replace": ".Where(r => teamAppointments",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetOpenForCareTeam_OnlyOpenRequestsOfTheTeamsPatients_OldestFirst"
+  ],
+  "expect_message": "Collections differ"
+}

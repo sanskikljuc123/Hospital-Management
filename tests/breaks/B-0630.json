@@ -1,0 +1,15 @@
+{
+  "id": "B-0630",
+  "control": "A doctor gets no Withdraw button (Corrections.tsx CorrectionRequestList, R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "view === \"patient\" && request.status === \"Open\" && onWithdraw &&",
+  "replace": "request.status === \"Open\" && onWithdraw &&",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_DoctorView_AcceptAndRefuseOnlyOnOpen_NeverWithdraw"
+  ],
+  "expect_message": "deeply equal"
+}

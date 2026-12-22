@@ -32,6 +32,7 @@ export type RecordDto = {
   lastEditedByName: string | null;
   lastEditedByRole: "Doctor" | "Nurse" | null;
   revision: number;
+  addenda: AddendumDto[];
 };
 
 /** A record the doctor of its visit (doctor 7) signed (RISK_REGISTER Q-131). */
@@ -72,6 +73,70 @@ export const record = (id: number, over: Partial<RecordDto> = {}): RecordDto => 
   lastEditedByName: null,
   lastEditedByRole: null,
   revision: 1,
+  addenda: [],
+  ...over,
+});
+
+/** A correction request as the API returns it (CorrectionRequestDto); open, on record 1 of patient 31. */
+export type CorrectionDto = {
+  id: number;
+  medicalRecordId: number;
+  patientId: number;
+  patientName: string;
+  text: string;
+  status: "Open" | "Accepted" | "Refused" | "Withdrawn";
+  createdAt: string;
+  responsibleDoctorName: string | null;
+  decidedByDoctorId: number | null;
+  decidedByDoctorName: string | null;
+  decidedAt: string | null;
+  refusalReason: string | null;
+  addendumId: number | null;
+  addendumField: string | null;
+  addendumText: string | null;
+};
+
+export type AddendumDto = {
+  id: number;
+  field: string;
+  text: string;
+  authorDoctorId: number | null;
+  authorNurseId: number | null;
+  authorName: string | null;
+  authorRole: "Doctor" | "Nurse";
+  createdAt: string;
+  correctionRequestId: number | null;
+};
+
+export const addendum = (id: number, over: Partial<AddendumDto> = {}): AddendumDto => ({
+  id,
+  field: "Diagnosis",
+  text: `Synthetic addendum ${id}`,
+  authorDoctorId: 8,
+  authorNurseId: null,
+  authorName: "Test Colleague",
+  authorRole: "Doctor",
+  createdAt: "2027-02-21T09:00:00Z",
+  correctionRequestId: null,
+  ...over,
+});
+
+export const correction = (id: number, over: Partial<CorrectionDto> = {}): CorrectionDto => ({
+  id,
+  medicalRecordId: 1,
+  patientId: 31,
+  patientName: "Test Patient 31",
+  text: `Synthetic request ${id}`,
+  status: "Open",
+  createdAt: "2027-02-22T09:00:00Z",
+  responsibleDoctorName: "Test Doctor",
+  decidedByDoctorId: null,
+  decidedByDoctorName: null,
+  decidedAt: null,
+  refusalReason: null,
+  addendumId: null,
+  addendumField: null,
+  addendumText: null,
   ...over,
 });
 
@@ -103,13 +168,17 @@ export function answerRecords({
   me: links,
   byId,
   appointments,
+  corrections = [],
 }: {
   list: RecordDto[] | (() => Response);
   me?: Links;
   byId?: (id: number) => Response;
   appointments?: Dto[];
+  /** GET /api/MedicalRecord/correction-requests, which a linked doctor or patient loads (Q-167); none by default. */
+  corrections?: CorrectionDto[];
 }) {
   server.use(
+    http.get(`${API}/MedicalRecord/correction-requests`, () => HttpResponse.json(corrections)),
     http.get(`${API}/Patient`, () => HttpResponse.json([patient])),
     http.get(`${API}/MedicalRecord`, () => (typeof list === "function" ? list() : HttpResponse.json(list))),
     ...(links === undefined ? [] : [http.get(`${API}/User/me`, () => HttpResponse.json(me(links)))]),

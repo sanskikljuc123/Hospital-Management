@@ -1,15 +1,16 @@
 {
   "id": "B-0562",
-  "control": "A nurse assignment's end with a time zone is converted to UTC, not relabelled as UTC (NurseService.AssignAsync, Q-140 5)",
+  "control": "The addendum's audit entry holds ids and the field, never the text (CorrectionService.LogAddendumAsync, Q-167)",
   "risks": [
-    "R-109"
+    "R-146",
+    "R-104"
   ],
-  "file": "backend/Services/NurseService/NurseService.cs",
-  "find": "var endsAt = requestedEnd.ToUniversalTime();",
-  "replace": "var endsAt = DateTime.SpecifyKind(requestedEnd, DateTimeKind.Utc);",
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "record.PatientId, AddendumId = addendum.Id, addendum.Field, addendum.AuthorDoctorId",
+  "replace": "record.PatientId, AddendumId = addendum.Id, addendum.Field, addendum.Text, addendum.AuthorDoctorId",
   "level": "unit",
   "tests": [
-    "NurseServiceTests.Assign_StartsNow_StoresTheEndInUtc_AndAuditsOnlyIds"
+    "CorrectionServiceTests.AddAddendum_ColleagueOnSignedRecord_IsStoredWithAuthorAndTime_OriginalUnchanged_AuditIdsOnly"
   ],
-  "expect_message": "2027-03-05T09:00:00"
+  "expect_message": "Values differ"
 }

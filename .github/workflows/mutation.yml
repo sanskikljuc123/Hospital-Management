@@ -122,9 +122,10 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: ubuntu-24.04
-    # A changed DTO runs the whole API suite once per mutant (AppointmentDtos.cs: 23 mutants, about an hour), on top
-    # of the Stryker areas (Q-143).
-    timeout-minutes: 180
+    # A changed DTO runs the whole API suite once per mutant (AppointmentDtos.cs: 23 mutants, about an hour;
+    # MedicalRecordDtos.cs: 47, about 1 h 45 min), on top of the Stryker areas (Q-143). 300 minutes since phase D
+    # (product owner, 2026-12-21), when 180 stopped the job before the last DTO mutants and the frontend run.
+    timeout-minutes: 300
     env:
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       SERVICES: ${{ needs.changes.outputs.services }}

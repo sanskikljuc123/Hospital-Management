@@ -81,7 +81,13 @@ describe("staff choose a patient before any record is loaded @R-095", () => {
     {
       role: "Doctor",
       me: { doctorId: 7 },
-      after: ["GET /api/MedicalRecord?patientId=31", "GET /api/Patient", "GET /api/User/me"],
+      // A linked doctor also loads the open correction requests of the team, which name no chosen patient (Q-167).
+      after: [
+        "GET /api/MedicalRecord/correction-requests",
+        "GET /api/MedicalRecord?patientId=31",
+        "GET /api/Patient",
+        "GET /api/User/me",
+      ],
     },
     // A nurse writes drafts too, so the page asks for her nurse link (Q-158).
     {
@@ -940,8 +946,8 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
       expect(sent).toEqual(['POST 51 {"revision":3}']);
       const row = await findRecordRow(51);
       expect(within(row).getByText("Signed by Test Doctor 2027-02-20 11:00")).toBeInTheDocument();
-      // A signed record is never edited, signed again or deleted (R-100); History stays.
-      expect(actionNames(row)).toEqual(["History"]);
+      // A signed record is never edited, signed again or deleted (R-100); it takes addenda (Q-163) and History stays.
+      expect(actionNames(row)).toEqual(["Add addendum", "History"]);
       // Only the signed row takes the answer: the other draft in the list is unchanged.
       expect(actionNames(await findRecordRow(53))).toEqual(["Edit", "Sign", "Delete draft", "History"]);
     });
@@ -995,7 +1001,7 @@ describe("a draft is signed or deleted by its doctor, and a signed record no lon
   });
 
   const rows = [
-    { name: "a signed record", row: signed(51), expected: ["History"] },
+    { name: "a signed record", row: signed(51), expected: ["Add addendum", "History"] },
     // Another doctor may edit the draft (phase A), but only its own doctor signs or deletes it (Q-131, Q-135).
     { name: "a draft by another doctor", row: record(51, { doctorId: 8 }), expected: ["Edit", "History"] },
   ];

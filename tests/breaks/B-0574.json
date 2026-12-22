@@ -1,0 +1,15 @@
+{
+  "id": "B-0574",
+  "control": "An unknown request is not found (CorrectionService.OpenRequestAsync)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (request == null) return (null, ServiceResult<CorrectionRequestDto>.NotFound(RequestNotFound));",
+  "replace": "if (request == null) return (null, ServiceResult<CorrectionRequestDto>.Conflict(RequestNotFound));",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Decide_UnknownRequest_IsNotFound"
+  ],
+  "expect_message": "Values differ"
+}

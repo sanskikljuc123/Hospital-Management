@@ -1,0 +1,18 @@
+{
+  "id": "B-0570",
+  "control": "A decided or withdrawn request does not count as open (CorrectionService.RequestAsync, Q-166)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "var open = _context.CorrectionRequests.Where(r => r.Status == CorrectionRequestStatus.Open);",
+  "replace": "var open = _context.CorrectionRequests.Where(r => r.Status != CorrectionRequestStatus.Withdrawn);",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CorrectionServiceTests.Request_AfterTheOpenOneWasDecided_IsAccepted",
+      "row": "refused"
+    }
+  ],
+  "expect_message": "This medical record already has an open correction request"
+}
