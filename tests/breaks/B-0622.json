@@ -1,0 +1,15 @@
+{
+  "id": "B-0622",
+  "control": "An empty or missing addenda list renders no list (Corrections.tsx AddendaList, R-146)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "addenda && addenda.length > 0 ?",
+  "replace": "addenda ?",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > AddendaList_NoAddenda_RendersNoList"
+  ],
+  "expect_message": "to be null"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0610",
+  "control": "A refusal sends the reason as typed (Corrections.tsx RefuseForm, Q-133)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "onSubmit={(reason) => onSubmit({ reason })}",
+  "replace": "onSubmit={(reason) => onSubmit({ reason: reason.toUpperCase() })}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > DoctorRequests_AcceptSendsTheAddendum_RefuseSendsTheReason"
+  ],
+  "expect_message": "to deeply equal"
+}

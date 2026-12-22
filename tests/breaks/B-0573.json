@@ -1,0 +1,15 @@
+{
+  "id": "B-0573",
+  "control": "A withdrawn request is Withdrawn (CorrectionService.WithdrawAsync)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "request!.Status = CorrectionRequestStatus.Withdrawn;",
+  "replace": "request!.Status = CorrectionRequestStatus.Refused;",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Withdraw_OpenRequest_IsWithdrawnWithoutADoctor_AuditIdsOnly"
+  ],
+  "expect_message": "Values differ"
+}

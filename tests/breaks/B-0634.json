@@ -1,0 +1,15 @@
+{
+  "id": "B-0634",
+  "control": "The patient's list is headed as their own (Corrections.tsx CorrectionRequestList)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "\"My correction requests\" : \"Open correction requests\"",
+  "replace": "\"Open correction requests\" : \"Open correction requests\"",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_PatientView_WithdrawOnlyOnOpen_NoPatientName_NoAcceptOrRefuse"
+  ],
+  "expect_message": "My correction requests"
+}

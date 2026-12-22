@@ -1,0 +1,15 @@
+{
+  "id": "B-0625",
+  "control": "The request form is busy while it saves (Corrections.tsx TextForm, R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "setSaving(true);\n        try {\n          await onSubmit(values.text);",
+  "replace": "setSaving(false);\n        try {\n          await onSubmit(values.text);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestCorrection_WhileSaving_TheButtonIsBusy_ThenFree"
+  ],
+  "expect_message": "ant-btn-loading"
+}

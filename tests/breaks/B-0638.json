@@ -1,0 +1,15 @@
+{
+  "id": "B-0638",
+  "control": "Only a linked doctor or patient loads correction requests (MedicalRecord.tsx seesRequests, Q-167)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const seesRequests = actions.listCorrections && (me?.patientId != null || me?.doctorId != null);",
+  "replace": "const seesRequests = actions.listCorrections;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > UnlinkedDoctor_LoadsNoCorrectionRequests"
+  ],
+  "expect_message": "deeply equal"
+}

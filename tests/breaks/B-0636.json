@@ -1,0 +1,15 @@
+{
+  "id": "B-0636",
+  "control": "The addendum dialog is titled (MedicalRecord.tsx CORRECTION_TITLES)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "addendum: \"Add an addendum\",",
+  "replace": "addendum: \"Add\",",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AddendumDialog_Saved_ReloadsTheChosenPatientsRecords"
+  ],
+  "expect_message": "Add an addendum"
+}

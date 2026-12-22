@@ -1,0 +1,15 @@
+{
+  "id": "B-0589",
+  "control": "The database keeps one open request per record (migration AddendaAndCorrectionRequests)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Data/Migrations/20261218120000_AddendaAndCorrectionRequests.cs",
+  "find": "filter: \"\\\"Status\\\" = 'Open'\");",
+  "replace": "filter: \"\\\"Status\\\" = 'Refused'\");",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.OpenCorrectionIndex_SecondOpenInsertedDirectly_IsRefusedByTheDatabase"
+  ],
+  "expect_message": "Assert.Throws() Failure"
+}

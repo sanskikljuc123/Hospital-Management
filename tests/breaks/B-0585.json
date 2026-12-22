@@ -1,0 +1,15 @@
+{
+  "id": "B-0585",
+  "control": "A request needs its text (CorrectionRequestCreateDto)",
+  "risks": [
+    "R-150"
+  ],
+  "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
+  "find": "public class CorrectionRequestCreateDto\n    {\n        [Required]",
+  "replace": "public class CorrectionRequestCreateDto\n    {",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.AddAddendumTooLong_OrRequestBlank_Returns400NamingTheText"
+  ],
+  "expect_message": "Values differ"
+}

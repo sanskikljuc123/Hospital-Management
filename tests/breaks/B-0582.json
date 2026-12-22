@@ -1,0 +1,15 @@
+{
+  "id": "B-0582",
+  "control": "Addenda are shown oldest first (MedicalRecordService.Project, Q-163)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "m.Addenda.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id)",
+  "replace": "m.Addenda.OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id)",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Patient_ReadsNurseAndDoctorAddenda_OldestFirst_NurseShownByRoleOnly"
+  ],
+  "expect_message": "Collections differ"
+}

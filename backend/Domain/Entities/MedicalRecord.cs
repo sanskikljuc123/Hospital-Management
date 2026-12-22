@@ -53,6 +53,8 @@ namespace Domain.Entities
         public int? LastEditedByNurseId { get; set; }
         public Nurse? LastEditedByNurse { get; set; }
         public ICollection<MedicalRecordRevision> Revisions { get; set; } = new List<MedicalRecordRevision>();
+        /// <summary>Corrections added after signing, oldest first; the signed content itself never changes (Q-163, R-146).</summary>
+        public ICollection<MedicalRecordAddendum> Addenda { get; set; } = new List<MedicalRecordAddendum>();
     }
 
     /// <summary>
@@ -84,5 +86,79 @@ namespace Domain.Entities
         /// <summary>Keycloak user name of the caller at the time of the change.</summary>
         public string? EditedByUserName { get; set; }
         public DateTime EditedAt { get; set; }
+    }
+
+    /// <summary>
+    /// A correction of a signed record (Q-163): free text and the field it corrects, written by a doctor of the care team
+    /// or, for vital signs and notes, a nurse of the visit's department. Never changed or deleted; a mistake in it is
+    /// fixed by another addendum (R-146).
+    /// </summary>
+    public class MedicalRecordAddendum
+    {
+        public int Id { get; set; }
+        public int MedicalRecordId { get; set; }
+        public MedicalRecord? MedicalRecord { get; set; }
+        /// <summary>The field it corrects, by the record's property name (<see cref="AddendumFields"/>).</summary>
+        public string Field { get; set; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
+        /// <summary>The author is a doctor or a nurse, exactly one of them (CK_MedicalRecordAddenda_OneAuthor).</summary>
+        public int? AuthorDoctorId { get; set; }
+        public Doctor? AuthorDoctor { get; set; }
+        public int? AuthorNurseId { get; set; }
+        public Nurse? AuthorNurse { get; set; }
+        public string? AuthorUserName { get; set; }
+        public DateTime CreatedAt { get; set; }
+        /// <summary>The patient's request this addendum answered, if any.</summary>
+        public CorrectionRequest? CorrectionRequest { get; set; }
+    }
+
+    /// <summary>The fields an addendum can correct (Q-163); a nurse only <see cref="Nurse"/> (Q-159).</summary>
+    public static class AddendumFields
+    {
+        public static readonly IReadOnlyList<string> Doctor = new[]
+        {
+            nameof(MedicalRecord.Diagnosis), nameof(MedicalRecord.Treatment), nameof(MedicalRecord.Notes),
+            nameof(MedicalRecord.SystolicMmHg), nameof(MedicalRecord.DiastolicMmHg), nameof(MedicalRecord.PulseBpm),
+            nameof(MedicalRecord.TemperatureC), nameof(MedicalRecord.SpO2Percent), nameof(MedicalRecord.WeightKg)
+        };
+
+        public static readonly IReadOnlyList<string> Nurse = Doctor
+            .Where(f => f is not (nameof(MedicalRecord.Diagnosis) or nameof(MedicalRecord.Treatment))).ToArray();
+    }
+
+    /// <summary>The state of a patient's correction request (Q-164); every state but Open is final.</summary>
+    public enum CorrectionRequestStatus
+    {
+        Open,
+        Accepted,
+        Refused,
+        Withdrawn
+    }
+
+    /// <summary>
+    /// A patient's request to correct one of their signed records (Q-133, Q-164). A doctor of the care team accepts it,
+    /// writing the addendum that answers it, or refuses it with a reason; the patient may withdraw it while it is open.
+    /// </summary>
+    public class CorrectionRequest
+    {
+        public int Id { get; set; }
+        public int MedicalRecordId { get; set; }
+        public MedicalRecord? MedicalRecord { get; set; }
+        /// <summary>The record's patient, kept on the request so a patient's requests are found without the record.</summary>
+        public int PatientId { get; set; }
+        public Patient? Patient { get; set; }
+        public string Text { get; set; } = string.Empty;
+        public CorrectionRequestStatus Status { get; set; } = CorrectionRequestStatus.Open;
+        public DateTime CreatedAt { get; set; }
+        /// <summary>The doctor who accepted or refused it; null while open and when withdrawn.</summary>
+        public int? DecidedByDoctorId { get; set; }
+        public Doctor? DecidedByDoctor { get; set; }
+        /// <summary>When it was accepted, refused or withdrawn.</summary>
+        public DateTime? DecidedAt { get; set; }
+        /// <summary>Set exactly when refused (CK_CorrectionRequests_RefusedHasReason).</summary>
+        public string? RefusalReason { get; set; }
+        /// <summary>The addendum that answered it; set exactly when accepted (CK_CorrectionRequests_AcceptedHasAddendum).</summary>
+        public int? AddendumId { get; set; }
+        public MedicalRecordAddendum? Addendum { get; set; }
     }
 }

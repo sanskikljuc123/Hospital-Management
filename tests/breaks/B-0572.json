@@ -1,0 +1,15 @@
+{
+  "id": "B-0572",
+  "control": "The refusal reason is stored word for word (CorrectionService.RefuseAsync, Q-165)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "request!.RefusalReason = dto.Reason;",
+  "replace": "request!.RefusalReason = dto.Reason!.Trim();",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.Refuse_WithReason_IsRefusedWithTheReasonVerbatim_AuditWithoutReason"
+  ],
+  "expect_message": "Values differ"
+}

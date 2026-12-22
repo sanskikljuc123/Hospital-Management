@@ -1,0 +1,16 @@
+{
+  "id": "B-0596",
+  "control": "The deciding doctor must be in the record's care team (MedicalRecordController.DeciderAsync, R-147)",
+  "risks": [
+    "R-147",
+    "R-149"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (refused != null) return (0, refused);",
+  "replace": "if (refused != null && requestId < 0) return (0, refused);",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Accept_DoctorOutsideTeamOrUnknownRequest_SameEmpty403_StaysOpen"
+  ],
+  "expect_message": "Values differ"
+}

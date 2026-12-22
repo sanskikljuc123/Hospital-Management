@@ -1,0 +1,15 @@
+{
+  "id": "B-0615",
+  "control": "A doctor's list holds the open requests of every patient of the team (CorrectionService.GetOpenForCareTeamAsync, R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "teamAppointments.Any(a => a.PatientId == r.PatientId)",
+  "replace": "teamAppointments.All(a => a.PatientId == r.PatientId)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetOpenForCareTeam_EveryPatientOfTheTeam_IsListed"
+  ],
+  "expect_message": "Collections differ"
+}

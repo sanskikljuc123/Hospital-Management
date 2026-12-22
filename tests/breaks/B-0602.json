@@ -1,0 +1,18 @@
+{
+  "id": "B-0602",
+  "control": "Add addendum is offered on signed rows only (MedicalRecord.tsx, Q-163)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{actions.addAddendum && editor !== undefined && !isDraft(row) && (",
+  "replace": "{actions.addAddendum && editor !== undefined && (",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/corrections.test.tsx > Addendum_OfferedOnSignedRowsToLinkedStaffOnly ($name)",
+      "row": "linked Doctor"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

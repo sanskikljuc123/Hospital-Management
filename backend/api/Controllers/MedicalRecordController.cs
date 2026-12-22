@@ -26,12 +26,15 @@ namespace api.Controllers
         private readonly IMedicalRecordService _records;
         private readonly IUserService _users;
         private readonly IPatientAccessPolicy _access;
+        private readonly ICorrectionService _corrections;
 
-        public MedicalRecordController(IMedicalRecordService records, IUserService users, IPatientAccessPolicy access)
+        public MedicalRecordController(IMedicalRecordService records, IUserService users, IPatientAccessPolicy access,
+            ICorrectionService corrections)
         {
             _records = records;
             _users = users;
             _access = access;
+            _corrections = corrections;
         }
 
         /// <summary>
@@ -171,14 +174,128 @@ namespace api.Controllers
         }
 
         /// <summary>
+        /// A doctor of the care team, or a nurse of the visit's department for vital signs and notes, adds an addendum to a
+        /// signed record (Q-163). The signed content never changes (R-146); a draft gets 409.
+        /// </summary>
+        [HttpPost("{id}/addenda")]
+        [ProducesResponseType<MedicalRecordAddendumDto>(StatusCodes.Status201Created)]
+        [Authorize(Policy = Policies.ClinicalStaff)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> AddAddendum([FromRoute] int id, [FromBody] MedicalRecordAddendumCreateDto dto,
+            CancellationToken cancellationToken)
+        {
+            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);
+            if (refused != null) return refused;
+
+            var (editor, notLinked) = await CurrentEditorAsync(cancellationToken);
+            if (notLinked != null) return notLinked;
+
+            var result = await _corrections.AddAddendumAsync(id, dto, editor!, cancellationToken);
+            return result.Success ? StatusCode(StatusCodes.Status201Created, result.Value) : FromResult(result);
+        }
+
+        /// <summary>
+        /// A patient asks for a correction of one of their signed records (Q-164). Another patient's record, their own
+        /// draft and an unknown id get the same empty 403 (R-147, R-148).
+        /// </summary>
+        [HttpPost("{id}/correction-requests")]
+        [ProducesResponseType<CorrectionRequestDto>(StatusCodes.Status201Created)]
+        [Authorize(Policy = Policies.PatientOnly)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> RequestCorrection([FromRoute] int id, [FromBody] CorrectionRequestCreateDto dto,
+            CancellationToken cancellationToken)
+        {
+            var refused = await RefuseOutsideCareTeamAsync(id, staffView: false, cancellationToken);
+            if (refused != null) return refused;
+
+            var result = await _corrections.RequestAsync(id, dto, cancellationToken);
+            return result.Success ? StatusCode(StatusCodes.Status201Created, result.Value) : FromResult(result);
+        }
+
+        /// <summary>
+        /// A patient's own correction requests with their outcome; for a doctor, the open requests of their care team's
+        /// patients (Q-167).
+        /// </summary>
+        [HttpGet("correction-requests")]
+        [ProducesResponseType<IReadOnlyList<CorrectionRequestDto>>(StatusCodes.Status200OK)]
+        [Authorize(Policy = Policies.DoctorOrPatient)]
+        public async Task<IActionResult> GetCorrectionRequests(CancellationToken cancellationToken)
+        {
+            var scope = await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken);
+            if (scope.Team is { } team) return Ok(await _corrections.GetOpenForCareTeamAsync(team, cancellationToken));
+            if (scope.OnlyPatientId is { } own) return Ok(await _corrections.GetOfPatientAsync(own, cancellationToken));
+            return Ok(Array.Empty<CorrectionRequestDto>());
+        }
+
+        /// <summary>A doctor of the care team accepts an open request by writing the addendum that answers it (Q-164).</summary>
+        [HttpPost("correction-requests/{id}/accept")]
+        [ProducesResponseType<CorrectionRequestDto>(StatusCodes.Status200OK)]
+        [Authorize(Policy = Policies.DoctorOnly)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> AcceptCorrection([FromRoute] int id, [FromBody] MedicalRecordAddendumCreateDto dto,
+            CancellationToken cancellationToken)
+        {
+            var (doctorId, refused) = await DeciderAsync(id, cancellationToken);
+            if (refused != null) return refused;
+            return FromResult(await _corrections.AcceptAsync(id, dto, doctorId, cancellationToken));
+        }
+
+        /// <summary>A doctor of the care team refuses an open request; the reason is shown to the patient (Q-133).</summary>
+        [HttpPost("correction-requests/{id}/refuse")]
+        [ProducesResponseType<CorrectionRequestDto>(StatusCodes.Status200OK)]
+        [Authorize(Policy = Policies.DoctorOnly)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> RefuseCorrection([FromRoute] int id, [FromBody] CorrectionRequestRefuseDto dto,
+            CancellationToken cancellationToken)
+        {
+            var (doctorId, refused) = await DeciderAsync(id, cancellationToken);
+            if (refused != null) return refused;
+            return FromResult(await _corrections.RefuseAsync(id, dto, doctorId, cancellationToken));
+        }
+
+        /// <summary>The patient withdraws their own open request; another patient's and an unknown one get the same empty 403.</summary>
+        [HttpPost("correction-requests/{id}/withdraw")]
+        [ProducesResponseType<CorrectionRequestDto>(StatusCodes.Status200OK)]
+        [Authorize(Policy = Policies.PatientOnly)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> WithdrawCorrection([FromRoute] int id, CancellationToken cancellationToken)
+        {
+            var refused = await RefuseOutsideCareTeamAsync(await _corrections.GetRecordIdAsync(id, cancellationToken),
+                staffView: false, cancellationToken);
+            if (refused != null) return refused;
+            return FromResult(await _corrections.WithdrawAsync(id, cancellationToken));
+        }
+
+        /// <summary>
+        /// The doctor deciding request <paramref name="requestId"/>: the request's record must be in their care team (an
+        /// unknown request gets the same empty 403, R-147), and the account linked to a doctor profile.
+        /// </summary>
+        private async Task<(int DoctorId, IActionResult? Refused)> DeciderAsync(int requestId, CancellationToken cancellationToken)
+        {
+            var refused = await RefuseOutsideCareTeamAsync(await _corrections.GetRecordIdAsync(requestId, cancellationToken),
+                staffView: true, cancellationToken);
+            if (refused != null) return (0, refused);
+            var doctorId = await _users.GetCurrentDoctorIdAsync(cancellationToken);
+            return doctorId is { } doctor ? (doctor, null) : (0, ForbiddenProblem("This account is not linked to a doctor profile"));
+        }
+
+        /// <summary>
         /// The empty 403 for a record outside the caller's care team, or one that does not exist (Q-140 4); null when
         /// the caller may go on. <paramref name="staffView"/> as in <see cref="IMedicalRecordService.GetPatientIdAsync"/>.
         /// </summary>
-        private async Task<IActionResult?> RefuseOutsideCareTeamAsync(int id, bool staffView, CancellationToken cancellationToken)
+        private async Task<IActionResult?> RefuseOutsideCareTeamAsync(int? id, bool staffView, CancellationToken cancellationToken)
         {
-            var patientId = await _records.GetPatientIdAsync(id, staffView, cancellationToken);
+            var patientId = id is { } recordId ? await _records.GetPatientIdAsync(recordId, staffView, cancellationToken) : null;
             var decision = await _access.CheckAsync(patientId, StaffScope.ClinicalStaff, cancellationToken);
-            return decision == AccessDecision.Allow ? null : Denied(decision, NotFoundMessage(id));
+            return decision == AccessDecision.Allow ? null : Denied(decision, NotFoundMessage(id ?? 0));
         }
 
         /// <summary>

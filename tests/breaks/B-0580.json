@@ -1,0 +1,19 @@
+{
+  "id": "B-0580",
+  "control": "A nurse's addendum may not correct the diagnosis, through the API (Q-163)",
+  "risks": [
+    "R-145",
+    "R-140"
+  ],
+  "file": "backend/Domain/Entities/MedicalRecord.cs",
+  "find": ".Where(f => f is not (nameof(MedicalRecord.Diagnosis) or nameof(MedicalRecord.Treatment))).ToArray();",
+  "replace": ".Where(f => f is not nameof(MedicalRecord.Treatment)).ToArray();",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CorrectionTests.AddAddendum_NurseOnDiagnosisOrTreatment_Returns403WithReason_StoresNothing",
+      "row": "Diagnosis"
+    }
+  ],
+  "expect_message": "Values differ"
+}

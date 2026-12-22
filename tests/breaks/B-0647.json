@@ -1,0 +1,15 @@
+{
+  "id": "B-0647",
+  "control": "The addendum dialog holds only the addendum form (MedicalRecord.tsx)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{correction?.kind === \"request\" && (",
+  "replace": "{correction !== undefined && (",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AddendumDialog_Saved_ReloadsTheChosenPatientsRecords"
+  ],
+  "expect_message": "to be null"
+}

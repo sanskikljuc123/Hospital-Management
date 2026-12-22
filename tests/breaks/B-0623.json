@@ -1,0 +1,18 @@
+{
+  "id": "B-0623",
+  "control": "A blank text is refused before sending (Corrections.tsx textRules, R-150)",
+  "risks": [
+    "R-150"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "{ required: true, whitespace: true, message: TEXT_REQUIRED }",
+  "replace": "{ required: true, message: TEXT_REQUIRED }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/correctionParts.test.tsx > RequestCorrection_EmptyOrBlankText_ShowsTheRule_AndSendsNothing (%j)",
+      "row": "\"   \""
+    }
+  ],
+  "expect_message": "Unable to find"
+}

@@ -7,14 +7,13 @@
   "includeCoAuthoredBy": false,
   "permissions": {
     "deny": [
-      "Read(./.env)",
-      "Read(./frontend-web/.env)",
+      "Read(**/.env)",
       "Read(**/.env.local)",
       "Read(**/*.pfx)",
       "Read(**/*.pem)",
       "Read(**/*.key)",
-      "Edit(./.env)",
-      "Edit(./frontend-web/.env)",
+      "Edit(**/.env)",
+      "Edit(**/.env.local)",
       "Bash(cat .env*)",
       "Bash(cat ./.env*)",
       "Bash(cat frontend-web/.env)",

@@ -1,0 +1,15 @@
+{
+  "id": "B-0578",
+  "control": "An addendum is added only to a signed record, through the API (Q-163)",
+  "risks": [
+    "R-145"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "if (record.Status != MedicalRecordStatus.Signed)\n                return ServiceResult<MedicalRecordAddendumDto>.Conflict(AddendumOnlyOnSigned);",
+  "replace": "if (record.DeletedAt != null)\n                return ServiceResult<MedicalRecordAddendumDto>.Conflict(AddendumOnlyOnSigned);",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.AddAddendum_Draft_Returns409_StoresNothing"
+  ],
+  "expect_message": "Values differ"
+}

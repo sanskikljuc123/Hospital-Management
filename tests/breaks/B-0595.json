@@ -1,0 +1,15 @@
+{
+  "id": "B-0595",
+  "control": "A decided request is not decided again, through the API (Q-164)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "return request.Status == CorrectionRequestStatus.Open",
+  "replace": "return request.Status != CorrectionRequestStatus.Accepted",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Decide_AlreadyDecided_Returns409WithReason_Unchanged"
+  ],
+  "expect_message": "Strings differ"
+}

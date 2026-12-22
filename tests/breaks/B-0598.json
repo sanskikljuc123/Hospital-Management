@@ -1,0 +1,15 @@
+{
+  "id": "B-0598",
+  "control": "A patient withdraws only an own request (MedicalRecordController.WithdrawCorrection, R-147)",
+  "risks": [
+    "R-147"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (refused != null) return refused;\n            return FromResult(await _corrections.WithdrawAsync",
+  "replace": "return FromResult(await _corrections.WithdrawAsync",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Withdraw_OtherPatientsRequestOrUnknown_SameEmpty403_StaysOpen"
+  ],
+  "expect_message": "Values differ"
+}

@@ -355,12 +355,39 @@ version names its editor with the role (Q-158 … Q-162). API ✅ · UI ✅ (Med
 | F-19.9 | The Medical records page as a linked nurse, an unlinked nurse and a doctor | The nurse gets Create and Edit (diagnosis and treatment read-only, sent back as loaded), never Sign or Delete; an unlinked nurse reads with the explanation; every form checks the API's limits; the table shows the vital signs with units | R-140, R-141, R-143, R-067 |
 | F-19.10 | The database is migrated | Existing revisions keep their doctor; every revision names exactly one editor (`CK_MedicalRecordRevisions_OneEditor`); a database with two live drafts of one visit stops the migration with the visit's id | R-142, R-122 |
 
+### F-20 Addenda and correction requests
+
+Steps: a signed record is never edited. A doctor or nurse of the care team adds an addendum to it; the patient reads
+the record with its addenda and may ask for a correction; a doctor of the care team accepts the request by writing the
+addendum that corrects the record, or refuses it with a reason; the patient may withdraw an open request (Q-133,
+Q-163 … Q-169). API ✅ · UI ✅ (Medical records page)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-20.1 | A doctor of the care team, not the record's author, adds an addendum to a signed record | 201; the addendum names the doctor, the field and the time; the signed content, revision and history stay as they were; `MedicalRecord.AddendumAdded` holds ids and the field only; the record lists its addenda oldest first | R-145, R-146 |
+| F-20.2 | An addendum is sent for a draft | 409 "An addendum can be added only to a signed medical record", nothing stored | R-145 |
+| F-20.3 | A doctor or nurse outside the care team, or anyone for an unknown record id, sends an addendum | 403 with an empty body, nothing stored | R-145, R-147 |
+| F-20.4 | A patient or an administrator sends an addendum; anyone sends PUT or DELETE to an addendum | 403; PUT and DELETE are not routed, addenda never change | R-145, R-146 |
+| F-20.5 | A nurse adds an addendum to a vital sign or the notes of a visit of her department; to the diagnosis or treatment; to a visit outside her departments; an unknown field | 201 with the nurse as author; 403 "A nurse can change only vital signs and notes"; 403 "A nurse can write only records of visits in her department"; 400 naming the fields; nothing stored on a refusal | R-145 |
+| F-20.6 | The patient reads an own signed record with a nurse's addendum | The addendum's field, text, role and time, without the nurse's name or id | R-148 |
+| F-20.7 | An addendum is added to an archived patient's signed record | 201, stored: the record stays correctable | R-146 |
+| F-20.8 | A patient asks for a correction of an own signed record | 201, `Open`, the responsible doctor named; `MedicalRecord.CorrectionRequested` holds ids only, never the text | R-147, R-150 |
+| F-20.9 | A patient asks for a correction of another patient's record, of an own draft, or of an unknown id; staff try | 403 with an empty body, nothing stored; a draft is never revealed | R-147, R-148 |
+| F-20.10 | A second request is sent for a record with an open request, also two at once | 409 "This medical record already has an open correction request", one request stays (index `IX_CorrectionRequests_MedicalRecordId_Open`); after a decision or withdrawal a new one is allowed | R-149 |
+| F-20.11 | A patient with 5 open requests sends a sixth; a text over 2000 characters, empty or blank; an archived patient asks | 409 "You already have 5 open correction requests"; 400; 409 for the archived patient; nothing stored | R-150 |
+| F-20.12 | A doctor of the care team accepts an open request with an addendum | 200, `Accepted`, the addendum is written and linked to the request in one transaction; `MedicalRecord.CorrectionAccepted` holds ids only | R-149, R-146 |
+| F-20.13 | A doctor of the care team refuses an open request with a reason; without one | 200, `Refused` with the reason, the record unchanged; 400 "A reason is required to refuse a correction request", the request stays open | R-149 |
+| F-20.14 | A request already decided or withdrawn is accepted, refused or withdrawn; a doctor outside the team, a nurse, a patient or an administrator decides; an unknown request id | 409 "This correction request has already been decided", nothing changes; 403 for the others; two accepts at once write one addendum | R-147, R-149 |
+| F-20.15 | The patient withdraws an own open request; another patient's | 200, `Withdrawn`, audited; 403 for another patient's | R-147 |
+| F-20.16 | The patient lists their requests | Only their own, newest first, with the outcome ("Accepted by …", "Refused by …: reason") | R-147, R-148 |
+| F-20.17 | A doctor lists requests; the Medical records page as a doctor | Only open requests of the care team's patients, oldest first, with Accept and Refuse; signed rows offer "Add addendum", the patient's rows "Request correction" | R-147, R-149 |
+
 ## 4. Synthetic data rules
 
 | Rule | Why |
 |---|---|
 | Sample data is **deterministic**: the same seed day always gives the same data (dates are relative to the day the database is created, UTC). Automated tests do not use it: each test creates its own data with unique values (TEST_STRATEGY §6) | Bug reports against the sample data are reproducible |
-| **Small and named, every case at least twice** (product owner, 2026-12-08, Q-128): 2 departments, 3 services, 2 doctors, 2 nurses, 2 patients and 2 admins, each patient with one appointment in every status over past and future days, and 2 medical records, one with a later revision. Paging and performance need a separate, larger data set | Manual testers can tell the people apart and try every state; each case has a second one to compare with |
+| **Small and named, every case at least twice** (product owner, 2026-12-08, Q-128): 2 departments, 3 services, 2 doctors, 2 nurses, 2 patients and 2 admins, each patient with one appointment in every status over past and future days, and 2 medical records, one with a later revision. Lucy's signed record has one doctor's addendum and Henry has one open correction request (Q-133). Paging and performance need a separate, larger data set | Manual testers can tell the people apart and try every state; each case has a second one to compare with |
 | **Identifiers that cannot be real**: record numbers `TEST-000123`, e-mail on the reserved `.test` domain, phone numbers from a reserved fictional range, no national ID numbers | No synthetic record can match a real person |
 | Names and addresses come from a generator, never from a real list of people. Exception: the eight named sample accounts and their profiles are a fixed, hand-picked set of common English names (Q-128) | Same |
 | No value has the form of a documentation ID (R, A or Q, a hyphen and three digits; Q, a hyphen and one letter; D, F or G with a number; UI-HP and the like): use `TEST-` numbers instead | Gate G4 (e) reads every line of the tests and would take it for a reference (Q-039) |

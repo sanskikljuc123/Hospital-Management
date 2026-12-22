@@ -1,0 +1,15 @@
+{
+  "id": "B-0629",
+  "control": "A patient gets no Accept button (Corrections.tsx CorrectionRequestList, R-149)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "view === \"doctor\" && request.status === \"Open\" && onAccept &&",
+  "replace": "request.status === \"Open\" && onAccept &&",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_PatientView_WithdrawOnlyOnOpen_NoPatientName_NoAcceptOrRefuse"
+  ],
+  "expect_message": "deeply equal"
+}

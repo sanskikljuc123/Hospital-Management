@@ -1,0 +1,15 @@
+{
+  "id": "B-0632",
+  "control": "A list without handlers shows no buttons (Corrections.tsx CorrectionRequestList)",
+  "risks": [
+    "R-149"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "&& onAccept && (",
+  "replace": "&& (",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_WithoutHandlers_ShowsNoButtons"
+  ],
+  "expect_message": "deeply equal"
+}

@@ -62,39 +62,116 @@ const recordCases: {
     sign: boolean;
     deleteDraft: boolean;
     history: boolean;
+    addAddendum: boolean;
+    requestCorrection: boolean;
+    listCorrections: boolean;
+    decideCorrection: boolean;
+    withdrawCorrection: boolean;
   };
 }[] = [
   {
     name: "no recognised role",
     roles: [],
-    expected: { listOwnOnly: false, create: false, edit: false, sign: false, deleteDraft: false, history: false },
+    expected: {
+      listOwnOnly: false,
+      create: false,
+      edit: false,
+      sign: false,
+      deleteDraft: false,
+      history: false,
+      addAddendum: false,
+      requestCorrection: false,
+      listCorrections: false,
+      decideCorrection: false,
+      withdrawCorrection: false,
+    },
   },
   {
     name: "Admin",
     roles: ["Admin"],
-    expected: { listOwnOnly: false, create: false, edit: false, sign: false, deleteDraft: false, history: false },
+    expected: {
+      listOwnOnly: false,
+      create: false,
+      edit: false,
+      sign: false,
+      deleteDraft: false,
+      history: false,
+      addAddendum: false,
+      requestCorrection: false,
+      listCorrections: false,
+      decideCorrection: false,
+      withdrawCorrection: false,
+    },
   },
   {
     name: "Patient only",
     roles: ["Patient"],
-    expected: { listOwnOnly: true, create: false, edit: false, sign: false, deleteDraft: false, history: false },
+    expected: {
+      listOwnOnly: true,
+      create: false,
+      edit: false,
+      sign: false,
+      deleteDraft: false,
+      history: false,
+      addAddendum: false,
+      requestCorrection: true,
+      listCorrections: true,
+      decideCorrection: false,
+      withdrawCorrection: true,
+    },
   },
   {
     name: "Nurse",
     roles: ["Nurse"],
     // A nurse writes drafts (Q-158) but never signs; the page offers her no Delete (MedicalRecord.tsx).
-    expected: { listOwnOnly: false, create: true, edit: true, sign: false, deleteDraft: true, history: true },
+    expected: {
+      listOwnOnly: false,
+      create: true,
+      edit: true,
+      sign: false,
+      deleteDraft: true,
+      history: true,
+      addAddendum: true,
+      requestCorrection: false,
+      listCorrections: false,
+      decideCorrection: false,
+      withdrawCorrection: false,
+    },
   },
   {
     name: "Doctor",
     roles: ["Doctor"],
-    expected: { listOwnOnly: false, create: true, edit: true, sign: true, deleteDraft: true, history: true },
+    expected: {
+      listOwnOnly: false,
+      create: true,
+      edit: true,
+      sign: true,
+      deleteDraft: true,
+      history: true,
+      addAddendum: true,
+      requestCorrection: false,
+      listCorrections: true,
+      decideCorrection: true,
+      withdrawCorrection: false,
+    },
   },
   // Admin may not read records, so only the Patient role counts: own records only (Q-115).
   {
     name: "Admin and Patient",
     roles: ["Admin", "Patient"],
-    expected: { listOwnOnly: true, create: false, edit: false, sign: false, deleteDraft: false, history: false },
+    expected: {
+      listOwnOnly: true,
+      create: false,
+      edit: false,
+      sign: false,
+      deleteDraft: false,
+      history: false,
+      addAddendum: false,
+      requestCorrection: true,
+      listCorrections: true,
+      decideCorrection: false,
+      withdrawCorrection: true,
+    },
   },
 ];
 

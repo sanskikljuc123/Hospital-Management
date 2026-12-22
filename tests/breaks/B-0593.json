@@ -1,0 +1,16 @@
+{
+  "id": "B-0593",
+  "control": "The refusal's audit entry holds ids only, never the reason (CorrectionService.RefuseAsync, Q-167)",
+  "risks": [
+    "R-149",
+    "R-104"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "new { request.PatientId, CorrectionRequestId = request.Id, DecidedByDoctorId = doctorId }, cancellationToken: cancellationToken);\n            return ServiceResult<CorrectionRequestDto>.Ok((await RequestDtoAsync(request.Id, cancellationToken))!);\n        }\n\n        public async Task<ServiceResult<CorrectionRequestDto>> WithdrawAsync",
+  "replace": "new { request.PatientId, CorrectionRequestId = request.Id, DecidedByDoctorId = doctorId, dto.Reason }, cancellationToken: cancellationToken);\n            return ServiceResult<CorrectionRequestDto>.Ok((await RequestDtoAsync(request.Id, cancellationToken))!);\n        }\n\n        public async Task<ServiceResult<CorrectionRequestDto>> WithdrawAsync",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.Refuse_WithReason_PatientSeesReasonVerbatim"
+  ],
+  "expect_message": "Collections differ"
+}

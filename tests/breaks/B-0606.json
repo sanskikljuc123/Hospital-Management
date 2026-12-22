@@ -1,0 +1,16 @@
+{
+  "id": "B-0606",
+  "control": "A refused correction call shows the reason and keeps the form (MedicalRecord.tsx send, R-062)",
+  "risks": [
+    "R-145",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "message.error(apiErrorMessage(failure));\n    }\n  };\n\n  const withdraw",
+  "replace": "setCorrection(undefined);\n    }\n  };\n\n  const withdraw",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_Refused_ShowsTheReasonAndKeepsTheForm"
+  ],
+  "expect_message": "Unable to find"
+}

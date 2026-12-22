@@ -47,6 +47,13 @@ public static class AuthorizationMatrix
         new("DELETE", "/api/MedicalRecord/{id}", "DN", TeamOnly: true),
         new("POST", "/api/MedicalRecord/{id}/sign", "D"),
         new("GET", "/api/MedicalRecord/{id}/history", "DN", TeamOnly: true),
+        // Q-163 … Q-167: addenda by the care team; correction requests sent and withdrawn by the patient, answered by a doctor.
+        new("POST", "/api/MedicalRecord/{id}/addenda", "DN", TeamOnly: true),
+        new("POST", "/api/MedicalRecord/{id}/correction-requests", "P", PatientOwnOnly: true),
+        new("GET", "/api/MedicalRecord/correction-requests", "DP"),
+        new("POST", "/api/MedicalRecord/correction-requests/{id}/accept", "D", TeamOnly: true),
+        new("POST", "/api/MedicalRecord/correction-requests/{id}/refuse", "D", TeamOnly: true),
+        new("POST", "/api/MedicalRecord/correction-requests/{id}/withdraw", "P", PatientOwnOnly: true),
 
         // Q-140: only an administrator keeps the nurse profiles and their assignments to another department (R-110).
         new("GET", "/api/Nurse", "A"),

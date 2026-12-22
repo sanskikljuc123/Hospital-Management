@@ -1,0 +1,15 @@
+{
+  "id": "B-0613",
+  "control": "An addendum leaves the signed record's content as it was (CorrectionService.AddAddendumAsync, R-146)",
+  "risks": [
+    "R-146"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "var addendum = NewAddendum(record.Id, dto, editor);",
+  "replace": "var addendum = NewAddendum(record.Id, dto, editor); record.Diagnosis = dto.Text;",
+  "level": "api",
+  "tests": [
+    "CorrectionTests.AddAddendum_TeamDoctorNotSigner_Returns201_OriginalUnchanged_AuditIdsOnly"
+  ],
+  "expect_message": "Strings differ"
+}
