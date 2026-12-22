@@ -99,6 +99,24 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         Assert.Equal(grant.Id, await Service.GetActiveGrantIdAsync(_patientId));
     }
 
+    [Fact]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.7")]
+    public async Task ActiveGrant_HolderUnlinkedFromTheProfile_IsNotActive_LinkedAgain_IsActive()
+    {
+        var grant = await GrantAsync();
+        var doctor = _db.Doctors.Single(d => d.Id == _doctorId);
+
+        doctor.UserId = null;
+        _db.SaveChanges();
+        var unlinked = await Service.GetActiveGrantIdAsync(_patientId);
+        doctor.UserId = _userId;
+        _db.SaveChanges();
+
+        Assert.Null(unlinked);
+        Assert.Equal(grant.Id, await Service.GetActiveGrantIdAsync(_patientId)); // the same grant, linked again (rule 4)
+    }
+
     [Theory]
     [InlineData(Day)]
     [InlineData(Day + 1)]

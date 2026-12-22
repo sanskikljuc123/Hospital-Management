@@ -9,7 +9,7 @@
   "replace": "return characters > 0;",
   "level": "component",
   "tests": [
-    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_OtherWithTextOutsideTheRule_ShowsTheRule_AndSendsNothing (%#)"
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_OtherWithTextOutsideTheRule_ShowsTheRule_AndSendsNothing ($name)"
   ],
   "expect_message": "Unable to find"
 }

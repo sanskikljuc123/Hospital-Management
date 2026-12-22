@@ -11,5 +11,5 @@
   "tests": [
     "EmergencyAccessTests.Grant_NurseWithoutADepartment_ReadsAfterwards"
   ],
-  "expect_message": "Assert."
+  "expect_message": "This patient is already in your care team"
 }

@@ -389,7 +389,7 @@ Status changes and links are audited.
 
 A linked doctor or nurse opens read access to one patient outside their care team, with a reason (Q-132,
 Q-170 … Q-174). It starts at once, ends exactly 24 hours later and is never extended; after the end a new one needs a
-new reason. A person holds at most 3 active accesses and one per patient. Administrators and patients never hold one.
+new reason. It reads only while the holder stays linked to the doctor or nurse profile that opened it. A person holds at most 3 active accesses and one per patient; a doctor or nurse who ever held one cannot be deleted (409). Administrators and patients never hold one.
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|

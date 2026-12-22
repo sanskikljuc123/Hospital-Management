@@ -535,6 +535,42 @@ public class EmergencyAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.7")]
+    public async Task UnlinkedHolder_NextRead_IsTheEmpty403_LinkedAgain_Reads()
+    {
+        var (holder, doctorId) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
+        await _data.GrantEmergencyAccessAsync(holder, _p);
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync(holder, $"/api/MedicalRecord/{_r}")).Status); // rule 18
+
+        await _data.LinkAsync(holder); // the administrator removes the doctor link (Q-170, 2026-12-22)
+        var unlinked = await GetAsync(holder, $"/api/MedicalRecord/{_r}");
+        await _data.LinkAsync(holder, doctorId: doctorId);
+        var linkedAgain = await GetAsync(holder, $"/api/MedicalRecord/{_r}");
+
+        Assert.Equal(EmptyForbidden, unlinked);
+        Assert.Equal(HttpStatusCode.OK, linkedAgain.Status); // the grant is still within its 24 hours (rule 4)
+    }
+
+    // Break exception: the foreign key of the grant (Restrict, in the migration) keeps the doctor, not a line of code; the test guards against it being relaxed (Q-170, 2026-12-22).
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task DeleteDoctor_WhoHeldAGrant_Returns409_TheDoctorAndTheGrantStay()
+    {
+        var (holder, doctorId) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
+        var (grantId, _) = await _data.GrantEmergencyAccessAsync(holder, _p);
+        Assert.Equal((HttpStatusCode.NoContent, ""), await PostAsync(holder, $"/api/EmergencyAccess/{grantId}/end")); // ended, still kept
+
+        using var admin = _data.Admin;
+        using var deleted = await admin.DeleteAsync($"/api/Doctor/{doctorId}");
+
+        await ErrorBody.AssertRefusedAsync(deleted, HttpStatusCode.Conflict, "The record is referenced by other data or violates a uniqueness rule.");
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Doctor/{doctorId}")).StatusCode);
+        Assert.Equal(1, await _data.EmergencyGrantCountInDbAsync(_p));
+    }
+
+    [Fact]
     [Trait("Risk", "R-155")]
     [Trait("Scenario", "F-21.8")]
     public async Task Grant_FourthActive_Returns409WithTheReason_StoresNothing()

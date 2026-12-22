@@ -108,6 +108,14 @@ const REASONS: [string, string | undefined, object][] = [
   ],
 ];
 
+/** Descriptions of Other the rule refuses: too few or too many characters other than spaces, or over 500 in all. */
+const REFUSED_TEXTS = [
+  { name: "9 characters", text: "abcdefghi" },
+  { name: "201 characters", text: chars("x", 201) },
+  { name: "spaces only", text: "          " },
+  { name: "501 in all", text: chars("x", 20) + chars(" ", 481) },
+];
+
 describe("the emergency dialog sends exactly the chosen reason @R-152", () => {
   it.each(REASONS)("EmergencyDialog_%s_%s_SendsOnlyThatReason", async (label, text, body) => {
     const bodies = recordGrants();
@@ -124,9 +132,9 @@ describe("the emergency dialog sends exactly the chosen reason @R-152", () => {
     expect(bodies).toEqual([body]);
   });
 
-  it.each([["abcdefghi"], [chars("x", 201)], ["          "], [chars("x", 20) + chars(" ", 481)]])(
-    "EmergencyDialog_OtherWithTextOutsideTheRule_ShowsTheRule_AndSendsNothing (%#)",
-    async (text) => {
+  it.each(REFUSED_TEXTS)(
+    "EmergencyDialog_OtherWithTextOutsideTheRule_ShowsTheRule_AndSendsNothing ($name)",
+    async ({ text }) => {
       const requests = recordRequests();
       recordGrants();
       const user = await openDialog();

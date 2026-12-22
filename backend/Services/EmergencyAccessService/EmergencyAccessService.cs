@@ -106,6 +106,8 @@ namespace Services.EmergencyAccessService
             var now = UtcNow;
             return await _context.EmergencyAccessGrants.AsNoTracking()
                 .Where(g => g.PatientId == patientId && g.Holder!.KeycloakId == subject && g.StartsAt <= now && now < g.EndsAt)
+                // Only while the holder's account is still linked to the profile that opened it (Q-170, 2026-12-22).
+                .Where(g => g.DoctorId != null ? g.Doctor!.UserId == g.HolderUserId : g.Nurse!.UserId == g.HolderUserId)
                 .Select(g => new EmergencyAccessGrantDto { Id = g.Id, PatientId = g.PatientId, StartsAt = g.StartsAt, EndsAt = g.EndsAt })
                 .FirstOrDefaultAsync(cancellationToken);
         }
