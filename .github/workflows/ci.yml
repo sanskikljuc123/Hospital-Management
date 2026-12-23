@@ -49,12 +49,16 @@ jobs:
           dotnet format whitespace e2e/HospitalManagement.E2E/HospitalManagement.E2E.csproj --verify-no-changes
 
       - name: Unit tests (G2)
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: >
           dotnet test backend/tests/HospitalManagement.UnitTests --no-build -c Release
           --logger "trx;LogFileName=unit.trx" --results-directory test-results
 
       # Real PostgreSQL through Testcontainers (Docker is available on the runner). No retries.
       - name: API tests on .NET 10 (G3)
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: >
           dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release
           --logger "trx" --results-directory test-results

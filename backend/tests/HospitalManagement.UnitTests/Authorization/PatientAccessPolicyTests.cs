@@ -85,16 +85,31 @@ public class PatientAccessPolicyTests
         Assert.Empty(_careTeams.Asked);
     }
 
+    // An administrator is refused clinical data by the role, before any care team is asked (R-020, R-005). The fake offers a
+    // team that holds the patient, which the real CareTeamService never gives an administrator (CareTeamService.cs:26-28):
+    // without it, that second guard hid a policy that let Admin in (B-1008, RED_EVIDENCE 2026-12-08).
     [Fact]
     [Trait("Risk", "R-020")]
+    [Trait("Risk", "R-005")]
     public async Task Admin_IsNotClinicalStaff()
     {
+        _careTeams.Current = new CareTeam(5, new[] { 3 });
+        _careTeams.Members.Add(OtherPatient);
+        // Positive control (rule 21 c): with the same team a doctor reaches the patient, so the refusal below is the role's.
+        var doctor = new AppointmentTestBed.FakeUser();
+        doctor.ActAs(Roles.Doctor);
+        Assert.Equal(AccessDecision.Allow, await new PatientAccessPolicy(doctor, _users, _careTeams).CheckAsync(OtherPatient, StaffScope.ClinicalStaff));
         _caller.ActAs(Roles.Admin);
 
+        var decision = await Policy.CheckAsync(OtherPatient, StaffScope.ClinicalStaff);
         var list = await Policy.ListScopeAsync(StaffScope.ClinicalStaff);
+
+        Assert.Equal(AccessDecision.Forbidden, decision);
         Assert.Equal(new PatientScope(AllPatients: false, OnlyPatientId: null), list);
         Assert.True(list.IsEmpty, "an administrator reaches no clinical data, so the scope is empty");
-        Assert.Equal(AccessDecision.Forbidden, await Policy.CheckAsync(OtherPatient, StaffScope.ClinicalStaff));
+        // Only the doctor's check above asked the care team (rule 10): the administrator was decided by the role alone.
+        Assert.Equal(1, _careTeams.CurrentCalls);
+        Assert.Equal(new[] { OtherPatient }, _careTeams.Asked);
     }
 
     [Theory]

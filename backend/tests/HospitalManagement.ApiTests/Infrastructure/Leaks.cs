@@ -108,10 +108,19 @@ public static class ErrorBody
     public static async Task<JsonElement> AssertRefusedAsync(HttpResponseMessage response, HttpStatusCode expected, string detail)
     {
         var problem = AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), expected, []);
-        // A missing detail fails with the detail that was expected, not a bare KeyNotFoundException (rule 21).
+        AssertDetail(problem, detail);
+        return problem;
+    }
+
+    /// <summary>
+    /// The problem's detail is <paramref name="detail"/>, for a body already checked by <see cref="AssertRevealsNothing"/>
+    /// (with its own known secrets). A missing detail fails with the detail that was expected, not a bare
+    /// KeyNotFoundException (assertion rule 21, R-061).
+    /// </summary>
+    public static void AssertDetail(JsonElement problem, string detail)
+    {
         Assert.True(problem.TryGetProperty("detail", out var actual), $"The problem has no detail; expected \"{detail}\".");
         Assert.Equal(detail, actual.GetString());
-        return problem;
     }
 
     /// <summary>The text a person reads in the body (title, detail), parsed, so JSON escaping cannot hide a match.</summary>

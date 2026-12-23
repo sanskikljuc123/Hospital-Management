@@ -1,0 +1,19 @@
+{
+  "id": "B-0654",
+  "control": "The API never writes the Authorization header or the token to its log (AuthenticationExtensions, JwtBearer events, SECURITY_TESTING §6)",
+  "risks": [
+    "R-006",
+    "R-005",
+    "R-017"
+  ],
+  "file": "backend/api/Auth/AuthenticationExtensions.cs",
+  "find": "options.Events = new JwtBearerEvents\n                    {",
+  "replace": "options.Events = new JwtBearerEvents\n                    {\n                        OnMessageReceived = context =>\n                        {\n                            context.HttpContext.RequestServices.GetRequiredService<ILoggerFactory>()\n                                .CreateLogger(typeof(AuthenticationExtensions))\n                                .LogDebug(\"Token received: {Authorization}\", context.Request.Headers.Authorization.ToString());\n                            return Task.CompletedTask;\n                        },",
+  "level": "api",
+  "tests": [
+    "DataExposureTests.TokenValidation_EveryRefusedAndAcceptedToken_IsNotWrittenToTheLog",
+    "DataExposureTests.AuthorizationMatrix_EveryEndpointAndIdentity_WritesNoTokenToTheLog",
+    "DataExposureTests.PatientSweep_WritesNoTokenOrPasswordToTheLog"
+  ],
+  "expect_message": "api.Auth.AuthenticationExtensions"
+}

@@ -116,11 +116,13 @@ if [ "$FRONTEND" = 1 ]; then
   (cd frontend-web && npm test) || fail "G2 frontend component tests"
 fi
 
+# R-051, R-109 (test owner, 2026-12-21): as in CI, the unit and API tests run outside UTC, so a time that is relabelled
+# instead of converted to UTC fails here too.
 step "G2 unit tests"
-dotnet test backend/tests/HospitalManagement.UnitTests --no-build -c Release || fail "G2 unit tests"
+TZ=Europe/Sarajevo dotnet test backend/tests/HospitalManagement.UnitTests --no-build -c Release || fail "G2 unit tests"
 
 step "G3 API tests (.NET 10)"
-dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release || fail "G3 API tests"
+TZ=Europe/Sarajevo dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release || fail "G3 API tests"
 
 step "G4 and G5 gate scripts"
 "${PYTHON[@]}" -I scripts/check_test_gates.py || fail "G4/G5"

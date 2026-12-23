@@ -48,7 +48,7 @@ public class ErrorContractTests : IAsyncLifetime
         var response = await admin.SendAsync(request);
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.NotFound);
-        Assert.Equal(detail, problem.GetProperty("detail").GetString()); // the exact message names the entity and id (rule 16)
+        ErrorBody.AssertDetail(problem, detail); // the exact message names the entity and id (rule 16)
     }
 
     // The update reads the appointment with a row lock (AppointmentLocking, PostgreSQL only): no row is not found, not
@@ -74,7 +74,6 @@ public class ErrorContractTests : IAsyncLifetime
         Assert.Equal("Appointment with ID 2147483647 not found", stillMissing.GetProperty("detail").GetString());
     }
 
-    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-061")]
     [Trait("Risk", "R-017")]
@@ -92,7 +91,7 @@ public class ErrorContractTests : IAsyncLifetime
             }, TestData.Json);
 
         var problem = await AssertProblemAsync(response, HttpStatusCode.BadRequest);
-        Assert.Equal("One or more service IDs do not exist", problem.GetProperty("detail").GetString());
+        ErrorBody.AssertDetail(problem, "One or more service IDs do not exist");
         // Rule 5: the refused doctor was not stored.
         var doctors = (await admin.GetFromJsonAsync<JsonElement>("/api/Doctor", TestData.Json)).EnumerateArray().ToList();
         Assert.Contains(doctors, d => d.GetProperty("id").GetInt32() == existingDoctorId);
