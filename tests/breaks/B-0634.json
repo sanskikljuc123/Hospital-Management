@@ -5,8 +5,8 @@
     "R-147"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
-  "find": "\"My correction requests\" : \"Open correction requests\"",
-  "replace": "\"Open correction requests\" : \"Open correction requests\"",
+  "find": "patient: \"My correction requests\",",
+  "replace": "patient: \"Open correction requests\",",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/correctionParts.test.tsx > RequestList_PatientView_WithdrawOnlyOnOpen_NoPatientName_NoAcceptOrRefuse"

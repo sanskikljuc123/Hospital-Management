@@ -5,8 +5,8 @@
     "R-156"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "const readsEmergencyRequests = emergency !== undefined && actions.listCorrections && me?.doctorId != null;",
-  "replace": "const readsEmergencyRequests = actions.listCorrections && me?.doctorId != null;",
+  "find": "const readsEmergencyRequests = emergency !== undefined && actions.listCorrections;",
+  "replace": "const readsEmergencyRequests = actions.listCorrections;",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/emergencyAccess.test.tsx > InTheCareTeam_AsksForThePatientsRequestsOnlyAsTheTeam"

@@ -189,12 +189,14 @@ const MedicalRecordPage: React.FC = () => {
     if (seesRequests) loadRequests();
   }, [seesRequests]);
 
-  // Under emergency access a linked doctor also reads that patient's open requests, read only; a nurse none (Q-170,
+  // Under emergency access a doctor also reads that patient's open requests, read only; a nurse none (Q-170,
   // 2026-12-23). They are kept with the patient they belong to, so they show only with that patient's access, and an
   // answer for an earlier choice is dropped.
   const [emergencyRequests, setEmergencyRequests] = useState<{ patientId: number; list: CorrectionRequest[] }>();
-  const readsEmergencyRequests = emergency !== undefined && actions.listCorrections && me?.doctorId != null;
+  // An access is held only through a linked profile (Q-170), so the role alone decides here.
+  const readsEmergencyRequests = emergency !== undefined && actions.listCorrections;
   useEffect(() => {
+    // Stryker disable next-line ConditionalExpression: equivalent; an emergency access is always to the chosen patient, so patientId is set.
     if (!readsEmergencyRequests || patientId === undefined) return;
     let current = true;
     api
