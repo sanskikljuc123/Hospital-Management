@@ -142,6 +142,13 @@ namespace Services.MedicalRecordService
                     .OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id))
                 .ToListAsync(cancellationToken);
 
+        public async Task<IReadOnlyList<CorrectionRequestDto>> GetOpenOfPatientAsync(int patientId,
+            CancellationToken cancellationToken = default) =>
+            await Project(_context.CorrectionRequests.AsNoTracking()
+                    .Where(r => r.Status == CorrectionRequestStatus.Open && r.PatientId == patientId)
+                    .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))
+                .ToListAsync(cancellationToken);
+
         public async Task<IReadOnlyList<CorrectionRequestDto>> GetOpenForCareTeamAsync(CareTeam team,
             CancellationToken cancellationToken = default)
         {

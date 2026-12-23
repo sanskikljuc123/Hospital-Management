@@ -244,13 +244,27 @@ namespace api.Controllers
 
         /// <summary>
         /// A patient's own correction requests with their outcome; for a doctor, the open requests of their care team's
-        /// patients (Q-167).
+        /// patients (Q-167). A doctor holding an emergency access to the patient of <paramref name="patientId"/> gets that
+        /// patient's open requests instead, read only and audited (Q-170, 2026-12-23); a nurse sees none, even then.
         /// </summary>
         [HttpGet("correction-requests")]
         [ProducesResponseType<IReadOnlyList<CorrectionRequestDto>>(StatusCodes.Status200OK)]
         [Authorize(Policy = Policies.DoctorOrPatient)]
-        public async Task<IActionResult> GetCorrectionRequests(CancellationToken cancellationToken)
+        public async Task<IActionResult> GetCorrectionRequests([FromQuery] int? patientId, CancellationToken cancellationToken)
         {
+            if (patientId is { } onlyPatient && _access.ReadsAsClinicalStaff)
+            {
+                var read = await _access.CheckReadAsync(onlyPatient, StaffScope.ClinicalStaff, cancellationToken);
+                if (read.EmergencyGrantId is { } grantId)
+                {
+                    var requests = await _corrections.GetOpenOfPatientAsync(onlyPatient, cancellationToken);
+                    // Recorded before anything is returned, without the requests' text (Q-172); an empty list too, as for
+                    // the records.
+                    await _emergency.AuditReadAsync(grantId, onlyPatient, EmergencyRead.CorrectionRequests, null, cancellationToken);
+                    return Ok(requests);
+                }
+            }
+
             var scope = await _access.ListScopeAsync(StaffScope.ClinicalStaff, cancellationToken);
             if (scope.Team is { } team) return Ok(await _corrections.GetOpenForCareTeamAsync(team, cancellationToken));
             if (scope.OnlyPatientId is { } own) return Ok(await _corrections.GetOfPatientAsync(own, cancellationToken));

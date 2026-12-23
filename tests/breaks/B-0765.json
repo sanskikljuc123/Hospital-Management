@@ -1,0 +1,15 @@
+{
+  "id": "B-0765",
+  "control": "A nurse sees no correction requests, even under emergency access (Q-167)",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "[Authorize(Policy = Policies.DoctorOrPatient)]\n        public async Task<IActionResult> GetCorrectionRequests(",
+  "replace": "[Authorize]\n        public async Task<IActionResult> GetCorrectionRequests(",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyNurse_WithThePatient_CorrectionRequests_Returns403"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,17 @@
+{
+  "id": "B-0764",
+  "control": "Every emergency read of correction requests is audited, before it is returned (Q-172)",
+  "risks": [
+    "R-152",
+    "R-156"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "await _emergency.AuditReadAsync(grantId, onlyPatient, EmergencyRead.CorrectionRequests, null, cancellationToken);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyReads_EachIsAuditedOnThePatient_WithIdsOnly_NeverTheContent",
+    "EmergencyAccessHostTests.EmergencyCorrectionRequests_AuditFails_Returns500WithoutTheText"
+  ],
+  "expect_message": "Assert."
+}

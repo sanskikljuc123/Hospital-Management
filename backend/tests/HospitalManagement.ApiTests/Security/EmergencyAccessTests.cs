@@ -194,20 +194,95 @@ public class EmergencyAccessTests : IAsyncLifetime
         Assert.Equal("[]", (await GetAsync(_d2, "/api/MedicalRecord")).Body);
     }
 
-    // Break exception: no code path lists correction requests under emergency access, so there is none to break; the test guards against one (Q-170).
+    /// <summary>Patient <paramref name="patientId"/> (linked as <paramref name="patient"/>) asks for a correction of a new
+    /// record signed by D1; the request's id.</summary>
+    private async Task<int> RequestCorrectionAsync(TestUser patient, int patientId, string text)
+    {
+        var record = await _data.CreateSignedRecordAsync(_d1, patientId);
+        var request = await PostAsync(patient, $"/api/MedicalRecord/{record}/correction-requests", new { text });
+        Assert.Equal(HttpStatusCode.Created, request.Status);
+        return JsonDocument.Parse(request.Body).RootElement.GetProperty("id").GetInt32();
+    }
+
+    private static int[] Ids(string body) =>
+        JsonDocument.Parse(body).RootElement.EnumerateArray().Select(r => r.GetProperty("id").GetInt32()).ToArray();
+
     [Fact]
-    [Trait("Risk", "R-151")]
     [Trait("Risk", "R-156")]
     [Trait("Scenario", "F-21.3")]
-    public async Task EmergencyHolder_NeverSeesOpenCorrectionRequests()
+    public async Task EmergencyDoctor_WithThePatient_SeesOnlyTheirOpenCorrectionRequests_OldestFirst()
     {
+        var refused = await RequestCorrectionAsync(_patient, _p, "Synthetic request refused later");
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(_d1, $"/api/MedicalRecord/correction-requests/{refused}/refuse", new { reason = "Synthetic refusal" })).Status);
+        var second = await RequestCorrectionAsync(_patient, _p, "Synthetic second open request");
+        var (other, otherId) = await _data.LinkedPatientAsync();
+        var othersRequest = await RequestCorrectionAsync(other, otherId, "Synthetic request of another patient");
         await _data.GrantEmergencyAccessAsync(_d2, _p);
 
-        var holder = await GetAsync(_d2, "/api/MedicalRecord/correction-requests");
-        var team = await GetAsync(_d1, "/api/MedicalRecord/correction-requests");
+        var holder = await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={_p}");
 
-        Assert.Contains($"\"id\":{_cr},", team.Body, StringComparison.Ordinal); // positive control (rule 4)
+        // Positive control (rule 4): D1's team holds the other patient's request and the refused one was refused.
+        Assert.Contains(othersRequest, Ids((await GetAsync(_d1, "/api/MedicalRecord/correction-requests")).Body));
+        Assert.Equal(HttpStatusCode.OK, holder.Status);
+        Assert.Equal(new[] { _cr, second }, Ids(holder.Body)); // P's open requests only, oldest first (Q-170, 2026-12-23)
+        Assert.Equal(new[] { "Synthetic correction request", "Synthetic second open request" },
+            JsonDocument.Parse(holder.Body).RootElement.EnumerateArray().Select(r => r.GetProperty("text").GetString()).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-156")]
+    [Trait("Scenario", "F-21.3")]
+    [Trait("Scenario", "F-21.9")]
+    public async Task EmergencyDoctor_AskingForAnotherPatientOrNone_GetsTheTeamListOnly_NothingAudited()
+    {
+        var (other, otherId) = await _data.LinkedPatientAsync();
+        await RequestCorrectionAsync(other, otherId, "Synthetic request of another patient");
+        await _data.GrantEmergencyAccessAsync(_d2, _p);
+        Assert.Equal(new[] { _cr }, Ids((await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={_p}")).Body)); // rule 4
+        var audited = await AuditedAsync(_p, "EmergencyAccess.Read");
+
+        var another = await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={otherId}");
+        var none = await GetAsync(_d2, "/api/MedicalRecord/correction-requests");
+
+        // D2's team holds neither patient (Q-170 D): the answer of the team view, empty; no emergency read happened.
+        Assert.Equal((HttpStatusCode.OK, "[]"), another);
+        Assert.Equal((HttpStatusCode.OK, "[]"), none);
+        Assert.Equal((audited, 0), (await AuditedAsync(_p, "EmergencyAccess.Read"), await AuditedAsync(otherId, "EmergencyAccess.Read")));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-156")]
+    [Trait("Scenario", "F-21.3")]
+    public async Task EmergencyNurse_WithThePatient_CorrectionRequests_Returns403()
+    {
+        await _data.GrantEmergencyAccessAsync(_ny, _p);
+        // Rule 21 c: the nurse's access is real, and the same call answers a doctor holding one.
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync(_ny, $"/api/MedicalRecord/{_r2}")).Status);
+        await _data.GrantEmergencyAccessAsync(_d2, _p);
+        Assert.Equal(new[] { _cr }, Ids((await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={_p}")).Body));
+        var audited = await AuditedAsync(_p, "EmergencyAccess.Read");
+
+        var nurse = await GetAsync(_ny, $"/api/MedicalRecord/correction-requests?patientId={_p}");
+
+        Assert.Equal(EmptyForbidden, nurse); // a nurse sees no correction requests, even under emergency access (Q-167)
+        Assert.Equal(audited, await AuditedAsync(_p, "EmergencyAccess.Read"));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-153")]
+    [Trait("Risk", "R-156")]
+    [Trait("Scenario", "F-21.5")]
+    public async Task EmergencyDoctor_AfterTheEnd_CorrectionRequestsOfThePatient_AreGone()
+    {
+        var (grantId, _) = await _data.GrantEmergencyAccessAsync(_d2, _p);
+        Assert.Equal(new[] { _cr }, Ids((await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={_p}")).Body)); // rule 4
+        Assert.Equal(HttpStatusCode.NoContent, (await PostAsync(_d2, $"/api/EmergencyAccess/{grantId}/end")).Status);
+        var audited = await AuditedAsync(_p, "EmergencyAccess.Read");
+
+        var holder = await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={_p}");
+
         Assert.Equal((HttpStatusCode.OK, "[]"), holder);
+        Assert.Equal(audited, await AuditedAsync(_p, "EmergencyAccess.Read"));
     }
 
     [Fact]
@@ -377,8 +452,10 @@ public class EmergencyAccessTests : IAsyncLifetime
         var list = await GetAsync(_d2, $"/api/MedicalRecord?patientId={_p}");
         var byId = await GetAsync(_d2, $"/api/MedicalRecord/{_r2}");
         var history = await GetAsync(_d2, $"/api/MedicalRecord/{_r2}/history");
+        var corrections = await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={_p}");
 
         // Positive control (rule 4): the content the audit must not hold was returned to the holder.
+        Assert.Contains("Synthetic correction request", corrections.Body, StringComparison.Ordinal);
         Assert.Contains(DraftDiagnosis, list.Body, StringComparison.Ordinal);
         Assert.Contains(DraftDiagnosis, byId.Body, StringComparison.Ordinal);
         Assert.Contains(DraftDiagnosis, history.Body, StringComparison.Ordinal);
@@ -386,6 +463,7 @@ public class EmergencyAccessTests : IAsyncLifetime
         // Newest first: the exact entries an administrator reads, an allowlist of fields (rule 4, Q-172).
         Assert.Equal(new[]
         {
+            ("EmergencyAccess.Read", _d2.Subject, $$"""{"GrantId":{{grantId}},"Read":"CorrectionRequests","RecordId":null}"""),
             ("EmergencyAccess.Read", _d2.Subject, $$"""{"GrantId":{{grantId}},"Read":"History","RecordId":{{_r2}}}"""),
             ("EmergencyAccess.Read", _d2.Subject, $$"""{"GrantId":{{grantId}},"Read":"Record","RecordId":{{_r2}}}"""),
             ("EmergencyAccess.Read", _d2.Subject, $$"""{"GrantId":{{grantId}},"Read":"List","RecordId":null}""")

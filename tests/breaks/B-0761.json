@@ -1,0 +1,15 @@
+{
+  "id": "B-0761",
+  "control": "The patient's open correction requests are listed oldest first",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "r.PatientId == patientId)\n                    .OrderBy(r => r.CreatedAt)",
+  "replace": "r.PatientId == patientId)\n                    .OrderByDescending(r => r.CreatedAt)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetOpenOfPatient_OnlyThatPatientsOpenRequests_OldestFirst_ThenById"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-0772",
+  "control": "The patient's correction requests leave the screen with the access",
+  "risks": [
+    "R-153",
+    "R-156"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{readsEmergencyRequests && emergencyRequests && emergencyRequests.patientId === patientId && (",
+  "replace": "{emergencyRequests && emergencyRequests.patientId === patientId && (",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyAccess_Ended_RemovesThePatientsCorrectionRequests"
+  ],
+  "expect_message": "expected"
+}

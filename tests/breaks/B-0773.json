@@ -1,0 +1,15 @@
+{
+  "id": "B-0773",
+  "control": "Only the chosen patient's correction requests are shown",
+  "risks": [
+    "R-156"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "{readsEmergencyRequests && emergencyRequests && emergencyRequests.patientId === patientId && (",
+  "replace": "{readsEmergencyRequests && emergencyRequests && (",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > ChoosingAnotherPatientUnderEmergencyAccess_ShowsNoRequestsOfTheEarlierOne"
+  ],
+  "expect_message": "expected"
+}

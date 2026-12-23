@@ -189,6 +189,18 @@ const MedicalRecordPage: React.FC = () => {
     if (seesRequests) loadRequests();
   }, [seesRequests]);
 
+  // Under emergency access a linked doctor also reads that patient's open requests, read only; a nurse none (Q-170,
+  // 2026-12-23). They are kept with the patient they belong to, so they show only with that patient's access.
+  const [emergencyRequests, setEmergencyRequests] = useState<{ patientId: number; list: CorrectionRequest[] }>();
+  const readsEmergencyRequests = emergency !== undefined && actions.listCorrections && me?.doctorId != null;
+  useEffect(() => {
+    if (!readsEmergencyRequests || patientId === undefined) return;
+    api
+      .get<CorrectionRequest[]>(`/MedicalRecord/correction-requests?patientId=${patientId}`)
+      .then(({ data }) => setEmergencyRequests({ patientId, list: data }))
+      .catch((failure: unknown) => message.error(apiErrorMessage(failure)));
+  }, [patientId, readsEmergencyRequests]);
+
   if (actions.listOwnOnly && me !== undefined && me.patientId === null) return <p>{UNLINKED_PATIENT}</p>;
 
   // Create and edit need the account linked to a doctor or nurse profile ("Linked", SECURITY_TESTING §2, Q-108,
@@ -418,6 +430,9 @@ const MedicalRecordPage: React.FC = () => {
           rowKey='id'
           pagination={false}
         />
+      )}
+      {readsEmergencyRequests && emergencyRequests && emergencyRequests.patientId === patientId && (
+        <CorrectionRequestList requests={emergencyRequests.list} view='emergency' />
       )}
       {seesRequests && requests !== undefined && (
         <CorrectionRequestList

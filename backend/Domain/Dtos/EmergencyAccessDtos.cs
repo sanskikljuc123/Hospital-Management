@@ -50,6 +50,7 @@ namespace Domain.Dtos
     {
         List,
         Record,
-        History
+        History,
+        CorrectionRequests
     }
 }

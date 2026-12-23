@@ -19,7 +19,7 @@ import {
   writes,
   type User,
 } from "../../test/appointmentTestKit";
-import { actionNames, answerRecords, findRecordRow, record, signed } from "../../test/medicalRecordTestKit";
+import { actionNames, answerRecords, correction, findRecordRow, record, signed } from "../../test/medicalRecordTestKit";
 
 // Emergency access on the Medical records page (RISK_REGISTER Q-170 … Q-174; design: qe-test-designer, 2026-12-21).
 // Expected texts are literals (assertion rule 2): the API's messages from EmergencyAccessService.cs and the page's from
@@ -577,5 +577,131 @@ describe("an administrator lists records only for a chosen patient @R-154", () =
     expect(requests.filter((r) => r.startsWith("GET /api/MedicalRecord"))).toEqual([
       "GET /api/MedicalRecord?patientId=31",
     ]);
+  });
+});
+
+const EMERGENCY_REQUESTS = "Open correction requests of this patient";
+const REPORTED = "Reported by the patient, not confirmed";
+
+/** GET correction-requests: patient 31's open request when the page names the patient, else the team's (none). */
+function answerEmergencyRequests() {
+  server.use(
+    http.get(`${API}/MedicalRecord/correction-requests`, ({ request }) =>
+      HttpResponse.json(
+        new URL(request.url).searchParams.get("patientId") === "31"
+          ? [correction(61, { text: "The allergy is to penicillin" })]
+          : [],
+      ),
+    ),
+  );
+}
+
+describe("under emergency access a doctor reads the patient's open correction requests @R-156 @R-151", () => {
+  it("EmergencyDoctor_SeesThePatientsOpenRequests_LabelledAsNotConfirmed_WithoutDecisions", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [record(51)], me: { doctorId: 8 }, emergency: UNTIL_20 });
+    answerEmergencyRequests();
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+
+    const section = await screen.findByRole("region", { name: EMERGENCY_REQUESTS });
+    const item = within(section).getByRole("listitem", { name: "Correction request 61" });
+    expect(within(item).getByText(REPORTED)).toBeInTheDocument();
+    expect(within(item).getByText("The allergy is to penicillin")).toBeInTheDocument();
+    // No decision on the request (R-151); the team's list of the same doctor offers them (corrections.test.tsx).
+    expect(within(section).queryAllByRole("button")).toEqual([]);
+    expect(requests).toContain("GET /api/MedicalRecord/correction-requests?patientId=31");
+  });
+
+  it("EmergencyNurse_AsksForNoCorrectionRequests", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [record(51)], me: { nurseId: 5 }, emergency: UNTIL_20 });
+    answerEmergencyRequests();
+    const settled = trackDispatches();
+    const { user } = openAs(["Nurse"]);
+    await choosePatient(user);
+    await findRecordRow(51); // the nurse reads the records under the access (rule 4)
+    await settled();
+
+    expect(requests.filter((r) => r.includes("correction-requests"))).toEqual([]);
+    expect(screen.queryByRole("region", { name: EMERGENCY_REQUESTS })).toBeNull();
+  });
+
+  it("EmergencyAccess_Ended_RemovesThePatientsCorrectionRequests", async () => {
+    server.use(http.post(`${API}/EmergencyAccess/:id/end`, () => new HttpResponse(null, { status: 204 })));
+    answerRecords({ list: [record(51)], me: { doctorId: 8 }, emergency: UNTIL_20 });
+    answerEmergencyRequests();
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await screen.findByRole("region", { name: EMERGENCY_REQUESTS }); // shown while the access lasts (rule 4)
+
+    await user.click(screen.getByRole("button", { name: "End emergency access" }));
+
+    expect(await screen.findByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: EMERGENCY_REQUESTS })).toBeNull();
+    expect(screen.queryByText("The allergy is to penicillin")).toBeNull();
+  });
+
+  it("InTheCareTeam_AsksForThePatientsRequestsOnlyAsTheTeam", async () => {
+    const requests = recordRequests();
+    answerRecords({ list: [record(51)], me: { doctorId: 8 } });
+    answerEmergencyRequests();
+    const settled = trackDispatches();
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await findRecordRow(51);
+    await settled();
+
+    // In the team the page asks for the team's list only (positive control: the first test names the patient).
+    await waitFor(() => expect(requests.filter((r) => r.includes("correction-requests"))).toHaveLength(1));
+    expect(requests.filter((r) => r.includes("correction-requests"))).toEqual([
+      "GET /api/MedicalRecord/correction-requests",
+    ]);
+    expect(screen.queryByRole("region", { name: EMERGENCY_REQUESTS })).toBeNull();
+  });
+});
+
+describe("the correction requests shown are always the chosen patient's @R-156", () => {
+  it("ChoosingAnotherPatientUnderEmergencyAccess_ShowsNoRequestsOfTheEarlierOne", async () => {
+    const held = gate();
+    answerRecords({ list: [record(51)], me: { doctorId: 8 } });
+    answerTwoPatients({
+      31: () => HttpResponse.json(UNTIL_20),
+      32: () => HttpResponse.json({ ...UNTIL_20, grantId: 10 }),
+    });
+    server.use(
+      http.get(`${API}/MedicalRecord/correction-requests`, async ({ request }) => {
+        const patient = new URL(request.url).searchParams.get("patientId");
+        await (patient === "32" ? held.opened : Promise.resolve()); // patient 32's list is still on its way
+        return HttpResponse.json(patient === "31" ? [correction(61, { text: "The allergy is to penicillin" })] : []);
+      }),
+    );
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    expect(await screen.findByText("The allergy is to penicillin")).toBeInTheDocument(); // patient 31's (rule 4)
+
+    await choose(user, "Patient", "Test Patient 32");
+    await screen.findByText(/^Emergency access until .*, read only$/); // patient 32's access is shown
+
+    expect(screen.queryByText("The allergy is to penicillin")).toBeNull();
+    expect(screen.queryByRole("region", { name: EMERGENCY_REQUESTS })).toBeNull();
+    held.open();
+  });
+
+  it("EmergencyDoctor_RequestsCannotBeRead_ShowsTheReason", async () => {
+    answerRecords({ list: [record(51)], me: { doctorId: 8 }, emergency: UNTIL_20 });
+    server.use(
+      http.get(`${API}/MedicalRecord/correction-requests`, ({ request }) =>
+        new URL(request.url).searchParams.has("patientId")
+          ? problem(503, "Service Unavailable", "The requests could not be read")
+          : HttpResponse.json([]),
+      ),
+    );
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+
+    expect(await screen.findByText("The requests could not be read")).toBeInTheDocument();
+    expect(await findRecordRow(51)).toBeInTheDocument(); // the records stay (positive control, rule 4)
+    expect(screen.queryByRole("region", { name: EMERGENCY_REQUESTS })).toBeNull();
   });
 });

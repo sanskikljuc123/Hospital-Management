@@ -91,6 +91,34 @@ public class EmergencyAccessHostTests : IAsyncLifetime
 
     [Fact]
     [Trait("Risk", "R-152")]
+    [Trait("Risk", "R-156")]
+    [Trait("Scenario", "F-21.10")]
+    public async Task EmergencyCorrectionRequests_AuditFails_Returns500WithoutTheText()
+    {
+        const string text = "Host test correction request";
+        var (patient, patientId) = await _data.LinkedPatientAsync();
+        var record = await _data.CreateSignedRecordAsync(_d1, patientId);
+        using (var patientClient = _fixture.Factory.ClientFor(patient))
+        using (var created = await patientClient.PostAsJsonAsync($"/api/MedicalRecord/{record}/correction-requests", new { text }, TestData.Json))
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        await _data.GrantEmergencyAccessAsync(_d2, patientId);
+        var log = new FailingAudit.Log();
+        await using var failing = FailingHost("EmergencyAccess.Read", log);
+
+        using var client = failing.ClientFor(_d2);
+        using var response = await client.GetAsync($"/api/MedicalRecord/correction-requests?patientId={patientId}");
+        var body = await response.Content.ReadAsStringAsync();
+        var team = await GetAsync(failing, _d1, "/api/MedicalRecord/correction-requests");
+
+        ErrorBody.AssertRevealsNothing(response, body, HttpStatusCode.InternalServerError, [text]);
+        Assert.Equal(new[] { "EmergencyAccess.Read" }, log.Thrown.ToArray()); // the double threw once, for this read (rule 10)
+        // The same host serves the team's list with the text, so the 500 is the audit's (rule 21 c).
+        Assert.Equal(HttpStatusCode.OK, team.Status);
+        Assert.Contains(text, team.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-152")]
     [Trait("Scenario", "F-21.10")]
     public async Task Grant_AuditFails_Returns500_AndNoAccessIsStored()
     {

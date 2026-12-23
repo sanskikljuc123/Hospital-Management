@@ -1,0 +1,15 @@
+{
+  "id": "B-0762",
+  "control": "Open correction requests of the same moment are listed by id",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "r.PatientId == patientId)\n                    .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))",
+  "replace": "r.PatientId == patientId)\n                    .OrderBy(r => r.CreatedAt).ThenByDescending(r => r.Id))",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetOpenOfPatient_OnlyThatPatientsOpenRequests_OldestFirst_ThenById"
+  ],
+  "expect_message": "Assert."
+}

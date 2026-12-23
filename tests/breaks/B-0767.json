@@ -1,0 +1,16 @@
+{
+  "id": "B-0767",
+  "control": "After the end the patient's correction requests are no longer read",
+  "risks": [
+    "R-153",
+    "R-156"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.Holder!.KeycloakId == subject && g.StartsAt <= now && now < g.EndsAt)",
+  "replace": "g.Holder!.KeycloakId == subject && g.StartsAt <= now)",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyDoctor_AfterTheEnd_CorrectionRequestsOfThePatient_AreGone"
+  ],
+  "expect_message": "Assert."
+}

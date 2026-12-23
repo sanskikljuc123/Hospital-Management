@@ -1,0 +1,15 @@
+{
+  "id": "B-0760",
+  "control": "Under emergency access only the chosen patient's correction requests are listed",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": ".Where(r => r.Status == CorrectionRequestStatus.Open && r.PatientId == patientId)",
+  "replace": ".Where(r => r.Status == CorrectionRequestStatus.Open)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetOpenOfPatient_OnlyThatPatientsOpenRequests_OldestFirst_ThenById"
+  ],
+  "expect_message": "Assert."
+}
