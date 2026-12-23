@@ -24,7 +24,7 @@
     },
     {
       "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
-      "row": "endpoint: \"PUT\"",
+      "row": "endpoint: \"GET\"",
       "expect_message": "Collections differ"
     }
   ],
