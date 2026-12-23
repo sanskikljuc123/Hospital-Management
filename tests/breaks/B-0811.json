@@ -11,5 +11,5 @@
   "tests": [
     "CatalogServiceTests.DeleteDepartment_WithAnOpenStay_IsConflict_WithClosedStaysOrAnothersOpenStay_IsDeleted"
   ],
-  "expect_message": "Expected: Ok"
+  "expect_message": "Expected: Tuple (Ok, True)"
 }
