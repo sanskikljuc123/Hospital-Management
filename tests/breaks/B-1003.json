@@ -12,6 +12,7 @@
   "level": "api",
   "tests": [
     "BolaTests.Patient_BooksForAnotherPatient_Returns403_AndCreatesNothing",
+    "BolaTests.Patient_BooksForMissingPatientId_Returns403LikeAnotherPatient_AndCreatesNothing",
     "BolaTests.Patient_CancelsAnotherPatientsAppointment_Returns403_AndLeavesItUnchanged",
     "BolaTests.Patient_ReadsOtherPatientsItem_Returns403"
   ],

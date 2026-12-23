@@ -199,6 +199,10 @@ class ChangedTests(unittest.TestCase):
                           ("RecordTests.Second", 10, 12, "a pure contract test of the response shape")],
                          red_evidence.cs_tests(self.CS))
 
+    def test_a_comment_that_says_class_does_not_name_the_class(self):
+        text = self.CS.replace("    [Fact]", "    // Positive control over the same class data as another test.\n    [Fact]")
+        self.assertEqual(["RecordTests.First", "RecordTests.Second"], [t[0] for t in red_evidence.cs_tests(text)])
+
     def test_the_vitest_tests_of_a_file_and_their_lines(self):
         text = "\n".join(['describe("who @R-067", () => {', '  it("Admin may", () => {', "    expect(1).toBe(1);",
                           "  });", '  it.each(cases)("$name → $expected", ({ x }) => {', "    expect(x).toBe(1);",
