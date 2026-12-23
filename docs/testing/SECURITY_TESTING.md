@@ -28,7 +28,8 @@ departments they were booked in; outside it, and for an unknown id, an empty 403
 (R-107, R-111). Signing also needs the doctor of the record's appointment, and
 deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **Team or emergency** — as
 Team, or for a patient to whom the caller holds an active emergency access (Q-170): read only, for 24 hours, each read
-audited on the patient (Q-172); it never counts as Team for a write or for the open correction requests (R-151).
+audited on the patient (Q-172); it never counts as Team for a write or for deciding a correction request (R-151); a doctor reads the patient's open
+correction requests under it (Q-170, 2026-12-23).
 **Linked, outside the team** — a linked doctor or nurse, for a patient who is not in their care team (409 inside it).
 **Holder** — only the holder of that emergency access; anyone else, and an unknown id, an empty 403 (R-156). **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
 deactivated accounts and for tokens without a hospital role (R-015: `DefaultPolicy` and `FallbackPolicy` in

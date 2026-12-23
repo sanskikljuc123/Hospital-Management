@@ -279,7 +279,8 @@ department, reaches no record.
   may withdraw an own open request. An unknown request id is 403 for a doctor or patient outside it.
 - **Emergency access** (Q-132, Q-170 … Q-174; see below). A doctor or nurse outside the care team who holds an
   active emergency access to the patient reads the three endpoints above as the team does, drafts and addenda
-  included, never open correction requests; every write stays the empty 403. The list without `patientId` shows the
+  included; a doctor also reads the patient's open correction requests with `?patientId=`, read only, a nurse none
+  (2026-12-23); every write stays the empty 403. The list without `patientId` shows the
   team only. Each such read is audited before it is returned: when the audit fails, the answer is 500 with no content.
 
 ```jsonc
