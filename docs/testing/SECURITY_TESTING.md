@@ -59,7 +59,7 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `GET /api/MedicalRecord/{id}/history` | 403 | Team or emergency | Team or emergency | 403 | 403 | R-011, R-020, R-107, R-152 |
 | `POST /api/MedicalRecord/{id}/addenda` | 403 | Linked, Team | Linked, Team, visit's department | 403 | 403 | R-145, R-146, R-150 |
 | `POST /api/MedicalRecord/{id}/correction-requests` | 403 | 403 | 403 | Own, signed only | 403 | R-147, R-148, R-150 |
-| `GET /api/MedicalRecord/correction-requests` | 403 | Team (filtered list; `patientId` does not narrow it); with `patientId` and an emergency access to that patient, that patient's open requests | 403 | Own (filtered list) | 403 | R-147, R-148, R-156 |
+| `GET /api/MedicalRecord/correction-requests` | 403 | Team or emergency (filtered list) | 403 | Own (filtered list) | 403 | R-147, R-148, R-156 |
 | `POST /api/MedicalRecord/correction-requests/{id}/accept`, `POST /api/MedicalRecord/correction-requests/{id}/refuse` | 403 | Linked, Team | 403 | 403 | 403 | R-146, R-149 |
 | `POST /api/MedicalRecord/correction-requests/{id}/withdraw` | 403 | 403 | 403 | Own | 403 | R-147, R-149 |
 | `POST /api/EmergencyAccess` | 403 | Linked, outside the team | Linked, outside the team | 403 | 403 | R-151, R-152, R-153, R-154, R-155 |
@@ -186,7 +186,7 @@ access to P in the cases below, and doctor D3 and nurse NY2, who never do (`Emer
 | D2 or NY saves, signs or deletes P's draft, adds an addendum, accepts or refuses P's correction request | The empty 403 that D3 and NY2 get; content, history, requests and audit unchanged |
 | D2 or NY creates a record for P's visit | The same answer, with its reason, that D3 and NY2 get; nothing stored |
 | D2 lists P's records, reads one by id and its history | 200, drafts and addenda included; each read audited `EmergencyAccess.Read` on the patient, with ids only |
-| D2 lists the open correction requests naming P | 200, P's open requests only, oldest first, with their text; audited `EmergencyAccess.Read` (`CorrectionRequests`) without the text, an empty list too (Q-170, 2026-12-23) |
+| D2 lists the open correction requests naming P (`patientId` does not narrow a team doctor's list) | 200, P's open requests only, oldest first, with their text; audited `EmergencyAccess.Read` (`CorrectionRequests`) without the text, an empty list too (Q-170, 2026-12-23) |
 | D2 lists without a patient, or the open correction requests without a patient or naming another patient | The team's only: none of P's; nothing audited |
 | NY lists the open correction requests naming P | An empty 403: a nurse sees no correction requests (Q-167) |
 | D2 reads another patient's record; D3 reads P's, even with a body naming D2 as holder | An empty 403; D3's own grant is D3's |
