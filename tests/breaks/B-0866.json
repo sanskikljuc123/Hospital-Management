@@ -1,0 +1,15 @@
+{
+  "id": "B-0866",
+  "control": "A changed name is stored also when the session is already recorded",
+  "risks": [
+    "R-077"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await _context.SaveChangesAsync(cancellationToken);\n                if (isLogin) await LogLoginAsync(user, cancellationToken);\n",
+  "replace": "                if (isLogin) await LogLoginAsync(user, cancellationToken);\n",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_SameSessionWithANewName_StoresTheNameWithoutALogin"
+  ],
+  "expect_message": "caller.user"
+}

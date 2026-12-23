@@ -1,0 +1,16 @@
+{
+  "id": "B-0859",
+  "control": "Every sample account has its own name",
+  "risks": [
+    "R-099",
+    "R-026"
+  ],
+  "file": "keycloak/realms/HospitalRealm-realm.json",
+  "find": "\"firstName\": \"Henry\"",
+  "replace": "\"firstName\": \"Harry\"",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.RealmFile_SampleUsers_MatchTheSeededAccounts"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

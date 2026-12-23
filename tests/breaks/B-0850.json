@@ -1,0 +1,16 @@
+{
+  "id": "B-0850",
+  "control": "A request that finds its session already recorded still links before it answers",
+  "risks": [
+    "R-164",
+    "R-093"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (known == null || known.LastSessionId != _currentUser.SessionId)",
+  "replace": "if (_context.ChangeTracker.Entries<AuditLog>().Any())",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_ParallelFirstRequestsOfANewSession_EveryAnswerShowsThePatientLink"
+  ],
+  "expect_message": "to wait for the patient link"
+}

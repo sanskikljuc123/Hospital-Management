@@ -1,0 +1,15 @@
+{
+  "id": "B-0862",
+  "control": "A second device that loses the profile insert still records its own sign-in",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var isLogin = user.LastSessionId != _currentUser.SessionId;",
+  "replace": "var isLogin = user.LastSessionId == null;",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_NewAccountOnTwoDevicesAtOnce_RecordsBothSignIns"
+  ],
+  "expect_message": "session-"
+}

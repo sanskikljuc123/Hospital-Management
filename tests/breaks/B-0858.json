@@ -1,0 +1,16 @@
+{
+  "id": "B-0858",
+  "control": "Every sample account has its own role",
+  "risks": [
+    "R-099",
+    "R-026"
+  ],
+  "file": "keycloak/realms/HospitalRealm-realm.json",
+  "find": "\"lastName\": \"Holloway\",\n      \"credentials\": [{ \"type\": \"password\", \"value\": \"${DEV_USERS_PASSWORD}\", \"temporary\": false }],\n      \"realmRoles\": [\"Doctor\"]",
+  "replace": "\"lastName\": \"Holloway\",\n      \"credentials\": [{ \"type\": \"password\", \"value\": \"${DEV_USERS_PASSWORD}\", \"temporary\": false }],\n      \"realmRoles\": [\"Nurse\"]",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.RealmFile_SampleUsers_MatchTheSeededAccounts"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

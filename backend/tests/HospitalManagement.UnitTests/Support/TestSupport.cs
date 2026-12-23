@@ -117,14 +117,20 @@ public sealed class FakeCaller : ICurrentUserContext
     }
 }
 
-/// <summary>Records every audit call instead of writing it.</summary>
+/// <summary>Records every audit call instead of writing it; <see cref="FailOnce"/> makes the next call fail instead.</summary>
 public sealed class AuditSpy : IAuditService
 {
     public List<(string Action, string? EntityType, string? EntityId, string Details)> Entries { get; } = new();
+    public Exception? FailOnce { get; set; }
 
     public Task LogAsync(string action, string? entityType = null, object? entityId = null, object? details = null,
         bool success = true, CancellationToken cancellationToken = default)
     {
+        if (FailOnce is { } failure)
+        {
+            FailOnce = null;
+            throw failure;
+        }
         Entries.Add((action, entityType, entityId?.ToString(),
             details == null ? "" : System.Text.Json.JsonSerializer.Serialize(details)));
         return Task.CompletedTask;

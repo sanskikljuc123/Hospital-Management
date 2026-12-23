@@ -1,0 +1,16 @@
+{
+  "id": "B-0861",
+  "control": "No sample account has an open required action",
+  "risks": [
+    "R-099",
+    "R-026"
+  ],
+  "file": "keycloak/realms/HospitalRealm-realm.json",
+  "find": "\"username\": \"grace.holloway\",",
+  "replace": "\"username\": \"grace.holloway\",\n      \"requiredActions\": [\"UPDATE_PASSWORD\"],",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.RealmFile_SampleUsers_EachHasOnlyTheSharedPermanentPassword_AndNoRequiredAction"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}
