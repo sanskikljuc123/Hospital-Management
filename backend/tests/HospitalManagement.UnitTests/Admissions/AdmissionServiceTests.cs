@@ -167,7 +167,7 @@ public sealed class AdmissionServiceTests : IDisposable
 
         var stay = Accepted(await As(by).Service.AdmitAsync(Request()));
 
-        Assert.Equal((_patientId, "Test Patient", _x, _staff["responsible"], "Test responsible", AdmissionType.Emergency, AdmissionStatus.Admitted, now, (DateTime?)null),
+        Assert.Equal((_patientId, "Test Patient", _x, _staff["responsible"], "Test responsible", AdmissionType.Emergency, AdmissionStatus.Admitted, now, null),
             (stay.PatientId, stay.PatientName, stay.DepartmentId, stay.ResponsibleDoctorId, stay.ResponsibleDoctorName, stay.Type, stay.Status, stay.AdmittedAt, stay.DischargedAt));
         var stored = _db.Admissions.AsNoTracking().Single();
         var isNurse = by != "colleague";
@@ -491,7 +491,7 @@ public sealed class AdmissionServiceTests : IDisposable
 
         var stay = Accepted(await As(by).Service.CancelAsync(id));
 
-        Assert.Equal((id, AdmissionStatus.Cancelled, (DateTime?)null), (stay.Id, stay.Status, stay.DischargedAt));
+        Assert.Equal((id, AdmissionStatus.Cancelled, null), (stay.Id, stay.Status, stay.DischargedAt));
         Assert.Equal(new[] { "Admission.Created", "Admission.Cancelled" }, _audit.Actions.ToArray());
         Assert.Equal(("Admission", id.ToString(CultureInfo.InvariantCulture), $$"""{"PatientId":{{_patientId}},"DepartmentId":{{_x}}}"""),
             (_audit.Entries[1].EntityType, _audit.Entries[1].EntityId, _audit.Entries[1].Details));
@@ -555,7 +555,7 @@ public sealed class AdmissionServiceTests : IDisposable
 
         var stay = Accepted(await As("admin").Service.CorrectDischargeAsync(id, Reason()));
 
-        Assert.Equal((id, AdmissionStatus.Admitted, Start, (DateTime?)null), (stay.Id, stay.Status, stay.AdmittedAt, stay.DischargedAt));
+        Assert.Equal((id, AdmissionStatus.Admitted, Start, null), (stay.Id, stay.Status, stay.AdmittedAt, stay.DischargedAt));
         Assert.Equal(("Admission.DischargeCorrected", "Admission", id.ToString(CultureInfo.InvariantCulture),
                 $$"""{"PatientId":{{_patientId}},"DepartmentId":{{_x}},"PreviousDischargedAt":"2026-03-10T13:00:00Z","Reason":"Discharged the wrong patient"}"""),
             _audit.Entries[^1]);

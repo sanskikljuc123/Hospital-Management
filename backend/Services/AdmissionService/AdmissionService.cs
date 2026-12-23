@@ -53,7 +53,7 @@ namespace Services.AdmissionService
             CancellationToken cancellationToken = default)
         {
             var query = Visible(includeCancelled);
-            if (patientId.HasValue) query = query.Where(a => a.PatientId == patientId.Value);
+            if (patientId.HasValue) query = query.Where(a => a.PatientId == patientId);
             return await Project(query.OrderByDescending(a => a.AdmittedAt).ThenByDescending(a => a.Id)).ToListAsync(cancellationToken);
         }
 
