@@ -97,7 +97,8 @@ claims, what is wrong, and what a person must decide. Then these sections:
   QUALITY_GATES). One per finding: `file:line`, what is wrong, the rule or gate it breaks, and a suggested fix.
 - **Optional suggestions** — everything else, the same way. Never mixed with the required fixes.
 - **Decisions needed from a person** — what no rule settles: an expected result, a rating or status, an
-  exception, a merge. Each says who decides (README, *Roles*) and the options.
+  exception, a merge. Each says who decides (README, *Roles*) and the options, and `missed by analysis`
+  (RISK_REGISTER §4) when the analysis did not have the case.
 - **Validation evidence** — each command you ran, exactly as run, with its result quoted (evidence-rules §1);
   then each check you did not run, and why. Never "tests pass" without the command.
 - **Suggested PR-template answers** — the author confirms them.

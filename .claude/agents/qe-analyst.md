@@ -31,14 +31,40 @@ Read these and follow them throughout:
    *then* status and resulting state. Mark each one **Fact** (code or doc says so) or **Question**.
 3. **Gaps.** List what the requirement or docs do not say: missing error cases, undefined states, unclear
    ownership, contradictions between `docs/API_ENDPOINTS.md` and the code.
-4. **Risks.** Apply the risk-model skill. Reuse register IDs; propose new ones as `new`. Propose ratings.
-5. **Security gaps.** For every endpoint touched, check against `docs/testing/SECURITY_TESTING.md`:
+4. **Combination sweep.** List every new thing the subject adds (a stored entity, a state, a permission, a time
+   limit, a field) and what already exists that can meet it: read the relations and delete behaviours in
+   `backend/Data/ApplicationDbContext.cs`, the operations of the services, and the flows in BUSINESS_FLOWS §3. Then
+   ask, for each new thing:
+   1. **While it is active, what can change around it?** Every person and record it names: unlinked, deactivated,
+      role changed, moved to another department, archived, restored, deleted, cancelled, reopened. Ask a condition
+      checked at the start again for later: does it still have to hold, and does the thing come back when it does?
+   2. **What does it do to operations that exist today?** Delete, archive, move, correct a status, sign: does the
+      new data block them, disappear with them or stay behind?
+   3. **Twice, together, out of order?** The same request again, a second one while the first is active, two people
+      at once, the steps in another order, a use at the very moment it ends.
+   4. **Every outcome of every rule.** Ask a rule that says "every", "always" or "only" for success, refusal, not
+      found, an empty result and a failure half way.
+   5. **Which fields depend on each other?** Each optional field with each value of the field that governs it, every
+      text's length limit, and which check answers first when two fail.
+   6. **Who sees it, and who does not?** Each role crossed with each kind of data the subject shows or hides,
+      including data added by earlier changes.
+
+   When a question to the product owner is open, ask 1 to 6 under **each** of its options, not only under the one you
+   recommend: a combination that exists only under one option is written with that option ("if B: …"), with its
+   recommended behaviour, so that choosing the option answers it too.
+
+   Then read the rows of RISK_REGISTER §4 marked `missed by analysis` and ask whether the same kind of case exists
+   here. The answer to a combination is a **Fact** (cite the code), **decided** (cite the `Q-xxx`) or
+   **undecided**. Report each undecided one; of the others give only the count per question 1 to 6. A question
+   with nothing to report says so, with the reason.
+5. **Risks.** Apply the risk-model skill. Reuse register IDs; propose new ones as `new`. Propose ratings.
+6. **Security gaps.** For every endpoint touched, check against `docs/testing/SECURITY_TESTING.md`:
    - Is the endpoint in the §2 matrix, and does the code match the row?
    - For patient-owned data: is ownership checked, and is "missing" refused the same way as "not yours"?
    - Does any ID in the request body let the caller act for someone else?
    - Does the response or an error expose data the caller should not see?
    Report gaps **unrated**; if asked, propose a rating separately.
-6. **Abuse cases** for each Critical or High risk, as the risk-model skill shows.
+7. **Abuse cases** for each Critical or High risk, as the risk-model skill shows.
 
 ## Output
 
@@ -53,7 +79,16 @@ starts. Then, after **Findings**:
 - **Assumptions** — what you treated as true without proof, and what would prove it.
 - **Questions for the product owner** — only the ones that block the expected behaviour and no code or document
   answers, each with options and their consequence for a user (evidence-rules §4). Questions about ratings or
-  process go to the test owner, listed separately.
+  process go to the test owner, listed separately. At most five to the product owner: the ones the design depends
+  on. Under each option, name the combinations only it brings (sweep, step 4) and what you recommend for them.
+- **Not included** — everything the proposal or a recommended option leaves out, one row each: what is left out, who
+  will notice, and what they will not be able to see or do. Never only inside the text of an option.
+- **Combinations to confirm** — the undecided combinations that do not block the design, as a table: the situation
+  in one plain sentence, the recommended behaviour, what it means for a user. At most 15 rows, the most harmful
+  first; say how many were left out and name them in one line. They are **Questions** with a recommendation: the
+  product owner confirms or changes them in one answer, and until then none is an acceptance criterion. One that
+  changes who may see or change patient data goes to **Questions for the product owner** instead; when that list is
+  full, it is the first row here, marked **access**.
 - **Security gaps (unrated)**
 - **Abuse cases**
 - **Register updates to consider** — new rows, changed evidence, new assumptions or questions, as text the
