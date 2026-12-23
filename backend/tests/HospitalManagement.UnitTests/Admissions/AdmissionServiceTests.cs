@@ -13,7 +13,7 @@ using Services.Common;
 namespace HospitalManagement.UnitTests.Admissions;
 
 /// <summary>
-/// Stays in the hospital (BUSINESS_FLOWS F-22; RISK_REGISTER Q-177 … Q-185, R-157, R-159, R-160, R-162, R-163): who
+/// Stays in the hospital (BUSINESS_FLOWS F-22; RISK_REGISTER Q-177 … Q-185, R-157, R-160, R-162, R-163): who
 /// admits, discharges, cancels and reopens, the exact time limits, the state of the stay and the audit. The caller's
 /// departments come from the real care-team service. Races, database rules and access by role are in the API tests.
 /// Expected texts and instants are literals (assertion rule 2).
@@ -253,7 +253,7 @@ public sealed class AdmissionServiceTests : IDisposable
     }
 
     [Fact]
-    [Trait("Risk", "R-159")]
+    [Trait("Risk", "R-160")]
     [Trait("Scenario", "F-22.1")]
     public async Task Admit_ResponsibleDoctorWithoutAnAccount_IsAccepted()
     {

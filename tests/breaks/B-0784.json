@@ -2,7 +2,7 @@
   "id": "B-0784",
   "control": "A responsible doctor needs no account of their own",
   "risks": [
-    "R-159"
+    "R-160"
   ],
   "file": "backend/Services/AdmissionService/AdmissionService.cs",
   "find": "d.Id == doctorId && d.DepartmentId == departmentId",

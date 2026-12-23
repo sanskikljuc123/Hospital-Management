@@ -131,11 +131,11 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    | `AdminOnly` | Admin | Master data writes, user management, audit log, hard deletes |
    | `Staff` | Admin, Doctor, Nurse | Reading patients, appointment updates |
    | `PatientRegistration` | Admin, Nurse | Registering and editing patients (BUSINESS_FLOWS F-02; a doctor may not, RISK_REGISTER Q-017) |
-   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history, writing and deleting drafts (each only in their care team, below; a nurse writes only vital signs and notes of visits of her departments, Q-158, Q-159); opening emergency access |
-   | `DoctorOnly` | Doctor | Signing medical records |
+   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history, writing and deleting drafts (each only in their care team, below; a nurse writes only vital signs and notes of visits of her departments, Q-158, Q-159); opening emergency access; admitting patients and cancelling an admission (each only in their own department, Q-177) |
+   | `DoctorOnly` | Doctor | Signing medical records; discharging a patient of their own department (Q-177) |
 
 3. **Ownership: `IPatientAccessPolicy`** (`api/Auth/PatientAccessPolicy.cs`). The only place that decides
-   *which patient's data* a caller may reach. For the patient registry and appointments (`Staff` = Admin, Doctor,
+   *which patient's data* a caller may reach. For the patient registry, appointments and stays (`Staff` = Admin, Doctor,
    Nurse) staff reach every patient. For clinical content (`ClinicalStaff` = Doctor, Nurse) a doctor or nurse reaches
    only the patients of their care team (`ICareTeamService`, RISK_REGISTER Q-139, Q-140): the doctor of each
    counting appointment (`Scheduled`, `Confirmed`, `Completed`) and the doctors and nurses of the department stored on
@@ -164,14 +164,18 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
 Design decisions worth knowing:
 
 - **Admins cannot read medical records.** Administration and clinical access are separate duties.
-- **Medical records keep every version.** Any doctor may edit any record, but each change is stored as a
-  new revision (`MedicalRecordRevisions`) with the editing doctor, in the same transaction as the edit.
+- **Medical records keep every version.** A doctor of the patient's care team may edit a draft, a nurse its vital signs
+  and notes; each change is stored as a new revision (`MedicalRecordRevisions`) with who made it, in the same
+  transaction as the edit.
 - **A signed record is never edited.** Corrections are addenda (`MedicalRecordAddenda`) shown beside the original;
   a patient's correction request (`CorrectionRequests`) is accepted by writing the addendum, in one transaction (Q-133).
 - **The web frontend signs in through Keycloak** (`frontend-web/src/auth/`, keycloak-js, Authorization Code
   + PKCE). Tokens stay in memory, are refreshed before each API call, and logout ends the Keycloak session.
 - **Doctors and nurses see the records of their care team only** (Q-140). Outside it, emergency access opens one
   patient for 24 hours, read only, with a reason, every read audited (Q-170 … Q-174).
+- **Staff admit and discharge only in their own department** (Q-177), decided in `AdmissionService` from the
+  departments `ICareTeamService` gives. A stay holds no clinical content, so all staff read every stay, and it does not
+  open medical records yet.
 - **Deactivation is local.** `PUT /api/User/{id}/status` blocks a user in this API within the same
   instance immediately. Other API instances honour it within 5 minutes (per-instance cache). The Keycloak
   account stays usable for other applications; disable it in Keycloak to block sign-in entirely.
@@ -318,6 +322,10 @@ erDiagram
     CorrectionRequests |o--o| MedicalRecordAddenda : "accepted with"
     Users ||--o{ EmergencyAccessGrants : "holds"
     Patients ||--o{ EmergencyAccessGrants : "opened to"
+    Patients ||--o{ Admissions : "stays"
+    Doctors ||--o{ Admissions : "responsible for"
+    Doctors |o--o{ Admissions : "admitted by"
+    Nurses |o--o{ Admissions : "admitted by"
 ```
 
 `AuditLogs` stands alone on purpose: it has no foreign keys (see the table below).
@@ -328,9 +336,10 @@ erDiagram
 | `Departments` | Organisational unit grouping doctors and services | Unique name |
 | `Users` | Local mirror of a Keycloak identity | Unique `KeycloakId`; `IsActive`; last login and session |
 | `Appointments` | Patient–doctor booking | Status stored as text; index on (`DoctorId`, `ScheduledAt`) |
-| `MedicalRecords` | Current diagnosis, treatment, notes | Optional link to the appointment it came from (same patient and doctor); `LastEditedByDoctorId` |
+| `MedicalRecords` | Current diagnosis, treatment, notes | Link to the appointment it came from (same patient and doctor), required for new records (Q-131); `LastEditedByDoctorId` |
 | `MedicalRecordRevisions` | Every version of a record: content, changed fields, editing doctor, time | Unique (`MedicalRecordId`, `Revision`); revision 1 is the record as created; never updated or deleted |
 | `EmergencyAccessGrants` | A doctor's or nurse's read access to one patient outside their care team (Q-170) | Holder's user and exactly one of doctor or nurse (`CK_EmergencyAccessGrants_OneProfile`); reason as text, a description only with `Other` (`CK_EmergencyAccessGrants_TextOnlyWithOther`); active while `StartsAt <= now < EndsAt`; an early end sets `EndsAt`, `EndedEarlyAt` and `EndedBy`; indexes on (`HolderUserId`, `EndsAt`) and (`PatientId`, `EndsAt`) |
+| `Admissions` | A patient's stay in a department (Q-177) | Type and status stored as text; one open stay per patient (`IX_Admissions_PatientId_Open`); a discharge time exactly when discharged and after the admission, exactly one admitting doctor or nurse (check constraints); never deleted. `DepartmentId` has no foreign key, as for appointments (Q-140 3); while the stay is open the API refuses to delete the department |
 | `MedicalRecordAddenda` | Additions to a signed record: field, text, author (doctor or nurse), time | Exactly one author (`CK_MedicalRecordAddenda_OneAuthor`); never updated or deleted |
 | `CorrectionRequests` | A patient's request to correct an own signed record, and its decision | Status stored as text; at most one `Open` request per record (`IX_CorrectionRequests_MedicalRecordId_Open`); `Accepted` exactly when it links an addendum, `Refused` exactly with a reason, a deciding doctor exactly when decided (check constraints) |
 | `AuditLogs` | Append-only audit trail | No foreign keys, so entries survive deletion of what they describe |
@@ -340,7 +349,7 @@ Rules enforced by the schema:
 - A user can be linked to at most one doctor, one nurse and one patient (unique indexes on `UserId`).
 - A nurse's email and employee number are unique (`IX_Nurses_Email`, `IX_Nurses_EmployeeNumber`); a duplicate is a 409
   with a fixed detail.
-- A doctor or patient with appointments or medical records cannot be deleted (`RESTRICT`); the API returns 409.
+- A doctor or patient with appointments, medical records or stays cannot be deleted (`RESTRICT`); the API returns 409.
 - A service still used by patients cannot be deleted (`RESTRICT`, migration `PatientServiceRestrictDelete`;
   it used to cascade and delete the patients); the API also refuses while doctors offer it, with 409.
 - Deleting a department or user clears the reference instead of deleting dependants (`SET NULL`); deleting a
@@ -363,7 +372,7 @@ Rules enforced by the schema:
   ```
 
 **Migrations.** `Data/Migrations` holds `InitialPostgres` (the earlier SQL Server migration was replaced)
-and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `EmergencyAccess` (emergency access grants, Q-170). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
+and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `Admissions` (stays, Q-177). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
 starts, retrying while the database comes up. That is convenient for a single instance. With several
 instances, run migrations as a separate deployment step instead.
 
@@ -404,6 +413,7 @@ unlinked.
 | Addendum on a signed record | `MedicalRecord.AddendumAdded` | Patient, addendum id, field name, author doctor or nurse (never the text) |
 | Correction request | `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`, `MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn` | Patient, request id, addendum id and deciding doctor where they apply (never the text or the reason) |
 | Emergency access (Q-172) | `EmergencyAccess.Granted`, `EmergencyAccess.Read`, `EmergencyAccess.Ended` | On the patient: grant id; the reason and its end (granted); the read (`List`, `Record`, `History`) and record id; whether an administrator ended it (never record content) |
+| Admissions (Q-180, Q-181, Q-185) | `Admission.Created`, `Admission.Discharged`, `Admission.Cancelled`, `Admission.DischargeCorrected` | Patient, department; responsible doctor and admission time (created); discharge time (discharged); earlier discharge time and the reason (corrected) |
 | User management | `User.Activated`, `User.Deactivated`, `User.Linked` | Target user, linked records |
 | Patient registry | `Patient.Created`, `Patient.Updated`, `Patient.Deleted` | Service id; names of changed fields (no personal data) |
 | Doctor directory | `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted` | Department, service ids |
