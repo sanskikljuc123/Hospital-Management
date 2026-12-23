@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { message } from "antd";
 import api from "../../api/AxiosConfig";
@@ -716,7 +716,10 @@ describe("the correction requests shown are always the chosen patient's @R-156",
       gets.mock.results[
         gets.mock.calls.findIndex(([url]) => url === "/MedicalRecord/correction-requests?patientId=32")
       ];
-    await late.value; // settled after the page's own handler of the same answer (it was attached first)
+    // Settled after the page's own handler of the same answer (attached first); act lets React render what it set.
+    await act(async () => {
+      await late.value;
+    });
 
     expect(screen.getByText("The allergy is to penicillin")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: EMERGENCY_REQUESTS })).toBeInTheDocument();
