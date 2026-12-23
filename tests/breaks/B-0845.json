@@ -1,0 +1,18 @@
+{
+  "id": "B-0845",
+  "control": "The database keeps a discharge time exactly on a discharged stay",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Data/Migrations/20261223120000_Admissions.cs",
+  "find": "(\\\"Status\\\" = 'Discharged') = (\\\"DischargedAt\\\" IS NOT NULL)",
+  "replace": "(\\\"Status\\\" = 'Cancelled') <= (\\\"DischargedAt\\\" IS NULL)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.StayConstraints_ImpossibleStayInsertedDirectly_IsRefused",
+      "row": "CK_Admissions_DischargedHasTime"
+    }
+  ],
+  "expect_message": "PostgresException"
+}

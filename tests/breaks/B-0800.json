@@ -1,0 +1,16 @@
+{
+  "id": "B-0800",
+  "control": "Another nurse of the department does not cancel an admission",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.AdmittedByNurseId == staff.NurseId && staff.DepartmentIds",
+  "replace": "staff.NurseId != null && staff.DepartmentIds",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Cancel_ByAnyoneElse_IsForbidden",
+    "AdmissionServiceTests.Cancel_ByANurse_OfAStayADoctorOpened_IsForbidden"
+  ],
+  "expect_message": "Only a doctor of"
+}

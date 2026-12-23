@@ -23,6 +23,7 @@ public class AuthorizationMatrixTests
     [Trait("Risk", "R-015")]
     [Trait("Risk", "R-020")]
     [Trait("Risk", "R-069")]
+    [Trait("Risk", "R-163")]
     public async Task Endpoint_Identity_IsRefusedWithExactStatus(string method, string template, string identity, int expectedStatus)
     {
         using var response = await SendAsync(method, template, identity);

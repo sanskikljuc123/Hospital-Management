@@ -1,0 +1,15 @@
+{
+  "id": "B-0784",
+  "control": "A responsible doctor needs no account of their own",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "d.Id == doctorId && d.DepartmentId == departmentId",
+  "replace": "d.Id == doctorId && d.DepartmentId == departmentId && d.UserId != null",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_ResponsibleDoctorWithoutAnAccount_IsAccepted"
+  ],
+  "expect_message": "the request must be accepted"
+}

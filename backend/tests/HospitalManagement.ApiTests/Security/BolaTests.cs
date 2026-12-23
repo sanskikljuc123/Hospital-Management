@@ -19,7 +19,7 @@ public class BolaTests : IAsyncLifetime
     private readonly TestData _data;
 
     private TestUser _patientA = null!, _patientB = null!;
-    private int _patientAId, _patientBId, _doctorId, _appointmentA, _appointmentB, _recordA, _recordB;
+    private int _patientAId, _patientBId, _doctorId, _appointmentA, _appointmentB, _recordA, _recordB, _stayA, _stayB;
 
     public BolaTests(ApiFixture fixture)
     {
@@ -31,12 +31,15 @@ public class BolaTests : IAsyncLifetime
     {
         (_patientA, _patientAId) = await _data.LinkedPatientAsync();
         (_patientB, _patientBId) = await _data.LinkedPatientAsync();
-        var (doctor, doctorId) = await _data.LinkedDoctorAsync();
+        var department = await _data.CreateDepartmentAsync();
+        var (doctor, doctorId) = await _data.LinkedDoctorAsync(department);
         _doctorId = doctorId;
         _appointmentA = await _data.CreateAppointmentAsync(_patientAId, doctorId, daysAhead: 7);
         _appointmentB = await _data.CreateAppointmentAsync(_patientBId, doctorId, daysAhead: 8);
         _recordA = await _data.CreateSignedRecordAsync(doctor, _patientAId);
         _recordB = await _data.CreateSignedRecordAsync(doctor, _patientBId);
+        _stayA = await _data.AdmitAsync(doctor, _patientAId, department, doctorId);
+        _stayB = await _data.AdmitAsync(doctor, _patientBId, department, doctorId);
     }
 
     // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
@@ -46,6 +49,9 @@ public class BolaTests : IAsyncLifetime
     [InlineData("/api/Patient/{0}")]
     [InlineData("/api/Appointment/{0}")]
     [InlineData("/api/MedicalRecord/{0}")]
+    [InlineData("/api/Admission/{0}")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Suite", "Smoke")]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-002")]
@@ -69,6 +75,9 @@ public class BolaTests : IAsyncLifetime
     [InlineData("/api/Patient/{0}")]
     [InlineData("/api/Appointment/{0}")]
     [InlineData("/api/MedicalRecord/{0}")]
+    [InlineData("/api/Admission/{0}")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-002")]
     [Trait("Risk", "R-003")]
@@ -87,6 +96,9 @@ public class BolaTests : IAsyncLifetime
     [InlineData("/api/Patient/{0}")]
     [InlineData("/api/Appointment/{0}")]
     [InlineData("/api/MedicalRecord/{0}")]
+    [InlineData("/api/Admission/{0}")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Risk", "R-004")]
     [Trait("Scenario", "F-10.2")]
     public async Task Patient_ReadsMissingId_Returns403LikeOtherPatientsId(string pathFormat)
@@ -102,6 +114,9 @@ public class BolaTests : IAsyncLifetime
     // Medical records are not here: an unknown record id is an empty 403 for staff too (Q-140 4), CareTeamAccessTests.
     [Theory]
     [InlineData("/api/Appointment/{0}", "Appointment with ID {0} not found")]
+    [InlineData("/api/Admission/{0}", "Admission with ID {0} not found")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Risk", "R-004")]
     public async Task Staff_ReadsMissingId_Returns404(string pathFormat, string detailFormat)
     {
@@ -116,6 +131,9 @@ public class BolaTests : IAsyncLifetime
     [Theory]
     [InlineData("/api/Appointment")]
     [InlineData("/api/MedicalRecord")]
+    [InlineData("/api/Admission")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-002")]
     [Trait("Scenario", "F-10.1")]
@@ -132,6 +150,9 @@ public class BolaTests : IAsyncLifetime
     [Theory]
     [InlineData("/api/Appointment")]
     [InlineData("/api/MedicalRecord")]
+    [InlineData("/api/Admission")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-002")]
     [Trait("Scenario", "F-10.3")]
@@ -154,6 +175,9 @@ public class BolaTests : IAsyncLifetime
     [InlineData("/api/Patient/{0}")]
     [InlineData("/api/Appointment/{0}")]
     [InlineData("/api/MedicalRecord/{0}")]
+    [InlineData("/api/Admission/{0}")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-002")]
     [Trait("Risk", "R-003")]
@@ -175,6 +199,9 @@ public class BolaTests : IAsyncLifetime
     [InlineData("/api/Patient/{0}")]
     [InlineData("/api/Appointment/{0}")]
     [InlineData("/api/MedicalRecord/{0}")]
+    [InlineData("/api/Admission/{0}")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
     [Trait("Risk", "R-004")]
     [Trait("Scenario", "F-01.3")]
     public async Task UnlinkedPatient_ReadsMissingId_Returns403LikeAnExistingId(string pathFormat)
@@ -306,10 +333,12 @@ public class BolaTests : IAsyncLifetime
     }
 
     private int OwnId(string pathFormat) => pathFormat.Contains("Patient/") ? _patientAId
-        : pathFormat.Contains("Appointment") ? _appointmentA : _recordA;
+        : pathFormat.Contains("Appointment") ? _appointmentA
+        : pathFormat.Contains("Admission") ? _stayA : _recordA;
 
     private int OtherId(string pathFormat) => pathFormat.Contains("Patient/") ? _patientBId
-        : pathFormat.Contains("Appointment") ? _appointmentB : _recordB;
+        : pathFormat.Contains("Appointment") ? _appointmentB
+        : pathFormat.Contains("Admission") ? _stayB : _recordB;
 
     private static async Task<int> CountAppointmentsAsync(HttpClient staff, int patientId) =>
         (await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment?patientId={patientId}", TestData.Json))

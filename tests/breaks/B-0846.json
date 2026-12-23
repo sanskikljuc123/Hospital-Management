@@ -1,0 +1,18 @@
+{
+  "id": "B-0846",
+  "control": "The database keeps exactly one admitting doctor or nurse on a stay",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Data/Migrations/20261223120000_Admissions.cs",
+  "find": "(\\\"AdmittedByDoctorId\\\" IS NULL) <> (\\\"AdmittedByNurseId\\\" IS NULL)",
+  "replace": "(\\\"AdmittedByDoctorId\\\" IS NULL) OR (\\\"AdmittedByNurseId\\\" IS NULL)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.StayConstraints_ImpossibleStayInsertedDirectly_IsRefused",
+      "row": "CK_Admissions_OneAdmitter"
+    }
+  ],
+  "expect_message": "PostgresException"
+}

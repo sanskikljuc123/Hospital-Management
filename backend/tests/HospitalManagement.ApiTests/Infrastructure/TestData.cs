@@ -465,4 +465,38 @@ public sealed class TestData
         var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
         return await db.EmergencyAccessGrants.AsNoTracking().CountAsync(g => g.PatientId == patientId);
     }
+
+    /// <summary>
+    /// Admits the patient as a doctor or nurse of the department (F-22.1) and returns the stay's id; asserts 201, so a refused
+    /// setup fails here with its reason (rule 18).
+    /// </summary>
+    public async Task<int> AdmitAsync(TestUser staff, int patientId, int departmentId, int responsibleDoctorId, DateTime? admittedAt = null)
+    {
+        using var client = _factory.ClientFor(staff);
+        using var response = await client.PostAsJsonAsync("/api/Admission",
+            new { patientId, departmentId, responsibleDoctorId, type = "Planned", admittedAt }, Json);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.Created, $"the patient must be admitted, got {(int)response.StatusCode}: {body}");
+        return JsonDocument.Parse(body).RootElement.GetProperty("id").GetInt32();
+    }
+
+    /// <summary>A stay of the patient from three hours to one hour ago, admitted and discharged by the doctor. Returns its id.</summary>
+    public async Task<int> DischargedStayAsync(TestUser doctor, int patientId, int departmentId, int doctorId)
+    {
+        var now = DateTime.UtcNow;
+        var id = await AdmitAsync(doctor, patientId, departmentId, doctorId, now.AddHours(-3));
+        using var client = _factory.ClientFor(doctor);
+        using var response = await client.PostAsJsonAsync($"/api/Admission/{id}/discharge", new { dischargedAt = now.AddHours(-1) }, Json);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return id;
+    }
+
+    /// <summary>The patient's stays in the database in the order they were entered, cancelled ones included.</summary>
+    public async Task<(int Id, string Status, int DepartmentId)[]> StaysInDbAsync(int patientId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        return (await db.Admissions.AsNoTracking().Where(a => a.PatientId == patientId).OrderBy(a => a.Id).ToListAsync())
+            .Select(a => (a.Id, a.Status.ToString(), a.DepartmentId)).ToArray();
+    }
 }

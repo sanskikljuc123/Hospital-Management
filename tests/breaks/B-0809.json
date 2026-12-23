@@ -1,0 +1,15 @@
+{
+  "id": "B-0809",
+  "control": "Stays are listed latest first",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "query.OrderByDescending(a => a.AdmittedAt)",
+  "replace": "query.OrderBy(a => a.AdmittedAt)",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.List_LatestFirst_OnlyThePatientAsked_CancelledOnlyWhenIncluded"
+  ],
+  "expect_message": "Collections differ"
+}

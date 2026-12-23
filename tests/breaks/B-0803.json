@@ -1,0 +1,15 @@
+{
+  "id": "B-0803",
+  "control": "Only a discharged stay is reopened",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (admission.Status != AdmissionStatus.Discharged) return",
+  "replace": "if (admission.Status == AdmissionStatus.Admitted) return",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectDischarge_OpenOrCancelledStay_IsConflict"
+  ],
+  "expect_message": "Only a discharged"
+}

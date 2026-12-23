@@ -1,0 +1,15 @@
+{
+  "id": "B-0805",
+  "control": "Only the latest stay is reopened",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (await others.AnyAsync(a => a.DischargedAt > admission.AdmittedAt, cancellationToken)) return ServiceResult<AdmissionDto>.Conflict(NotLatestStay);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectDischarge_OfAnEarlierStay_IsConflict_OfTheLatest_IsAccepted"
+  ],
+  "expect_message": "The patient has a later"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0807",
+  "control": "A stay in a deleted department is not reopened",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (await _context.FindDepartmentForUpdateAsync(admission.DepartmentId, cancellationToken) == null) return ServiceResult<AdmissionDto>.Conflict(DepartmentGone);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectDischarge_DepartmentDeletedSince_IsConflict"
+  ],
+  "expect_message": "The department of this"
+}

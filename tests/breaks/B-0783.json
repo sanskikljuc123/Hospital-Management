@@ -1,0 +1,15 @@
+{
+  "id": "B-0783",
+  "control": "The responsible doctor works in the department of the admission",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "d.Id == doctorId && d.DepartmentId == departmentId",
+  "replace": "d.Id == doctorId",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_ResponsibleDoctorNotOfTheDepartment_IsInvalid"
+  ],
+  "expect_message": "The responsible doctor"
+}

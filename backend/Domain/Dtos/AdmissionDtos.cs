@@ -1,0 +1,52 @@
+using System.ComponentModel.DataAnnotations;
+using Domain.Entities;
+
+namespace Domain.Dtos
+{
+    /// <summary>Body of POST /api/Admission: who is admitted, where, under which doctor and since when (Q-177, Q-180).</summary>
+    public class AdmissionCreateDto
+    {
+        [Required]
+        public int? PatientId { get; set; }
+        [Required]
+        public int? DepartmentId { get; set; }
+        [Required]
+        public int? ResponsibleDoctorId { get; set; }
+        [Required]
+        // A number that names no listed type is refused, not stored (Q-181): the JSON converter accepts numbers.
+        [EnumDataType(typeof(AdmissionType))]
+        public AdmissionType? Type { get; set; }
+        /// <summary>When the patient arrived, at most 24 hours ago; now when it is left out.</summary>
+        public DateTime? AdmittedAt { get; set; }
+    }
+
+    /// <summary>Body of POST /api/Admission/{id}/discharge.</summary>
+    public class AdmissionDischargeDto
+    {
+        /// <summary>When the patient left, after the admission and not in the future; now when it is left out.</summary>
+        public DateTime? DischargedAt { get; set; }
+    }
+
+    /// <summary>Admin correction of a discharge entered by mistake (POST /api/Admission/{id}/correct-discharge, Q-180).</summary>
+    public class AdmissionDischargeCorrectionDto
+    {
+        /// <summary>Why the discharge was wrong, without clinical content; stored in the audit log only (Q-185).</summary>
+        [Required, MinLength(10), MaxLength(500)]
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    /// <summary>A stay as staff and its patient see it: no clinical content, and no name of who admitted (Q-181).</summary>
+    public class AdmissionDto
+    {
+        public int Id { get; set; }
+        public int PatientId { get; set; }
+        public string? PatientName { get; set; }
+        public int DepartmentId { get; set; }
+        public int ResponsibleDoctorId { get; set; }
+        public string? ResponsibleDoctorName { get; set; }
+        public AdmissionType Type { get; set; }
+        public AdmissionStatus Status { get; set; }
+        public DateTime AdmittedAt { get; set; }
+        public DateTime? DischargedAt { get; set; }
+    }
+}

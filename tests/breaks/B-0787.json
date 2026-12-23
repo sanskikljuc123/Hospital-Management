@@ -1,0 +1,15 @@
+{
+  "id": "B-0787",
+  "control": "The clock is cut to the microseconds PostgreSQL stores",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "private DateTime UtcNow => WholeMicroseconds(_time.GetUtcNow().UtcDateTime);",
+  "replace": "private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_BetweenTwoMicroseconds_StoresWholeMicroseconds"
+  ],
+  "expect_message": "Expected: 2026-03-10T12:00:00"
+}

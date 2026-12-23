@@ -1,0 +1,19 @@
+{
+  "id": "B-0814",
+  "control": "Only a doctor discharges (DoctorOnly on POST /api/Admission/{id}/discharge)",
+  "risks": [
+    "R-005",
+    "R-163"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "Policies.DoctorOnly",
+  "replace": "Policies.ClinicalStaff",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus",
+      "row": "method: \"POST\", template: \"/api/Admission/{id}/discharge\", identity: \"Nurse\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0795",
+  "control": "A discharge may be entered days later",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "dischargedAt > now) return",
+  "replace": "dischargedAt > now || dischargedAt < now - LateEntry) return",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Discharge_AtAPastTimeAfterAdmission_IsStoredAsSent"
+  ],
+  "expect_message": "the request must be accepted"
+}

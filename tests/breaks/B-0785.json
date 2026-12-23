@@ -1,0 +1,15 @@
+{
+  "id": "B-0785",
+  "control": "An admission exactly 24 hours ago is still accepted",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admittedAt < now - LateEntry",
+  "replace": "admittedAt <= now - LateEntry",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_TimeInTheLast24Hours_IsStoredAsSent"
+  ],
+  "expect_message": "the request must be accepted"
+}

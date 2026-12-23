@@ -1,0 +1,18 @@
+{
+  "id": "B-0828",
+  "control": "A reason of nine characters is too short",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "[Required, MinLength(10), MaxLength(500)]",
+  "replace": "[Required, MinLength(9), MaxLength(500)]",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.CorrectDischarge_ReasonOutsideTheLimits_Returns400_TheStayStaysDischarged",
+      "row": "length: 9"
+    }
+  ],
+  "expect_message": "BadRequest"
+}

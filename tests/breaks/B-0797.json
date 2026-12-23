@@ -1,0 +1,15 @@
+{
+  "id": "B-0797",
+  "control": "A stay that is over is not discharged again",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (admission.Status != AdmissionStatus.Admitted) return ServiceResult<AdmissionDto>.Conflict(NotOpen); var now = UtcNow;",
+  "replace": "var now = UtcNow;",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.DischargeOrCancel_AStayThatIsOver_IsConflict_TheFirstEndStays"
+  ],
+  "expect_message": "This admission is already"
+}

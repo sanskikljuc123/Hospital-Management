@@ -1,0 +1,15 @@
+{
+  "id": "B-0790",
+  "control": "A new stay may start exactly at the end of the last one, not before",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "a.DischargedAt > admittedAt",
+  "replace": "a.DischargedAt >= admittedAt",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_BeforeTheEndOfTheLastStay_IsConflict_FromItsEnd_IsAccepted"
+  ],
+  "expect_message": "the request must be accepted"
+}

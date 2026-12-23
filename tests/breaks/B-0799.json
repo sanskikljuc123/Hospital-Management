@@ -1,0 +1,15 @@
+{
+  "id": "B-0799",
+  "control": "The nurse who admitted the patient may cancel the admission",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!IsDoctorOf(admission, staff) && !byAdmittingNurse)",
+  "replace": "if (!IsDoctorOf(admission, staff))",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Cancel_ByADepartmentDoctorOrTheAdmittingNurse_CancelsTheStay_Audited"
+  ],
+  "expect_message": "the request must be accepted"
+}

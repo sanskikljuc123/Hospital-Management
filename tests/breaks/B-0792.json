@@ -1,0 +1,15 @@
+{
+  "id": "B-0792",
+  "control": "An unknown patient is an invalid field of the admission, not a missing stay",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "ServiceResult<AdmissionDto>.Invalid($\"Patient with ID",
+  "replace": "ServiceResult<AdmissionDto>.NotFound($\"Patient with ID",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_UnknownPatientOrDepartment_IsInvalid"
+  ],
+  "expect_message": "Tuple (Invalid"
+}

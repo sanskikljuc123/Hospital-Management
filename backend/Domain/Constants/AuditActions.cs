@@ -13,6 +13,12 @@ namespace Domain.Constants
         public const string AppointmentUpdated = "Appointment.Updated";
         public const string AppointmentDeleted = "Appointment.Deleted";
         public const string AppointmentStatusCorrected = "Appointment.StatusCorrected";
+        /// <summary>A stay was opened, ended or undone (F-22): ids, the department and times only, never clinical content.</summary>
+        public const string AdmissionCreated = "Admission.Created";
+        public const string AdmissionDischarged = "Admission.Discharged";
+        public const string AdmissionCancelled = "Admission.Cancelled";
+        /// <summary>An administrator reopened a mistaken discharge, with the previous time and the reason (Q-185).</summary>
+        public const string AdmissionDischargeCorrected = "Admission.DischargeCorrected";
         public const string MedicalRecordCreated = "MedicalRecord.Created";
         public const string MedicalRecordUpdated = "MedicalRecord.Updated";
         /// <summary>The doctor of the record's appointment signed it; from then on it never changes (R-100).</summary>

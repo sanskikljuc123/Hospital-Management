@@ -19,6 +19,9 @@ namespace Domain.Constants
         public const string FutureAppointments =
             "The patient has future appointments. Cancel them before archiving the patient.";
 
+        /// <summary>The 409 detail for archiving a patient who is in the hospital (R-160).</summary>
+        public const string OpenAdmission = "The patient has an open admission. Discharge the patient before archiving.";
+
         /// <summary>The 409 detail for restoring a patient who is not archived (Q-095 A).</summary>
         public const string NotArchived = "The patient is not archived.";
     }
