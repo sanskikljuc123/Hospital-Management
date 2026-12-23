@@ -15,7 +15,7 @@
     },
     {
       "test": "StayAccessTests.DraftOfAVisitElsewhere_ADoctorOfTheStayEditsIt_ANurseOfTheStayIsRefusedWithTheReason",
-      "expect_message": "Forbidden"
+      "expect_message": "(Forbidden, Forbidden)"
     },
     {
       "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",

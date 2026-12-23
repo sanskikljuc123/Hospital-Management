@@ -155,11 +155,19 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
             Assert.Equal(Array.Empty<string>(),
                 holderAnswers.Where(a => !holderAllowed.Contains(a.Answer)).Select(a => $"{a.Answer} for {a.Who}").ToArray());
             Assert.Equal(holderAllowed, holderAllowed.Where(shape => holderAnswers.Any(a => a.Answer == shape)).ToArray());
-            // The ward's exact answers: patient 0's records, a deleted draft only by its history; nobody else's.
-            Assert.Equal(
-                new[] { "WardDoctor", "WardNurse" }.SelectMany(who => records.Select(r => ($"{who} on {r.Spec}#{r.Id}",
-                    r.Spec.Patient != 0 ? OutsideTheTeam : r.Spec.State == State.DeletedDraft ? DeletedForTheTeam : InTheTeam))).ToArray(),
-                (await AnswersAsync(("WardDoctor", wardDoctor), ("WardNurse", wardNurse))).ToArray());
+            // The ward's exact answers. Patient 0 has one record of each state, in this order, a deleted draft only by its
+            // history; the records of the other patients are nobody's of the ward.
+            var wardAnswers = await AnswersAsync(("WardDoctor", wardDoctor), ("WardNurse", wardNurse));
+            var ofPatient0 = wardAnswers.Where(a => a.Who.Contains(" on P0/", StringComparison.Ordinal)).ToArray();
+            Assert.Equal(new[]
+            {
+                ($"WardDoctor on {records[0].Spec}#{records[0].Id}", InTheTeam), ($"WardDoctor on {records[1].Spec}#{records[1].Id}", InTheTeam),
+                ($"WardDoctor on {records[2].Spec}#{records[2].Id}", DeletedForTheTeam),
+                ($"WardNurse on {records[0].Spec}#{records[0].Id}", InTheTeam), ($"WardNurse on {records[1].Spec}#{records[1].Id}", InTheTeam),
+                ($"WardNurse on {records[2].Spec}#{records[2].Id}", DeletedForTheTeam)
+            }, ofPatient0);
+            Assert.Equal(Array.Empty<string>(),
+                wardAnswers.Except(ofPatient0).Where(a => a.Answer != OutsideTheTeam).Select(a => $"{a.Answer} for {a.Who}").ToArray());
         });
     }
 

@@ -29,7 +29,7 @@ namespace Services.CareTeamService
         }
 
         public async Task<bool> IncludesPatientAsync(CareTeam team, int patientId, CancellationToken cancellationToken = default) =>
-            await _context.PatientIdsOf(team).ContainsAsync(patientId, cancellationToken);
+            await _context.PatientIdsOf(team).Where(id => id == patientId).AnyAsync(cancellationToken);
 
         /// <summary>The doctor's own profile and, when they have one, their department of today.</summary>
         private async Task<CareTeam?> DoctorTeamAsync(string subject, CancellationToken cancellationToken)

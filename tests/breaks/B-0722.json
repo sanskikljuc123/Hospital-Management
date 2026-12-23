@@ -9,7 +9,8 @@
   "replace": "public const int MaxActive = 4;",
   "level": "api",
   "tests": [
-    "EmergencyAccessTests.Grant_FourthActive_Returns409WithTheReason_StoresNothing"
+    "EmergencyAccessTests.Grant_FourthActive_Returns409WithTheReason_StoresNothing",
+    "EmergencyAccessTests.Holder_AdmitsThePatient_ReadsAsTeam_NotAuditedAsEmergency_StillCountsTowardThree"
   ],
   "expect_message": "Assert."
 }

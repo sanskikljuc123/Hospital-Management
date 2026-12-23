@@ -716,12 +716,17 @@ public class EmergencyAccessTests : IAsyncLifetime
 
         await _data.AdmitAsync(_d2, _p, _y, _d2Id);
         var asTeam = await ReadsAsync(_d2);
-        var write = await WriteAsync(_d2, "PUT draft");
+        var emergencyReads = await AuditedAsync(_p, "EmergencyAccess.Read");
+        var (writeStatus, written) = await WriteAsync(_d2, "PUT draft");
         var fourthPatient = await _data.CreatePatientAsync();
         using var fourth = await GrantResponseAsync(_d2, new { patientId = fourthPatient, reason = "UrgentConsultation" });
 
         Assert.Equal($"listed {_r2},{_r}; draft 200; history 200; access CareTeam; audited 0", asTeam);
-        Assert.Equal(HttpStatusCode.OK, write.Item1); // a member of the team writes
+        // A member of the team writes: the draft's second revision, not audited as an emergency either.
+        Assert.Equal(HttpStatusCode.OK, writeStatus);
+        var saved = JsonDocument.Parse(written).RootElement;
+        Assert.Equal((2, 80), (saved.GetProperty("revision").GetInt32(), saved.GetProperty("pulseBpm").GetInt32()));
+        Assert.Equal(emergencyReads, await AuditedAsync(_p, "EmergencyAccess.Read"));
         await ErrorBody.AssertRefusedAsync(fourth, HttpStatusCode.Conflict, "You already have 3 active emergency accesses");
         Assert.Equal(3, await _data.ActiveEmergencyGrantsInDbAsync(holderUserId, DateTime.UtcNow));
         Assert.Equal(0, await _data.EmergencyGrantCountInDbAsync(fourthPatient));

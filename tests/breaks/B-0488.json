@@ -12,7 +12,10 @@
   "tests": [
     "NurseDraftTests.WriteRecord_TeamNurseOfAnotherDepartment_Returns403WithReason_AndChangesNothing",
     "NurseDraftTests.Assignment_LetsTheNurseWriteTheAssignedDepartmentsDraft_AndEndingItEarlyStopsIt",
-    "StayAccessTests.DraftOfAVisitElsewhere_ADoctorOfTheStayEditsIt_ANurseOfTheStayIsRefusedWithTheReason"
+    {
+      "test": "StayAccessTests.DraftOfAVisitElsewhere_ADoctorOfTheStayEditsIt_ANurseOfTheStayIsRefusedWithTheReason",
+      "expect_message": "(OK, Conflict)"
+    }
   ],
   "expect_message": "Forbidden"
 }

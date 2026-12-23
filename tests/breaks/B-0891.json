@@ -1,0 +1,23 @@
+{
+  "id": "B-0891",
+  "control": "Reads and writes by id are refused outside the stay's care team, whatever the list shows (Q-177)",
+  "risks": [
+    "R-158",
+    "R-111"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "_context.PatientIdsOf(team).Where(id => id == patientId).AnyAsync(cancellationToken)",
+  "replace": "_context.Admissions.AnyAsync(a => a.PatientId == patientId, cancellationToken)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.OutsideTheStay_ListLeavesOut_EverythingElseIsTheEmpty403OfAnUnknownId",
+      "row": "DZ"
+    },
+    {
+      "test": "StayAccessTests.OutsideTheStay_ListLeavesOut_EverythingElseIsTheEmpty403OfAnUnknownId",
+      "row": "NZ"
+    }
+  ],
+  "expect_message": ", OK,"
+}

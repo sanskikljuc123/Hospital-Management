@@ -109,6 +109,7 @@ public class StayAccessTests : IAsyncLifetime
     [InlineData("D2", "open")]
     [InlineData("D3", "open")]
     [InlineData("NY", "open")]
+    [InlineData("D2", "discharged")]
     [InlineData("D3", "discharged")]
     [InlineData("NY", "discharged")]
     [Trait("Risk", "R-158")]
@@ -234,12 +235,14 @@ public class StayAccessTests : IAsyncLifetime
         var body = new { revision = 1, diagnosis = "Stay diagnosis draft", pulseBpm = 72 };
 
         // The nurse reads the draft, but writes only the records of visits in her own department (Q-159).
+        var before = await StateAsync();
         var nurse = await SendAsync(_ny, "PUT", $"/api/MedicalRecord/{_r2}", body);
+        var afterNurse = await StateAsync();
         var doctor = await SendAsync(_d3, "PUT", $"/api/MedicalRecord/{_r2}", body);
 
         Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.OK), (nurse.Status, doctor.Status));
         ErrorBody.AssertDetail(JsonDocument.Parse(nurse.Body).RootElement, "A nurse can write only records of visits in her department");
-        // The doctor's save is the second revision, so the nurse's stored none.
+        Assert.Equal(before, afterNurse); // content, history and audit (rule 5)
         var saved = JsonDocument.Parse(doctor.Body).RootElement;
         Assert.Equal((2, 72), (saved.GetProperty("revision").GetInt32(), saved.GetProperty("pulseBpm").GetInt32()));
     }
