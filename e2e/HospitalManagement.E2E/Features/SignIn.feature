@@ -7,23 +7,20 @@ Feature: Signing in to the hospital web application
   account without a hospital role, create a user in the Keycloak admin console (hospital realm) with a password and
   no realm role, and delete it afterwards.
 
-  @F-13.1
-  Scenario Outline: Each named sample account signs in and sees their own name
+  Scenario Outline: One sample account of each role signs in and sees their own name
+    The other four sample accounts are checked in the realm file by SampleDataSeedTests, without a browser.
+
     Given I open the web application
     Then I am asked to sign in on the Keycloak page
     When I sign in as "<user>"
     Then the application shows "<name>" as the signed-in user
 
     Examples:
-      | user            | name            |
-      | amelia.hart     | Amelia Hart     |
-      | thomas.reed     | Thomas Reed     |
-      | oliver.bennett  | Oliver Bennett  |
-      | grace.holloway  | Grace Holloway  |
-      | emily.carter    | Emily Carter    |
-      | james.whitfield | James Whitfield |
-      | lucy.fletcher   | Lucy Fletcher   |
-      | henry.walsh     | Henry Walsh     |
+      | user           | name           |
+      | amelia.hart    | Amelia Hart    |
+      | oliver.bennett | Oliver Bennett |
+      | emily.carter   | Emily Carter   |
+      | lucy.fletcher  | Lucy Fletcher  |
 
   @R-043
   Scenario: The sign-in page offers no password reset while no mail server is configured

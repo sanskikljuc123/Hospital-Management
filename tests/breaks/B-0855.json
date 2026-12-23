@@ -1,0 +1,16 @@
+{
+  "id": "B-0855",
+  "control": "Locking an unknown user finds nothing instead of failing",
+  "risks": [
+    "R-117",
+    "R-164"
+  ],
+  "file": "backend/Data/UserLocking.cs",
+  "find": "return rows.SingleOrDefault();",
+  "replace": "return rows.Single();",
+  "level": "api",
+  "tests": [
+    "RowLockingTests.UserLock_FindsTheUser_AndNullForAnUnknownId"
+  ],
+  "expect_message": "Sequence contains no elements"
+}

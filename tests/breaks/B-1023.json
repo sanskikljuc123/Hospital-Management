@@ -5,8 +5,8 @@
     "R-091"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "var isLogin = isNew || user.LastSessionId != _currentUser.SessionId;",
-  "replace": "var isLogin = true;",
+  "find": "if (known == null || known.LastSessionId != _currentUser.SessionId)",
+  "replace": "if (known == null || known.Id > 0)",
   "level": "unit",
   "tests": [
     "UserServiceTests.Sync_SameSessionThenNewSession_LinksOnlyAtNewSession"

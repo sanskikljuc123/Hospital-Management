@@ -1,0 +1,15 @@
+{
+  "id": "B-0849",
+  "control": "The account is not tracked before the lock, so the locked read sees the session another request saved",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var known = await _context.Users.AsNoTracking()\n",
+  "replace": "var known = await _context.Users\n",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_ParallelFirstRequestsOfANewSession_RecordOneLogin"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

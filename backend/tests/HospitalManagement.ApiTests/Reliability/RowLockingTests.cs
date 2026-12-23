@@ -78,6 +78,20 @@ public class RowLockingTests : IAsyncLifetime
         Assert.Null(await db.FindDepartmentForUpdateAsync(TestData.MissingId, CancellationToken.None));
     }
 
+    [Fact]
+    [Trait("Risk", "R-117")]
+    [Trait("Risk", "R-164")]
+    public async Task UserLock_FindsTheUser_AndNullForAnUnknownId()
+    {
+        var userId = await _data.ProvisionAsync(TestUser.Nurse());
+        using var scope = _fixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        Assert.Equal(userId, (await db.FindUserForUpdateAsync(userId, CancellationToken.None))?.Id);
+        Assert.Null(await db.FindUserForUpdateAsync(TestData.MissingId, CancellationToken.None));
+    }
+
     /// <summary>Positive control for the test below: on its own, the work is committed by the helper's own transaction.</summary>
     [Fact]
     [Trait("Risk", "R-117")]

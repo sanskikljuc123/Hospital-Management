@@ -5,7 +5,7 @@
     "R-007"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "            else if (!user.IsActive)\n            {\n                return false;\n            }\n",
+  "find": "                if (!user.IsActive) return false;\n",
   "replace": "",
   "level": "unit",
   "tests": [

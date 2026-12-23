@@ -662,6 +662,26 @@ public class SampleDataSeedTests : IAsyncLifetime
         Assert.Equal(fromRealm, fromSeed);
     }
 
+    // SignIn.feature signs in one account per role; for the others this test and the one above are the check.
+    [Fact]
+    [Trait("Risk", "R-099")]
+    [Trait("Risk", "R-026")]
+    public async Task RealmFile_SampleUsers_EachHasOnlyTheSharedPermanentPassword_AndNoRequiredAction()
+    {
+        using var realm = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Join(RepositoryRoot(), "keycloak", "realms", "HospitalRealm-realm.json")));
+
+        // One row per credential: an account without one, or with a second one, changes the list.
+        var fromRealm = realm.RootElement.GetProperty("users").EnumerateArray()
+            .SelectMany(u => u.GetProperty("credentials").EnumerateArray().Select(c => (
+                u.GetProperty("username").GetString()!, c.GetProperty("type").GetString()!, c.GetProperty("value").GetString()!,
+                c.GetProperty("temporary").GetBoolean(),
+                u.TryGetProperty("requiredActions", out var actions) ? actions.GetRawText() : "none")))
+            .OrderBy(c => c.Item1, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(Accounts.OrderBy(a => a.UserName, StringComparer.Ordinal)
+            .Select(a => (a.UserName, "password", "${DEV_USERS_PASSWORD}", false, "none")).ToArray(), fromRealm);
+    }
+
     // ---------- Helpers ----------
 
     private ApiFactory Host(string cs, LogCapture? logs = null)

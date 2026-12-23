@@ -43,6 +43,25 @@ public sealed class RowLockHolder : IAsyncDisposable
     public static Task<RowLockHolder> LockDepartmentAsync(string connectionString, int departmentId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Departments" WHERE "Id" = @id FOR UPDATE""", departmentId);
 
+    /// <summary>A user's row, which every first request of a sign-in needs (R-164).</summary>
+    public static Task<RowLockHolder> LockUserAsync(string connectionString, int userId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Users" WHERE "Id" = @id FOR UPDATE""", userId);
+
+    /// <summary>An uncommitted profile: inserts of the same Keycloak id wait until it is rolled back.</summary>
+    public static async Task<RowLockHolder> InsertUserUncommittedAsync(string connectionString, string keycloakId)
+    {
+        var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        var transaction = await connection.BeginTransactionAsync();
+        await using var insert = new NpgsqlCommand("""
+            INSERT INTO "Users" ("KeycloakId", "UserName", "IsActive", "CreatedAt", "PatientAutoLinkBlocked", "NurseAutoLinkBlocked", "DoctorAutoLinkBlocked")
+            VALUES (@subject, 'uncommitted', true, now(), false, false, false)
+            """, connection, transaction);
+        insert.Parameters.AddWithValue("subject", keycloakId);
+        Assert.Equal(1, await insert.ExecuteNonQueryAsync());
+        return new RowLockHolder(connection, transaction);
+    }
+
     private static async Task<RowLockHolder> LockAsync(string connectionString, string sql, int id)
     {
         var connection = new NpgsqlConnection(connectionString);
@@ -56,6 +75,8 @@ public sealed class RowLockHolder : IAsyncDisposable
     }
 
     public Task ReleaseAsync() => _transaction.CommitAsync();
+
+    public Task RollbackAsync() => _transaction.RollbackAsync();
 
     public async ValueTask DisposeAsync()
     {
