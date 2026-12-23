@@ -1,0 +1,16 @@
+{
+  "id": "B-0863",
+  "control": "The link at sign-in runs after the user row is released, so it cannot deadlock with an admin's link",
+  "risks": [
+    "R-164",
+    "R-093"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                if (isLogin) await LogLoginAsync(user, cancellationToken);\n",
+  "replace": "                if (isLogin) await LogLoginAsync(user, cancellationToken);\n                if (isLogin) await TryAutoLinkPatientAsync(user, cancellationToken);\n",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_WhileAnAdminLinksTheAccount_BothFinish_AndTheLoginIsRecordedOnce"
+  ],
+  "expect_message": "Conflict"
+}

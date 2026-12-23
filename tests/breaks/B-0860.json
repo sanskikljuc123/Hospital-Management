@@ -1,0 +1,16 @@
+{
+  "id": "B-0860",
+  "control": "No sample account must change its password at sign-in",
+  "risks": [
+    "R-099",
+    "R-026"
+  ],
+  "file": "keycloak/realms/HospitalRealm-realm.json",
+  "find": "\"lastName\": \"Reed\",\n      \"credentials\": [{ \"type\": \"password\", \"value\": \"${DEV_USERS_PASSWORD}\", \"temporary\": false }]",
+  "replace": "\"lastName\": \"Reed\",\n      \"credentials\": [{ \"type\": \"password\", \"value\": \"${DEV_USERS_PASSWORD}\", \"temporary\": true }]",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.RealmFile_SampleUsers_EachHasOnlyTheSharedPermanentPassword_AndNoRequiredAction"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

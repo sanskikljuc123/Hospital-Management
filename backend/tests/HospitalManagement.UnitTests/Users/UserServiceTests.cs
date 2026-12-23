@@ -90,6 +90,62 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal(("renamed.user", Roles.Doctor), (user.UserName, user.Role));
     }
 
+    [Fact]
+    [Trait("Risk", "R-164")]
+    [Trait("Scenario", "F-01.12")]
+    public async Task Sync_NewSessionOfAKnownAccount_StoresTheSessionAndTheLoginTime()
+    {
+        _db.AddUser(_caller.Subject!, _caller.UserName!).LastSessionId = "session-0";
+        await _db.SaveChangesAsync();
+        var before = DateTime.UtcNow;
+
+        Assert.True(await Service.SyncCurrentUserAsync(), "an active user must be let in");
+
+        var stored = await _db.Users.AsNoTracking().SingleAsync();
+        Assert.Equal("session-1", stored.LastSessionId);
+        Assert.InRange(stored.LastLoginAt.GetValueOrDefault(), before, DateTime.UtcNow);
+        Assert.Equal(new[] { AuditActions.UserLogin }, _audit.Actions.ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-077")]
+    public async Task Sync_SameSessionWithANewName_StoresTheNameWithoutALogin()
+    {
+        await Service.SyncCurrentUserAsync();
+        _audit.Entries.Clear();
+        _caller.UserName = "renamed.user";
+
+        // An expired cache entry: the same session is synced again.
+        using var expired = new MemoryCache(new MemoryCacheOptions());
+        await new UserService(_db, _caller, _audit, expired).SyncCurrentUserAsync();
+
+        Assert.Equal("renamed.user", (await _db.Users.AsNoTracking().SingleAsync()).UserName);
+        Assert.Empty(_audit.Entries); // positive control (rule 4): the test above finds a login in the same spy
+    }
+
+    [Fact]
+    [Trait("Risk", "R-077")]
+    public async Task Sync_TokenWithoutAUserName_StoresTheSubjectAsTheName()
+    {
+        _caller.UserName = null;
+
+        await Service.SyncCurrentUserAsync();
+
+        Assert.Equal("sub-caller", (await _db.Users.AsNoTracking().SingleAsync()).UserName);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-164")]
+    [Trait("Scenario", "F-01.12")]
+    public async Task Sync_AuditOfANewAccountFails_IsNotTakenForALostProfileInsert()
+    {
+        var failure = new DbUpdateException("Simulated audit store failure");
+        _audit.FailOnce = failure;
+
+        Assert.Same(failure, await Assert.ThrowsAsync<DbUpdateException>(() => Service.SyncCurrentUserAsync()));
+        Assert.Empty(_audit.Entries); // no login recorded as if another request had created the profile
+    }
+
     // ---------- Status (F-12) ----------
 
     [Fact]
@@ -1568,7 +1624,10 @@ public sealed class UserServiceTests : IDisposable
             if (Created || insert == null) return result;
             Created = true;
             await using var other = otherContext();
-            ProfileId = other.AddUser(insert.Entity.KeycloakId, insert.Entity.UserName, email: insert.Entity.Email).Id;
+            var profile = other.AddUser(insert.Entity.KeycloakId, insert.Entity.UserName, email: insert.Entity.Email);
+            profile.LastSessionId = insert.Entity.LastSessionId; // the same sign-in: that request recorded its session too
+            await other.SaveChangesAsync(cancellationToken);
+            ProfileId = profile.Id;
             throw new DbUpdateException("duplicate key value violates unique constraint \"IX_Users_KeycloakId\"");
         }
     }

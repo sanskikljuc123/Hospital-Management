@@ -1,0 +1,16 @@
+{
+  "id": "B-0853",
+  "control": "A request that loses the profile insert does not record the same sign-in again",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "var isLogin = user.LastSessionId != _currentUser.SessionId;",
+  "replace": "var isLogin = true;",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_ParallelFirstRequestsOfANewAccount_RecordOneProfileAndOneLogin",
+    "SignInAuditTests.GetUserMe_ParallelFirstRequestsOfANewSession_RecordOneLogin"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

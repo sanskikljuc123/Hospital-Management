@@ -1,0 +1,15 @@
+{
+  "id": "B-0852",
+  "control": "A failed audit entry of a new account is not taken for a profile another request created first",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "catch (DbUpdateException) when (!profileSaved)",
+  "replace": "catch (DbUpdateException) when (!profileSaved || user.Id > 0)",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_AuditFailsForANewAccount_NextRequestRecordsProfileAndLogin"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

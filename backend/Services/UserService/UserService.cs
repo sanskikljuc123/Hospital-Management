@@ -40,56 +40,24 @@ namespace Services.UserService
             if (_cache.TryGetValue(CacheKey(subject), out string? syncedSession) && syncedSession == session)
                 return true;
 
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);
-            var isNew = user == null;
+            // Not tracked, so the locked read below sees what a concurrent request has saved (R-164).
+            var known = await _context.Users.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);
+            var user = known == null ? await TryCreateProfileAsync(subject, cancellationToken) : null;
             if (user == null)
             {
-                user = new User { KeycloakId = subject, CreatedAt = DateTime.UtcNow };
-                _context.Users.Add(user);
-            }
-            else if (!user.IsActive)
-            {
-                return false;
-            }
-
-            user.UserName = _currentUser.UserName ?? subject;
-            user.Email = _currentUser.Email;
-            user.FirstName = _currentUser.FirstName;
-            user.LastName = _currentUser.LastName;
-            user.Role = Roles.All.FirstOrDefault(_currentUser.IsInRole);
-
-            var isLogin = isNew || user.LastSessionId != _currentUser.SessionId;
-            if (isLogin)
-            {
-                user.LastLoginAt = DateTime.UtcNow;
-                user.LastSessionId = _currentUser.SessionId;
+                // Known already, or created first by a concurrent request of the same user.
+                // Stryker disable once NullCoalescing : the query finds the id of the same profile; known only saves the round trip
+                var id = known?.Id ?? await _context.Users.Where(u => u.KeycloakId == subject).Select(u => u.Id).FirstAsync(cancellationToken);
+                user = await RecordSignInAsync(id, cancellationToken);
+                if (!user.IsActive) return false;
             }
 
-            try
+            // Every first request of a new session tries the link, also one that waited while another recorded the login,
+            // so its own answer already shows the link (Q-105): the row lock lets only one of them link. After the commit
+            // above: an admin's link locks the profile row before the user row, so holding both here could deadlock.
+            if (known == null || known.LastSessionId != _currentUser.SessionId)
             {
-                await _context.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateException) when (isNew)
-            {
-                // A concurrent request of the same user created the profile first; that request
-                // also recorded the login.
-                _context.Entry(user).State = EntityState.Detached;
-                isNew = isLogin = false;
-                // That request also links a patient account at sign-in (Q-105). This one tries too, so its own answer
-                // already shows the link: the row lock lets only one of them link, the other then finds it done.
-                var existing = await _context.Users.AsNoTracking().FirstAsync(u => u.KeycloakId == subject, cancellationToken);
-                await TryAutoLinkPatientAsync(existing, cancellationToken);
-                await TryAutoLinkNurseAsync(existing, cancellationToken);
-                await TryAutoLinkDoctorAsync(existing, cancellationToken);
-            }
-
-            if (isNew)
-                await _audit.LogAsync(AuditActions.UserProvisioned, nameof(User), user.Id,
-                    new { user.UserName, user.Role }, cancellationToken: cancellationToken);
-            if (isLogin)
-            {
-                await _audit.LogAsync(AuditActions.UserLogin, nameof(User), user.Id,
-                    new { user.Role, SessionId = _currentUser.SessionId }, cancellationToken: cancellationToken);
                 await TryAutoLinkPatientAsync(user, cancellationToken);
                 await TryAutoLinkNurseAsync(user, cancellationToken);
                 await TryAutoLinkDoctorAsync(user, cancellationToken);
@@ -98,6 +66,77 @@ namespace Services.UserService
             _cache.Set(CacheKey(subject), session, SyncCacheDuration);
             return true;
         }
+
+        /// <summary>
+        /// Creates the profile of a first sign-in; it and its two audit entries are saved together or not at all (R-164).
+        /// Null when a concurrent request of the same user created the profile first.
+        /// </summary>
+        private async Task<User?> TryCreateProfileAsync(string subject, CancellationToken cancellationToken)
+        {
+            var user = new User { KeycloakId = subject, CreatedAt = DateTime.UtcNow };
+            CopyFromToken(user);
+            StartSession(user);
+            _context.Users.Add(user);
+            var profileSaved = false;
+            try
+            {
+                await _context.InOwnTransactionAsync(async () =>
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                    profileSaved = true;
+                    await _audit.LogAsync(AuditActions.UserProvisioned, nameof(User), user.Id,
+                        new { user.UserName, user.Role }, cancellationToken: cancellationToken);
+                    await LogLoginAsync(user, cancellationToken);
+                }, cancellationToken);
+                return user;
+            }
+            catch (DbUpdateException) when (!profileSaved)
+            {
+                _context.Entry(user).State = EntityState.Detached;
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Copies the token to an existing profile and records the login of a new session. The row is locked, so only one
+        /// of the first requests of a session records it, and the session is saved with its audit entry or not at all
+        /// (R-164). A deactivated profile is returned unchanged.
+        /// </summary>
+        private async Task<User> RecordSignInAsync(int id, CancellationToken cancellationToken)
+        {
+            User user = null!;
+            await _context.InOwnTransactionAsync(async () =>
+            {
+                user = (await _context.FindUserForUpdateAsync(id, cancellationToken))!; // users are never deleted
+                if (!user.IsActive) return;
+
+                CopyFromToken(user);
+                var isLogin = user.LastSessionId != _currentUser.SessionId;
+                if (isLogin) StartSession(user);
+                await _context.SaveChangesAsync(cancellationToken);
+                if (isLogin) await LogLoginAsync(user, cancellationToken);
+            }, cancellationToken);
+            return user;
+        }
+
+        private void CopyFromToken(User user)
+        {
+            user.UserName = _currentUser.UserName ?? user.KeycloakId;
+            user.Email = _currentUser.Email;
+            user.FirstName = _currentUser.FirstName;
+            user.LastName = _currentUser.LastName;
+            user.Role = Roles.All.FirstOrDefault(_currentUser.IsInRole);
+        }
+
+        private void StartSession(User user)
+        {
+            user.LastLoginAt = DateTime.UtcNow;
+            user.LastSessionId = _currentUser.SessionId;
+        }
+
+        private Task LogLoginAsync(User user, CancellationToken cancellationToken) =>
+            _audit.LogAsync(AuditActions.UserLogin, nameof(User), user.Id,
+                new { user.Role, SessionId = _currentUser.SessionId }, cancellationToken: cancellationToken);
 
         /// <summary>
         /// Links a patient account to its patient record at sign-in (RISK_REGISTER Q-105): only a token with the Patient
