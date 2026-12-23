@@ -1,0 +1,15 @@
+{
+  "id": "B-0712",
+  "control": "In the care team the page offers no emergency access (outsideTeam)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "const outsideTeam = asksAccess && access?.access === \"None\";",
+  "replace": "const outsideTeam = asksAccess && access !== undefined;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > MedicalRecordsPage_InTheCareTeam_ShowsTheRecords_AndNoOffer (%s)"
+  ],
+  "expect_message": "Unable to find"
+}

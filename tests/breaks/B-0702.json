@@ -1,0 +1,15 @@
+{
+  "id": "B-0702",
+  "control": "The description of Other may have 500 characters in all ([MaxLength(500)])",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Domain/Dtos/EmergencyAccessDtos.cs",
+  "find": "[MaxLength(500)]",
+  "replace": "[MaxLength(499)]",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.Grant_OtherDescriptionOf500CharactersInAll_IsAccepted"
+  ],
+  "expect_message": "Assert."
+}

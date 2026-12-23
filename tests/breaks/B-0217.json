@@ -5,8 +5,8 @@
     "R-107"
   ],
   "file": "backend/api/Controllers/MedicalRecordController.cs",
-  "find": "        public async Task<IActionResult> GetMedicalRecordHistory([FromRoute] int id, CancellationToken cancellationToken)\n        {\n            var refused = await RefuseOutsideCareTeamAsync(id, staffView: true, cancellationToken);\n            if (refused != null) return refused;\n",
-  "replace": "        public async Task<IActionResult> GetMedicalRecordHistory([FromRoute] int id, CancellationToken cancellationToken)\n        {\n",
+  "find": "            var (refused, grantId, patientId) = await RefuseOutsideReadAccessAsync(id, staffView: true, cancellationToken);\n            if (refused != null) return refused;\n",
+  "replace": "            var (_, grantId, patientId) = await RefuseOutsideReadAccessAsync(id, staffView: true, cancellationToken);\n",
   "level": "api",
   "tests": [
     {

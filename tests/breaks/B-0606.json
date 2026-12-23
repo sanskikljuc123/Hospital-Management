@@ -6,8 +6,8 @@
     "R-062"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "message.error(apiErrorMessage(failure));\n    }\n  };\n\n  const withdraw",
-  "replace": "setCorrection(undefined);\n    }\n  };\n\n  const withdraw",
+  "find": "      reload();\n    } catch (failure) {\n      message.error(apiErrorMessage(failure));\n    }",
+  "replace": "      reload();\n    } catch (failure) {\n      setCorrection(undefined);\n    }",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_Refused_ShowsTheReasonAndKeepsTheForm"

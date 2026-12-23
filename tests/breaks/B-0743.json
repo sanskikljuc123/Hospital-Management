@@ -1,0 +1,15 @@
+{
+  "id": "B-0743",
+  "control": "A holder of an emergency access reads every record of that patient, drafts included, newest first",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "await Project(Visible(includeDrafts: true).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt))",
+  "replace": "await Project(Visible(includeDrafts: false).Where(m => m.PatientId == patientId).OrderByDescending(m => m.CreatedAt))",
+  "level": "unit",
+  "tests": [
+    "MedicalRecordServiceTests.ListForEmergencyAccess_OnePatientsRecords_DraftsIncluded_NewestFirst"
+  ],
+  "expect_message": "Assert."
+}

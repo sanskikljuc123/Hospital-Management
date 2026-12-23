@@ -236,7 +236,7 @@ Steps: the administrator reads the audit trail. API ✅ · UI ❌
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content | R-013, R-041 |
+| F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content; emergency access adds `EmergencyAccess.Granted`, `EmergencyAccess.Read` and `EmergencyAccess.Ended` on the patient (F-21.10) | R-013, R-041, R-152 |
 | F-14.2 | Non-admin reads the audit log | 403 | R-005 |
 
 ### F-15 Catalogue administration
@@ -381,6 +381,28 @@ Q-163 … Q-169). API ✅ · UI ✅ (Medical records page)
 | F-20.15 | The patient withdraws an own open request; another patient's | 200, `Withdrawn`, audited; 403 for another patient's | R-147 |
 | F-20.16 | The patient lists their requests | Only their own, newest first, with the outcome ("Accepted by …", "Refused by …: reason") | R-147, R-148 |
 | F-20.17 | A doctor lists requests; the Medical records page as a doctor | Only open requests of the care team's patients, oldest first, with Accept and Refuse; signed rows offer "Add addendum", the patient's rows "Request correction" | R-147, R-149 |
+
+### F-21 Emergency access
+
+Steps: a linked doctor or nurse outside a patient's care team opens emergency access to that patient with a reason;
+for 24 hours they read what the team reads, without changing anything; every read is audited; the holder or an
+administrator may end it early (Q-132, Q-170 … Q-174). API ✅ · UI ✅ (Medical records page)
+
+| ID | Scenario | Expected | Risks |
+|---|---|---|---|
+| F-21.1 | A linked doctor or nurse outside the team opens access with a listed reason; a nurse without a department | 201; it starts now and ends exactly 24 hours later; `EmergencyAccess.Granted` on the patient with the grant's id, the reason and the end | R-152, R-153 |
+| F-21.2 | The reason is missing or unknown; Other without a description, blank, under 10 or over 200 characters other than spaces, over 500 in all; a listed reason with a description | 400 naming the field or "With the reason Other, describe it in 10 to 200 characters other than spaces" / "A description is given only with the reason Other"; nothing stored, no audit | R-152 |
+| F-21.3 | The holder reads the patient's list, a record by id and its history | 200, drafts and addenda included, a doctor also reads the patient's open correction requests, read only and labelled as reported by the patient, not confirmed, a nurse none (2026-12-23); each read audited as `EmergencyAccess.Read` with ids only; a team read is not an emergency read | R-152, R-153, R-156 |
+| F-21.4 | The holder edits, signs or deletes a draft, creates a record, adds an addendum or decides a correction request | The same answer as without the access (the empty 403, or the create's own refusal); nothing changes | R-151 |
+| F-21.5 | A read 1 µs before the 24 hours; at 24 hours; a second grant for the same patient while one is active; a new grant after the end | 200; the empty 403; 409 "You already have emergency access to this patient"; a new grant with a new reason and a new audit entry | R-153, R-155 |
+| F-21.6 | The holder or an administrator ends the access; anyone else, or an unknown id; it is ended again | 204, the next read is the empty 403, `EmergencyAccess.Ended` says whether an administrator ended it; the same empty 403 for the others, the access stays; 409 "This emergency access has already ended" | R-153, R-155, R-156 |
+| F-21.7 | An administrator or a patient opens one; an unlinked doctor or nurse; a patient in the caller's team, archived, unknown; a deactivated holder reads | 403 empty; 403 with "not linked"; 409 "This patient is already in your care team"; 409 "The patient is archived."; 404 "Patient with ID … not found"; 403 for the deactivated account and the empty 403 for a holder whose profile was unlinked (reads again once linked, within the 24 hours); nothing stored | R-153, R-154 |
+| F-21.8 | A fourth active grant; two grants at the same moment while two are active | 409 "You already have 3 active emergency accesses"; exactly one is accepted, three stay active | R-155 |
+| F-21.9 | A grant for one patient and another patient; another person asks for the status or ends it; the patient reads their own records | Nothing opens for the other patient or person; the status shows only the caller's own access; the patient's view is unchanged (Q-174) | R-153, R-156 |
+| F-21.10 | The audit of an emergency read or of the grant fails; the administrator filters the audit log | 500 with no content and nothing stored, while the team still reads; the entries filter by patient and action, never with record content | R-152, R-154, R-155 |
+| F-21.11 | The reason is sent | It is in the request body only: never in a log, a URL, the browser's storage or the page title | R-152 |
+| F-21.12 | The Medical records page outside the team, during the access, at its end | "You are not in this patient's care team" with an "Emergency access" button; the dialog with the warning "Do not enter clinical information", disabled until a reason is chosen, one request per double click, a refusal keeps the input; the banner "Emergency access until <local time>, read only" with no write action; the records leave the screen at the end; patients and administrators are not offered it | R-151, R-153, R-154, R-155 |
+| F-21.13 | The sample data | Nurse Carter holds an active access to Henry Walsh; Dr Holloway's access to Lucy Fletcher has ended | R-098, R-153 |
 
 ## 4. Synthetic data rules
 

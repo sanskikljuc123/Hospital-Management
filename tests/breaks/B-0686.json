@@ -1,0 +1,16 @@
+{
+  "id": "B-0686",
+  "control": "An emergency read of a record by id is audited before it is returned (Q-172)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "await _emergency.AuditReadAsync(recordGrant, patientId!.Value, EmergencyRead.Record, id, cancellationToken);",
+  "replace": "_ = recordGrant;",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyReads_EachIsAuditedOnThePatient_WithIdsOnly_NeverTheContent",
+    "EmergencyAccessHostTests.EmergencyRead_AuditFails_Returns500WithoutContent_TheTeamStillReads"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0734",
+  "control": "An open history closes when the records leave the screen (MedicalRecord.tsx)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "if (!readsPatient) setHistory(undefined);",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyAccess_Ended_ClosesAnOpenHistory"
+  ],
+  "expect_message": "expected"
+}

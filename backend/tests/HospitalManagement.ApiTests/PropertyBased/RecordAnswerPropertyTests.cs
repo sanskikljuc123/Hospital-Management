@@ -77,6 +77,9 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     private static readonly Answer InTheTeam = new(true, "200", "200");
     private static readonly Answer DeletedForTheTeam = new(false, "404", "200");
     private static readonly Answer OutsideTheTeam = new(false, EmptyForbidden, EmptyForbidden);
+    // A holder of an emergency access to the patient (Q-170): by id and history as the team, never in the list without a
+    // patient, which shows the team only.
+    private static readonly Answer UnderEmergencyAccess = new(false, "200", "200");
 
     private static Arbitrary<ListCase> ListCases() => Arb.From(
         from patients in Gen.Choose(2, 3)
@@ -97,6 +100,8 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     [Trait("Scenario", "F-17.4")]
     [Trait("Scenario", "F-17.6")]
     [Trait("Scenario", "F-17.12")]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.3")]
     public void RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer()
     {
         PropertyRun.Check("P3 list, record and history agree", 8, ListCases(), async c =>
@@ -114,21 +119,34 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
             foreach (var spec in c.Records)
                 records.Add((spec, await CreateAsync(spec.Author == Author.DoctorX ? doctorX : doctorY, patients[spec.Patient], spec.State)));
 
-            var callers = new[] { ("DoctorX", doctorX), ("DoctorY", doctorY), ("NurseX", nurseX), ("NurseY", nurseY) };
-            var answers = new List<(string Who, Answer Answer)>();
-            foreach (var (name, caller) in callers)
+            // A doctor of a third department holds an emergency access to patient 0 only (Q-170).
+            var (holder, _) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
+            await _data.GrantEmergencyAccessAsync(holder, patients[0]);
+
+            async Task<List<(string Who, Answer Answer)>> AnswersAsync(params (string Name, TestUser Caller)[] callers)
             {
-                var listed = await ListedAsync(caller);
-                foreach (var (spec, id) in records)
-                    answers.Add(($"{name} on {spec}#{id}", new Answer(listed.Contains(id),
-                        Shape(await CallAsync(caller, "GET", id)), Shape(await CallAsync(caller, "history", id)))));
+                var answers = new List<(string Who, Answer Answer)>();
+                foreach (var (name, caller) in callers)
+                {
+                    var listed = await ListedAsync(caller);
+                    foreach (var (spec, id) in records)
+                        answers.Add(($"{name} on {spec}#{id}", new Answer(listed.Contains(id),
+                            Shape(await CallAsync(caller, "GET", id)), Shape(await CallAsync(caller, "history", id)))));
+                }
+                return answers;
             }
+            var answers = await AnswersAsync(("DoctorX", doctorX), ("DoctorY", doctorY), ("NurseX", nurseX), ("NurseY", nurseY));
+            var holderAnswers = await AnswersAsync(("Holder", holder));
 
             var allowed = new[] { InTheTeam, DeletedForTheTeam, OutsideTheTeam };
             Assert.Equal(Array.Empty<string>(),
                 answers.Where(a => !allowed.Contains(a.Answer)).Select(a => $"{a.Answer} for {a.Who}").ToArray());
             // Every allowed answer was given at least once, so none of them holds by an empty world (rule 4, R-113).
             Assert.Equal(allowed, allowed.Where(shape => answers.Any(a => a.Answer == shape)).ToArray());
+            var holderAllowed = new[] { UnderEmergencyAccess, DeletedForTheTeam, OutsideTheTeam };
+            Assert.Equal(Array.Empty<string>(),
+                holderAnswers.Where(a => !holderAllowed.Contains(a.Answer)).Select(a => $"{a.Answer} for {a.Who}").ToArray());
+            Assert.Equal(holderAllowed, holderAllowed.Where(shape => holderAnswers.Any(a => a.Answer == shape)).ToArray());
         });
     }
 
@@ -138,7 +156,10 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
         NurseInOtherDepartment,
         DoctorWithoutDepartment,
         DoctorWhoseBookingWasCancelled,
-        NurseWhoseAssignmentEndedEarly
+        NurseWhoseAssignmentEndedEarly,
+        /// <summary>Outside the team with an active emergency access to the patient: it reads, and writes nothing (R-151).</summary>
+        DoctorHoldingEmergencyAccess,
+        NurseHoldingEmergencyAccess
     }
 
     /// <summary>The body of a write, generated: a revision that is current or not, and the draft's text or another.</summary>
@@ -156,11 +177,20 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
 
     /// <summary>
     /// Every kind of outsider, in every case (R-113). Sign and delete are for doctors only (F-17.11): a nurse is refused
-    /// there by her role before the care team is asked, so only doctors probe the team's refusal (rule 21 b).
+    /// there by her role before the care team is asked, so only doctors probe the team's refusal (rule 21 b). A holder of
+    /// an emergency access reads the record (Q-170), so the holders are outsiders only for the writes (R-151).
     /// </summary>
-    private static OutsiderKind[] KindsFor(string endpoint) => endpoint is "sign" or "DELETE"
-        ? new[] { OutsiderKind.DoctorInOtherDepartment, OutsiderKind.DoctorWithoutDepartment, OutsiderKind.DoctorWhoseBookingWasCancelled }
-        : Enum.GetValues<OutsiderKind>();
+    private static OutsiderKind[] KindsFor(string endpoint) => endpoint switch
+    {
+        "sign" or "DELETE" => new[]
+        {
+            OutsiderKind.DoctorInOtherDepartment, OutsiderKind.DoctorWithoutDepartment, OutsiderKind.DoctorWhoseBookingWasCancelled,
+            OutsiderKind.DoctorHoldingEmergencyAccess
+        },
+        "GET" or "history" => Enum.GetValues<OutsiderKind>()
+            .Where(k => k is not (OutsiderKind.DoctorHoldingEmergencyAccess or OutsiderKind.NurseHoldingEmergencyAccess)).ToArray(),
+        _ => Enum.GetValues<OutsiderKind>()
+    };
 
     [Theory]
     [InlineData("GET")]
@@ -177,6 +207,8 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     [Trait("Scenario", "F-17.12")]
     [Trait("Risk", "R-145")]
     [Trait("Scenario", "F-20.3")]
+    [Trait("Risk", "R-151")]
+    [Trait("Scenario", "F-21.4")]
     public void OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges(string endpoint)
     {
         var x = Run(() => _data.CreateDepartmentAsync());
@@ -224,6 +256,14 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
                 var (doctor, doctorId) = await _data.LinkedDoctorAsync();
                 await CancelAsync(await _data.CreateAppointmentAsync(patient, doctorId, daysAhead: 200 + Interlocked.Increment(ref _days)));
                 return doctor;
+            case OutsiderKind.DoctorHoldingEmergencyAccess:
+                var (holder, _) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
+                await _data.GrantEmergencyAccessAsync(holder, patient);
+                return holder;
+            case OutsiderKind.NurseHoldingEmergencyAccess:
+                var (holderNurse, _) = await _data.LinkedNurseAsync(await _data.CreateDepartmentAsync());
+                await _data.GrantEmergencyAccessAsync(holderNurse, patient);
+                return holderNurse;
             default:
                 var (nurse, nurseId) = await _data.LinkedNurseAsync(await _data.CreateDepartmentAsync());
                 await AssignAndEndEarlyAsync(nurseId, departmentX);

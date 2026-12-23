@@ -1,0 +1,15 @@
+{
+  "id": "B-0707",
+  "control": "With two active accesses a third is accepted (MaxActive is 3, not 2)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "public const int MaxActive = 3;",
+  "replace": "public const int MaxActive = 2;",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_WithTwoActive_TheThirdIsAccepted"
+  ],
+  "expect_message": "Assert."
+}

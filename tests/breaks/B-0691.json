@@ -1,0 +1,15 @@
+{
+  "id": "B-0691",
+  "control": "Only doctors and nurses open emergency access (ClinicalStaff on POST /api/EmergencyAccess)",
+  "risks": [
+    "R-154"
+  ],
+  "file": "backend/api/Controllers/EmergencyAccessController.cs",
+  "find": "[HttpPost]\n        [Authorize(Policy = Policies.ClinicalStaff)]",
+  "replace": "[HttpPost]\n        [Authorize]",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.Grant_AsAdminOrPatient_Returns403Empty_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

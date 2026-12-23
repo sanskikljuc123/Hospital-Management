@@ -1,0 +1,15 @@
+{
+  "id": "B-0692",
+  "control": "The status names a team read as CareTeam, not as emergency",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/api/Controllers/EmergencyAccessController.cs",
+  "find": "if (read.EmergencyGrantId == null) return Ok(new EmergencyAccessStatusDto { Access = PatientRecordAccess.CareTeam });",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyAccessStatus_ShowsOnlyTheCallersOwnAccess"
+  ],
+  "expect_message": "Assert."
+}

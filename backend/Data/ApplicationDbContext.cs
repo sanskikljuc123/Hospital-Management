@@ -30,6 +30,7 @@ namespace Data
         public DbSet<MedicalRecordRevision> MedicalRecordRevisions { get; set; }
         public DbSet<MedicalRecordAddendum> MedicalRecordAddenda { get; set; }
         public DbSet<CorrectionRequest> CorrectionRequests { get; set; }
+        public DbSet<EmergencyAccessGrant> EmergencyAccessGrants { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
 
@@ -266,6 +267,30 @@ namespace Data
                 // ...and a decision a doctor exactly when it is accepted or refused.
                 e.ToTable(t => t.HasCheckConstraint("CK_CorrectionRequests_DecidedByDoctor",
                     "(\"Status\" IN ('Accepted', 'Refused')) = (\"DecidedByDoctorId\" IS NOT NULL)"));
+            });
+
+            modelBuilder.Entity<EmergencyAccessGrant>(e =>
+            {
+                e.Property(g => g.Reason).HasConversion<string>().HasMaxLength(40);
+                // 200 characters other than spaces and at most 500 in all (Q-171).
+                e.Property(g => g.ReasonText).HasMaxLength(500);
+                e.Property(g => g.EndedBy).HasMaxLength(64);
+                e.HasOne(g => g.Holder).WithMany()
+                    .HasForeignKey(g => g.HolderUserId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(g => g.Doctor).WithMany()
+                    .HasForeignKey(g => g.DoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(g => g.Nurse).WithMany()
+                    .HasForeignKey(g => g.NurseId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(g => g.Patient).WithMany()
+                    .HasForeignKey(g => g.PatientId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(g => new { g.HolderUserId, g.EndsAt });
+                e.HasIndex(g => new { g.PatientId, g.EndsAt });
+                // A holder is a doctor or a nurse, exactly one (Q-170).
+                e.ToTable(t => t.HasCheckConstraint("CK_EmergencyAccessGrants_OneProfile",
+                    "(\"DoctorId\" IS NULL) <> (\"NurseId\" IS NULL)"));
+                // A description only with the reason Other, and always with it (Q-171).
+                e.ToTable(t => t.HasCheckConstraint("CK_EmergencyAccessGrants_TextOnlyWithOther",
+                    "(\"Reason\" = 'Other') = (\"ReasonText\" IS NOT NULL)"));
             });
 
             modelBuilder.Entity<OutboxMessage>(e =>

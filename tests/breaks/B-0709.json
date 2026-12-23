@@ -1,0 +1,15 @@
+{
+  "id": "B-0709",
+  "control": "After the end a new access with a new reason is allowed (only an active access blocks a second one)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (await active.AnyAsync(g => g.PatientId == patientId, cancellationToken))",
+  "replace": "if (await _context.EmergencyAccessGrants.AnyAsync(g => g.HolderUserId == holder.UserId && g.PatientId == patientId, cancellationToken))",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_AfterTheEnd_NewReason_IsANewGrantAndANewAuditEntry"
+  ],
+  "expect_message": "Assert."
+}

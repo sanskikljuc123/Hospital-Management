@@ -1,0 +1,16 @@
+{
+  "id": "B-0777",
+  "control": "An emergency read of correction requests that finds none is audited as well (Q-172)",
+  "risks": [
+    "R-152",
+    "R-156"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "await _emergency.AuditReadAsync(grantId, onlyPatient, EmergencyRead.CorrectionRequests, null, cancellationToken);",
+  "replace": "if (requests.Count > 0) await _emergency.AuditReadAsync(grantId, onlyPatient, EmergencyRead.CorrectionRequests, null, cancellationToken);",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyDoctor_PatientWithoutOpenRequests_EmptyList_IsAuditedAsWell"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0683",
+  "control": "Outside the team, a read is allowed under the caller's emergency access (CheckReadAsync)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "return grantId is { } grant ? new ReadDecision(AccessDecision.Allow, grant) : new ReadDecision(decision);",
+  "replace": "return new ReadDecision(decision);",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.WithAnActiveEmergencyAccess_ReadIsAllowed_WriteAndListStayTheTeams"
+  ],
+  "expect_message": "Assert."
+}

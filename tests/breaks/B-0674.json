@@ -1,0 +1,15 @@
+{
+  "id": "B-0674",
+  "control": "Opening an emergency access is audited (Q-172)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "await _audit.LogAsync(AuditActions.EmergencyAccessGranted,",
+  "replace": "await Task.CompletedTask; _ = (AuditActions.EmergencyAccessGranted,",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_ListedReason_StartsNowEndsExactly24HoursLater_AuditedWithIdsOnly"
+  ],
+  "expect_message": "Assert."
+}

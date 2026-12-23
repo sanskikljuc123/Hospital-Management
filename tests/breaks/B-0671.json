@@ -1,0 +1,15 @@
+{
+  "id": "B-0671",
+  "control": "Ten characters other than spaces are enough (< MinTextCharacters)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "characters < MinTextCharacters ||",
+  "replace": "characters <= MinTextCharacters ||",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_OtherWithTextOf10Or200CharactersOtherThanSpaces_IsAccepted"
+  ],
+  "expect_message": "Assert."
+}

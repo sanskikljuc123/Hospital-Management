@@ -49,7 +49,7 @@ public class SampleDataSeedTests : IAsyncLifetime
     /// <summary>Every table the seed writes, for the counts and snapshots below.</summary>
     private static readonly string[] SeededTables =
         ["Users", "Departments", "Services", "Doctors", "DoctorServices", "Nurses", "NurseAssignments", "Patients", "Appointments",
-            "MedicalRecords", "MedicalRecordRevisions", "MedicalRecordAddenda", "CorrectionRequests"];
+            "MedicalRecords", "MedicalRecordRevisions", "MedicalRecordAddenda", "CorrectionRequests", "EmergencyAccessGrants"];
 
     private readonly ApiFixture _fixture;
     private readonly List<string> _databases = new();
@@ -281,6 +281,61 @@ public class SampleDataSeedTests : IAsyncLifetime
         // Written by the visit's doctor after the visit started and before the seed, as the API allows (F-08.4).
         Assert.Equal(drafts.Select(_ => (true, true, true)).ToArray(),
             drafts.Select(r => (r.VisitDoctor, r.VisitStart < r.CreatedAt, r.CreatedAt < SeedTime.UtcDateTime)).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-098")]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.13")]
+    public async Task Seed_FreshDatabase_OneActiveAndOneExpiredEmergencyAccess()
+    {
+        var cs = await MigratedDatabaseAsync();
+        Assert.Equal(SeedOutcome.Seeded, await SeedAsync(cs, SeedTime));
+
+        await using var db = Context(cs);
+        var grants = await db.EmergencyAccessGrants.AsNoTracking().OrderBy(g => g.StartsAt)
+            .Select(g => new { Holder = g.Holder!.UserName, Patient = g.Patient!.LastName, g.Reason, g.ReasonText, g.StartsAt, g.EndsAt, g.DoctorId, g.NurseId })
+            .ToListAsync();
+        // Literal instants from SeedTime (2027-03-10T10:30Z): Holloway's ended the day before yesterday, Carter's runs 24 hours.
+        Assert.Equal(new[]
+        {
+            ("grace.holloway", "Fletcher", EmergencyAccessReason.Other, (string?)"Covered the cardiology ward overnight",
+                new DateTime(2027, 3, 6, 22, 0, 0, DateTimeKind.Utc), new DateTime(2027, 3, 7, 22, 0, 0, DateTimeKind.Utc), true),
+            ("emily.carter", "Walsh", EmergencyAccessReason.PatientInEmergencyDepartment, (string?)null,
+                new DateTime(2027, 3, 10, 8, 30, 0, DateTimeKind.Utc), new DateTime(2027, 3, 11, 8, 30, 0, DateTimeKind.Utc), false)
+        }, grants.Select(g => (g.Holder, g.Patient, g.Reason, g.ReasonText, g.StartsAt, g.EndsAt, g.DoctorId != null)).ToArray());
+        // A holder is a doctor or a nurse, exactly one.
+        Assert.Equal(new[] { true, true }, grants.Select(g => (g.DoctorId == null) != (g.NurseId == null)).ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-098")]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.13")]
+    public async Task Seed_OnStartup_CarterReadsHenryUnderEmergencyAccess_HollowaysAccessToLucyIsOver()
+    {
+        var cs = await EmptyDatabaseAsync();
+        var host = Host(cs);
+        using (var alive = await host.CreateClient().GetAsync("/alive")) Assert.Equal(HttpStatusCode.OK, alive.StatusCode);
+        var (henry, _, _) = await AppointmentIdsAsync(cs, "henry.walsh@hospital.test");
+        var (lucy, _, _) = await AppointmentIdsAsync(cs, "lucy.fletcher@hospital.test");
+        HttpClient Client(string userName)
+        {
+            var account = Accounts.Single(a => a.UserName == userName);
+            var user = new TestUser(account.Id, account.UserName, [account.Role!]) { Email = account.Email, EmailVerified = true };
+            return host.ClientWithAuthorization("Bearer " + TestTokenIssuer.Issue(user, sessionId: "sample-" + account.UserName));
+        }
+
+        using var carter = Client("emily.carter");
+        using var holloway = Client("grace.holloway");
+        var carterReads = await carter.GetFromJsonAsync<JsonElement>($"/api/MedicalRecord?patientId={henry}", TestData.Json);
+        var hollowayStatus = await holloway.GetStringAsync($"/api/EmergencyAccess/patient/{lucy}");
+        using var hollowayRead = await holloway.GetAsync($"/api/MedicalRecord?patientId={lucy}");
+
+        // Henry's signed record and his draft, read under the seeded access; Holloway sees nothing of Lucy any more.
+        Assert.Equal(new[] { henry, henry }, carterReads.EnumerateArray().Select(r => r.GetProperty("patientId").GetInt32()).ToArray());
+        Assert.Equal("""{"access":"None","grantId":null,"endsAt":null}""", hollowayStatus);
+        Assert.Equal((HttpStatusCode.OK, "[]"), (hollowayRead.StatusCode, await hollowayRead.Content.ReadAsStringAsync()));
     }
 
     [Fact]

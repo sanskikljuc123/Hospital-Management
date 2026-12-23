@@ -1,0 +1,15 @@
+{
+  "id": "B-0719",
+  "control": "An access is not active at its end (GetActiveGrantAsync), over HTTP",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.Holder!.KeycloakId == subject && g.StartsAt <= now && now < g.EndsAt",
+  "replace": "g.Holder!.KeycloakId == subject && g.StartsAt <= now && now <= g.EndsAt",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessHostTests.EmergencyAccess_1MicrosecondBefore24Hours_Reads_At24Hours_EmptyForbidden_ANewOneNeedsANewReason"
+  ],
+  "expect_message": "Assert."
+}

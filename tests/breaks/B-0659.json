@@ -1,0 +1,15 @@
+{
+  "id": "B-0659",
+  "control": "An emergency access lasts exactly 24 hours (Q-170)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "Duration = TimeSpan.FromHours(24);",
+  "replace": "Duration = TimeSpan.FromHours(25);",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_ListedReason_StartsNowEndsExactly24HoursLater_AuditedWithIdsOnly"
+  ],
+  "expect_message": "Assert."
+}

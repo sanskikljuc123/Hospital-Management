@@ -1,0 +1,15 @@
+{
+  "id": "B-0740",
+  "control": "An emergency access opened by a nurse reads only while that nurse stays linked to the nurse profile (Q-170, 2026-12-22)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": ": g.Nurse!.UserId == g.HolderUserId)",
+  "replace": ": true)",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_ByTheSecondOfTwoLinkedNurses_IsHeldByThatNurse"
+  ],
+  "expect_message": "Assert."
+}

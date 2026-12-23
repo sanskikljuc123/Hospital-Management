@@ -430,4 +430,39 @@ public sealed class TestData
         await SignRecordAsync(doctor, id);
         return id;
     }
+
+    /// <summary>
+    /// Opens emergency access for <paramref name="holder"/> to the patient (Q-170) and returns it; asserts 201, so a
+    /// refused setup fails here with its reason (rule 18).
+    /// </summary>
+    public async Task<(int GrantId, DateTime EndsAt)> GrantEmergencyAccessAsync(TestUser holder, int patientId,
+        string reason = "PatientInEmergencyDepartment", string? reasonText = null, ApiFactory? host = null)
+    {
+        using var client = (host ?? _factory).ClientFor(holder);
+        using var response = await client.PostAsJsonAsync("/api/EmergencyAccess", new { patientId, reason, reasonText }, Json);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.Created, $"emergency access must be opened, got {(int)response.StatusCode}: {body}");
+        var grant = JsonDocument.Parse(body).RootElement;
+        // The end is sent in UTC, marked with Z (R-153): parsed as sent, never converted from a local time.
+        var endsAt = grant.GetProperty("endsAt");
+        Assert.EndsWith("Z", endsAt.GetString(), StringComparison.Ordinal);
+        return (grant.GetProperty("id").GetInt32(), endsAt.GetDateTime().ToUniversalTime());
+    }
+
+    /// <summary>The holder's emergency accesses active at <paramref name="atUtc"/>, counted in the database.</summary>
+    public async Task<int> ActiveEmergencyGrantsInDbAsync(int holderUserId, DateTime atUtc)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        return await db.EmergencyAccessGrants.AsNoTracking()
+            .CountAsync(g => g.HolderUserId == holderUserId && g.StartsAt <= atUtc && atUtc < g.EndsAt);
+    }
+
+    /// <summary>Every emergency access of the patient in the database, oldest first.</summary>
+    public async Task<int> EmergencyGrantCountInDbAsync(int patientId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        return await db.EmergencyAccessGrants.AsNoTracking().CountAsync(g => g.PatientId == patientId);
+    }
 }

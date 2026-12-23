@@ -296,6 +296,66 @@ namespace Data.Migrations
                     b.ToTable("DoctorServices");
                 });
 
+            modelBuilder.Entity("Domain.Entities.EmergencyAccessGrant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("DoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("EndedEarlyAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("HolderUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NurseId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PatientId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("ReasonText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DoctorId");
+
+                    b.HasIndex("NurseId");
+
+                    b.HasIndex("HolderUserId", "EndsAt");
+
+                    b.HasIndex("PatientId", "EndsAt");
+
+                    b.ToTable("EmergencyAccessGrants", t =>
+                        {
+                            t.HasCheckConstraint("CK_EmergencyAccessGrants_OneProfile", "(\"DoctorId\" IS NULL) <> (\"NurseId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_EmergencyAccessGrants_TextOnlyWithOther", "(\"Reason\" = 'Other') = (\"ReasonText\" IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.MedicalRecord", b =>
                 {
                     b.Property<int>("Id")
@@ -884,6 +944,39 @@ namespace Data.Migrations
                     b.Navigation("Doctor");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("Domain.Entities.EmergencyAccessGrant", b =>
+                {
+                    b.HasOne("Domain.Entities.Doctor", "Doctor")
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.User", "Holder")
+                        .WithMany()
+                        .HasForeignKey("HolderUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Nurse", "Nurse")
+                        .WithMany()
+                        .HasForeignKey("NurseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Doctor");
+
+                    b.Navigation("Holder");
+
+                    b.Navigation("Nurse");
+
+                    b.Navigation("Patient");
                 });
 
             modelBuilder.Entity("Domain.Entities.MedicalRecord", b =>

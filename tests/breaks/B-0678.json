@@ -1,0 +1,15 @@
+{
+  "id": "B-0678",
+  "control": "Ending an access ends it at once (EndsAt = now)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "grant.EndsAt = now;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.End_ByHolder_EndsItNow_AndAudits"
+  ],
+  "expect_message": "Assert."
+}

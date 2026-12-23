@@ -8,11 +8,14 @@ namespace HospitalManagement.ApiTests.Security;
 /// tests, so the patient column of those rows is checked there and not here. "Team" (a doctor or nurse may reach a
 /// record only in their care team, Q-139/Q-140) is not a role decision either: with a missing id an outsider and an
 /// unknown record get the same empty 403 (R-108), so the doctor and nurse columns of those rows are checked by
-/// CareTeamAccessTests, RecordSigningTests and RecordAuthorTests with team members, and not here.
+/// CareTeamAccessTests, RecordSigningTests and RecordAuthorTests with team members, and not here. "Holder" (only the
+/// holder of an emergency access or an administrator ends it, Q-173) is not a role decision either: a non-holder and an
+/// unknown id get the same empty 403 (R-156), so the allowed cells of those rows are checked by EmergencyAccessTests.
 /// </summary>
 public static class AuthorizationMatrix
 {
-    public sealed record Row(string Method, string Template, string AllowedRoles, bool PatientOwnOnly = false, bool TeamOnly = false);
+    public sealed record Row(string Method, string Template, string AllowedRoles, bool PatientOwnOnly = false, bool TeamOnly = false,
+        bool HolderOnly = false);
 
     // A = Admin, D = Doctor, N = Nurse, P = Patient
     public static readonly Row[] Rows =
@@ -26,6 +29,12 @@ public static class AuthorizationMatrix
         new("DELETE", "/api/Appointment/{id}", "A"),
 
         new("GET", "/api/AuditLog", "A"),
+
+        // Q-170 … Q-173: a linked doctor or nurse outside the care team opens emergency access (read only, 24 hours); the
+        // holder or an administrator ends it.
+        new("POST", "/api/EmergencyAccess", "DN"),
+        new("GET", "/api/EmergencyAccess/patient/{id}", "DN"),
+        new("POST", "/api/EmergencyAccess/{id}/end", "ADN", HolderOnly: true),
 
         new("GET", "/api/Department", "ADNP"),
         new("GET", "/api/Department/{id}", "ADNP"),
@@ -107,6 +116,7 @@ public static class AuthorizationMatrix
             {
                 if (identity == "Patient" && row.PatientOwnOnly) continue;
                 if (row.TeamOnly && identity is "Doctor" or "Nurse" && Expected(row, identity) == "allowed") continue;
+                if (row.HolderOnly && Expected(row, identity) == "allowed") continue;
                 yield return (row, identity, Expected(row, identity));
             }
     }

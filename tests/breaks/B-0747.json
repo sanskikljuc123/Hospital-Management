@@ -1,0 +1,15 @@
+{
+  "id": "B-0747",
+  "control": "Cancel closes the emergency dialog",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "onCancel={() => setGranting(false)}",
+  "replace": "onCancel={() => undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_Cancel_ClosesIt_AndSendsNothing"
+  ],
+  "expect_message": "expected"
+}

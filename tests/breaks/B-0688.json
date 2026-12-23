@@ -1,0 +1,15 @@
+{
+  "id": "B-0688",
+  "control": "An emergency read of a patient's list is audited (Q-172)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "await _emergency.AuditReadAsync(grantId, onlyPatient, EmergencyRead.List, null, cancellationToken);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyReads_EachIsAuditedOnThePatient_WithIdsOnly_NeverTheContent"
+  ],
+  "expect_message": "Assert."
+}

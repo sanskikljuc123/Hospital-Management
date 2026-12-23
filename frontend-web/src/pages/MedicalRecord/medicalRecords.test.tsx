@@ -81,8 +81,10 @@ describe("staff choose a patient before any record is loaded @R-095", () => {
     {
       role: "Doctor",
       me: { doctorId: 7 },
-      // A linked doctor also loads the open correction requests of the team, which name no chosen patient (Q-167).
+      // A linked doctor also loads the open correction requests of the team, which name no chosen patient (Q-167). The
+      // chosen patient's access is asked first (Q-170).
       after: [
+        "GET /api/EmergencyAccess/patient/31",
         "GET /api/MedicalRecord/correction-requests",
         "GET /api/MedicalRecord?patientId=31",
         "GET /api/Patient",
@@ -93,7 +95,12 @@ describe("staff choose a patient before any record is loaded @R-095", () => {
     {
       role: "Nurse",
       me: { nurseId: 12 },
-      after: ["GET /api/MedicalRecord?patientId=31", "GET /api/Patient", "GET /api/User/me"],
+      after: [
+        "GET /api/EmergencyAccess/patient/31",
+        "GET /api/MedicalRecord?patientId=31",
+        "GET /api/Patient",
+        "GET /api/User/me",
+      ],
     },
   ];
   it.each(rows)(

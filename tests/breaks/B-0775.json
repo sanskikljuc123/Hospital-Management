@@ -1,0 +1,15 @@
+{
+  "id": "B-0775",
+  "control": "The page names the patient when it asks for their correction requests under emergency access",
+  "risks": [
+    "R-156"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".get<CorrectionRequest[]>(`/MedicalRecord/correction-requests?patientId=${patientId}`)",
+  "replace": ".get<CorrectionRequest[]>(`/MedicalRecord/correction-requests`)",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDoctor_SeesThePatientsOpenRequests_LabelledAsNotConfirmed_WithoutDecisions"
+  ],
+  "expect_message": "Unable to find"
+}

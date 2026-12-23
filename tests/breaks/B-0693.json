@@ -1,0 +1,15 @@
+{
+  "id": "B-0693",
+  "control": "A double click opens one emergency access (EmergencyAccessForm, R-062)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/EmergencyAccessForm.tsx",
+  "find": "if (sending.current) return;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_DoubleClick_SendsOneRequest"
+  ],
+  "expect_message": "expected"
+}

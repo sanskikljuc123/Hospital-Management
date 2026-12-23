@@ -1,0 +1,16 @@
+{
+  "id": "B-0711",
+  "control": "The seed's active emergency access lasts 24 hours from two hours ago",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "StartsAt = carterStart, EndsAt = carterStart.AddHours(24)",
+  "replace": "StartsAt = carterStart, EndsAt = carterStart.AddHours(1)",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_OneActiveAndOneExpiredEmergencyAccess",
+    "SampleDataSeedTests.Seed_OnStartup_CarterReadsHenryUnderEmergencyAccess_HollowaysAccessToLucyIsOver"
+  ],
+  "expect_message": "Assert."
+}

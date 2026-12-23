@@ -1,0 +1,15 @@
+{
+  "id": "B-0663",
+  "control": "An access opens the records of its patient only (GetActiveGrantAsync)",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": ".Where(g => g.PatientId == patientId && g.Holder!.KeycloakId == subject",
+  "replace": ".Where(g => g.Holder!.KeycloakId == subject",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.ActiveGrant_OpensOnlyItsPatient_ForOnlyItsHolder"
+  ],
+  "expect_message": "Assert."
+}

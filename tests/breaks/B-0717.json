@@ -1,0 +1,15 @@
+{
+  "id": "B-0717",
+  "control": "An opened access shows the records with the banner (openAccess)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "setAccess({ access: \"Emergency\", grantId: data.id, endsAt: data.endsAt });",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > OpeningEmergencyAccess_ShowsTheRecordsAndTheBanner"
+  ],
+  "expect_message": "Unable to find"
+}

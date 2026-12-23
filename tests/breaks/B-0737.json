@@ -1,0 +1,15 @@
+{
+  "id": "B-0737",
+  "control": "Ending an access locks its row, so the holder and an administrator at once end it once (FindEmergencyAccessForUpdateAsync)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Data/EmergencyAccessLocking.cs",
+  "find": "WHERE \\\"Id\\\" = {id} FOR UPDATE\")",
+  "replace": "WHERE \\\"Id\\\" = {id}\")",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessLimitTests.End_ByHolderAndAdminAtOnce_EndsItOnce_OneAuditEntry"
+  ],
+  "expect_message": "Assert."
+}

@@ -150,18 +150,33 @@ export const outcomeOf = (request: CorrectionRequest): string | null =>
       ? `Accepted by ${request.decidedByDoctorName}: ${request.addendumText}`
       : null;
 
+/** How an open request reads under emergency access: the patient's words, not a checked fact (Q-170, 2026-12-23). */
+export const REPORTED_NOT_CONFIRMED = "Reported by the patient, not confirmed";
+
+const LIST_TITLES: Record<ListProps["view"], string> = {
+  patient: "My correction requests",
+  doctor: "Open correction requests",
+  emergency: "Open correction requests of this patient",
+};
+
 type ListProps = {
   requests: CorrectionRequest[];
-  /** A patient's own list (with Withdraw) or a doctor's open requests of the team (with Accept and Refuse). */
-  view: "patient" | "doctor";
+  /**
+   * A patient's own list (with Withdraw), a doctor's open requests of the team (with Accept and Refuse), or the open
+   * requests of the one patient a doctor reads under emergency access, read only (Q-170, 2026-12-23).
+   */
+  view: "patient" | "doctor" | "emergency";
   onWithdraw?: (request: CorrectionRequest) => void;
   onAccept?: (request: CorrectionRequest) => void;
   onRefuse?: (request: CorrectionRequest) => void;
 };
 
 export const CorrectionRequestList: React.FC<ListProps> = ({ requests, view, onWithdraw, onAccept, onRefuse }) => (
-  <section aria-label='Correction requests' className='medical-records--requests'>
-    <h5>{view === "patient" ? "My correction requests" : "Open correction requests"}</h5>
+  <section
+    aria-label={view === "emergency" ? LIST_TITLES.emergency : "Correction requests"}
+    className='medical-records--requests'
+  >
+    <h5>{LIST_TITLES[view]}</h5>
     {requests.length === 0 ? (
       <p>No correction requests.</p>
     ) : (
@@ -169,7 +184,11 @@ export const CorrectionRequestList: React.FC<ListProps> = ({ requests, view, onW
         {requests.map((request) => (
           <li key={request.id} aria-label={`Correction request ${request.id}`}>
             <Space wrap>
-              <Tag color={STATUS_COLORS[request.status]}>{request.status}</Tag>
+              {view === "emergency" ? (
+                <Tag color='orange'>{REPORTED_NOT_CONFIRMED}</Tag>
+              ) : (
+                <Tag color={STATUS_COLORS[request.status]}>{request.status}</Tag>
+              )}
               {view === "doctor" && <span>{request.patientName}</span>}
               <span>{request.text}</span>
               <span>{`Sent ${formatLocal(request.createdAt)}; responsible: ${request.responsibleDoctorName}`}</span>

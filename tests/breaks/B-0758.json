@@ -1,0 +1,15 @@
+{
+  "id": "B-0758",
+  "control": "An administrator asks for a list only with a chosen patient",
+  "risks": [
+    "R-154"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "else if (!actions.listOwnOnly && patientId !== undefined && readsPatient)",
+  "replace": "else if (!actions.listOwnOnly && readsPatient)",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > MedicalRecordsPage_AdminBeforeChoosingAPatient_RequestsNoList"
+  ],
+  "expect_message": "expected"
+}

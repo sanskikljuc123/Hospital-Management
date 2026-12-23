@@ -1,0 +1,18 @@
+{
+  "id": "B-0682",
+  "control": "The holder's profile row is locked while the limit is counted (R-155)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "await _context.FindDoctorForUpdateAsync(doctor.Id, cancellationToken);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "EmergencyAccessLimitTests.Grant_TwoAtOnceWhileTwoAreActive_ExactlyOneIsAccepted_ThreeStayActive",
+      "row": "Doctor"
+    }
+  ],
+  "expect_message": "Assert."
+}

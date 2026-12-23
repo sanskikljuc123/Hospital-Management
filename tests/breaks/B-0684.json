@@ -1,0 +1,15 @@
+{
+  "id": "B-0684",
+  "control": "Administrators and patients never read under emergency access (CheckReadAsync)",
+  "risks": [
+    "R-154"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "|| !IsClinicalStaffAsking(scope))",
+  "replace": "|| false)",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.AdminOrPatient_NeverReadUnderEmergencyAccess"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0672",
+  "control": "Spaces do not count toward the description of Other",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "text?.Count(c => !char.IsWhiteSpace(c)) ?? 0;",
+  "replace": "text?.Length ?? 0;",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_OtherWithMissingBlankOrOutOfLimitText_IsRefused_StoresAndAuditsNothing"
+  ],
+  "expect_message": "Assert."
+}

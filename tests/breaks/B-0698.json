@@ -1,0 +1,15 @@
+{
+  "id": "B-0698",
+  "control": "A refused emergency access keeps the dialog open (openAccess)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "    } catch (failure) {\n      message.error(apiErrorMessage(failure));\n    }\n  };\n\n  const endAccess",
+  "replace": "    } catch (failure) {\n      setGranting(false);\n    }\n  };\n\n  const endAccess",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_Api409_ShowsTheReason_AndKeepsTheInput"
+  ],
+  "expect_message": "Unable to find"
+}

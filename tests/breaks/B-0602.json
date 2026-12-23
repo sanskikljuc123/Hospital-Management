@@ -5,8 +5,8 @@
     "R-145"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "{actions.addAddendum && editor !== undefined && !isDraft(row) && (",
-  "replace": "{actions.addAddendum && editor !== undefined && (",
+  "find": "{actions.addAddendum && editor !== undefined && !readOnly && !isDraft(row) && (",
+  "replace": "{actions.addAddendum && editor !== undefined && !readOnly && (",
   "level": "component",
   "tests": [
     {

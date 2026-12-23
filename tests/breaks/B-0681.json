@@ -1,0 +1,15 @@
+{
+  "id": "B-0681",
+  "control": "An emergency read's audit names the record read",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "RecordId = recordId }",
+  "replace": "RecordId = (int?)null }",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.AuditRead_RecordsThePatientAndIdsOnly"
+  ],
+  "expect_message": "Assert."
+}
