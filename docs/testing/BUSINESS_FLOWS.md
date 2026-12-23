@@ -216,7 +216,7 @@ Steps: a staff member leaves; the administrator deactivates the account. API ✅
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-12.1 | Deactivated user calls the API | 403 "Account deactivated" (other instances within 5 min) | R-007, R-039 |
+| F-12.1 | Deactivated user calls the API, also when one of their requests was still being checked at that moment | 403 "Account deactivated", for that request too (other instances within 5 min) | R-007, R-039 |
 | F-12.2 | Deactivated doctor still has future appointments | **Gap:** appointments stay with them; patients are not told | R-055 |
 | F-12.3 | Delete a doctor with appointments or records | 409 | R-019 |
 

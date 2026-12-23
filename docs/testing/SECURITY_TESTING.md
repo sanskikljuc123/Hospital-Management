@@ -216,7 +216,8 @@ Each case must return **401** on a protected endpoint:
 ## 5. Deactivated accounts (R-007)
 
 A user deactivated through `PUT /api/User/{id}/status` gets **403 "Account deactivated"** on every
-`/api/*` endpoint on their next request, including `GET /api/User/me`, with a token that is otherwise valid.
+`/api/*` endpoint on their next request, including `GET /api/User/me`, with a token that is otherwise valid. A request whose
+account check is still running at that moment is refused too (F-12.1).
 
 ## 6. Data exposure (R-017)
 

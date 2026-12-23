@@ -32,6 +32,10 @@ public sealed class RowLockHolder : IAsyncDisposable
     public static Task<RowLockHolder> LockUserAsync(string connectionString, int userId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Users" WHERE "Id" = @id FOR UPDATE""", userId);
 
+    /// <summary>A deactivation that is not saved yet: committed on release, undone on rollback (R-007).</summary>
+    public static Task<RowLockHolder> DeactivateUserUncommittedAsync(string connectionString, int userId) =>
+        LockAsync(connectionString, """UPDATE "Users" SET "IsActive" = false WHERE "Id" = @id RETURNING 1""", userId);
+
     /// <summary>An uncommitted profile: inserts of the same Keycloak id wait until it is rolled back.</summary>
     public static async Task<RowLockHolder> InsertUserUncommittedAsync(string connectionString, string keycloakId)
     {

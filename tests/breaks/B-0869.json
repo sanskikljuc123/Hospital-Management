@@ -1,0 +1,15 @@
+{
+  "id": "B-0869",
+  "control": "An account deactivated while its request is still being checked is not cached as active",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (active) _cache.Set(",
+  "replace": "_cache.Set(",
+  "level": "api",
+  "tests": [
+    "AccountStateTests.AccountDeactivatedWhileARequestIsStillBeingChecked_NextRequestIsRefused"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

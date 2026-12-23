@@ -6,8 +6,8 @@
     "R-134"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "await TryAutoLinkDoctorAsync(user, cancellationToken);\n            }\n\n            _cache.Set",
-  "replace": "}\n\n            _cache.Set",
+  "find": "await TryAutoLinkDoctorAsync(user, cancellationToken);\n            }\n\n            return await CacheIfStillActiveAsync",
+  "replace": "}\n\n            return await CacheIfStillActiveAsync",
   "level": "unit",
   "tests": [
     "UserServiceTests.Sync_NewSessionVerifiedDoctorEmailMatches_LinksTheProfileAndAuditsItsIdOnly",

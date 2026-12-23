@@ -1,0 +1,16 @@
+{
+  "id": "B-0871",
+  "control": "The last check of a sync takes the row lock, so it waits for a deactivation that is not saved yet",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                await _context.FindUserForUpdateAsync(id, cancellationToken);\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "AccountStateTests.DeactivationSavedWhileTheCheckEnds_TheRequestWaitsAndIsRefused",
+    "AccountStateTests.DeactivationUndoneWhileTheCheckEnds_TheRequestIsLetIn"
+  ],
+  "expect_message": "to wait for the deactivation"
+}
