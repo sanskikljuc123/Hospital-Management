@@ -346,7 +346,9 @@ def cs_tests(text):
         if method_line is None:
             index += 1
             continue
-        class_name = next((m.group(1) for line in reversed(lines[:index]) for m in [CS_CLASS.search(line)] if m), "?")
+        # A comment that says "the class data" is not a declaration: only code lines name the class.
+        class_name = next((m.group(1) for line in reversed(lines[:index]) if not line.lstrip().startswith("//")
+                           for m in [CS_CLASS.search(line)] if m), "?")
         body = next((i for i in range(method_line, len(lines)) if "{" in lines[i] or "=>" in lines[i]), method_line)
         last = block_end(lines, body) if "{" in lines[body] else next(
             (i for i in range(body, len(lines)) if lines[i].rstrip().endswith(";")), body)
@@ -439,6 +441,12 @@ def same_test(level, named, declared):
 
 # ---------------------------------------------------------------- running tests
 
+# R-051, R-109 (test owner P2, 2026-12-21): the unit and API tests run outside UTC, so a time stored with SpecifyKind
+# instead of ToUniversalTime fails them (B-0655 … B-0658). Only the .NET runs: the component tests set their own zone
+# (frontend-web/src/test/render.tsx). .NET reads TZ on Linux, where G11 runs.
+DOTNET_TIME_ZONE = "Europe/Sarajevo"
+
+
 def run_dotnet(level, names, results):
     """{test name: [(outcome, message)]} of one dotnet test run filtered to `names`, or None when it did not run."""
     trx_dir = pathlib.Path(tempfile.mkdtemp(prefix="red-evidence-"))
@@ -446,7 +454,7 @@ def run_dotnet(level, names, results):
         selection = "|".join(f"FullyQualifiedName~.{name}" for name in sorted(names))
         process = subprocess.run(["dotnet", "test", PROJECTS[level], "-c", "Release", "--filter", selection,
                                   "--logger", "trx;LogFileName=result.trx", "--results-directory", str(trx_dir)],
-                                 cwd=ROOT, capture_output=True, text=True)
+                                 cwd=ROOT, capture_output=True, text=True, env={**os.environ, "TZ": DOTNET_TIME_ZONE})
         trx = trx_dir / "result.trx"
         if not trx.is_file():
             results.append(process.stdout[-2000:] + process.stderr[-2000:])

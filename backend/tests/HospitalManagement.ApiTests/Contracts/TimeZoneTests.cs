@@ -63,6 +63,7 @@ public class TimeZoneTests : IAsyncLifetime
         var (_, doctorId) = await _data.LinkedDoctorAsync();
         var patientId = await _data.CreatePatientAsync();
         using var admin = _data.Admin;
+        OutsideUtc.Require(DateTime.UtcNow.AddDays(30));
         var day = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         var response = await admin.PostAsJsonAsync("/api/Appointment", new

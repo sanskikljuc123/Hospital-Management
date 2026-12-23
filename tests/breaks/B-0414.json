@@ -13,12 +13,14 @@
   "tests": [
     {
       "test": "DoctorAdministrationTests.GetDoctor_Admin_SeesEmailNumberAndLinkedUserName_LeftOutBeforeTheFirstSignIn",
-      "row": "list"
+      "row": "list",
+      "expect_message": "The body has no \"email\""
     },
     {
       "test": "DoctorAdministrationTests.GetDoctor_Admin_SeesBirthdayAndAddress",
-      "row": "list"
+      "row": "list",
+      "expect_message": "The body has no \"birthday\""
     }
   ],
-  "expect_message": "KeyNotFoundException"
+  "expect_message": "The body has no"
 }

@@ -31,6 +31,8 @@ jobs:
 
       # Each run writes its own results; a failing run does not stop the next one.
       - name: Run the tests three times
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: |
           for run in 1 2 3; do
             dotnet test backend/tests/HospitalManagement.UnitTests --no-build -c Release \
@@ -62,7 +64,7 @@ jobs:
         working-directory: frontend-web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -103,6 +105,8 @@ jobs:
 
       # A run without the seed line did not load the shuffle, so it counts as failed.
       - name: Three shuffled runs per project
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: |
           status=0
           mkdir -p shuffled
@@ -159,6 +163,8 @@ jobs:
         run: dotnet build backend/tests/HospitalManagement.ApiTests -c Release
 
       - name: Property tests, new seed
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: |
           seed="$(shuf -i 1-2147483647 -n 1)"
           # Before the run, so the seed is in the job log even if the job is stopped.

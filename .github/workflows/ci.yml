@@ -49,12 +49,16 @@ jobs:
           dotnet format whitespace e2e/HospitalManagement.E2E/HospitalManagement.E2E.csproj --verify-no-changes
 
       - name: Unit tests (G2)
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: >
           dotnet test backend/tests/HospitalManagement.UnitTests --no-build -c Release
           --logger "trx;LogFileName=unit.trx" --results-directory test-results
 
       # Real PostgreSQL through Testcontainers (Docker is available on the runner). No retries.
       - name: API tests on .NET 10 (G3)
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: >
           dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release
           --logger "trx" --results-directory test-results
@@ -76,7 +80,7 @@ jobs:
         working-directory: frontend-web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

@@ -1,0 +1,15 @@
+{
+  "id": "B-0649",
+  "control": "A doctor attaches a record only to an appointment of the record's patient, seen over HTTP (MedicalRecordService.CreateAsync, F-08.3)",
+  "risks": [
+    "R-010"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "else if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != editor.DoctorId)",
+  "replace": "else if (appointment == null || appointment.DoctorId != editor.DoctorId)",
+  "level": "api",
+  "tests": [
+    "RecordAuthorTests.CreateRecord_ForOwnStartedVisitOfAnotherPatient_Returns400_AndWritesNothingForEitherPatient"
+  ],
+  "expect_message": "Expected: BadRequest"
+}

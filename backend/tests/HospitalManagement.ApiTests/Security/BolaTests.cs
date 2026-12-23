@@ -230,6 +230,35 @@ public class BolaTests : IAsyncLifetime
         Assert.Equal(before, await CountAppointmentsAsync(staff, _patientBId));
     }
 
+    // A made-up patient id must be refused like another patient's id above: without the ownership check the service
+    // would answer 400 "Patient with ID … not found" here and 201 there, which tells a patient which ids exist (R-004).
+    [Fact]
+    [Trait("Risk", "R-002")]
+    [Trait("Risk", "R-004")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-03.8")]
+    [Trait("Scenario", "F-10.2")]
+    public async Task Patient_BooksForMissingPatientId_Returns403LikeAnotherPatient_AndCreatesNothing()
+    {
+        using var client = _factory.ClientFor(_patientA);
+        using var staff = _factory.ClientFor(TestUser.Nurse());
+        var before = await CountDoctorAppointmentsAsync(staff);
+
+        var response = await client.PostAsJsonAsync("/api/Appointment", new
+        {
+            // A real doctor and a free future slot: the only thing wrong is the patient id, which does not exist.
+            patientId = MissingId, doctorId = _doctorId, scheduledAt = DateTime.UtcNow.Date.AddDays(22).AddHours(9),
+            durationMinutes = 30
+        }, TestData.Json);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync()); // not the service's "Patient with ID … not found"
+        Assert.Equal(before, await CountDoctorAppointmentsAsync(staff));
+        // Rule 5: no booking notification was queued; the 2 are patient A's bookings, the appointment and the visit of
+        // the record (positive control).
+        Assert.Equal(2, await _data.NotificationCountAsync(_patientAId));
+    }
+
     // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-002")]
@@ -252,6 +281,30 @@ public class BolaTests : IAsyncLifetime
         Assert.Equal(2, await _data.NotificationCountAsync(_patientBId));
     }
 
+    // A made-up appointment id must be refused like another patient's appointment above, with nothing in the body:
+    // a 404 "not found" here would tell a patient which ids exist (R-004, F-06.4).
+    [Fact]
+    [Trait("Risk", "R-002")]
+    [Trait("Risk", "R-004")]
+    [Trait("Risk", "R-017")]
+    [Trait("Scenario", "F-06.4")]
+    public async Task Patient_CancelsMissingAppointmentId_Returns403LikeAnotherPatients_AndChangesNothing()
+    {
+        using var client = _factory.ClientFor(_patientA);
+        using var staff = _factory.ClientFor(TestUser.Nurse());
+
+        var response = await client.PostAsync($"/api/Appointment/{MissingId}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsStringAsync()); // no "not found" detail: same as another patient's id
+        // Rule 5: patient A's own appointment is untouched, nothing audited and no notification queued; the entry is A's
+        // booking and the 2 are A's bookings, the appointment and the visit of the record (positive control for both).
+        var own = await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentA}", TestData.Json);
+        Assert.Equal("Scheduled", own.GetProperty("status").GetString());
+        Assert.Equal(new[] { "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", _appointmentA));
+        Assert.Equal(2, await _data.NotificationCountAsync(_patientAId));
+    }
+
     private int OwnId(string pathFormat) => pathFormat.Contains("Patient/") ? _patientAId
         : pathFormat.Contains("Appointment") ? _appointmentA : _recordA;
 
@@ -260,5 +313,9 @@ public class BolaTests : IAsyncLifetime
 
     private static async Task<int> CountAppointmentsAsync(HttpClient staff, int patientId) =>
         (await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment?patientId={patientId}", TestData.Json))
+        .GetArrayLength();
+
+    private async Task<int> CountDoctorAppointmentsAsync(HttpClient staff) =>
+        (await staff.GetFromJsonAsync<JsonElement>($"/api/Appointment?doctorId={_doctorId}", TestData.Json))
         .GetArrayLength();
 }

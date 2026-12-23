@@ -1,12 +1,12 @@
 {
   "id": "B-1024",
-  "control": "An admin's new patient link lifts the sign-in block (UserService.LinkAsync, Q-105)",
+  "control": "An admin's new patient link lifts the sign-in block; the lift follows the patient link, not another kind of link (UserService.LinkAsync, Q-105)",
   "risks": [
     "R-091"
   ],
   "file": "backend/Services/UserService/UserService.cs",
   "find": "if (patient != null) user.PatientAutoLinkBlocked = false;",
-  "replace": "if (patient != null) user.PatientAutoLinkBlocked = user.PatientAutoLinkBlocked;",
+  "replace": "if (nurse != null) user.PatientAutoLinkBlocked = false;",
   "level": "unit",
   "tests": [
     "UserServiceTests.Link_RemovingPatientLink_BlocksAutoLink_UntilAdminLinksAgain"

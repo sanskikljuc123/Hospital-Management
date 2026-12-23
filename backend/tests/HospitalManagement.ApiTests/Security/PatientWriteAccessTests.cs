@@ -217,6 +217,7 @@ public class PatientWriteAccessTests
         Assert.Empty(created.EnumerateArray()); // positive control: CreatePatient_AsAdminOrNurse_Returns201_AndStoresThePatient
     }
 
+    // Break exception: a doctor or patient is refused here by two controls with the same empty 403, the PatientRegistration policy (Policies.cs, B-1012, B-1074) and the admin-only email change (PatientServiceImp.cs, R-082, B-1075, B-1076); a break of either file leaves the other refusing, so no single break can fail this test (test owner P1, 2026-12-21).
     [Theory]
     [InlineData("linkedDoctor")]
     [InlineData("unlinkedDoctor")]

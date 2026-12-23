@@ -1,6 +1,6 @@
 # Build context is the backend/ folder:  docker build -f api/Dockerfile .
 # Base images pinned to a digest (R-040); Dependabot updates tag and digest together.
-FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:90e7fd8e883c907d946b623372587fbca8c4f89e10823881f38409610c907fde AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e AS build
 WORKDIR /src
 
 # Restore first so the package layer is cached until a project file changes.
@@ -18,7 +18,7 @@ COPY HospitalManagement.ServiceDefaults/ HospitalManagement.ServiceDefaults/
 COPY api/ api/
 RUN dotnet publish api/api.csproj -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:db6fcdd710c211641d62440426fc18c60a374901a3d50a9861efb033d09dfd5c AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4 AS final
 WORKDIR /app
 COPY --from=build /app/publish .
 # Non-root user provided by the base image.

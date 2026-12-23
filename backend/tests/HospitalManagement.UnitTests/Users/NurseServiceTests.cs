@@ -89,6 +89,7 @@ public sealed class NurseServiceTests : IDisposable
     {
         // 10:00 at +02:00 is 08:00 UTC, four days later.
         var endsAt = new DateTimeOffset(2027, 3, 5, 10, 0, 0, TimeSpan.FromHours(2)).LocalDateTime;
+        OutsideUtc.Require(endsAt);
 
         var result = await AssignAsync(endsAt);
 

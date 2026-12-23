@@ -156,8 +156,9 @@ public class EmergencyAccessTests : IAsyncLifetime
         async Task<(HttpStatusCode, string?)> CreateAsync(TestUser caller)
         {
             var (status, text) = await PostAsync(caller, "/api/MedicalRecord", body);
-            // The problem's detail, not its traceId, which differs per request.
-            return (status, JsonDocument.Parse(text).RootElement.GetProperty("detail").GetString());
+            // The problem's detail, not its traceId, which differs per request; a missing detail compares as null, so the
+            // failure shows the expected reason (rule 21).
+            return (status, JsonDocument.Parse(text).RootElement.TryGetProperty("detail", out var detail) ? detail.GetString() : null);
         }
 
         var doctor = await CreateAsync(_d2);

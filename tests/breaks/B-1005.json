@@ -9,6 +9,7 @@
   "replace": "if (IsRegistryStaffAsking(scope)) return resourcePatientId.HasValue ? AccessDecision.Allow : AccessDecision.NotFound;\n            if (!resourcePatientId.HasValue) return AccessDecision.NotFound;",
   "level": "api",
   "tests": [
+    "BolaTests.Patient_CancelsMissingAppointmentId_Returns403LikeAnotherPatients_AndChangesNothing",
     "BolaTests.Patient_ReadsMissingId_Returns403LikeOtherPatientsId",
     "BolaTests.UnlinkedPatient_ReadsMissingId_Returns403LikeAnExistingId"
   ],

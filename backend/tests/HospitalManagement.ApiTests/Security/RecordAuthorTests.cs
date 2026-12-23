@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -71,6 +72,67 @@ public class RecordAuthorTests : IAsyncLifetime
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
         Assert.Equal($"Appointment with ID {appointmentOfD2} not found for this patient and doctor", problem.GetProperty("detail").GetString());
         Assert.Equal(before, await CountRecordsAsync());
+    }
+
+    // F-08.3. POST /api/MedicalRecord asks no access policy (the author comes from the account), so the comparison of the
+    // visit's patient with the record's (MedicalRecordService.CreateAsync) is the only control between a doctor and another
+    // patient's record. The visit is the caller's own and has started, so only its patient differs (rule 21).
+    [Fact]
+    [Trait("Risk", "R-010")]
+    [Trait("Scenario", "F-08.3")]
+    public async Task CreateRecord_ForOwnStartedVisitOfAnotherPatient_Returns400_AndWritesNothingForEitherPatient()
+    {
+        var otherPatientId = await _data.CreatePatientAsync();
+        var visitOfOther = await _data.StartedAppointmentAsync(otherPatientId, _d1Id);
+        using var client = _factory.ClientFor(_d1);
+        // Rule 21 c: the visit exists and is the caller's, with the other patient.
+        var visit = await client.GetFromJsonAsync<JsonElement>($"/api/Appointment/{visitOfOther}", TestData.Json);
+        Assert.Equal((otherPatientId, _d1Id), (visit.GetProperty("patientId").GetInt32(), visit.GetProperty("doctorId").GetInt32()));
+        var before = (await CountRecordsAsync(), await _data.RecordCountInDbAsync(otherPatientId));
+
+        var response = await client.PostAsJsonAsync("/api/MedicalRecord",
+            new { patientId = _patientId, appointmentId = visitOfOther, diagnosis = "Synthetic diagnosis TEST-R010" }, TestData.Json);
+
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.BadRequest,
+            $"Appointment with ID {visitOfOther} not found for this patient and doctor");
+        Assert.Equal(before, (await CountRecordsAsync(), await _data.RecordCountInDbAsync(otherPatientId)));
+        Assert.Empty(await RecordsCreatedByAsync(_d1));
+        // Positive control (rules 4 and 21 c): the same visit takes a record of its own patient, and the same audit query finds it.
+        var own = await client.PostAsJsonAsync("/api/MedicalRecord",
+            new { patientId = otherPatientId, appointmentId = visitOfOther, diagnosis = "Synthetic diagnosis TEST-R010" }, TestData.Json);
+        Assert.Equal(HttpStatusCode.Created, own.StatusCode);
+        var ownId = (await own.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
+        Assert.Equal(new[] { ownId.ToString(CultureInfo.InvariantCulture) }, await RecordsCreatedByAsync(_d1));
+    }
+
+    // F-08.3 for a nurse (Q-158): any doctor's visit of the record's patient, never another patient's. The visit is in her
+    // department and the body holds only notes and a vital sign, so neither the department nor the field rule refuses it.
+    [Fact]
+    [Trait("Risk", "R-010")]
+    [Trait("Risk", "R-144")]
+    [Trait("Scenario", "F-08.3")]
+    public async Task CreateRecord_AsNurse_ForAVisitOfAnotherPatient_Returns400_AndWritesNothingForEitherPatient()
+    {
+        var otherPatientId = await _data.CreatePatientAsync();
+        var visitOfOther = await _data.StartedAppointmentAsync(otherPatientId, _d1Id); // _d1's department is the nurse's
+        using var client = _factory.ClientFor(_nurse);
+        var visit = await client.GetFromJsonAsync<JsonElement>($"/api/Appointment/{visitOfOther}", TestData.Json);
+        Assert.Equal(otherPatientId, visit.GetProperty("patientId").GetInt32()); // rule 21 c
+        var before = (await CountRecordsAsync(), await _data.RecordCountInDbAsync(otherPatientId));
+
+        var response = await client.PostAsJsonAsync("/api/MedicalRecord",
+            new { patientId = _patientId, appointmentId = visitOfOther, notes = "Measured at arrival TEST-R010", pulseBpm = 72 }, TestData.Json);
+
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.BadRequest,
+            $"Appointment with ID {visitOfOther} not found for this patient");
+        Assert.Equal(before, (await CountRecordsAsync(), await _data.RecordCountInDbAsync(otherPatientId)));
+        Assert.Empty(await RecordsCreatedByAsync(_nurse));
+        // Positive control (rules 4 and 21 c): the same body for the visit's own patient is stored and audited.
+        var own = await client.PostAsJsonAsync("/api/MedicalRecord",
+            new { patientId = otherPatientId, appointmentId = visitOfOther, notes = "Measured at arrival TEST-R010", pulseBpm = 72 }, TestData.Json);
+        Assert.Equal(HttpStatusCode.Created, own.StatusCode);
+        var ownId = (await own.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
+        Assert.Equal(new[] { ownId.ToString(CultureInfo.InvariantCulture) }, await RecordsCreatedByAsync(_nurse));
     }
 
     // Break exception: only the count of stored records changed, read from the database instead of a nurse's list, which the care team now limits (Q-140); the assertions are as before and their breaks still apply.
@@ -276,4 +338,13 @@ public class RecordAuthorTests : IAsyncLifetime
     /// reader's access rule can hide a record that was stored (Q-140).
     /// </summary>
     private Task<int> CountRecordsAsync() => _data.RecordCountInDbAsync(_patientId);
+
+    /// <summary>Ids of the records the account created, from the audit log (this test's own account, so no other test's entry).</summary>
+    private async Task<string[]> RecordsCreatedByAsync(TestUser writer)
+    {
+        using var admin = _data.Admin;
+        var entries = await admin.GetFromJsonAsync<JsonElement>(
+            $"/api/AuditLog?action=MedicalRecord.Created&userId={Uri.EscapeDataString(writer.Subject)}", TestData.Json);
+        return entries.EnumerateArray().Select(e => e.GetProperty("entityId").GetString()!).ToArray();
+    }
 }

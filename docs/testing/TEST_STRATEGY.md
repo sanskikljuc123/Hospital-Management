@@ -187,7 +187,7 @@ after it. A deviation without that comment is a finding.
 | 14 | **Evidence grounding** | Show the test failing on broken code (rule 21). An expected value that is not obvious cites where it comes from (flow scenario, risk, contract, decision). | |
 | 15 | **No conditional asserting** | No `if`, `switch`, `try` or early `return` around an assertion; no assertion inside a branch that may not run. Use data rows, or separate tests per expected result. | A matrix test that chose its assertion with `switch`. |
 | 16 | **Assertion specificity** | Use the narrowest assertion that states the requirement: `Equal` over `Contains`, the exact message over "not empty", an exact count over `>=`, `toEqual` over `toMatchObject` when the whole object is the contract (a PUT body). | `toMatchObject` on a patient PUT body that did not check the phone. |
-| 17 | **Equality semantics** | Know what the comparison compares. `DateTime` equality ignores `Kind` (assert `Kind` too); strings compare ordinally unless culture is the point; JSON is compared parsed unless the raw text is the contract. A value that depends on the machine (time zone, culture) is tested with a fixed setting, not with the runner's, which is UTC in CI. | `Book_LocalTime_IsConvertedToUtc` passed on a UTC runner with the conversion removed. |
+| 17 | **Equality semantics** | Know what the comparison compares. `DateTime` equality ignores `Kind` (assert `Kind` too); strings compare ordinally unless culture is the point; JSON is compared parsed unless the raw text is the contract. A value that depends on the machine (time zone, culture) is tested with a fixed setting, not with the runner's: the unit and API tests run with `TZ=Europe/Sarajevo` in CI, in the mutation runs and in `verify.sh` (R-051, R-109, Q-175). | `Book_LocalTime_IsConvertedToUtc` passed on a UTC runner with the conversion removed. |
 | 18 | **Precondition guards** | Before asserting that something did not happen, assert that the act took the path the test is about (the request was refused with the expected status, the data was set up as assumed). | `RejectedChange_SendsNoNotification` never checked that the booking was refused. |
 | 19 | **Failure diagnostics** | Prefer assertions that print expected and actual (`Equal`, `Single`, `Contains`) over `Assert.True(bool)`; every `Assert.True` / `False` gets a message saying what was expected. A failure must be triageable from the log alone (QUALITY_GATES §3). | |
 | 20 | **Concurrency invariants** | In a race or parallel test, assert the invariant on the stored state after all requests have finished (exactly one booking, record XOR NoShow), not only the status codes. | A race test that trusted 201/409 without reading what was saved. |
@@ -293,6 +293,11 @@ must produce the same shape, and the test host must trust only the test key.
 - **No fixed waits.** Wait for a condition: `/health` returning 200, a Playwright locator or response.
 - **No order dependence:** every test is independent of every other test (*Test independence* below).
 - **No network** outside the containers the test starts.
+- **Fixed time zone:** the unit and API tests run with `TZ=Europe/Sarajevo` in CI (`ci.yml`, `flaky.yml`, `smoke.yml`), in the
+  mutation runs, in `scripts/verify.sh` and in the .NET runs of `scripts/red_evidence.py`, so a time that is relabelled
+  instead of converted to UTC fails (R-051, R-109, Q-175). The four time tests fail on a host in UTC (`OutsideUtc.Require`),
+  and `scripts/verify.ps1` stops on a Windows machine without a UTC offset, where `TZ` is not read. The component tests
+  set their own zone (`render.tsx`).
 - A failure that cannot be reproduced is handled by the flaky-test policy in [QUALITY_GATES.md](QUALITY_GATES.md#3-flaky-tests).
 
 ### Test independence
