@@ -119,8 +119,8 @@ public class AdmissionTests : IAsyncLifetime
         Assert.Equal((_patientId, _department, _doctorId, "Planned", "Admitted", stored),
             (stay.GetProperty("patientId").GetInt32(), stay.GetProperty("departmentId").GetInt32(), stay.GetProperty("responsibleDoctorId").GetInt32(),
                 stay.GetProperty("type").GetString(), stay.GetProperty("status").GetString(), stay.GetProperty("admittedAt").GetString()));
-        foreach (var reader in new[] { _data.AdminUser, outsider })
-            Assert.Equal((HttpStatusCode.OK, created), await GetAsync(reader, $"/api/Admission/{id}"));
+        Assert.Equal((HttpStatusCode.OK, created), await GetAsync(_data.AdminUser, $"/api/Admission/{id}"));
+        Assert.Equal((HttpStatusCode.OK, created), await GetAsync(outsider, $"/api/Admission/{id}"));
     }
 
     [Theory]

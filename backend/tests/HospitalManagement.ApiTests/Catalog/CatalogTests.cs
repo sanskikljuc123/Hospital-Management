@@ -178,7 +178,8 @@ public class CatalogTests : IAsyncLifetime
         using var deleted = await admin.DeleteAsync($"/api/Department/{departmentId}");
 
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/Department/{departmentId}")).StatusCode);
+        await ErrorBody.AssertRefusedAsync(await admin.GetAsync($"/api/Department/{departmentId}"), HttpStatusCode.NotFound,
+            $"Department with ID {departmentId} not found");
         Assert.Equal(("null", "null", otherDepartmentId.ToString(CultureInfo.InvariantCulture)), (await DepartmentOf($"/api/Doctor/{doctorId}"),
             await DepartmentOf($"/api/Service/{serviceId}"), await DepartmentOf($"/api/Doctor/{otherDoctorId}")));
         // R-096 (accepted, Q-126): nothing says which doctor or service lost the department.
