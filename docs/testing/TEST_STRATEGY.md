@@ -200,7 +200,7 @@ random and checks the rule in each (RISK_REGISTER Q-141, ARCHITECTURE D-17). Whe
 shrinks it to a smaller one that still breaks it and prints both. They add to the example tests, never replace
 them: an example pins one decided case, a property looks for the mixes nobody wrote down (several visits of one
 patient with mixed statuses and departments, a doctor who moved, an assignment at its exact end). Today they cover
-the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111). Every property also keeps
+the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111, R-158). Every property also keeps
 the assertion rules above, and these, against R-113 (a property that passes for the wrong reason):
 
 1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts, the risk and scenario traits

@@ -140,7 +140,8 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    Nurse) staff reach every patient. For clinical content (`ClinicalStaff` = Doctor, Nurse) a doctor or nurse reaches
    only the patients of their care team (`ICareTeamService`, RISK_REGISTER Q-139, Q-140): the doctor of each
    counting appointment (`Scheduled`, `Confirmed`, `Completed`) and the doctors and nurses of the department stored on
-   it, a nurse's department including an active temporary assignment; outside the team, and for an unknown id, they
+   it, a nurse's department including an active temporary assignment. An open or discharged stay counts the same way, for its
+   responsible doctor and its department (Q-177, Q-186); `CareTeamPatients` is the one query for both. Outside the team, and for an unknown id, they
    get 403 with an empty body. The one exception is emergency access (Q-132, Q-170 … Q-174): a doctor or nurse who
    holds an active grant to a patient outside the team reads that patient's records, by `CheckReadAsync`, for the
    three reads only; every write keeps `CheckAsync`, so the grant never opens a change (R-151). Anyone else reaches only the patient record linked to their account, and gets 403
@@ -175,8 +176,9 @@ Design decisions worth knowing:
 - **Doctors and nurses see the records of their care team only** (Q-140). Outside it, emergency access opens one
   patient for 24 hours, read only, with a reason, every read audited (Q-170 … Q-174).
 - **Staff admit and discharge only in their own department** (Q-177), decided in `AdmissionService` from the
-  departments `ICareTeamService` gives. A stay holds no clinical content, so all staff read every stay, and it does not
-  open medical records yet.
+  departments `ICareTeamService` gives. A stay holds no clinical content, so all staff read every stay. Until
+  it is cancelled, the department's staff and the responsible doctor are in the patient's care team, also after the
+  discharge and after that doctor moves to another department (Q-186).
 - **Deactivation is local.** `PUT /api/User/{id}/status` blocks a user in this API within the same
   instance immediately. Other API instances honour it within 5 minutes (per-instance cache). The Keycloak
   account stays usable for other applications; disable it in Keycloak to block sign-in entirely.

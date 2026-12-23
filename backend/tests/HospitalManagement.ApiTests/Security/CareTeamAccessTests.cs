@@ -10,7 +10,8 @@ namespace HospitalManagement.ApiTests.Security;
 /// Only a patient's care team reaches their medical records (RISK_REGISTER Q-139, Q-140; BUSINESS_FLOWS F-17;
 /// SECURITY_TESTING §3 "Care team"): the doctors of the patient's counting appointments and the doctors and nurses of
 /// the departments those appointments were booked in. Outside the team the list leaves the record out and every other
-/// call is an empty 403, the same as for an unknown id, and nothing changes (R-107, R-111).
+/// call is an empty 403, the same as for an unknown id, and nothing changes (R-107, R-111). The team through a stay is in
+/// <see cref="StayAccessTests"/>.
 /// <para>
 /// Each test has its own two departments (X and Y), so no other test's staff or patients are in them: doctor D1 and
 /// nurse NX work in X, doctor D2 and nurse NY in Y. Patient P was seen by D1 (record R, signed, and draft R2); patient Q

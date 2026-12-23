@@ -5,7 +5,7 @@ namespace Domain.Entities
     /// <summary>
     /// A nurse's profile, created by an administrator acting as HR (Q-146). Her login account is linked to it at her
     /// first sign-in when the emails match, or by an administrator (Q-139 1). Her department decides which patients'
-    /// medical records she reads: the patients with a counting appointment in that department (Q-140).
+    /// medical records she reads: the patients with a counting appointment or stay in that department (Q-140, Q-177).
     /// </summary>
     public class Nurse
     {

@@ -283,7 +283,7 @@ UI ✅ (Medical records page: status column, Sign and Delete draft for the draft
 Steps: an administrator keeps the nurse profiles, each in a department, and links each to the nurse's account; a
 patient's care team is the doctor of each counting appointment (`Scheduled`, `Confirmed` or `Completed`) and the doctors
 and nurses of the department stored on it, the one its doctor worked in when it was booked; only the care team reaches
-the patient's records; an administrator may assign a nurse to another department for at most 14 days (RISK_REGISTER
+the patient's records; a stay in a department counts too (F-22.5); an administrator may assign a nurse to another department for at most 14 days (RISK_REGISTER
 Q-139, Q-140). The administrator acts as HR and creates the profile with the nurse's name, employee number and
 official email; IT creates the Keycloak account with the same email and the Nurse role; at the nurse's first request of
 a new sign-in the account is linked to the profile with that email (Q-146). API ✅ · UI ✅ (Nurses page, Admin only, Q-146)
@@ -408,7 +408,8 @@ administrator may end it early (Q-132, Q-170 … Q-174). API ✅ · UI ✅ (Medi
 
 Steps: a doctor or nurse admits a patient to their own department under a responsible doctor of that department; a
 doctor of the department discharges the patient. A mistaken admission is cancelled, a mistaken discharge is reopened by
-an administrator (Q-177, Q-180 … Q-185). An admission does not open the patient's medical records yet. API ✅ · UI not
+an administrator (Q-177, Q-180 … Q-185). Until it is cancelled, a stay puts the patient in the care team
+of its department and of its responsible doctor (Q-177, Q-186). API ✅ · UI not
 yet. The numbers left out belong to the later parts of the phase (Q-177).
 
 | ID | Scenario | Expected | Risks |
@@ -417,8 +418,10 @@ yet. The numbers left out belong to the later parts of the phase (Q-177).
 | F-22.2 | An administrator, a patient; staff of another department, without a department or with an ended assignment; an unlinked account; a responsible doctor of another department; an unknown patient, department or type; a missing field; a time in the future, more than 24 hours back or without a time zone | Empty 403; 403 "You can admit a patient only to your own department"; 403 with "not linked"; 400 with the reason or naming the field; nothing stored, nothing audited | R-005, R-157, R-160 |
 | F-22.3 | A second admission while one is open, also at the same moment; an admission before the end of the last stay, and exactly at its end; after a cancelled stay | 409 "The patient already has an open admission", exactly one stays open; 409 "The admission must not start before the end of the patient's last stay", and accepted; accepted (Q-182) | R-160 |
 | F-22.4 | An open stay is cancelled by a doctor of its department, or by the nurse who admitted while the department is hers; by anyone else | 200, `Admission.Cancelled`; 403 "Only a doctor of the current department or the nurse who admitted the patient can cancel the admission", nothing changes (Q-183) | R-163 |
+| F-22.5 | After an admission to X, and after the discharge, staff of X and the responsible doctor, also once that doctor works in another department, use the patient's records; staff elsewhere, also of that doctor's new department, do the same; the admission is cancelled | The list, the record, its history and, for doctors, the open correction requests all hold the patient's records, drafts included; a doctor of X edits a draft of an earlier visit elsewhere, a nurse of X gets 403 with the reason (Q-159); for the others the list leaves them out and every other call is the empty 403 of an unknown id; after the cancellation everybody whose only link was the stay is outside again, another stay or visit keeps the access | R-107, R-111, R-158 |
 | F-22.11 | A doctor of the stay's department discharges, now or at any past time after the admission; another doctor, also a responsible doctor who left the department; a time at or before the admission or in the future; a stay that is already over, also when a discharge and a cancellation arrive together. An administrator reopens the latest discharge with a reason of 10 to 500 characters; reopens another state, an older stay, or a stay whose department was deleted | 200, `Admission.Discharged`; 403 with the reason; 400; 409 "This admission is already discharged or cancelled", the first end stays. 200, the stay is open again without a discharge time, `Admission.DischargeCorrected` with the earlier time and the reason; 409 with the reason | R-160, R-163 |
 | F-22.13 | Staff read all stays; a patient reads their own; another patient's, a cancelled or an unknown one | Type, department, dates and responsible doctor, latest first; only their own, without cancelled ones; the same empty 403 for each, and none is listed | R-004, R-162 |
+| F-22.14 | A doctor holding an emergency access admits the patient to their own department; the admission is cancelled before, or after, the 24 hours end | They read and write as the care team, no read audited as an emergency one; the access still counts toward the three; after the cancellation they only read, each read audited, until the 24 hours end; afterwards the empty 403 | R-151, R-155, R-157, R-158 |
 | F-22.15 | Archiving a patient, deleting a department or a doctor with a stay; admitting or reopening for an archived patient; the same at the same moment | 409 while the stay is open, for a doctor named on it always; 409 "The patient is archived."; the first of two requests wins, never both | R-019, R-044, R-160 |
 | F-22.17 | The sample data | Lucy Fletcher has an open stay in Cardiology, Henry Walsh a closed one in General Medicine | R-098 |
 
