@@ -22,6 +22,8 @@ public sealed class ClinicalJourneySteps : IDisposable
     private HttpStatusCode _lastStatus;
     private string _lastBody = "";
 
+    private static readonly string[] FirstSignInWithLink = ["User.AutoLinked", "User.Login", "User.Provisioned"];
+
     public ClinicalJourneySteps(BrowserSession browser, ScenarioAccounts accounts)
     {
         _browser = browser;
@@ -53,7 +55,10 @@ public sealed class ClinicalJourneySteps : IDisposable
         var (auditStatus, audit) = await admin.GetAsync($"/api/AuditLog?entityType=User&entityId={user.GetProperty("id").GetInt32()}");
         Assert.Equal(HttpStatusCode.OK, auditStatus);
         Assert.Equal(_patientId, user.GetProperty("patientId").GetInt32());
-        Assert.Equal("User.AutoLinked", audit.EnumerateArray().First().GetProperty("action").GetString()); // newest first
+        // One sign-in, one link. The browser's first requests run at the same time: one records the sign-in while another
+        // may already link the account, so the order of these entries is not fixed.
+        Assert.Equal(FirstSignInWithLink,
+            audit.EnumerateArray().Select(entry => entry.GetProperty("action").GetString()).Order(StringComparer.Ordinal));
     }
 
     // A temporary Doctor account of its own, so the scenario never moves the link of a sample doctor (Q-128, R-072).

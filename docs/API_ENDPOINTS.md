@@ -16,7 +16,7 @@ tests check their requests and mocks against it (docs/testing/TEST_STRATEGY.md �
   are always taken from that link, never from the request.
 - **Own data.** A user with only the `Patient` role is limited to the patient record an admin linked to their
   account (`PUT /api/User/{id}/link`). Until linked, they see empty lists and get 403 on individual records.
-  A patient gets 403 for any patient, appointment or medical record id that is not theirs, whether or not it
+  A patient gets 403 for any patient, appointment, stay or medical record id that is not theirs, whether or not it
   exists, so ids cannot be probed. Staff get 404 for an id that does not exist.
 - **Common responses.** Since 2026-11-23 every error that has a reason to give is ProblemDetails
   (application/problem+json) with the message in `detail`; model validation adds `errors` per field. Which
@@ -57,7 +57,7 @@ Q-147). Only an administrator gets the whole `DoctorDto`; every other role gets 
 | GET | `/api/Doctor/{id}` | Get one doctor, as in the list | Any | – | `DoctorDto` |
 | POST | `/api/Doctor` | Create a doctor and assign services (400 for an unknown department or service, a missing, malformed or too long email, or a missing or too long employee number; 409 "An employee with this email already exists." or "An employee with this employee number already exists." when a doctor or a nurse has it) | Admin | `DoctorCreationDto` | 201 + `DoctorDto` |
 | PUT | `/api/Doctor/{id}` | Update a doctor and replace their services (400 and 409 as for POST; 409 "The email of a doctor who is linked to an account cannot be changed. Remove the link first."; a linked doctor without an email may be given only the account's email) | Admin | `DoctorCreationDto` | `DoctorDto` |
-| DELETE | `/api/Doctor/{id}` | Delete a doctor (409 if they have appointments or records) | Admin | – | 204 |
+| DELETE | `/api/Doctor/{id}` | Delete a doctor (409 if they have appointments or records, or are named on an admission) | Admin | – | 204 |
 
 Create, update and delete are audited (`Doctor.*`) without the email or number; `Doctor.Updated` lists which fields
 changed, never their values. The email is stored trimmed in lower case and the employee number trimmed; both are
@@ -84,7 +84,7 @@ unique across doctors and nurses, and a patient may have the same email.
 | GET | `/api/Patient/{id}` | Get one patient, also an archived one (`archivedAt` set) | Staff; Patient (own record only) | – | `PatientDto` |
 | POST | `/api/Patient` | Register a patient (400 for an unknown service, a missing email, a blank or too long name, a date of birth in the future or more than 130 years ago, or a phone that is not E.164; 409 if another patient, also an archived one, has the email) | Admin, Nurse | `PatientCreationDto` | 201 + `PatientDto` |
 | PUT | `/api/Patient/{id}` | Update a patient (409 "The patient is archived." for an archived patient, Q-095 C; 400 as for POST; 403 with an empty body when a non-admin changes the email, Q-073; 409 "The email of a patient who is linked to an account cannot be changed. Remove the link first." when the patient is linked to an account and the email changes, Q-074; 409 if another patient has the email). A Nurse edits the other fields and sends the email unchanged | Admin, Nurse | `PatientCreationDto` | `PatientDto` |
-| DELETE | `/api/Patient/{id}` | **Archive** the patient: they stay, with their appointments and records, and are left out of lists, bookings, new records and new account links (Q-094, ARCHITECTURE D-14). 404 for a missing or an already archived patient; 409 "The patient has future appointments. Cancel them before archiving the patient." while a Scheduled or Confirmed appointment starts later | Admin | – | 204 |
+| DELETE | `/api/Patient/{id}` | **Archive** the patient: they stay, with their appointments and records, and are left out of lists, bookings, new records and new account links (Q-094, ARCHITECTURE D-14). 404 for a missing or an already archived patient; 409 "The patient has future appointments. Cancel them before archiving the patient." while a Scheduled or Confirmed appointment starts later; 409 "The patient has an open admission. Discharge the patient before archiving." | Admin | – | 204 |
 | POST | `/api/Patient/{id}/restore` | Restore an archived patient (404 for a missing patient; 409 "The patient is not archived." for an active one) | Admin | – | `PatientDto` |
 
 Create, update, archive and restore are audited (`Patient.Created`, `Patient.Updated`, `Patient.Archived`,
@@ -139,7 +139,7 @@ Create, update and delete are audited (`Service.*`).
 | GET | `/api/Department/{id}` | Get one department | Any | – | `DepartmentDto` |
 | POST | `/api/Department` | Create a department (409 on duplicate name) | Admin | `DepartmentDto` | 201 + `DepartmentDto` |
 | PUT | `/api/Department/{id}` | Update a department | Admin | `DepartmentDto` | `DepartmentDto` |
-| DELETE | `/api/Department/{id}` | Delete a department (doctors and services are unassigned) | Admin | – | 204 |
+| DELETE | `/api/Department/{id}` | Delete a department (doctors, nurses and services are unassigned; 409 "The department has an open admission and cannot be deleted" while a patient is admitted to it) | Admin | – | 204 |
 
 ```jsonc
 // DepartmentDto (id is ignored on input)
@@ -244,7 +244,7 @@ department, reaches no record.
 | POST | `/api/MedicalRecord/correction-requests/{id}/withdraw` | The patient withdraws an own open request | Patient (own only) | – | `CorrectionRequestDto` |
 
 - **Author.** The record's `doctorId` is the doctor linked to the caller's account (for a nurse's draft, the
-  visit's doctor); a `doctorId` sent in the body is ignored. `appointmentId` is optional and must be an appointment of the same patient **and** the
+  visit's doctor); a `doctorId` sent in the body is ignored. `appointmentId` is required (400 without it, Q-131; older records may have none) and must be an appointment of the same patient **and** the
   same doctor (400 otherwise, checked first). The appointment must also be a visit that can have taken
   place: it has started (`scheduledAt` ≤ now) and is `Scheduled`, `Confirmed` or `Completed` — 409 for a
   future, `Cancelled` or `NoShow` appointment, nothing written. An unlinked doctor gets 403.
@@ -263,7 +263,8 @@ department, reaches no record.
   the edit. An edit that changes nothing creates no revision. Revisions are never changed or deleted.
 - **Audit.** Create and update are audited. The audit entry lists the revision number and which fields
   changed, never their content.
-- There is no delete endpoint: medical records are retained.
+- **Delete.** Only a draft can be deleted: it leaves every list, and its history stays readable (Q-134). A signed record is
+  never deleted.
 - **Addenda** (Q-133, Q-163 … Q-165). A signed record is never edited; a doctor or nurse of the care team adds an
   addendum instead: one field (`Diagnosis`, `Treatment`, `Notes` or a vital sign; a nurse only vital signs and
   `Notes`, for a visit of her department) and a text of at most 2000 characters. A draft is 409 "An addendum can be
@@ -423,6 +424,51 @@ new reason. It reads only while the holder stays linked to the doctor or nurse p
 { "access": "Emergency", "grantId": 1, "endsAt": "2026-12-23T08:00:00Z" }
 ```
 
+## Admissions — `/api/Admission`
+
+A patient's stay in a department (Q-177 … Q-185; flow F-22). It holds no clinical content and does not open the
+patient's medical records yet. The web application has no page for it yet.
+
+| Method | Path | Purpose | Roles | Input | Output |
+|---|---|---|---|---|---|
+| GET | `/api/Admission?patientId=` | Stays, latest admission first; staff see all of them, a patient their own without cancelled ones | Any (patients: own only) | – | `AdmissionDto[]` |
+| GET | `/api/Admission/{id}` | Get one stay | Any (patients: own, not cancelled) | – | `AdmissionDto` |
+| POST | `/api/Admission` | Admit a patient to the caller's own department | Doctor, Nurse (linked, own department) | `AdmissionCreateDto` | 201 + `AdmissionDto` |
+| POST | `/api/Admission/{id}/discharge` | End the stay | Doctor (linked, the stay's department) | `AdmissionDischargeDto` | `AdmissionDto` |
+| POST | `/api/Admission/{id}/cancel` | Undo a mistaken admission | Doctor (linked, the stay's department); Nurse (own admission, own department) | – | `AdmissionDto` |
+| POST | `/api/Admission/{id}/correct-discharge` | Reopen a discharge entered by mistake | Admin | `AdmissionDischargeCorrectionDto` | `AdmissionDto` |
+
+- **Own department.** A doctor's department; a nurse's, and the department of her active temporary assignment. Admitting
+  elsewhere is 403 "You can admit a patient only to your own department"; an unlinked account is 403 with the reason. The
+  responsible doctor must work in the department (400), with or without an account.
+- **Times** carry a time zone (400 otherwise). `admittedAt` is at most 24 hours back, `dischargedAt` any past time after
+  the admission; left out, each is now.
+- **One stay at a time.** 409 "The patient already has an open admission", also when two admissions race (unique index
+  `IX_Admissions_PatientId_Open`); a new stay starts at or after the end of the last one that was not cancelled (409).
+- **End.** Only an open stay is discharged or cancelled (409 "This admission is already discharged or cancelled").
+- **Reopening** needs a reason of 10 to 500 characters, kept in the audit log only; do not enter clinical information.
+  409 for a stay that is not discharged, that is not the patient's latest, whose department was deleted, whose patient is
+  archived or already has an open stay.
+- **Refusals elsewhere.** An archived patient is not admitted (409 "The patient is archived.").
+- **Audit.** `Admission.Created`, `Admission.Discharged`, `Admission.Cancelled` and `Admission.DischargeCorrected` with
+  ids, the department and times; the last one also with the earlier discharge time and the reason.
+
+```jsonc
+// AdmissionCreateDto — type: Planned, Emergency or FromAnotherHospital; admittedAt is optional
+{ "patientId": 1, "departmentId": 1, "responsibleDoctorId": 1, "type": "Emergency", "admittedAt": "2026-12-23T08:00:00Z" }
+
+// AdmissionDischargeDto — {} discharges now
+{ "dischargedAt": "2026-12-26T10:30:00Z" }
+
+// AdmissionDischargeCorrectionDto
+{ "reason": "Discharged the wrong patient" }
+
+// AdmissionDto — status: Admitted, Discharged or Cancelled; dischargedAt only when Discharged
+{ "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "departmentId": 1, "responsibleDoctorId": 1,
+  "responsibleDoctorName": "Oliver Bennett", "type": "Emergency", "status": "Admitted",
+  "admittedAt": "2026-12-23T08:00:00Z", "dischargedAt": null }
+```
+
 ## Audit log — `/api/AuditLog`
 
 | Method | Path | Purpose | Roles | Input | Output |
@@ -443,7 +489,8 @@ Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`,
 `MedicalRecord.Created`, `MedicalRecord.Updated`, `MedicalRecord.Signed`, `MedicalRecord.DraftDeleted`,
 `MedicalRecord.AddendumAdded`, `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`,
 `MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn`, `EmergencyAccess.Granted`,
-`EmergencyAccess.Read`, `EmergencyAccess.Ended`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
+`EmergencyAccess.Read`, `EmergencyAccess.Ended`, `Admission.Created`, `Admission.Discharged`, `Admission.Cancelled`,
+`Admission.DischargeCorrected`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
 `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted`, `Service.Created`, `Service.Updated`, `Service.Deleted`,
 `Department.Created`, `Department.Updated`, `Department.Deleted`, `Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
 `Nurse.AssignmentEnded`.

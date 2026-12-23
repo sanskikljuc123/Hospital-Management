@@ -1,0 +1,16 @@
+{
+  "id": "B-0781",
+  "control": "The audit of an admission holds only ids, the department and the time",
+  "risks": [
+    "R-163",
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.ResponsibleDoctorId, admission.AdmittedAt }",
+  "replace": "admission.ResponsibleDoctorId, admission.AdmittedAt, admission.Type }",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_IsAudited_WithIdsDepartmentAndTimeOnly"
+  ],
+  "expect_message": "Expected:"
+}

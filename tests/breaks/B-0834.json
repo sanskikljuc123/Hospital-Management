@@ -1,0 +1,15 @@
+{
+  "id": "B-0834",
+  "control": "The sample data has a stay opened by the department's nurse",
+  "risks": [
+    "R-098"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "AdmittedByNurse = carter",
+  "replace": "AdmittedByDoctor = bennett",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.Seed_FreshDatabase_OneOpenAndOneClosedStay"
+  ],
+  "expect_message": "Collections differ"
+}

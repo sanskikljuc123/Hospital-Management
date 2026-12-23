@@ -1,0 +1,15 @@
+{
+  "id": "B-0824",
+  "control": "A stay shows only the agreed fields",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "public DateTime AdmittedAt { get; set; }",
+  "replace": "public DateTime AdmittedAt { get; set; } public int? AdmittedByNurseId { get; set; }",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.Stay_HasExactlyTheAllowedFields"
+  ],
+  "expect_message": "Collections differ"
+}

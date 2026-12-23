@@ -268,6 +268,33 @@ public sealed class PatientModelTests : IDisposable
             (entry.Action, entry.EntityType, entry.EntityId, entry.Details));
     }
 
+    [Theory]
+    [InlineData(AdmissionStatus.Discharged)]
+    [InlineData(AdmissionStatus.Cancelled)]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-044")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task Archive_PatientWithAnOpenStay_IsConflict_OnceItIsOver_Archives(AdmissionStatus over)
+    {
+        var service = _db.AddService();
+        var patient = _db.AddPatient(service.Id);
+        var otherPatient = _db.AddPatient(service.Id, "Other Patient");
+        var stay = new Admission { PatientId = patient.Id, Status = AdmissionStatus.Admitted };
+        _db.Admissions.AddRange(stay, new Admission { PatientId = otherPatient.Id, Status = AdmissionStatus.Admitted });
+        _db.SaveChanges();
+
+        var refused = await Service.ArchiveAsync(patient.Id);
+        Assert.Equal((ResultStatus.Conflict, "The patient has an open admission. Discharge the patient before archiving."),
+            (refused.Status, refused.Error));
+        Assert.Null(_db.Patients.AsNoTracking().Single(p => p.Id == patient.Id).ArchivedAt);
+        Assert.Empty(_audit.Actions);
+
+        stay.Status = over;
+        _db.SaveChanges();
+        Assert.Equal(ResultStatus.Ok, (await Service.ArchiveAsync(patient.Id)).Status);
+        Assert.Equal(new[] { "Patient.Archived" }, _audit.Actions.ToArray());
+    }
+
     [Fact]
     [Trait("Risk", "R-044")]
     public async Task Archive_KeepsTheMedicalRecords()

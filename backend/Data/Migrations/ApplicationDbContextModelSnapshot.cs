@@ -22,6 +22,74 @@ namespace Data.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Domain.Entities.Admission", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AdmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("AdmittedByDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("AdmittedByNurseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DischargedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PatientId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ResponsibleDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdmittedByDoctorId");
+
+                    b.HasIndex("AdmittedByNurseId");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("ResponsibleDoctorId");
+
+                    b.HasIndex("PatientId", "AdmittedAt");
+
+                    b.HasIndex(new[] { "PatientId" }, "IX_Admissions_PatientId_Open")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Admitted'");
+
+                    b.ToTable("Admissions", t =>
+                        {
+                            t.HasCheckConstraint("CK_Admissions_DischargeAfterAdmission", "\"DischargedAt\" IS NULL OR \"DischargedAt\" > \"AdmittedAt\"");
+
+                            t.HasCheckConstraint("CK_Admissions_DischargedHasTime", "(\"Status\" = 'Discharged') = (\"DischargedAt\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Admissions_OneAdmitter", "(\"AdmittedByDoctorId\" IS NULL) <> (\"AdmittedByNurseId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Domain.Entities.Appointment", b =>
                 {
                     b.Property<int>("Id")
@@ -849,6 +917,39 @@ namespace Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Admission", b =>
+                {
+                    b.HasOne("Domain.Entities.Doctor", "AdmittedByDoctor")
+                        .WithMany()
+                        .HasForeignKey("AdmittedByDoctorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Nurse", "AdmittedByNurse")
+                        .WithMany()
+                        .HasForeignKey("AdmittedByNurseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Domain.Entities.Patient", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Doctor", "ResponsibleDoctor")
+                        .WithMany()
+                        .HasForeignKey("ResponsibleDoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("AdmittedByDoctor");
+
+                    b.Navigation("AdmittedByNurse");
+
+                    b.Navigation("Patient");
+
+                    b.Navigation("ResponsibleDoctor");
                 });
 
             modelBuilder.Entity("Domain.Entities.Appointment", b =>

@@ -1,0 +1,15 @@
+{
+  "id": "B-0786",
+  "control": "An admission is entered at most 24 hours late",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "TimeSpan.FromHours(24)",
+  "replace": "TimeSpan.FromHours(25)",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_TimeOutsideTheLast24Hours_IsInvalid"
+  ],
+  "expect_message": "The admission time"
+}

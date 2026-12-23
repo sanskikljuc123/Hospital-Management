@@ -12,7 +12,7 @@ Security tests are API-level tests tagged `[Trait("Category", "Security")]`.
 | Valid token, role not allowed for the endpoint | **403** | anything from the database |
 | Valid token, account deactivated | **403** (`title: "Account deactivated"`) | anything from the database |
 | Patient asks for an ID that is not theirs — whether it exists or not | **403** | anything from the database |
-| Staff asks for an ID that does not exist (patient registry, appointments, catalogue) | **404** | stack trace, SQL, connection details |
+| Staff asks for an ID that does not exist (patient registry, appointments, stays, catalogue) | **404** | stack trace, SQL, connection details |
 | Doctor or nurse asks for a medical record outside their care team — whether it exists or not | **403**, empty body (Q-140 4, R-111) | anything from the database |
 | Doctor or nurse writes (save, sign, delete, addendum, decide a correction) with an active emergency access | **403**, empty body, the same as outside the team (R-151) | anything from the database |
 | Allowed | **2xx** | another patient's data (for patient callers) |
@@ -31,7 +31,9 @@ Team, or for a patient to whom the caller holds an active emergency access (Q-17
 audited on the patient (Q-172); it never counts as Team for a write or for deciding a correction request (R-151); a doctor reads the patient's open
 correction requests under it (Q-170, 2026-12-23).
 **Linked, outside the team** — a linked doctor or nurse, for a patient who is not in their care team (409 inside it).
-**Holder** — only the holder of that emergency access; anyone else, and an unknown id, an empty 403 (R-156). **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
+**Holder** — only the holder of that emergency access; anyone else, and an unknown id, an empty 403 (R-156).
+**Own department** — a linked doctor or nurse, only for a department they work in, a nurse also for her active
+assignment's; 403 with the reason otherwise (R-157, R-163). **403** — refused. Every endpoint returns **401** for anonymous callers, and **403** for
 deactivated accounts and for tokens without a hospital role (R-015: `DefaultPolicy` and `FallbackPolicy` in
 `backend/api/Auth/Policies.cs`). Source: the `[Authorize]` attributes in `backend/api/Controllers/` and
 `backend/api/Auth/Policies.cs`.
@@ -46,6 +48,11 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `POST /api/Appointment/{id}/cancel` | Yes | Yes | Yes | Own | 403 | R-002, R-004 |
 | `POST /api/Appointment/{id}/correct-status` | Yes | 403 | 403 | 403 | 403 | R-005, R-022 |
 | `DELETE /api/Appointment/{id}` | Yes | 403 | 403 | 403 | 403 | R-005 |
+| `GET /api/Admission`, `GET /api/Admission/{id}` | Yes | Yes | Yes | Own, not cancelled (filtered list) | 403 | R-004, R-162 |
+| `POST /api/Admission` | 403 | Own department | Own department | 403 | 403 | R-157, R-160 |
+| `POST /api/Admission/{id}/discharge` | 403 | Own department | 403 | 403 | 403 | R-163 |
+| `POST /api/Admission/{id}/cancel` | 403 | Own department | Own department, own admission only | 403 | 403 | R-163 |
+| `POST /api/Admission/{id}/correct-discharge` | Yes | 403 | 403 | 403 | 403 | R-005, R-163 |
 | `GET /api/AuditLog` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/Department`, `GET /api/Department/{id}` | Yes | Yes | Yes | Yes | 403 | R-015 |
 | `POST/PUT/DELETE /api/Department…` | Yes | 403 | 403 | 403 | 403 | R-005 |
@@ -104,7 +111,7 @@ For every endpoint marked **Own**, test with two linked patients A and B and one
 | A requests A's record | 2xx, body contains only A's data |
 | A requests B's record | 403 |
 | A requests an ID that does not exist | 403 (same as B's — no ID probing, R-004) |
-| A lists appointments / medical records | Only A's items; none of B's IDs appear |
+| A lists appointments / medical records / stays | Only A's items; none of B's IDs appear |
 | A books an appointment with `patientId` = B | 403, and no appointment is created |
 | A cancels B's appointment | 403, and B's appointment is unchanged |
 | Unlinked patient lists | Empty list |
@@ -113,6 +120,7 @@ For every endpoint marked **Own**, test with two linked patients A and B and one
 | A Nurse-only account with a verified email signs in, one unlinked nurse profile has its email | Linked to that profile only, `User.AutoLinked` audited with the nurse id (`UserAutoLinkTests`, `UserServiceTests`, Q-146); not with an unverified email, another role as well, a profile or account already linked, or after an admin removed the nurse link; an admin link to a profile with another email, or of an account whose role is not Nurse, is 409 |
 | A Doctor-only account with a verified email signs in, one unlinked doctor profile has its email | Linked to that profile only, `User.AutoLinked` audited with the doctor id (`UserAutoLinkTests`, `UserServiceTests`, Q-147); not with an unverified email, another role as well, a doctor or nurse link already, a profile linked to another account, or after an admin removed the doctor link; a new admin link to a profile with another email, or of an account whose role is not Doctor, is 409 |
 | A doctor, nurse or patient reads `GET /api/Doctor` or `GET /api/Doctor/{id}` | Only `id`, `firstName`, `lastName`, `departmentId` and `serviceIds`: no `email`, `employeeNumber`, `linkedUserName`, `birthday` or `address`; only Admin gets them (`DoctorAdministrationTests`, Q-147, Q-148, Q-151, R-132, R-068) |
+| A asks for their own cancelled stay (F-22.13) | 403 by id, the same as an unknown one, and not listed; staff see it (`AdmissionTests`, Q-181, R-162) |
 | Staff requests an ID that does not exist | 404 |
 
 "Unchanged" and "not created" are checked by reading the database or by a follow-up request as staff,

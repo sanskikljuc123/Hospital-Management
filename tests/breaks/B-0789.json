@@ -1,0 +1,15 @@
+{
+  "id": "B-0789",
+  "control": "A cancelled stay does not block a new admission",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "stays.AnyAsync(a => a.Status == AdmissionStatus.Admitted, cancellationToken)",
+  "replace": "stays.AnyAsync(a => a.Status != AdmissionStatus.Discharged, cancellationToken)",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_AfterACancelledStay_IsAccepted_AlsoFromTheSameTime"
+  ],
+  "expect_message": "the request must be accepted"
+}

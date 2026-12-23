@@ -1,0 +1,18 @@
+{
+  "id": "B-0817",
+  "control": "A patient lists only their own stays",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "if (!scope.AllPatients) patientId = scope.OnlyPatientId;",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "BolaTests.Patient_ListsItems_SeesOnlyOwn_EvenWhenAskingForAnotherPatient",
+      "row": "path: \"/api/Admission\""
+    }
+  ],
+  "expect_message": "Assert.All() Failure"
+}

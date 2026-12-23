@@ -1,0 +1,15 @@
+{
+  "id": "B-0835",
+  "control": "The audit of a deleted department names only the department",
+  "risks": [
+    "R-096"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": "AuditActions.DepartmentDeleted, nameof(Department), id, cancellationToken",
+  "replace": "AuditActions.DepartmentDeleted, nameof(Department), id, new { department.Name }, cancellationToken",
+  "level": "api",
+  "tests": [
+    "CatalogTests.DeleteDepartment_ItsDoctorNurseAndServiceLoseIt_TheAuditNamesOnlyTheDepartment"
+  ],
+  "expect_message": "Department.Deleted"
+}

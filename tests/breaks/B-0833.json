@@ -1,0 +1,16 @@
+{
+  "id": "B-0833",
+  "control": "Locking an unknown stay finds nothing instead of throwing",
+  "risks": [
+    "R-117",
+    "R-160"
+  ],
+  "file": "backend/Data/AdmissionLocking.cs",
+  "find": "\\\"Admissions\\\" WHERE \\\"Id\\\" = {id} FOR UPDATE\") .ToListAsync(cancellationToken); return rows.SingleOrDefault();",
+  "replace": "\\\"Admissions\\\" WHERE \\\"Id\\\" = {id} FOR UPDATE\") .ToListAsync(cancellationToken); return rows.Single();",
+  "level": "api",
+  "tests": [
+    "RowLockingTests.AdmissionAndDepartmentLocks_FindTheRow_AndNullForAnUnknownId"
+  ],
+  "expect_message": "no elements"
+}

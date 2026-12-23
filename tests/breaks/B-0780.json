@@ -1,0 +1,16 @@
+{
+  "id": "B-0780",
+  "control": "A stay names the nurse who opened it",
+  "risks": [
+    "R-157",
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "AdmittedByNurseId = staff.NurseId,",
+  "replace": "AdmittedByNurseId = null,",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_ByLinkedStaffOfTheDepartment_OpensTheStay"
+  ],
+  "expect_message": "Expected:"
+}

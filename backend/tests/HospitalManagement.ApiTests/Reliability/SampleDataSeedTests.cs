@@ -49,7 +49,7 @@ public class SampleDataSeedTests : IAsyncLifetime
     /// <summary>Every table the seed writes, for the counts and snapshots below.</summary>
     private static readonly string[] SeededTables =
         ["Users", "Departments", "Services", "Doctors", "DoctorServices", "Nurses", "NurseAssignments", "Patients", "Appointments",
-            "MedicalRecords", "MedicalRecordRevisions", "MedicalRecordAddenda", "CorrectionRequests", "EmergencyAccessGrants"];
+            "MedicalRecords", "MedicalRecordRevisions", "MedicalRecordAddenda", "CorrectionRequests", "EmergencyAccessGrants", "Admissions"];
 
     private readonly ApiFixture _fixture;
     private readonly List<string> _databases = new();
@@ -371,6 +371,34 @@ public class SampleDataSeedTests : IAsyncLifetime
         // Henry's own signed record, still open: nobody has decided it (F-20.8).
         Assert.Equal(("Walsh", "Walsh", MedicalRecordStatus.Signed, CorrectionRequestStatus.Open, (int?)null, (int?)null, (string?)null),
             (request.Patient, request.RecordPatient, request.Status, request.Request, request.DecidedByDoctorId, request.AddendumId, request.RefusalReason));
+    }
+
+    // Each stay is in the department of the patient's own care team, so the sample staff keep one patient each.
+    [Fact]
+    [Trait("Risk", "R-098")]
+    [Trait("Scenario", "F-22.17")]
+    public async Task Seed_FreshDatabase_OneOpenAndOneClosedStay()
+    {
+        var cs = await MigratedDatabaseAsync();
+        Assert.Equal(SeedOutcome.Seeded, await SeedAsync(cs, SeedTime));
+
+        await using var db = Context(cs);
+        var stays = await db.Admissions.AsNoTracking().OrderBy(a => a.Patient!.LastName)
+            .Select(a => new
+            {
+                Patient = a.Patient!.LastName, Department = db.Departments.Where(d => d.Id == a.DepartmentId).Select(d => d.Name).FirstOrDefault(),
+                Responsible = a.ResponsibleDoctor!.LastName, a.Type, a.Status, a.AdmittedAt, a.DischargedAt,
+                Doctor = a.AdmittedByDoctor == null ? null : a.AdmittedByDoctor.LastName, Nurse = a.AdmittedByNurse == null ? null : a.AdmittedByNurse.LastName
+            }).ToListAsync();
+        Assert.Equal(new (string, string?, string?, string, string, string, string?, string?, string?)[]
+            {
+                ("Fletcher", "Cardiology", "Bennett", "Emergency", "Admitted", "2027-03-09T20:00:00Z", null, null, "Carter"),
+                ("Walsh", "General Medicine", "Holloway", "Planned", "Discharged", "2027-02-08T08:00:00Z", "2027-02-11T11:00:00Z", "Holloway", null),
+            },
+            stays.Select(a => (a.Patient, a.Department, a.Responsible, a.Type.ToString(), a.Status.ToString(),
+                Utc(a.AdmittedAt)!, Utc(a.DischargedAt), a.Doctor, a.Nurse)).ToArray());
+
+        static string? Utc(DateTime? time) => time?.ToString("yyyy-MM-dd'T'HH:mm:ssK", CultureInfo.InvariantCulture);
     }
 
     [Fact]

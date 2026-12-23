@@ -114,6 +114,8 @@ namespace Services.PatientService
             if (await _context.Appointments.AnyAsync(a => a.PatientId == id && a.ScheduledAt > now
                     && (a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed), cancellationToken))
                 return ServiceResult<PatientDto>.Conflict(PatientRules.FutureAppointments);
+            if (await _context.Admissions.AnyAsync(a => a.PatientId == id && a.Status == AdmissionStatus.Admitted, cancellationToken))
+                return ServiceResult<PatientDto>.Conflict(PatientRules.OpenAdmission);
 
             patient.ArchivedAt = now;
             await _context.SaveChangesAsync(cancellationToken);
