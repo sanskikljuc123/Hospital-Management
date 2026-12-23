@@ -15,5 +15,5 @@
       "row": "dischargeFirst: True"
     }
   ],
-  "expect_message": "Conflict"
+  "expect_message": "This admission is already"
 }
