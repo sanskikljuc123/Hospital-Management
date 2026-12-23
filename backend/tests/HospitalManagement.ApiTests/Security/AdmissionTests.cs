@@ -1,0 +1,324 @@
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Data;
+using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace HospitalManagement.ApiTests.Security;
+
+/// <summary>
+/// Stays in the hospital through the API (BUSINESS_FLOWS F-22; RISK_REGISTER Q-177 … Q-185, R-160, R-162, R-163): what each
+/// role reads, the exact fields, the input checks and the database's own rules. Who may write and the time limits are in
+/// AdmissionServiceTests, the role matrix in <see cref="AuthorizationMatrix"/>, another patient's stay in
+/// <see cref="BolaTests"/> and the races in AdmissionRaceTests. Department X: doctor <c>_doctor</c> and nurse <c>_nurse</c>.
+/// </summary>
+[Collection(ApiCollection.Name)]
+[Trait("Category", "Security")]
+public class AdmissionTests : IAsyncLifetime
+{
+    private readonly ApiFactory _factory;
+    private readonly TestData _data;
+    private TestUser _doctor = null!, _nurse = null!, _patient = null!;
+    private int _department, _doctorId, _nurseId, _patientId;
+
+    public AdmissionTests(ApiFixture fixture)
+    {
+        _factory = fixture.Factory;
+        _data = new TestData(_factory);
+    }
+
+    public async Task InitializeAsync()
+    {
+        _department = await _data.CreateDepartmentAsync();
+        (_doctor, _doctorId) = await _data.LinkedDoctorAsync(_department);
+        (_nurse, _nurseId) = await _data.LinkedNurseAsync(_department);
+        (_patient, _patientId) = await _data.LinkedPatientAsync();
+    }
+
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
+
+    /// <summary>A valid admission, with the given members changed; <c>null</c> leaves a member out.</summary>
+    private Dictionary<string, object> Body(params (string Member, object? Value)[] changes)
+    {
+        var body = new Dictionary<string, object>
+        {
+            ["patientId"] = _patientId, ["departmentId"] = _department, ["responsibleDoctorId"] = _doctorId, ["type"] = "Planned"
+        };
+        foreach (var (member, value) in changes)
+            if (value == null) body.Remove(member);
+            else body[member] = value;
+        return body;
+    }
+
+    private async Task<(HttpStatusCode Status, string Body)> GetAsync(TestUser caller, string path)
+    {
+        using var client = _factory.ClientFor(caller);
+        using var response = await client.GetAsync(path);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    private async Task<HttpResponseMessage> PostAsync(TestUser caller, string path, object body)
+    {
+        using var client = _factory.ClientFor(caller);
+        return await client.PostAsJsonAsync(path, body, TestData.Json);
+    }
+
+    private static int[] Ids(string listBody) =>
+        JsonDocument.Parse(listBody).RootElement.EnumerateArray().Select(a => a.GetProperty("id").GetInt32()).ToArray();
+
+    // ---------- Reading ----------
+
+    [Fact]
+    [Trait("Risk", "R-162")]
+    [Trait("Risk", "R-004")]
+    [Trait("Scenario", "F-22.13")]
+    public async Task Patient_CancelledStay_IsNotListed_AndByIdIsTheSameEmpty403AsUnknown()
+    {
+        var cancelled = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId);
+        // Control: while it is open the patient reads it, in the list and by id.
+        Assert.Equal(new[] { cancelled }, Ids((await GetAsync(_patient, "/api/Admission")).Body));
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync(_patient, $"/api/Admission/{cancelled}")).Status);
+        using (var response = await PostAsync(_nurse, $"/api/Admission/{cancelled}/cancel", new { }))
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var open = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId);
+
+        Assert.Equal(new[] { open }, Ids((await GetAsync(_patient, "/api/Admission")).Body));
+        Assert.Equal((HttpStatusCode.Forbidden, ""), await GetAsync(_patient, $"/api/Admission/{cancelled}"));
+        Assert.Equal((HttpStatusCode.Forbidden, ""), await GetAsync(_patient, $"/api/Admission/{TestData.MissingId}"));
+        // Staff keep seeing it (Q-181).
+        Assert.Equal(new[] { open, cancelled }, Ids((await GetAsync(_nurse, $"/api/Admission?patientId={_patientId}")).Body));
+        var read = await GetAsync(_nurse, $"/api/Admission/{cancelled}");
+        Assert.Equal((HttpStatusCode.OK, "Cancelled"), (read.Status, JsonDocument.Parse(read.Body).RootElement.GetProperty("status").GetString()));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-22.1")]
+    public async Task Admit_Returns201_ReadBackByAdminAndAnotherDepartment()
+    {
+        // Two hours ago in whole seconds, sent as the clock on a wall in UTC+01:00 shows it.
+        var now = DateTime.UtcNow;
+        var admittedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond)).AddHours(-2);
+        OutsideUtc.Require(admittedAt);
+        var sent = admittedAt.AddHours(1).ToString("yyyy-MM-dd'T'HH:mm:ss'+01:00'", CultureInfo.InvariantCulture);
+        var stored = admittedAt.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+        var (outsider, _) = await _data.LinkedNurseAsync(await _data.CreateDepartmentAsync());
+
+        using var response = await PostAsync(_nurse, "/api/Admission", Body(("admittedAt", sent)));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadAsStringAsync();
+        var stay = JsonDocument.Parse(created).RootElement;
+        var id = stay.GetProperty("id").GetInt32();
+        Assert.Equal($"/api/Admission/{id}", response.Headers.Location?.AbsolutePath);
+        Assert.Equal((_patientId, _department, _doctorId, "Planned", "Admitted", stored),
+            (stay.GetProperty("patientId").GetInt32(), stay.GetProperty("departmentId").GetInt32(), stay.GetProperty("responsibleDoctorId").GetInt32(),
+                stay.GetProperty("type").GetString(), stay.GetProperty("status").GetString(), stay.GetProperty("admittedAt").GetString()));
+        foreach (var reader in new[] { _data.AdminUser, outsider })
+            Assert.Equal((HttpStatusCode.OK, created), await GetAsync(reader, $"/api/Admission/{id}"));
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Doctor")]
+    [InlineData("Nurse")]
+    [InlineData("Patient")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.13")]
+    public async Task Stay_HasExactlyTheAllowedFields(string role)
+    {
+        // An allowlist (rule 4): no clinical content, no name of who admitted, no reason of a correction (Q-181, Q-185).
+        string[] allowed = ["admittedAt", "departmentId", "dischargedAt", "id", "patientId", "patientName", "responsibleDoctorId",
+            "responsibleDoctorName", "status", "type"];
+        var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId);
+        var reader = role switch { "Admin" => _data.AdminUser, "Doctor" => _doctor, "Nurse" => _nurse, _ => _patient };
+
+        var byId = JsonDocument.Parse((await GetAsync(reader, $"/api/Admission/{id}")).Body).RootElement;
+        var listed = JsonDocument.Parse((await GetAsync(reader, $"/api/Admission?patientId={_patientId}")).Body).RootElement;
+
+        Assert.Equal(allowed, byId.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(allowed, Assert.Single(listed.EnumerateArray()).EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
+    }
+
+    // ---------- Input ----------
+
+    [Theory]
+    [InlineData("patientId", null, "PatientId", "The PatientId field is required.")]
+    [InlineData("departmentId", null, "DepartmentId", "The DepartmentId field is required.")]
+    [InlineData("responsibleDoctorId", null, "ResponsibleDoctorId", "The ResponsibleDoctorId field is required.")]
+    [InlineData("type", null, "Type", "The Type field is required.")]
+    [InlineData("type", 99, "Type", "The field Type is invalid.")]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.2")]
+    public async Task Admit_MissingFieldOrUnknownType_Returns400NamingTheField_NothingStored(string member, object? value, string field, string message)
+    {
+        using var response = await PostAsync(_nurse, "/api/Admission", Body((member, value)));
+
+        var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
+        Assert.Equal((field, message), (error.Name, Assert.Single(error.Value.EnumerateArray()).GetString()));
+        Assert.Equal(0, await StaysInDbAsync());
+        await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId); // the same body, complete (rule 4)
+    }
+
+    [Theory]
+    [InlineData("admit")]
+    [InlineData("discharge")]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-051")]
+    [Trait("Scenario", "F-22.2")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task AdmitOrDischarge_TimeWithoutAZone_Returns400_NothingStored(string action)
+    {
+        var admits = action == "admit";
+        var member = admits ? "admittedAt" : "dischargedAt";
+        var time = DateTime.UtcNow.AddHours(-1).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+        var path = "/api/Admission";
+        if (!admits) path += $"/{await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId, DateTime.UtcNow.AddHours(-3))}/discharge";
+        object WithTime(string value) => admits ? Body((member, value)) : new { dischargedAt = value };
+        var before = await StaysInDbAsync();
+
+        using var refused = await PostAsync(_doctor, path, WithTime(time));
+        await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.BadRequest,
+            member + " must include a time zone: end it with Z (UTC) or an offset such as +01:00");
+        Assert.Equal((before, 0), (await StaysInDbAsync(), await StaysInDbAsync("Discharged")));
+
+        using var accepted = await PostAsync(_doctor, path, WithTime(time + "Z")); // the same time in UTC (rule 4)
+        Assert.Equal(admits ? HttpStatusCode.Created : HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal(time + "Z", JsonDocument.Parse(await accepted.Content.ReadAsStringAsync()).RootElement.GetProperty(member).GetString());
+    }
+
+    [Theory]
+    [InlineData(0, "The Reason field is required.")]
+    [InlineData(9, "The field Reason must be a string or array type with a minimum length of '10'.")]
+    [InlineData(501, "The field Reason must be a string or array type with a maximum length of '500'.")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task CorrectDischarge_ReasonOutsideTheLimits_Returns400_TheStayStaysDischarged(int length, string message)
+    {
+        var id = await _data.DischargedStayAsync(_doctor, _patientId, _department, _doctorId);
+
+        using var refused = await PostAsync(_data.AdminUser, $"/api/Admission/{id}/correct-discharge",
+            length == 0 ? new { } : new { reason = new string('r', length) });
+
+        var problem = ErrorBody.AssertRevealsNothing(refused, await refused.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
+        Assert.Equal("Reason", error.Name);
+        Assert.Contains(message, error.Value.EnumerateArray().Select(m => m.GetString()));
+        // Control (rule 4): CorrectDischarge_ReasonAtTheLimits_* reopens the same stay with 10 and with 500 characters.
+        Assert.Equal(1, await StaysInDbAsync("Discharged"));
+        Assert.Equal(new[] { "Admission.Discharged", "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(500)]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task CorrectDischarge_ReasonAtTheLimits_ReopensTheStay_TheReasonIsOnlyInTheAudit(int length)
+    {
+        var id = await _data.DischargedStayAsync(_doctor, _patientId, _department, _doctorId);
+        var reason = new string('r', length);
+
+        using var reopened = await PostAsync(_data.AdminUser, $"/api/Admission/{id}/correct-discharge", new { reason });
+
+        var body = await reopened.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, reopened.StatusCode);
+        Assert.DoesNotContain(reason, body, StringComparison.Ordinal); // control: the audit entry below holds it
+        Assert.Equal("Admitted", JsonDocument.Parse(body).RootElement.GetProperty("status").GetString());
+        var entry = (await _data.AuditEntriesAsync("Admission", id))[0];
+        Assert.Equal(("Admission.DischargeCorrected", reason), (entry.GetProperty("action").GetString(),
+            JsonDocument.Parse(entry.GetProperty("details").GetString()!).RootElement.GetProperty("Reason").GetString()));
+    }
+
+    // ---------- The database's own rules ----------
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.3")]
+    public async Task OpenStayIndex_SecondOpenStayInsertedDirectly_IsRefused_ClosedStaysAreNot()
+    {
+        await InsertStayAsync("Admitted", null);
+        await InsertStayAsync("Discharged", "now()"); // closed stays beside the open one
+        await InsertStayAsync("Cancelled", null);
+
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => InsertStayAsync("Admitted", null));
+
+        Assert.Equal((PostgresErrorCodes.UniqueViolation, "IX_Admissions_PatientId_Open"), (refused.SqlState, refused.ConstraintName));
+        Assert.Equal((1, 3), (await StaysInDbAsync("Admitted"), await StaysInDbAsync()));
+    }
+
+    [Theory]
+    [InlineData("Discharged", "now() - interval '2 hours'", true, false, "CK_Admissions_DischargeAfterAdmission")] // the time of admission
+    [InlineData("Discharged", null, true, false, "CK_Admissions_DischargedHasTime")]
+    [InlineData("Admitted", "now()", true, false, "CK_Admissions_DischargedHasTime")]
+    [InlineData("Admitted", null, true, true, "CK_Admissions_OneAdmitter")]
+    [InlineData("Admitted", null, false, false, "CK_Admissions_OneAdmitter")]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.3")]
+    public async Task StayConstraints_ImpossibleStayInsertedDirectly_IsRefused(string status, string? dischargedAt, bool byNurse, bool byDoctor,
+        string constraint)
+    {
+        // Control (rule 4): OpenStayIndex_* inserts possible stays with the same statement.
+        var refused = await Assert.ThrowsAsync<PostgresException>(() => InsertStayAsync(status, dischargedAt, byNurse, byDoctor));
+
+        Assert.Equal((PostgresErrorCodes.CheckViolation, constraint), (refused.SqlState, refused.ConstraintName));
+        Assert.Equal(0, await StaysInDbAsync());
+    }
+
+    [Theory]
+    [InlineData("responsible", "open")]
+    [InlineData("responsible", "discharged")]
+    [InlineData("admitting", "cancelled")]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-019")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task DeleteDoctor_NamedOnAStay_Returns409_BothStay(string named, string state)
+    {
+        var colleague = await _data.LinkedDoctorAsync(_department);
+        var id = named == "responsible"
+            ? await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId, DateTime.UtcNow.AddHours(-1))
+            : await _data.AdmitAsync(_doctor, _patientId, _department, colleague.DoctorId, DateTime.UtcNow.AddHours(-1));
+        if (state != "open")
+            using (var closed = await PostAsync(_doctor, $"/api/Admission/{id}/{(state == "discharged" ? "discharge" : "cancel")}", new { }))
+                Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
+        var before = await GetAsync(_nurse, $"/api/Admission/{id}");
+        using var admin = _data.Admin;
+
+        using var deleted = await admin.DeleteAsync($"/api/Doctor/{_doctorId}");
+
+        await ErrorBody.AssertRefusedAsync(deleted, HttpStatusCode.Conflict, "The record is referenced by other data or violates a uniqueness rule.");
+        Assert.Equal(HttpStatusCode.OK, (await GetAsync(_nurse, $"/api/Doctor/{_doctorId}")).Status);
+        Assert.Equal((HttpStatusCode.OK, before.Body), await GetAsync(_nurse, $"/api/Admission/{id}"));
+    }
+
+    private async Task<int> StaysInDbAsync(string? status = null) =>
+        (await _data.StaysInDbAsync(_patientId)).Count(s => status == null || s.Status == status);
+
+    /// <summary>A stay admitted two hours ago, written past the API; <paramref name="dischargedAt"/> is SQL.</summary>
+    private async Task InsertStayAsync(string status, string? dischargedAt, bool byNurse = true, bool byDoctor = false)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await using var connection = new NpgsqlConnection(db.Database.GetConnectionString());
+        await connection.OpenAsync();
+        await using var insert = new NpgsqlCommand($"""
+            INSERT INTO "Admissions" ("PatientId", "DepartmentId", "ResponsibleDoctorId", "Type", "Status", "AdmittedAt", "DischargedAt",
+                "AdmittedByDoctorId", "AdmittedByNurseId", "CreatedAt")
+            VALUES (@patient, @department, @doctor, 'Planned', @status, now() - interval '2 hours', {dischargedAt ?? "NULL"},
+                @byDoctor, @byNurse, now())
+            """, connection);
+        insert.Parameters.AddWithValue("patient", _patientId);
+        insert.Parameters.AddWithValue("department", _department);
+        insert.Parameters.AddWithValue("doctor", _doctorId);
+        insert.Parameters.AddWithValue("status", status);
+        insert.Parameters.Add(new NpgsqlParameter<int?>("byDoctor", byDoctor ? _doctorId : null));
+        insert.Parameters.Add(new NpgsqlParameter<int?>("byNurse", byNurse ? _nurseId : null));
+        await insert.ExecuteNonQueryAsync();
+    }
+}

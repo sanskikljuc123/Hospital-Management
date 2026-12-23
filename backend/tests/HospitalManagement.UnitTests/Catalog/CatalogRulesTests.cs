@@ -102,9 +102,10 @@ public sealed class CatalogRulesTests : IDisposable
         var keep = AddDepartment("Cardiology");
         var id = AddDepartment("Neurology");
 
-        Assert.False(await Departments.DeleteAsync(id + 100), "an unknown id is not deleted (404)");
+        var unknown = await Departments.DeleteAsync(id + 100);
+        Assert.Equal((ResultStatus.NotFound, $"Department with ID {id + 100} not found"), (unknown.Status, unknown.Error));
         Assert.Empty(_audit.Entries);
-        Assert.True(await Departments.DeleteAsync(id), "a known department is deleted");
+        Assert.True((await Departments.DeleteAsync(id)).Success, "a known department is deleted");
 
         Assert.Equal(new[] { keep }, await _db.Departments.Select(d => d.Id).ToArrayAsync());
         Assert.Equal((AuditActions.DepartmentDeleted, id.ToString(CultureInfo.InvariantCulture)), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));

@@ -1,0 +1,16 @@
+{
+  "id": "B-0812",
+  "control": "The database's refusal of a second open stay says why",
+  "risks": [
+    "R-160",
+    "R-117"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": ": admissionOpen ? Services.AdmissionService.AdmissionService.HasOpenAdmission",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "DbUpdateExceptionHandlerTests.OpenAdmissionIndexRefusal_Is409_WithTheServicesText"
+  ],
+  "expect_message": "The patient already has"
+}

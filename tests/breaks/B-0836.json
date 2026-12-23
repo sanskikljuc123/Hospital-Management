@@ -1,0 +1,17 @@
+{
+  "id": "B-0836",
+  "control": "An admission locks the patient first",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "_context.FindPatientForUpdateAsync(patientId, cancellationToken)",
+  "replace": "_context.Patients.FindAsync(new object[] { patientId }, cancellationToken)",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.Admission_TwoAtOnce_ExactlyOneOpenStay",
+    "AdmissionRaceTests.AdmissionAndReopening_AtOnce_ExactlyOneOpenStay",
+    "AdmissionRaceTests.AdmissionAndArchive_AtOnce_TheFirstWins"
+  ],
+  "expect_message": "requests waited"
+}

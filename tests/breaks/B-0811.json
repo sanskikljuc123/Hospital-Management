@@ -1,0 +1,15 @@
+{
+  "id": "B-0811",
+  "control": "Another department's open stay does not keep a department",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": "a.DepartmentId == id && a.Status",
+  "replace": "a.Status",
+  "level": "unit",
+  "tests": [
+    "CatalogServiceTests.DeleteDepartment_WithAnOpenStay_IsConflict_WithClosedStaysOrAnothersOpenStay_IsDeleted"
+  ],
+  "expect_message": "Expected: Ok"
+}

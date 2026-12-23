@@ -1,0 +1,18 @@
+{
+  "id": "B-0829",
+  "control": "A reason of exactly 500 characters is accepted",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "[Required, MinLength(10), MaxLength(500)]",
+  "replace": "[Required, MinLength(10), MaxLength(499)]",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.CorrectDischarge_ReasonAtTheLimits_ReopensTheStay_TheReasonIsOnlyInTheAudit",
+      "row": "length: 500"
+    }
+  ],
+  "expect_message": "Expected: OK"
+}

@@ -28,6 +28,21 @@ public sealed class RowLockHolder : IAsyncDisposable
     public static Task<RowLockHolder> LockEmergencyAccessAsync(string connectionString, int grantId) =>
         LockAsync(connectionString, """SELECT 1 FROM "EmergencyAccessGrants" WHERE "Id" = @id FOR UPDATE""", grantId);
 
+    /// <summary>
+    /// As <see cref="LockPatientAsync"/>, but an insert that only references the patient does not wait: what waits is a
+    /// request that locks or changes the row itself (R-160).
+    /// </summary>
+    public static Task<RowLockHolder> LockPatientExceptKeyAsync(string connectionString, int patientId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Patients" WHERE "Id" = @id FOR NO KEY UPDATE""", patientId);
+
+    /// <summary>Holds a lock on a stay, as its discharge, cancellation and reopening take it (R-160).</summary>
+    public static Task<RowLockHolder> LockAdmissionAsync(string connectionString, int admissionId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Admissions" WHERE "Id" = @id FOR UPDATE""", admissionId);
+
+    /// <summary>Holds a lock on a department, as an admission to it and its deletion take it (R-160).</summary>
+    public static Task<RowLockHolder> LockDepartmentAsync(string connectionString, int departmentId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Departments" WHERE "Id" = @id FOR UPDATE""", departmentId);
+
     private static async Task<RowLockHolder> LockAsync(string connectionString, string sql, int id)
     {
         var connection = new NpgsqlConnection(connectionString);

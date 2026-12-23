@@ -1,0 +1,16 @@
+{
+  "id": "B-0810",
+  "control": "A patient with an open stay is not archived",
+  "risks": [
+    "R-160",
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (await _context.Admissions.AnyAsync(a => a.PatientId == id && a.Status == AdmissionStatus.Admitted, cancellationToken)) return ServiceResult<PatientDto>.Conflict(PatientRules.OpenAdmission);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Archive_PatientWithAnOpenStay_IsConflict_OnceItIsOver_Archives"
+  ],
+  "expect_message": "The patient has an open"
+}

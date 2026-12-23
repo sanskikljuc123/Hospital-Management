@@ -16,6 +16,8 @@ namespace Data
         public const string LiveDraftIndex = "IX_MedicalRecords_AppointmentId_LiveDraft";
         /// <summary>At most one open correction request per record (Q-166, R-149).</summary>
         public const string OpenCorrectionIndex = "IX_CorrectionRequests_MedicalRecordId_Open";
+        /// <summary>At most one open stay per patient (R-160).</summary>
+        public const string OpenAdmissionIndex = "IX_Admissions_PatientId_Open";
 
         public DbSet<Doctor> Doctors { get; set; }
         public DbSet<Service> Services { get; set; }
@@ -31,6 +33,7 @@ namespace Data
         public DbSet<MedicalRecordAddendum> MedicalRecordAddenda { get; set; }
         public DbSet<CorrectionRequest> CorrectionRequests { get; set; }
         public DbSet<EmergencyAccessGrant> EmergencyAccessGrants { get; set; }
+        public DbSet<Admission> Admissions { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
 
@@ -291,6 +294,32 @@ namespace Data
                 // A description only with the reason Other, and always with it (Q-171).
                 e.ToTable(t => t.HasCheckConstraint("CK_EmergencyAccessGrants_TextOnlyWithOther",
                     "(\"Reason\" = 'Other') = (\"ReasonText\" IS NOT NULL)"));
+            });
+
+            modelBuilder.Entity<Admission>(e =>
+            {
+                e.Property(a => a.Type).HasConversion<string>().HasMaxLength(30);
+                e.Property(a => a.Status).HasConversion<string>().HasMaxLength(20);
+                // Stays are never deleted, and the people they name stay with them.
+                e.HasOne(a => a.Patient).WithMany()
+                    .HasForeignKey(a => a.PatientId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(a => a.ResponsibleDoctor).WithMany()
+                    .HasForeignKey(a => a.ResponsibleDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(a => a.AdmittedByDoctor).WithMany()
+                    .HasForeignKey(a => a.AdmittedByDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(a => a.AdmittedByNurse).WithMany()
+                    .HasForeignKey(a => a.AdmittedByNurseId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(a => new { a.PatientId, a.AdmittedAt });
+                // No foreign key on purpose, as for appointments (Q-140 3).
+                e.HasIndex(a => a.DepartmentId);
+                // One open stay per patient, also for two admissions at the same moment (R-160).
+                e.HasIndex(a => a.PatientId, OpenAdmissionIndex).IsUnique().HasFilter("\"Status\" = 'Admitted'");
+                e.ToTable(t => t.HasCheckConstraint("CK_Admissions_DischargedHasTime",
+                    "(\"Status\" = 'Discharged') = (\"DischargedAt\" IS NOT NULL)"));
+                e.ToTable(t => t.HasCheckConstraint("CK_Admissions_DischargeAfterAdmission",
+                    "\"DischargedAt\" IS NULL OR \"DischargedAt\" > \"AdmittedAt\""));
+                e.ToTable(t => t.HasCheckConstraint("CK_Admissions_OneAdmitter",
+                    "(\"AdmittedByDoctorId\" IS NULL) <> (\"AdmittedByNurseId\" IS NULL)"));
             });
 
             modelBuilder.Entity<OutboxMessage>(e =>

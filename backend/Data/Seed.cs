@@ -16,8 +16,8 @@ namespace Data
     /// Named sample data for local development and the E2E stack (product owner, 2026-12-08; BUSINESS_FLOWS §4): the eight
     /// sample accounts of keycloak/realms/HospitalRealm-realm.json, two of each role, with their local profiles created and
     /// each sample doctor, nurse and patient already linked to their own account; 2 departments, 3 services, 2 doctors,
-    /// 2 nurses (one per department), 2 patients, one appointment per patient in every status and 2 medical records, one of
-    /// them amended. Each patient's care team (Q-139, Q-140) holds one doctor and one nurse, so each sample doctor and nurse
+    /// 2 nurses (one per department), 2 patients, one appointment per patient in every status, 2 medical records, one of
+    /// them amended, and 2 stays, one open and one over. Each patient's care team (Q-139, Q-140) holds one doctor and one nurse, so each sample doctor and nurse
     /// reads one patient's records and is refused the other's.
     /// <para>
     /// Written only into an empty database, in one transaction, so a failure leaves nothing behind. The rows follow the rules the
@@ -283,6 +283,19 @@ namespace Data
                 ReasonText = "Covered the cardiology ward overnight", StartsAt = At(-4, 22), EndsAt = At(-3, 22)
             });
 
+            // F-22: Lucy lies in Cardiology since yesterday evening; Henry's stay in General Medicine is over. Each in the
+            // department of their care team, admitted by its staff (Q-177). The department id is set after the first save.
+            var lucyStay = new Admission
+            {
+                Patient = lucy, ResponsibleDoctor = bennett, AdmittedByNurse = carter, Type = AdmissionType.Emergency,
+                Status = AdmissionStatus.Admitted, AdmittedAt = At(-1, 20), CreatedAt = At(-1, 20, 15)
+            };
+            var henryStay = new Admission
+            {
+                Patient = henry, ResponsibleDoctor = holloway, AdmittedByDoctor = holloway, Type = AdmissionType.Planned,
+                Status = AdmissionStatus.Discharged, AdmittedAt = At(-30, 8), DischargedAt = At(-27, 11), CreatedAt = At(-30, 8, 5)
+            };
+
             // One transaction, so a failing row leaves the database empty. The first save gives the departments their
             // ids; each appointment then stores the department its doctor works in, as a booking does (Q-140 3).
             await using var transaction = _context.Database.CurrentTransaction == null
@@ -291,6 +304,9 @@ namespace Data
             await _context.SaveChangesAsync(cancellationToken);
             foreach (var appointment in _context.Appointments.Local)
                 appointment.DepartmentId = appointment.Doctor!.DepartmentId;
+            lucyStay.DepartmentId = cardiology.Id;
+            henryStay.DepartmentId = generalMedicine.Id;
+            _context.Admissions.AddRange(lucyStay, henryStay);
             await _context.SaveChangesAsync(cancellationToken);
             if (transaction != null) await transaction.CommitAsync(cancellationToken);
             return SeedOutcome.Seeded;
@@ -308,6 +324,7 @@ namespace Data
             && !await _context.Nurses.AnyAsync(cancellationToken)
             && !await _context.Patients.AnyAsync(cancellationToken)
             && !await _context.Appointments.AnyAsync(cancellationToken)
-            && !await _context.MedicalRecords.AnyAsync(cancellationToken);
+            && !await _context.MedicalRecords.AnyAsync(cancellationToken)
+            && !await _context.Admissions.AnyAsync(cancellationToken);
     }
 }

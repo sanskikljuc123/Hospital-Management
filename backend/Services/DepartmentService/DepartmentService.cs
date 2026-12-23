@@ -14,11 +14,14 @@ namespace Services.DepartmentService
         Task<DepartmentDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<ServiceResult<DepartmentDto>> CreateAsync(DepartmentDto dto, CancellationToken cancellationToken = default);
         Task<ServiceResult<DepartmentDto>> UpdateAsync(int id, DepartmentDto dto, CancellationToken cancellationToken = default);
-        Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default);
+        /// <summary>409 while a patient lies in the department; closed stays keep its number (R-160).</summary>
+        Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default);
     }
 
     public class DepartmentService : IDepartmentService
     {
+        public const string HasOpenAdmission = "The department has an open admission and cannot be deleted";
+
         private readonly ApplicationDbContext _context;
         private readonly IAuditService _audit;
 
@@ -66,15 +69,18 @@ namespace Services.DepartmentService
             return ServiceResult<DepartmentDto>.Ok(new DepartmentDto { Id = department.Id, Name = department.Name, Description = department.Description });
         }
 
-        public async Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default)
         {
-            var department = await _context.Departments.FindAsync(new object[] { id }, cancellationToken);
-            if (department == null) return false;
+            // Locked first, so an admission to this department at the same moment waits and then sees it is gone (R-160).
+            var department = await _context.FindDepartmentForUpdateAsync(id, cancellationToken);
+            if (department == null) return ServiceResult<bool>.NotFound($"Department with ID {id} not found");
+            if (await _context.Admissions.AnyAsync(a => a.DepartmentId == id && a.Status == AdmissionStatus.Admitted, cancellationToken))
+                return ServiceResult<bool>.Conflict(HasOpenAdmission);
 
             _context.Departments.Remove(department);
             await _context.SaveChangesAsync(cancellationToken);
             await _audit.LogAsync(AuditActions.DepartmentDeleted, nameof(Department), id, cancellationToken: cancellationToken);
-            return true;
+            return ServiceResult<bool>.Ok(true);
         }
     }
 }

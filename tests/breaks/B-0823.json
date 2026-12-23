@@ -1,0 +1,16 @@
+{
+  "id": "B-0823",
+  "control": "An admission time with an offset is converted to UTC, not relabelled",
+  "risks": [
+    "R-160",
+    "R-109"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "dto.AdmittedAt is { } sent ? WholeMicroseconds(sent.ToUniversalTime())",
+  "replace": "dto.AdmittedAt is { } sent ? WholeMicroseconds(DateTime.SpecifyKind(sent, DateTimeKind.Utc))",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.Admit_Returns201_ReadBackByAdminAndAnotherDepartment"
+  ],
+  "expect_message": "Expected:"
+}

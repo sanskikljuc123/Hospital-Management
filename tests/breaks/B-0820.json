@@ -1,0 +1,24 @@
+{
+  "id": "B-0820",
+  "control": "Staff are told that a stay does not exist, a patient reads their own",
+  "risks": [
+    "R-162",
+    "R-004"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "_access.CheckAsync(admission?.PatientId, StaffScope.Staff,",
+  "replace": "_access.CheckAsync(null, StaffScope.ClinicalStaff,",
+  "level": "api",
+  "tests": [
+    {
+      "test": "BolaTests.Patient_ReadsOwnItem_Returns200",
+      "row": "pathFormat: \"/api/Admission/{0}\"",
+      "expect_message": "Expected: OK"
+    },
+    {
+      "test": "BolaTests.Staff_ReadsMissingId_Returns404",
+      "row": "pathFormat: \"/api/Admission/{0}\""
+    }
+  ],
+  "expect_message": "Expected: NotFound"
+}

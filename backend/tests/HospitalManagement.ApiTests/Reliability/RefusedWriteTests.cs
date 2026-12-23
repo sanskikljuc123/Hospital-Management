@@ -129,6 +129,6 @@ public class RefusedWriteTests : IAsyncLifetime
         public Task<IReadOnlyList<DepartmentDto>> GetAllAsync(CancellationToken cancellationToken = default) => _inner.GetAllAsync(cancellationToken);
         public Task<DepartmentDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) => _inner.GetByIdAsync(id, cancellationToken);
         public Task<ServiceResult<DepartmentDto>> UpdateAsync(int id, DepartmentDto dto, CancellationToken cancellationToken = default) => _inner.UpdateAsync(id, dto, cancellationToken);
-        public Task<bool> DeleteAsync(int id, CancellationToken cancellationToken = default) => _inner.DeleteAsync(id, cancellationToken);
+        public Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default) => _inner.DeleteAsync(id, cancellationToken);
     }
 }

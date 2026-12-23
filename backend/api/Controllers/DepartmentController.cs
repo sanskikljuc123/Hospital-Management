@@ -57,9 +57,11 @@ namespace api.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [Authorize(Policy = Policies.AdminOnly)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
-        public async Task<IActionResult> DeleteDepartment([FromRoute] int id, CancellationToken cancellationToken) =>
-            await _departments.DeleteAsync(id, cancellationToken)
-                ? NoContent()
-                : NotFoundProblem($"Department with ID {id} not found");
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> DeleteDepartment([FromRoute] int id, CancellationToken cancellationToken)
+        {
+            var result = await _departments.DeleteAsync(id, cancellationToken);
+            return result.Success ? NoContent() : FromResult(result);
+        }
     }
 }

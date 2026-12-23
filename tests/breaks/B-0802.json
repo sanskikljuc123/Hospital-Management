@@ -1,0 +1,15 @@
+{
+  "id": "B-0802",
+  "control": "A reopened stay has no discharge time",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.DischargedAt = null;",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectDischarge_ReopensTheStay_WithoutADischargeTime_Audited"
+  ],
+  "expect_message": "Expected:"
+}

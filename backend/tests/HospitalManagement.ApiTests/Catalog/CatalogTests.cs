@@ -156,6 +156,38 @@ public class CatalogTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync($"/api/Doctor/{doctorId}")).StatusCode);
     }
 
+    [Fact]
+    [Trait("Risk", "R-096")]
+    [Trait("Scenario", "F-15.7")]
+    public async Task DeleteDepartment_ItsDoctorAndServiceLoseIt_TheAuditNamesOnlyTheDepartment()
+    {
+        var departmentId = await _data.CreateDepartmentAsync();
+        var otherDepartmentId = await _data.CreateDepartmentAsync();
+        var doctorId = await _data.CreateDoctorAsync(departmentId);
+        var otherDoctorId = await _data.CreateDoctorAsync(otherDepartmentId);
+        using var admin = _data.Admin;
+        var created = await admin.PostAsJsonAsync("/api/Service",
+            new { name = "Test service " + Guid.NewGuid().ToString("N")[..6], departmentId }, TestData.Json);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var serviceId = (await created.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
+        async Task<string> DepartmentOf(string path) =>
+            (await admin.GetFromJsonAsync<JsonElement>(path, TestData.Json)).GetProperty("departmentId").GetRawText();
+        var id = departmentId.ToString(CultureInfo.InvariantCulture);
+        Assert.Equal((id, id), (await DepartmentOf($"/api/Doctor/{doctorId}"), await DepartmentOf($"/api/Service/{serviceId}"))); // rule 18
+
+        using var deleted = await admin.DeleteAsync($"/api/Department/{departmentId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/Department/{departmentId}")).StatusCode);
+        Assert.Equal(("null", "null", otherDepartmentId.ToString(CultureInfo.InvariantCulture)), (await DepartmentOf($"/api/Doctor/{doctorId}"),
+            await DepartmentOf($"/api/Service/{serviceId}"), await DepartmentOf($"/api/Doctor/{otherDoctorId}")));
+        // R-096 (accepted, Q-126): nothing says which doctor or service lost the department.
+        var entry = (await _data.AuditEntriesAsync("Department", departmentId))[0];
+        Assert.Equal(("Department.Deleted", JsonValueKind.Null), (entry.GetProperty("action").GetString(), entry.GetProperty("details").ValueKind));
+        Assert.Equal(new[] { "Doctor.Created" }, await _data.AuditActionsAsync("Doctor", doctorId));
+        Assert.Equal(new[] { "Service.Created" }, await _data.AuditActionsAsync("Service", serviceId));
+    }
+
     // F-02.5 (R-044, RISK_REGISTER Q-094): deleting a patient archives them. A future appointment refuses it with this
     // decided text (rule 2); appointments and records stay.
     private const string FutureAppointmentsDetail =

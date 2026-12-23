@@ -1,0 +1,15 @@
+{
+  "id": "B-0821",
+  "control": "A cancelled stay is not in the patient's list",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "_admissions.GetAllAsync(patientId, includeCancelled: scope.AllPatients,",
+  "replace": "_admissions.GetAllAsync(patientId, includeCancelled: true,",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.Patient_CancelledStay_IsNotListed_AndByIdIsTheSameEmpty403AsUnknown"
+  ],
+  "expect_message": "Collections differ"
+}

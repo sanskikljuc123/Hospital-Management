@@ -1,0 +1,15 @@
+{
+  "id": "B-0804",
+  "control": "A stay is not reopened beside a newer open one",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (await others.AnyAsync(a => a.Status == AdmissionStatus.Admitted, cancellationToken)) return ServiceResult<AdmissionDto>.Conflict(HasOpenAdmission);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectDischarge_PatientHasANewerOpenStay_IsConflict_UntilThatOneIsCancelled"
+  ],
+  "expect_message": "The patient already has"
+}

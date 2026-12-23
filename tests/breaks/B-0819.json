@@ -1,0 +1,31 @@
+{
+  "id": "B-0819",
+  "control": "A patient reads only their own stay by id, and an unknown id looks the same",
+  "risks": [
+    "R-162",
+    "R-004"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "return decision == AccessDecision.Allow ? Ok(admission) : Denied(decision,",
+  "replace": "return admission != null ? Ok(admission) : Denied(AccessDecision.NotFound,",
+  "level": "api",
+  "tests": [
+    {
+      "test": "BolaTests.Patient_ReadsOtherPatientsItem_Returns403",
+      "row": "pathFormat: \"/api/Admission/{0}\""
+    },
+    {
+      "test": "BolaTests.UnlinkedPatient_ReadsAPatientsItem_Returns403_AndNothingLeaks",
+      "row": "pathFormat: \"/api/Admission/{0}\""
+    },
+    {
+      "test": "BolaTests.Patient_ReadsMissingId_Returns403LikeOtherPatientsId",
+      "row": "pathFormat: \"/api/Admission/{0}\""
+    },
+    {
+      "test": "BolaTests.UnlinkedPatient_ReadsMissingId_Returns403LikeAnExistingId",
+      "row": "pathFormat: \"/api/Admission/{0}\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

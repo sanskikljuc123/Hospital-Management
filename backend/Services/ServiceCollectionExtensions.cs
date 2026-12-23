@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Services.AdmissionService;
 using Services.AppointmentService;
 using Services.AuditService;
 using Services.CareTeamService;
@@ -40,6 +41,9 @@ namespace Services
             services.AddScoped<INurseService, NurseService.NurseService>();
             // Stryker disable once Statement : registrations are resolved only in the API host, whose tests Stryker does not run here; EmergencyAccessTests fail without it
             services.AddScoped<IEmergencyAccessService, EmergencyAccessService.EmergencyAccessService>();
+
+            // Stryker disable once Statement : registrations are resolved only in the API host, whose tests Stryker does not run here; AdmissionTests fail without it
+            services.AddScoped<IAdmissionService, AdmissionService.AdmissionService>();
 
             services.AddScoped<IAuditService, AuditService.AuditService>();
 

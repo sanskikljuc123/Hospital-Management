@@ -1,0 +1,18 @@
+{
+  "id": "B-0831",
+  "control": "The database keeps a discharge after its admission",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Data/Migrations/20261223120000_Admissions.cs",
+  "find": "\\\"DischargedAt\\\" > \\\"AdmittedAt\\\"",
+  "replace": "\\\"DischargedAt\\\" >= \\\"AdmittedAt\\\"",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.StayConstraints_ImpossibleStayInsertedDirectly_IsRefused",
+      "row": "CK_Admissions_DischargeAfterAdmission"
+    }
+  ],
+  "expect_message": "PostgresException"
+}
