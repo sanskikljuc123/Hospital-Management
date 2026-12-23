@@ -1464,6 +1464,7 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
         Assert.Equal(otherRequest.ProfileId, request.Patients.AsNoTracking().Single(p => p.Id == patient.Id).UserId);
+        Assert.Equal(1, await request.Users.CountAsync()); // the refused profile is not saved again with the login
     }
 
     [Fact]

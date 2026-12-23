@@ -1,0 +1,15 @@
+{
+  "id": "B-0868",
+  "control": "A profile insert that lost the race is dropped, so the request does not save a second profile later",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                _context.Entry(user).State = EntityState.Detached;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_ConcurrentFirstSignIn_RequestThatLosesTheProfileInsertAlsoLinks"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}
