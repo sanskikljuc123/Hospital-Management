@@ -154,6 +154,30 @@ class Judge(unittest.TestCase):
         self.assertEqual([("T.A", "error")], self.verdict(None))
 
 
+class TimeZone(unittest.TestCase):
+    """R-051, R-109 (test owner P2, 2026-12-21): the .NET runs use Europe/Sarajevo, so a time relabelled as UTC fails;
+    the component run keeps the job's zone, because the component tests set their own."""
+
+    def ran_with(self, run, *args):
+        with mock.patch.object(red_evidence.subprocess, "run",
+                               return_value=subprocess.CompletedProcess([], 1, "", "")) as patched:
+            run(*args, [])
+        return patched.call_args.kwargs.get("env")
+
+    def test_unit_and_api_runs_set_the_time_zone(self):
+        for level in ("unit", "api"):
+            with self.subTest(level=level):
+                env = self.ran_with(red_evidence.run_dotnet, level, {"SomeTests.Some_Test"})
+                self.assertEqual("Europe/Sarajevo", env["TZ"])
+                self.assertEqual(os.environ.get("PATH"), env.get("PATH"))  # the rest of the job's environment stays
+
+    def test_the_component_run_does_not_set_it(self):
+        with mock.patch.object(red_evidence, "FRONTEND", pathlib.Path(tempfile.mkdtemp())) as frontend:
+            (frontend / "node_modules").mkdir()
+            env = self.ran_with(red_evidence.run_vitest, {"src/a.test.tsx > a"})
+        self.assertIsNone(env)
+
+
 class ChangedTests(unittest.TestCase):
     CS = "\n".join([
         "public class RecordTests",                                  # 1

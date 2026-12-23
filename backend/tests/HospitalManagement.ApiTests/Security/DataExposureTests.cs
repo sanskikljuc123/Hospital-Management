@@ -309,8 +309,11 @@ public class DataExposureTests : IAsyncLifetime
         var entries = _logs.Entries;
         Assert.Contains(entries, e => e.Category == Hosting && e.EventId.Id == RequestFinished); // Information under Microsoft.AspNetCore is seen
 
-        var findings = entries.SelectMany(e => Leaks.InLog(e.Text, _secrets).Select(f => $"{f.Kind} '{f.Match}' in {e}")).ToList();
-        Assert.Empty(findings);
+        // The kind and where it was written, never the value (a password would otherwise reach the CI log). Assert.Empty
+        // would cut each item before the category that names the control (rule 21).
+        var findings = entries.SelectMany(e => Leaks.InLog(e.Text, _secrets).Select(f => $"{f.Kind} in [{e.Level}] {e.Category} ({e.EventId.Id})"))
+            .Distinct(StringComparer.Ordinal).ToList();
+        Assert.True(findings.Count == 0, "A token, token claims, a password or a known secret was written to the log: " + string.Join("; ", findings));
 
         // Positive control (rule 4): the same search, on the same channel, finds a token, its claims and the connection
         // string written at Debug under a Microsoft.AspNetCore category (configured to Warning), and a secret that is

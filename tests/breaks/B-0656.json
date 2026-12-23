@@ -1,0 +1,15 @@
+{
+  "id": "B-0656",
+  "control": "A booked time with a time zone is converted to UTC, not relabelled as UTC (AppointmentService.CreateAsync, F-03.10)",
+  "risks": [
+    "R-051"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "var scheduledAt = dto.ScheduledAt.ToUniversalTime();\n            if (scheduledAt <= UtcNow)",
+  "replace": "var scheduledAt = DateTime.SpecifyKind(dto.ScheduledAt, DateTimeKind.Utc);\n            if (scheduledAt <= UtcNow)",
+  "level": "api",
+  "tests": [
+    "TimeZoneTests.Booking_TimeWithOffset_IsStoredAsTheSameInstantInUtc"
+  ],
+  "expect_message": "T08:00:00Z"
+}

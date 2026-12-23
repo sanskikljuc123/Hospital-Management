@@ -85,6 +85,8 @@ jobs:
         run: dotnet build backend/backend.sln -c Release
 
       - name: Unit tests
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: >
           dotnet test backend/tests/HospitalManagement.UnitTests --no-build -c Release
           --logger "trx;LogFileName=unit.trx"
@@ -92,6 +94,8 @@ jobs:
 
       # The same real PostgreSQL (Testcontainers) setup as the full API suite in CI.
       - name: API tests
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: >
           dotnet test backend/tests/HospitalManagement.ApiTests --no-build -c Release
           --logger "trx;LogFileName=api.trx"

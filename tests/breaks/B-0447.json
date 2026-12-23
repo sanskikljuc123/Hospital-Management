@@ -15,5 +15,5 @@
       "row": "by id"
     }
   ],
-  "expect_message": "KeyNotFoundException"
+  "expect_message": "The body has no \"birthday\""
 }

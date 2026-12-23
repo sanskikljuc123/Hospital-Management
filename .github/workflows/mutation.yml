@@ -177,6 +177,8 @@ jobs:
       # --break-at 0 because the gate below decides, on changed lines only. The output goes outside the checkout:
       # Stryker diffs the working tree, and files it writes there meanwhile make that diff fail.
       - name: Services, Stryker.NET on the changed files
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.SERVICES == 'true'
         working-directory: backend/tests/HospitalManagement.UnitTests
         run: >
@@ -184,6 +186,8 @@ jobs:
           --mutate "**/*.cs" --output "$RUNNER_TEMP/stryker-services"
 
       - name: Access policy, Stryker.NET on the changed file
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.API == 'true'
         working-directory: backend/tests/HospitalManagement.UnitTests
         run: >
@@ -194,6 +198,8 @@ jobs:
       # (backend/api/Auth/, all but the access policy), mutated against the API tests. A mutant of start-up code is
       # covered by every API test, so this area takes minutes per file; it runs only when one of these files changed.
       - name: Authentication and authorization, Stryker.NET with the API tests
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.AUTH == 'true'
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: >
@@ -203,6 +209,8 @@ jobs:
       # Every [Authorize] with a policy or roles in the changed controllers is removed, lets in one role it refuses or
       # (on a class) loses one role, one mutant at a time against the API tests (about a minute each); a mutant that survives fails the job (TEST_STRATEGY §11).
       - name: Authorization attributes of the changed controllers
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.CONTROLLERS != ''
         run: python3 -I scripts/authz_mutants.py $CONTROLLERS
 
@@ -210,6 +218,8 @@ jobs:
       # unit tests (the outbox loop is switched off in the API host, so only the unit tests run it). Minutes per file,
       # as for backend/api/Auth/.
       - name: Infrastructure, Stryker.NET with the API and unit tests
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.INFRASTRUCTURE == 'true'
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: >
@@ -219,6 +229,8 @@ jobs:
       # The row locks and the own transaction of backend/Data (Q-143 2 reverses Q-090: they are mutated on pull requests
       # too). A mutant only a race could kill carries `// Stryker disable once <Mutator> : <reason>`.
       - name: Row locks, Stryker.NET with the API and unit tests
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.DATA == 'true'
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: >
@@ -228,6 +240,8 @@ jobs:
       # Every Required, Range, MaxLength, MinLength, StringLength and EmailAddress of the changed DTOs is removed or lets
       # in one more value, one mutant at a time against the API tests; a mutant that survives fails the job (Q-143).
       - name: Validation attributes of the changed DTOs
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.DTOS != ''
         run: python3 -I scripts/validation_mutants.py $DTOS
 
@@ -301,6 +315,8 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Mutate every authorization attribute
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: python3 -I scripts/authz_mutants.py
 
   stryker:
@@ -322,12 +338,16 @@ jobs:
         run: dotnet tool restore
 
       - name: Run Stryker on the services
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         working-directory: backend/tests/HospitalManagement.UnitTests
         run: dotnet tool run dotnet-stryker --concurrency 2 --output StrykerOutput/services
 
       # The patient access policy decides which patient's data a caller reaches (BOLA). Runs even when the
       # services run failed, so both scores are known.
       - name: Run Stryker on the patient access policy
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: ${{ !cancelled() }}
         working-directory: backend/tests/HospitalManagement.UnitTests
         run: >
@@ -337,6 +357,8 @@ jobs:
       # The rest of backend/api/Auth/ against the API tests (about 15 minutes). Its own threshold is in
       # stryker-config.auth.json (TEST_STRATEGY §11).
       - name: Run Stryker on authentication and authorization (API tests)
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: ${{ !cancelled() }}
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: dotnet tool run dotnet-stryker --config-file stryker-config.auth.json --concurrency 2 --output StrykerOutput/auth
@@ -380,11 +402,15 @@ jobs:
         run: dotnet tool restore
 
       - name: Run Stryker on backend/api/Infrastructure (API and unit tests)
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: dotnet tool run dotnet-stryker --config-file stryker-config.infrastructure.json --concurrency 2 --output StrykerOutput/infrastructure
 
       # Runs even when the infrastructure run failed, so both scores are known.
       - name: Run Stryker on the row locks of backend/Data (API and unit tests)
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: ${{ !cancelled() }}
         working-directory: backend/tests/HospitalManagement.ApiTests
         run: dotnet tool run dotnet-stryker --config-file stryker-config.data.json --concurrency 2 --output StrykerOutput/data
@@ -422,6 +448,8 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Mutate every validation attribute
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: python3 -I scripts/validation_mutants.py
 
   # The whole web frontend (frontend-web/src), report only (Q-143 4): its score never fails the run, the summary says
