@@ -1,0 +1,15 @@
+{
+  "id": "B-0782",
+  "control": "Staff without a linked profile are told so",
+  "risks": [
+    "R-157"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (doctorId == null) return ServiceResult<Staff>.Forbidden(MedicalRecordService.MedicalRecordService.NotLinkedToDoctor);",
+  "replace": "if (doctorId == null) return ServiceResult<Staff>.Forbidden(OnlyOwnDepartment);",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.EachAction_ByUnlinkedStaff_IsForbiddenWithTheProfileReason"
+  ],
+  "expect_message": "This account is not linked"
+}

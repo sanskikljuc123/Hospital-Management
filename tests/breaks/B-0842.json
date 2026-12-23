@@ -1,0 +1,15 @@
+{
+  "id": "B-0842",
+  "control": "Reopening a stay locks its department, so it is not deleted meanwhile",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "_context.FindDepartmentForUpdateAsync(admission.DepartmentId, cancellationToken)",
+  "replace": "_context.Departments.FindAsync(new object[] { admission.DepartmentId }, cancellationToken)",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.DepartmentDeleteThenReopening_AtOnce_TheStayStaysDischarged"
+  ],
+  "expect_message": "requests waited"
+}

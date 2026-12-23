@@ -28,6 +28,15 @@ public static class AuthorizationMatrix
         new("POST", "/api/Appointment/{id}/correct-status", "A"),
         new("DELETE", "/api/Appointment/{id}", "A"),
 
+        // F-22, Q-177 … Q-181: all staff read every stay; clinical staff admit and cancel in their own department, a doctor of
+        // it discharges, an administrator only reopens a mistaken discharge.
+        new("GET", "/api/Admission", "ADN", PatientOwnOnly: true),
+        new("GET", "/api/Admission/{id}", "ADN", PatientOwnOnly: true),
+        new("POST", "/api/Admission", "DN"),
+        new("POST", "/api/Admission/{id}/discharge", "D"),
+        new("POST", "/api/Admission/{id}/cancel", "DN"),
+        new("POST", "/api/Admission/{id}/correct-discharge", "A"),
+
         new("GET", "/api/AuditLog", "A"),
 
         // Q-170 … Q-173: a linked doctor or nurse outside the care team opens emergency access (read only, 24 hours); the

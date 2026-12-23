@@ -1,0 +1,18 @@
+{
+  "id": "B-0825",
+  "control": "A number that names no type of admission is refused",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "[EnumDataType(typeof(AdmissionType))]",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.Admit_MissingFieldOrUnknownType_Returns400NamingTheField_NothingStored",
+      "row": "value: 99"
+    }
+  ],
+  "expect_message": "BadRequest"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "B-0827",
+  "control": "The time of a discharge says its time zone",
+  "risks": [
+    "R-160",
+    "R-051"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (dto.DischargedAt is { Kind: DateTimeKind.Unspecified }) return ServiceResult<AdmissionDto>.Invalid(DischargedWithoutTimeZone);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.AdmitOrDischarge_TimeWithoutAZone_Returns400_NothingStored",
+      "row": "action: \"discharge\""
+    }
+  ],
+  "expect_message": "BadRequest"
+}

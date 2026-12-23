@@ -1,0 +1,15 @@
+{
+  "id": "B-0830",
+  "control": "The database keeps one open stay per patient",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Data/Migrations/20261223120000_Admissions.cs",
+  "find": "filter: \"\\\"Status\\\" = 'Admitted'\"",
+  "replace": "filter: \"\\\"Status\\\" = 'None'\"",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.OpenStayIndex_SecondOpenStayInsertedDirectly_IsRefused_ClosedStaysAreNot"
+  ],
+  "expect_message": "PostgresException"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "B-0839",
+  "control": "A cancellation locks the stay, so it sees a discharge at the same moment",
+  "risks": [
+    "R-160",
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "CancelAsync(int id, CancellationToken cancellationToken = default) { var admission = await _context.FindAdmissionForUpdateAsync(id, cancellationToken);",
+  "replace": "CancelAsync(int id, CancellationToken cancellationToken = default) { var admission = await _context.Admissions.FindAsync(new object[] { id }, cancellationToken);",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionRaceTests.DischargeAndCancel_AtOnce_TheFirstWins",
+      "row": "dischargeFirst: True"
+    }
+  ],
+  "expect_message": "This admission is already"
+}

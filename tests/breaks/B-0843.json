@@ -1,0 +1,15 @@
+{
+  "id": "B-0843",
+  "control": "Staff of another department do not admit through the API",
+  "risks": [
+    "R-157"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!staff.DepartmentIds.Contains(departmentId)) return",
+  "replace": "if (staff.DepartmentIds.Count == 0) return",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.StaffOfAnotherDepartment_AdmitOrCancel_Get403WithTheReason_NothingChanges"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

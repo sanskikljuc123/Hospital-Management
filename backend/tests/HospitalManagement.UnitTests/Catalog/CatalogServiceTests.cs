@@ -1,6 +1,7 @@
 using Data;
 using Domain.Constants;
 using Domain.Dtos;
+using Domain.Entities;
 using HospitalManagement.UnitTests.Support;
 using Microsoft.EntityFrameworkCore;
 using Services.Common;
@@ -227,5 +228,34 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Equal(ResultStatus.Conflict, duplicate.Status);
         Assert.Equal(new[] { AuditActions.DepartmentCreated, AuditActions.DepartmentUpdated, AuditActions.DepartmentDeleted },
             _audit.Actions.ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task DeleteDepartment_WithAnOpenStay_IsConflict_WithClosedStaysOrAnothersOpenStay_IsDeleted()
+    {
+        var departments = new DepartmentService(_db, _audit);
+        var ward = (await departments.CreateAsync(new DepartmentDto { Name = "Ward" })).Value!.Id;
+        var otherWard = (await departments.CreateAsync(new DepartmentDto { Name = "Other ward" })).Value!.Id;
+        var stay = new Admission { DepartmentId = ward, Status = AdmissionStatus.Admitted };
+        _db.Admissions.AddRange(stay, new Admission { DepartmentId = ward, Status = AdmissionStatus.Discharged },
+            new Admission { DepartmentId = ward, Status = AdmissionStatus.Cancelled },
+            new Admission { DepartmentId = otherWard, Status = AdmissionStatus.Admitted });
+        _db.SaveChanges();
+        var audited = _audit.Actions.Count();
+
+        var refused = await departments.DeleteAsync(ward);
+        Assert.Equal((ResultStatus.Conflict, "The department has an open admission and cannot be deleted"), (refused.Status, refused.Error));
+        Assert.Equal(2, await _db.Departments.CountAsync());
+        Assert.Equal(audited, _audit.Actions.Count());
+
+        stay.Status = AdmissionStatus.Discharged;
+        _db.SaveChanges();
+        var deleted = await departments.DeleteAsync(ward);
+        Assert.Equal((ResultStatus.Ok, true), (deleted.Status, deleted.Value));
+        Assert.Equal(new[] { otherWard }, await _db.Departments.Select(d => d.Id).ToArrayAsync());
+        // The closed stays keep the number of the deleted department (as Q-140 3).
+        Assert.Equal(3, await _db.Admissions.AsNoTracking().CountAsync(a => a.DepartmentId == ward));
     }
 }

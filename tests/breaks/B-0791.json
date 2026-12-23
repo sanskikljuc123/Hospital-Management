@@ -1,0 +1,15 @@
+{
+  "id": "B-0791",
+  "control": "An archived patient is not admitted",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (patient.ArchivedAt != null) return ServiceResult<AdmissionDto>.Conflict(PatientRules.Archived);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_ArchivedPatient_IsConflict"
+  ],
+  "expect_message": "The patient is archived"
+}

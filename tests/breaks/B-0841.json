@@ -1,0 +1,18 @@
+{
+  "id": "B-0841",
+  "control": "Deleting a department locks it, so it sees an admission at the same moment",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/DepartmentService/DepartmentService.cs",
+  "find": "_context.FindDepartmentForUpdateAsync(id, cancellationToken)",
+  "replace": "_context.Departments.FindAsync(new object[] { id }, cancellationToken)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionRaceTests.AdmissionAndDepartmentDelete_AtOnce_TheFirstWins",
+      "row": "admissionFirst: True"
+    }
+  ],
+  "expect_message": "Conflict"
+}

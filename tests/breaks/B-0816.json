@@ -1,0 +1,19 @@
+{
+  "id": "B-0816",
+  "control": "Only an administrator reopens a discharge (AdminOnly on POST /api/Admission/{id}/correct-discharge)",
+  "risks": [
+    "R-005",
+    "R-163"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "Policies.AdminOnly",
+  "replace": "Policies.Staff",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus",
+      "row": "method: \"POST\", template: \"/api/Admission/{id}/correct-discharge\", identity: \"Doctor\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}

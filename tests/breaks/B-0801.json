@@ -1,0 +1,15 @@
+{
+  "id": "B-0801",
+  "control": "The admitting nurse cancels only while the department is hers",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.AdmittedByNurseId == staff.NurseId && staff.DepartmentIds.Contains(admission.DepartmentId);",
+  "replace": "admission.AdmittedByNurseId == staff.NurseId;",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Cancel_ByTheAdmittingNurse_UntilHerAssignmentEnds"
+  ],
+  "expect_message": "Only a doctor of"
+}

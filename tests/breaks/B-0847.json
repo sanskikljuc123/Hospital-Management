@@ -1,0 +1,15 @@
+{
+  "id": "B-0847",
+  "control": "A doctor of another department does not discharge through the API",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!IsDoctorOf(admission, staff)) return",
+  "replace": "if (staff.DoctorId == null) return",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.DoctorOfAnotherDepartment_Discharges_Gets403WithTheReason_TheStayStaysOpen"
+  ],
+  "expect_message": "Forbidden"
+}

@@ -9,7 +9,7 @@ namespace api.Auth
     /// <summary>Which staff roles may see every patient's data for a given resource.</summary>
     public enum StaffScope
     {
-        /// <summary>Admin, Doctor, Nurse (patient registry, appointments).</summary>
+        /// <summary>Admin, Doctor, Nurse (patient registry, appointments, hospital stays).</summary>
         Staff,
         /// <summary>Doctor, Nurse (clinical content), each only for the patients of their care team (Q-139, Q-140).</summary>
         ClinicalStaff
@@ -18,7 +18,7 @@ namespace api.Auth
     public enum AccessDecision
     {
         Allow,
-        /// <summary>Staff asked for something that does not exist (patient registry and appointments only).</summary>
+        /// <summary>Staff asked for something that does not exist (patient registry, appointments and hospital stays only).</summary>
         NotFound,
         /// <summary>
         /// Not the caller's patient, or outside the caller's care team — or it does not exist and the caller is not staff

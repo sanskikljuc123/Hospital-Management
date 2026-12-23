@@ -1,0 +1,15 @@
+{
+  "id": "B-0796",
+  "control": "A discharge is after the admission, not at the same instant",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "dischargedAt <= admission.AdmittedAt",
+  "replace": "dischargedAt < admission.AdmittedAt",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Discharge_AtOrBeforeAdmissionOrInTheFuture_IsInvalid"
+  ],
+  "expect_message": "The discharge must be"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0794",
+  "control": "The responsible doctor who left the department no longer discharges",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!IsDoctorOf(admission, staff)) return",
+  "replace": "if (!IsDoctorOf(admission, staff) && admission.ResponsibleDoctorId != staff.DoctorId) return",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Discharge_ByAnyoneButADoctorOfTheDepartment_IsForbidden"
+  ],
+  "expect_message": "Only a doctor of"
+}

@@ -1,0 +1,231 @@
+using System.Net;
+using System.Net.Http.Json;
+using HospitalManagement.ApiTests.Infrastructure;
+
+namespace HospitalManagement.ApiTests.Reliability;
+
+/// <summary>
+/// R-160: two requests at the same moment that each looked before the other wrote. Every action on a stay locks the rows it
+/// decides on, so the second one waits and then sees the first: one open stay per patient, one end per stay, no open stay of
+/// an archived patient or in a deleted department (BUSINESS_FLOWS F-22.3, F-22.11, F-22.15). Real PostgreSQL. The requests
+/// are queued one by one behind a row the test holds, so the first is known; each test reads what was stored (rule 20).
+/// Departments X and Y have one doctor each.
+/// </summary>
+[Collection(ApiCollection.Name)]
+[Trait("Category", "Reliability")]
+public class AdmissionRaceTests : IAsyncLifetime
+{
+    private const string HasOpen = "The patient already has an open admission";
+    private const string Archived = "The patient is archived.";
+    private const string ArchiveOpen = "The patient has an open admission. Discharge the patient before archiving.";
+    private const string NotOpen = "This admission is already discharged or cancelled";
+    private const string DepartmentOpen = "The department has an open admission and cannot be deleted";
+
+    private readonly ApiFixture _fixture;
+    private readonly TestData _data;
+    private TestUser _doctorX = null!, _doctorY = null!;
+    private int _x, _y, _doctorXId, _doctorYId, _patient;
+
+    public AdmissionRaceTests(ApiFixture fixture)
+    {
+        _fixture = fixture;
+        _data = new TestData(fixture.Factory);
+    }
+
+    public async Task InitializeAsync()
+    {
+        _x = await _data.CreateDepartmentAsync();
+        _y = await _data.CreateDepartmentAsync();
+        (_doctorX, _doctorXId) = await _data.LinkedDoctorAsync(_x);
+        (_doctorY, _doctorYId) = await _data.LinkedDoctorAsync(_y);
+        _patient = await _data.CreatePatientAsync();
+    }
+
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
+
+    private sealed record Request(TestUser Caller, HttpMethod Method, string Path, object? Body, string What);
+
+    private Request AdmitToX => new(_doctorX, HttpMethod.Post, "/api/Admission",
+        new { patientId = _patient, departmentId = _x, responsibleDoctorId = _doctorXId, type = "Emergency" }, "the admission to X");
+    private Request AdmitToY => new(_doctorY, HttpMethod.Post, "/api/Admission",
+        new { patientId = _patient, departmentId = _y, responsibleDoctorId = _doctorYId, type = "Emergency" }, "the admission to Y");
+    private Request Archive => new(_data.AdminUser, HttpMethod.Delete, $"/api/Patient/{_patient}", null, "archiving the patient");
+    private Request DeleteX => new(_data.AdminUser, HttpMethod.Delete, $"/api/Department/{_x}", null, "deleting department X");
+    private Request Reopen(int id) => new(_data.AdminUser, HttpMethod.Post, $"/api/Admission/{id}/correct-discharge",
+        new { reason = "Discharged by mistake" }, "reopening the stay");
+    private Request Discharge(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/discharge", new { }, "the discharge");
+    private Request Cancel(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/cancel", new { }, "the cancellation");
+
+    private async Task<HttpResponseMessage> SendAsync(Request request)
+    {
+        using var client = _fixture.Factory.ClientFor(request.Caller);
+        using var message = new HttpRequestMessage(request.Method, request.Path);
+        if (request.Body != null) message.Content = JsonContent.Create(request.Body, options: TestData.Json);
+        return await client.SendAsync(message);
+    }
+
+    /// <summary>
+    /// Sends <paramref name="first"/>, then <paramref name="second"/> once the first waits on the held row, then lets go. The
+    /// first gets <paramref name="firstStatus"/>; the second is refused with exactly this status and text.
+    /// </summary>
+    private async Task RunInOrderAsync(RowLockHolder held, Request first, HttpStatusCode firstStatus,
+        Request second, HttpStatusCode secondStatus, string secondRefusal)
+    {
+        await using var row = held;
+        var sentFirst = SendAsync(first);
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, held.ProcessId, 1, TimeSpan.FromSeconds(30), first.What + " to wait on the locked row");
+        var sentSecond = SendAsync(second);
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, held.ProcessId, 2, TimeSpan.FromSeconds(30), second.What + " to wait behind " + first.What);
+        await held.ReleaseAsync();
+
+        using var firstResponse = await sentFirst;
+        using var secondResponse = await sentSecond;
+        Assert.True(firstStatus == firstResponse.StatusCode,
+            $"{first.What} came first and must answer {firstStatus}, got {firstResponse.StatusCode}: {await firstResponse.Content.ReadAsStringAsync()}");
+        await ErrorBody.AssertRefusedAsync(secondResponse, secondStatus, secondRefusal);
+    }
+
+    /// <summary>Every audited action on the patient's stays, oldest stay first, each stay's newest first: a refusal adds none.</summary>
+    private async Task<string[]> AuditedAsync()
+    {
+        var actions = new List<string>();
+        foreach (var stay in await _data.StaysInDbAsync(_patient)) actions.AddRange(await _data.AuditActionsAsync("Admission", stay.Id));
+        return actions.ToArray();
+    }
+
+    private async Task<string[]> StatusesAsync() => (await _data.StaysInDbAsync(_patient)).Select(s => s.Status).ToArray();
+
+    private async Task<bool> IsArchivedAsync()
+    {
+        using var admin = _data.Admin;
+        var patient = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/Patient/{_patient}", TestData.Json);
+        return patient.GetProperty("archivedAt").ValueKind != System.Text.Json.JsonValueKind.Null;
+    }
+
+    // The patient's row is held without its key (FOR NO KEY UPDATE): behind FOR UPDATE the insert's foreign key would make
+    // an admission wait even if the service locked nothing. Two departments, so neither waits on the other's department.
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.3")]
+    public async Task Admission_TwoAtOnce_ExactlyOneOpenStay()
+    {
+        await RunInOrderAsync(await RowLockHolder.LockPatientExceptKeyAsync(_fixture.ConnectionString, _patient),
+            AdmitToX, HttpStatusCode.Created, AdmitToY, HttpStatusCode.Conflict, HasOpen);
+
+        var stay = Assert.Single(await _data.StaysInDbAsync(_patient));
+        Assert.Equal(("Admitted", _x), (stay.Status, stay.DepartmentId));
+        Assert.Equal(new[] { "Admission.Created" }, await _data.AuditActionsAsync("Admission", stay.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.3")]
+    public async Task AdmissionAndReopening_AtOnce_ExactlyOneOpenStay(bool admissionFirst)
+    {
+        var earlier = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+        var held = await RowLockHolder.LockPatientExceptKeyAsync(_fixture.ConnectionString, _patient);
+
+        await (admissionFirst
+            ? RunInOrderAsync(held, AdmitToY, HttpStatusCode.Created, Reopen(earlier), HttpStatusCode.Conflict, HasOpen)
+            : RunInOrderAsync(held, Reopen(earlier), HttpStatusCode.OK, AdmitToY, HttpStatusCode.Conflict, HasOpen));
+
+        Assert.Equal(admissionFirst ? new[] { "Discharged", "Admitted" } : new[] { "Admitted" }, await StatusesAsync());
+        Assert.Equal(admissionFirst
+            ? new[] { "Admission.Discharged", "Admission.Created", "Admission.Created" }
+            : new[] { "Admission.DischargeCorrected", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-044")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task AdmissionAndArchive_AtOnce_TheFirstWins(bool admissionFirst)
+    {
+        var held = await RowLockHolder.LockPatientExceptKeyAsync(_fixture.ConnectionString, _patient);
+
+        await (admissionFirst
+            ? RunInOrderAsync(held, AdmitToX, HttpStatusCode.Created, Archive, HttpStatusCode.Conflict, ArchiveOpen)
+            : RunInOrderAsync(held, Archive, HttpStatusCode.NoContent, AdmitToX, HttpStatusCode.Conflict, Archived));
+
+        Assert.Equal(admissionFirst ? new[] { "Admitted" } : [], await StatusesAsync());
+        Assert.Equal(!admissionFirst, await IsArchivedAsync());
+        // A refused admission has no id to look for; that it is audited nowhere is Admit_ArchivedPatient_IsConflict (unit).
+        Assert.Equal(admissionFirst ? new[] { "Admission.Created" } : [], await AuditedAsync());
+        Assert.Equal(admissionFirst ? new[] { "Patient.Created" } : new[] { "Patient.Archived", "Patient.Created" },
+            await _data.AuditActionsAsync("Patient", _patient));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-044")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task ArchiveThenReopening_AtOnce_TheStayStaysDischarged()
+    {
+        var stay = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+
+        await RunInOrderAsync(await RowLockHolder.LockPatientExceptKeyAsync(_fixture.ConnectionString, _patient),
+            Archive, HttpStatusCode.NoContent, Reopen(stay), HttpStatusCode.Conflict, Archived);
+
+        Assert.Equal(new[] { "Discharged" }, await StatusesAsync());
+        Assert.True(await IsArchivedAsync(), "the patient was archived first and must stay archived");
+        Assert.Equal(new[] { "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task DischargeAndCancel_AtOnce_TheFirstWins(bool dischargeFirst)
+    {
+        var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId, DateTime.UtcNow.AddHours(-1));
+        var (first, second) = dischargeFirst ? (Discharge(id), Cancel(id)) : (Cancel(id), Discharge(id));
+
+        await RunInOrderAsync(await RowLockHolder.LockAdmissionAsync(_fixture.ConnectionString, id),
+            first, HttpStatusCode.OK, second, HttpStatusCode.Conflict, NotOpen);
+
+        var ended = dischargeFirst ? "Discharged" : "Cancelled";
+        Assert.Equal(new[] { ended }, await StatusesAsync());
+        Assert.Equal(new[] { "Admission." + ended, "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task AdmissionAndDepartmentDelete_AtOnce_TheFirstWins(bool admissionFirst)
+    {
+        var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _x);
+
+        await (admissionFirst
+            ? RunInOrderAsync(held, AdmitToX, HttpStatusCode.Created, DeleteX, HttpStatusCode.Conflict, DepartmentOpen)
+            : RunInOrderAsync(held, DeleteX, HttpStatusCode.NoContent, AdmitToX, HttpStatusCode.BadRequest, $"Department with ID {_x} not found"));
+
+        Assert.Equal(admissionFirst ? new[] { "Admitted" } : [], await StatusesAsync());
+        Assert.Equal(admissionFirst ? new[] { "Admission.Created" } : [], await AuditedAsync());
+        Assert.Equal(admissionFirst ? new[] { "Department.Created" } : new[] { "Department.Deleted", "Department.Created" },
+            await _data.AuditActionsAsync("Department", _x));
+        using var admin = _data.Admin;
+        Assert.Equal(admissionFirst ? HttpStatusCode.OK : HttpStatusCode.NotFound, (await admin.GetAsync($"/api/Department/{_x}")).StatusCode);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task DepartmentDeleteThenReopening_AtOnce_TheStayStaysDischarged()
+    {
+        var stay = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+
+        await RunInOrderAsync(await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _x),
+            DeleteX, HttpStatusCode.NoContent, Reopen(stay), HttpStatusCode.Conflict, "The department of this admission no longer exists");
+
+        Assert.Equal(new[] { "Discharged" }, await StatusesAsync());
+        Assert.Equal(new[] { "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+    }
+}

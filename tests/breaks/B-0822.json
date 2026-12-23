@@ -1,0 +1,16 @@
+{
+  "id": "B-0822",
+  "control": "A cancelled stay is not read by the patient by its id",
+  "risks": [
+    "R-162",
+    "R-004"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "_admissions.GetByIdAsync(id, includeCancelled: scope.AllPatients,",
+  "replace": "_admissions.GetByIdAsync(id, includeCancelled: true,",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.Patient_CancelledStay_IsNotListed_AndByIdIsTheSameEmpty403AsUnknown"
+  ],
+  "expect_message": "Tuple (Forbidden"
+}

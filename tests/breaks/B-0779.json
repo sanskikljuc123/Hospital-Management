@@ -1,0 +1,16 @@
+{
+  "id": "B-0779",
+  "control": "A patient is admitted only to the caller's own department",
+  "risks": [
+    "R-157"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!staff.DepartmentIds.Contains(departmentId)) return",
+  "replace": "if (staff.DepartmentIds.Count == 0) return",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Admit_ToAnotherDepartment_IsForbidden_NothingStored",
+    "AdmissionServiceTests.Admit_ByANurseWhoseAssignmentWasEndedEarly_IsForbidden"
+  ],
+  "expect_message": "You can admit"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0808",
+  "control": "An unknown stay is not found, not over",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "ServiceResult<AdmissionDto>.NotFound($\"Admission with ID {id} not found\")",
+  "replace": "ServiceResult<AdmissionDto>.Conflict($\"Admission with ID {id} not found\")",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.EachAction_UnknownStay_IsNotFound"
+  ],
+  "expect_message": "Tuple (NotFound"
+}

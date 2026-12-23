@@ -1,0 +1,16 @@
+{
+  "id": "B-0837",
+  "control": "Reopening a stay locks the patient",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "_context.FindPatientForUpdateAsync(admission.PatientId, cancellationToken)",
+  "replace": "_context.Patients.FindAsync(new object[] { admission.PatientId }, cancellationToken)",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.AdmissionAndReopening_AtOnce_ExactlyOneOpenStay",
+    "AdmissionRaceTests.ArchiveThenReopening_AtOnce_TheStayStaysDischarged"
+  ],
+  "expect_message": "requests waited"
+}
