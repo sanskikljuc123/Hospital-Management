@@ -7,7 +7,7 @@
   ],
   "file": "backend/Services/CareTeamService/CareTeamService.cs",
   "find": "_context.PatientIdsOf(team).Where(id => id == patientId).AnyAsync(cancellationToken)",
-  "replace": "_context.Admissions.AnyAsync(a => a.PatientId == patientId, cancellationToken)",
+  "replace": "_context.PatientIdsOf(team).Where(id => id == patientId).AnyAsync(cancellationToken) || await _context.Admissions.AnyAsync(a => a.PatientId == patientId, cancellationToken)",
   "level": "api",
   "tests": [
     {
