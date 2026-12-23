@@ -252,7 +252,8 @@ public sealed class CatalogServiceTests : IDisposable
 
         stay.Status = AdmissionStatus.Discharged;
         _db.SaveChanges();
-        Assert.Equal(ResultStatus.Ok, (await departments.DeleteAsync(ward)).Status);
+        var deleted = await departments.DeleteAsync(ward);
+        Assert.Equal((ResultStatus.Ok, true), (deleted.Status, deleted.Value));
         Assert.Equal(new[] { otherWard }, await _db.Departments.Select(d => d.Id).ToArrayAsync());
         // The closed stays keep the number of the deleted department (as Q-140 3).
         Assert.Equal(3, await _db.Admissions.AsNoTracking().CountAsync(a => a.DepartmentId == ward));
