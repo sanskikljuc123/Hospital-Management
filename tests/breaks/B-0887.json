@@ -25,7 +25,7 @@
     {
       "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
       "row": "endpoint: \"PUT\"",
-      "expect_message": "NurseWhoseAssignmentToTheStayEndedEarly"
+      "expect_message": "Collections differ"
     }
   ],
   "expect_message": "Assert.Equal() Failure"

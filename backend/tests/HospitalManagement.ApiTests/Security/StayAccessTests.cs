@@ -237,9 +237,9 @@ public class StayAccessTests : IAsyncLifetime
         var nurse = await SendAsync(_ny, "PUT", $"/api/MedicalRecord/{_r2}", body);
         var doctor = await SendAsync(_d3, "PUT", $"/api/MedicalRecord/{_r2}", body);
 
-        Assert.Equal((HttpStatusCode.Forbidden, "A nurse can write only records of visits in her department"),
-            (nurse.Status, JsonDocument.Parse(nurse.Body).RootElement.GetProperty("detail").GetString()));
-        Assert.Equal(HttpStatusCode.OK, doctor.Status);
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.OK), (nurse.Status, doctor.Status));
+        Assert.Equal("A nurse can write only records of visits in her department",
+            JsonDocument.Parse(nurse.Body).RootElement.GetProperty("detail").GetString());
         // The doctor's save is the second revision, so the nurse's stored none.
         var saved = JsonDocument.Parse(doctor.Body).RootElement;
         Assert.Equal((2, 72), (saved.GetProperty("revision").GetInt32(), saved.GetProperty("pulseBpm").GetInt32()));

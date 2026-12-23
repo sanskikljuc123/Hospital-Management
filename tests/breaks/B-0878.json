@@ -11,7 +11,7 @@
   "tests": [
     {
       "test": "CareTeamServiceTests.Stay_PutsItsPatientInTheTeamOfItsDepartmentAndItsResponsibleDoctor",
-      "row": "the department the responsible doctor moved to"
+      "row": "new department"
     }
   ],
   "expect_message": "Expected: False"
