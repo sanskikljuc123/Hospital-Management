@@ -278,9 +278,9 @@ public sealed class CareTeamServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("the responsible doctor, who moved to another department", true)]
-    [InlineData("the stay's department, which the responsible doctor left", true)]
-    [InlineData("the department the responsible doctor moved to", false)]
+    [InlineData("the responsible doctor, after moving away", true)]
+    [InlineData("the stay's department", true)]
+    [InlineData("the responsible doctor's new department", false)]
     [InlineData("another doctor in another department", false)]
     [InlineData("the stay's department, for another patient", false)]
     [Trait("Risk", "R-158")]
@@ -294,8 +294,8 @@ public sealed class CareTeamServiceTests : IDisposable
 
         var asked = team switch
         {
-            "the responsible doctor, who moved to another department" => new CareTeam(_doctor.Id, new[] { _surgery.Id }),
-            "the department the responsible doctor moved to" => new CareTeam(null, new[] { _surgery.Id }),
+            "the responsible doctor, after moving away" => new CareTeam(_doctor.Id, new[] { _surgery.Id }),
+            "the responsible doctor's new department" => new CareTeam(null, new[] { _surgery.Id }),
             "another doctor in another department" => new CareTeam(_db.AddDoctor("Other").Id, new[] { _surgery.Id }),
             _ => new CareTeam(null, new[] { _cardiology.Id })
         };
