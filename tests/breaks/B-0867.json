@@ -1,0 +1,15 @@
+{
+  "id": "B-0867",
+  "control": "A token without a user name stores the subject as the name",
+  "risks": [
+    "R-077"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "_currentUser.UserName ?? user.KeycloakId",
+  "replace": "_currentUser.UserName ?? \"\"",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_TokenWithoutAUserName_StoresTheSubjectAsTheName"
+  ],
+  "expect_message": "sub-caller"
+}

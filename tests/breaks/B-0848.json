@@ -1,0 +1,15 @@
+{
+  "id": "B-0848",
+  "control": "The first requests of one sign-in read the account under a row lock, so one login is recorded",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "user = (await _context.FindUserForUpdateAsync(id, cancellationToken))!;",
+  "replace": "user = (await _context.Users.FindAsync(new object[] { id }, cancellationToken))!;",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_ParallelFirstRequestsOfANewSession_RecordOneLogin"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

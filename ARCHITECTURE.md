@@ -103,7 +103,8 @@ What the API checks on every request:
 
 **Login auditing.** The API does not handle the login itself, so it detects one: each interactive login
 creates a new Keycloak session id (`sid` claim). When a token arrives with a `sid` different from the
-user's last recorded one, the API writes a `User.Login` audit entry. Refreshing a token keeps the same
+user's last recorded one, the API writes a `User.Login` audit entry, once also when the first requests of
+a sign-in arrive together (the user row is locked, R-164). Refreshing a token keeps the same
 session and does not create a new entry. Failed logins never reach the API; Keycloak records those in its
 own event log, which is enabled in the realm file.
 
@@ -385,7 +386,8 @@ The clinical content lives only in the revisions; the audit log records who did 
 A read under emergency access runs outside the write transaction: its `EmergencyAccess.Read` entry is saved before
 the content is returned, and when it fails the request gets 500 with no content (Q-172).
 Sign-in events (`User.Login`, `User.Provisioned`) are written by the user sync before any action runs, in
-their own short transaction. The link of a patient or nurse account at sign-in (`User.AutoLinked`, Q-105, Q-146) has its own
+their own short transaction, together with the session or the new profile they record: if the entry cannot be saved, nothing
+is, and the request is refused (Q-189). The link of a patient or nurse account at sign-in (`User.AutoLinked`, Q-105, Q-146) has its own
 transaction too: the link and its audit entry commit together, or both are rolled back and the request goes on
 unlinked.
 
@@ -527,7 +529,7 @@ blocks the gap named next to it.
 | D-5 | Synthetic data only, but everything built and tested as in production (`docs/testing/BUSINESS_FLOWS.md`) | Taken (Q-007) |
 | D-6 | One API instance or several | Taken: **one instance**, because the system runs locally only (Q-008, 2026-11-20); revisited with D-7 |
 | D-7 | Deployment target and reference topology (compose vs. Aspire publish vs. Kubernetes) | Taken: **local docker compose only**, tests in GitHub Actions (Q-006, 2026-11-20); the deployment risks are accepted for local use (RISK_REGISTER §5) |
-| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); a patient link and a change of that patient's email by a row lock on the patient (`PatientLocking`, Q-085); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
+| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); a patient link and a change of that patient's email by a row lock on the patient (`PatientLocking`, Q-085); the first requests of one sign-in by a row lock on the user (`UserLocking`, R-164); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
 | D-9 | Where authorization decisions live: role attributes and policies for *which endpoints*, `IPatientAccessPolicy` for *which patient's data*, services for business invariants (§3); enforced by an architecture test | Taken (architecture review C-3) |
 | D-10 | Error contract: ProblemDetails only | Taken: every error with a reason is ProblemDetails (`HospitalControllerBase`), an ownership or role 403 is empty; pinned by `ErrorContractTests` and described in `contracts/openapi.json` (R-061) |
 | D-11 | API contracts: where DTOs live, versioning, how the front end gets its types | **Open** |

@@ -1,0 +1,15 @@
+{
+  "id": "B-0851",
+  "control": "The session is saved in one transaction with its login entry, or not at all",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                if (isLogin) await LogLoginAsync(user, cancellationToken);\n            }, cancellationToken);\n",
+  "replace": "            }, cancellationToken);\n            await LogLoginAsync(user, cancellationToken);\n",
+  "level": "api",
+  "tests": [
+    "SignInAuditTests.GetUserMe_LoginAuditFailsForAKnownAccount_NextRequestRecordsTheLogin"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

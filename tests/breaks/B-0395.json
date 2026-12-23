@@ -5,8 +5,8 @@
     "R-134"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "await TryAutoLinkDoctorAsync(existing, cancellationToken);",
-  "replace": "",
+  "find": "if (known == null || known.LastSessionId != _currentUser.SessionId)",
+  "replace": "if (known != null && known.LastSessionId != _currentUser.SessionId)",
   "level": "unit",
   "tests": [
     "UserServiceTests.Sync_ConcurrentFirstSignIn_DoctorRequestThatLosesTheProfileInsertAlsoLinks"

@@ -1,0 +1,17 @@
+{
+  "id": "B-0856",
+  "control": "Every sample account is in the realm file",
+  "risks": [
+    "R-099",
+    "R-026"
+  ],
+  "file": "keycloak/realms/HospitalRealm-realm.json",
+  "find": "    {\n      \"id\": \"6f1c0a10-0000-4000-8000-000000000002\",\n      \"username\": \"thomas.reed\",\n      \"enabled\": true,\n      \"emailVerified\": true,\n      \"email\": \"thomas.reed@hospital.test\",\n      \"firstName\": \"Thomas\",\n      \"lastName\": \"Reed\",\n      \"credentials\": [{ \"type\": \"password\", \"value\": \"${DEV_USERS_PASSWORD}\", \"temporary\": false }],\n      \"realmRoles\": [\"Admin\"]\n    },\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.RealmFile_SampleUsers_MatchTheSeededAccounts",
+    "SampleDataSeedTests.RealmFile_SampleUsers_EachHasOnlyTheSharedPermanentPassword_AndNoRequiredAction"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

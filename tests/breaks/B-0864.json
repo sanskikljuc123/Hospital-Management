@@ -1,0 +1,15 @@
+{
+  "id": "B-0864",
+  "control": "A failed audit entry of a new account is not taken for a lost profile insert (unit)",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "profileSaved = true;",
+  "replace": "profileSaved = false;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_AuditOfANewAccountFails_IsNotTakenForALostProfileInsert"
+  ],
+  "expect_message": "No exception was thrown"
+}

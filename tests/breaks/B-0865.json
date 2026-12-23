@@ -1,0 +1,15 @@
+{
+  "id": "B-0865",
+  "control": "A new session of a known account is stored with its login time",
+  "risks": [
+    "R-164"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                if (isLogin) StartSession(user);\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_NewSessionOfAKnownAccount_StoresTheSessionAndTheLoginTime"
+  ],
+  "expect_message": "session-0"
+}

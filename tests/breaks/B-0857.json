@@ -1,0 +1,16 @@
+{
+  "id": "B-0857",
+  "control": "Every sample account has the shared sample password",
+  "risks": [
+    "R-099",
+    "R-026"
+  ],
+  "file": "keycloak/realms/HospitalRealm-realm.json",
+  "find": "\"lastName\": \"Walsh\",\n      \"credentials\": [{ \"type\": \"password\", \"value\": \"${DEV_USERS_PASSWORD}\", \"temporary\": false }]",
+  "replace": "\"lastName\": \"Walsh\",\n      \"credentials\": [{ \"type\": \"password\", \"value\": \"${KEYCLOAK_ADMIN_PASSWORD}\", \"temporary\": false }]",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.RealmFile_SampleUsers_EachHasOnlyTheSharedPermanentPassword_AndNoRequiredAction"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}
