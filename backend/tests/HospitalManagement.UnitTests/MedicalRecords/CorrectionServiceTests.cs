@@ -630,6 +630,33 @@ public sealed class CorrectionServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-147")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task GetOpenForCareTeam_HoldsAPatientOfTheTeamsStay_UntilTheStayIsCancelled()
+    {
+        // Both visits were in department X; the patient is then admitted to department Y under the colleague.
+        var admitted = await OpenRequestAsync(Record(), "Of the admitted patient");
+        await OpenRequestAsync(Record(patientId: _otherPatientId), "Of the other patient");
+        var stay = new Admission
+        {
+            PatientId = _patientId, DepartmentId = _departmentY, ResponsibleDoctorId = _colleagueId, AdmittedByDoctorId = _colleagueId,
+            AdmittedAt = Now.UtcDateTime, CreatedAt = Now.UtcDateTime
+        };
+        _db.Admissions.Add(stay);
+        _db.SaveChanges();
+        var team = new CareTeam(null, new[] { _departmentY });
+
+        var whileAdmitted = (await _service.GetOpenForCareTeamAsync(team)).Select(r => r.Id).ToArray();
+        stay.Status = AdmissionStatus.Cancelled;
+        _db.SaveChanges();
+        var afterCancel = (await _service.GetOpenForCareTeamAsync(team)).Select(r => r.Id).ToArray();
+
+        Assert.Equal(new[] { admitted }, whileAdmitted);
+        Assert.Equal(Array.Empty<int>(), afterCancel);
+    }
+
+    [Fact]
     [Trait("Risk", "R-146")]
     [Trait("Risk", "R-148")]
     [Trait("Scenario", "F-20.6")]

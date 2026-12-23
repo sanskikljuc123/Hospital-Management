@@ -1,0 +1,36 @@
+{
+  "id": "B-0885",
+  "control": "The staff of the stay's department are in the care team, on PostgreSQL (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "departmentIds.Contains(a.DepartmentId))",
+  "replace": "departmentIds.Contains(-a.DepartmentId))",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.Team_ListRecordHistoryAndCorrectionRequestsAgree",
+      "row": "who: \"NY\", stay: \"open\""
+    },
+    {
+      "test": "StayAccessTests.DraftOfAVisitElsewhere_ADoctorOfTheStayEditsIt_ANurseOfTheStayIsRefusedWithTheReason",
+      "expect_message": "Forbidden"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "NurseInDepartment",
+      "expect_message": "AdmittedToCallersDepartment"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "NurseAtAssignmentStart",
+      "expect_message": "AdmittedToAssignedDepartment"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer",
+      "expect_message": "WardNurse"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

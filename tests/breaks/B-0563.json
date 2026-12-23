@@ -5,8 +5,8 @@
     "R-147"
   ],
   "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
-  "find": ".Where(r => r.Status == CorrectionRequestStatus.Open)\n                    .Where(r => teamAppointments",
-  "replace": ".Where(r => teamAppointments",
+  "find": ".Where(r => r.Status == CorrectionRequestStatus.Open)\n                    .Where(r => teamPatients",
+  "replace": ".Where(r => teamPatients",
   "level": "unit",
   "tests": [
     "CorrectionServiceTests.GetOpenForCareTeam_OnlyOpenRequestsOfTheTeamsPatients_OldestFirst"

@@ -5,8 +5,8 @@
     "R-107"
   ],
   "file": "backend/Services/CareTeamService/CareTeamService.cs",
-  "find": "                .Where(a => a.PatientId == patientId)\n",
-  "replace": "",
+  "find": "_context.PatientIdsOf(team).ContainsAsync(patientId, cancellationToken)",
+  "replace": "_context.PatientIdsOf(team).AnyAsync(cancellationToken)",
   "level": "unit",
   "tests": [
     {

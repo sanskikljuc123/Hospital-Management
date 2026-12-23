@@ -1,0 +1,18 @@
+{
+  "id": "B-0877",
+  "control": "The staff of the stay's department are in the care team (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "departmentIds.Contains(a.DepartmentId))",
+  "replace": "departmentIds.Contains(-a.DepartmentId))",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_PutsItsPatientInTheTeamOfItsDepartmentAndItsResponsibleDoctor",
+      "row": "which the responsible doctor left"
+    }
+  ],
+  "expect_message": "Expected: True"
+}

@@ -152,10 +152,10 @@ namespace Services.MedicalRecordService
         public async Task<IReadOnlyList<CorrectionRequestDto>> GetOpenForCareTeamAsync(CareTeam team,
             CancellationToken cancellationToken = default)
         {
-            var teamAppointments = _context.Appointments.Where(team.CountingAppointments());
+            var teamPatients = _context.PatientIdsOf(team);
             return await Project(_context.CorrectionRequests.AsNoTracking()
                     .Where(r => r.Status == CorrectionRequestStatus.Open)
-                    .Where(r => teamAppointments.Any(a => a.PatientId == r.PatientId))
+                    .Where(r => teamPatients.Contains(r.PatientId))
                     .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))
                 .ToListAsync(cancellationToken);
         }

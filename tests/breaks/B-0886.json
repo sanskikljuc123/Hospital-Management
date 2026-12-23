@@ -1,0 +1,24 @@
+{
+  "id": "B-0886",
+  "control": "A stay counts for its own department, not for the one its doctor works in now, on PostgreSQL (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "departmentIds.Contains(a.DepartmentId))",
+  "replace": "(a.ResponsibleDoctor!.DepartmentId != null && departmentIds.Contains(a.ResponsibleDoctor.DepartmentId.Value)))",
+  "level": "api",
+  "tests": [
+    "StayAccessTests.ResponsibleDoctorWhoMoved_KeepsTheAccess_TheirNewDepartmentGetsNone_UntilTheStayIsCancelled",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "NurseInDepartment",
+      "expect_message": "ResponsibleMovedInAfterAdmission"
+    },
+    {
+      "test": "CareTeamPropertyTests.DoctorMovesDepartment_GeneratedWorlds_OtherStaffsAnswersStayTheSame",
+      "expect_message": "AdmittedToCallersDepartment"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

@@ -59,6 +59,10 @@ public sealed class ServiceWorld : IAsyncDisposable
 
     public Services.MedicalRecordService.MedicalRecordService Records => new(Db, NoAudit.Instance, Staff, Clock);
 
+    /// <summary>Stays as this caller enters them: the service asks for a linked profile, which <see cref="Staff"/> has not.</summary>
+    public Services.AdmissionService.AdmissionService AdmissionsBy(WorldCaller caller) =>
+        new(Db, caller, NoAudit.Instance, CareTeamOf(caller), Clock);
+
     public CareTeamService CareTeamOf(WorldCaller caller) => new(Db, caller, Clock);
 
     /// <summary>The value of a step that builds the world; a refused step fails the case by its name, never as a finding (rule 18).</summary>

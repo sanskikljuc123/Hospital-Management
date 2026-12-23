@@ -29,11 +29,9 @@ namespace Services.CareTeamService
         }
 
         public async Task<bool> IncludesPatientAsync(CareTeam team, int patientId, CancellationToken cancellationToken = default) =>
-            await _context.Appointments.AsNoTracking()
-                .Where(a => a.PatientId == patientId)
-                .AnyAsync(team.CountingAppointments(), cancellationToken);
+            await _context.PatientIdsOf(team).ContainsAsync(patientId, cancellationToken);
 
-        /// <summary>The doctor's own appointments and, when they have one, their department of today.</summary>
+        /// <summary>The doctor's own profile and, when they have one, their department of today.</summary>
         private async Task<CareTeam?> DoctorTeamAsync(string subject, CancellationToken cancellationToken)
         {
             var doctor = await _context.Doctors.AsNoTracking()

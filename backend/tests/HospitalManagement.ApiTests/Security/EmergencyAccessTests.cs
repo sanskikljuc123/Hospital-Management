@@ -23,7 +23,7 @@ public class EmergencyAccessTests : IAsyncLifetime
     private readonly ApiFactory _factory;
     private readonly TestData _data;
     private TestUser _d1 = null!, _d2 = null!, _d3 = null!, _ny = null!, _ny2 = null!, _patient = null!;
-    private int _d1Id, _p, _r, _r2, _cr;
+    private int _d1Id, _d2Id, _y, _p, _r, _r2, _cr;
 
     public EmergencyAccessTests(ApiFixture fixture)
     {
@@ -34,12 +34,12 @@ public class EmergencyAccessTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         var x = await _data.CreateDepartmentAsync();
-        var y = await _data.CreateDepartmentAsync();
+        _y = await _data.CreateDepartmentAsync();
         (_d1, _d1Id) = await _data.LinkedDoctorAsync(x);
-        (_d2, _) = await _data.LinkedDoctorAsync(y);
-        (_d3, _) = await _data.LinkedDoctorAsync(y);
-        (_ny, _) = await _data.LinkedNurseAsync(y);
-        (_ny2, _) = await _data.LinkedNurseAsync(y);
+        (_d2, _d2Id) = await _data.LinkedDoctorAsync(_y);
+        (_d3, _) = await _data.LinkedDoctorAsync(_y);
+        (_ny, _) = await _data.LinkedNurseAsync(_y);
+        (_ny2, _) = await _data.LinkedNurseAsync(_y);
         (_patient, _p) = await _data.LinkedPatientAsync();
         _r = await _data.CreateSignedRecordAsync(_d1, _p, SignedDiagnosis);
         Assert.Equal(HttpStatusCode.Created, (await PostAsync(_d1, $"/api/MedicalRecord/{_r}/addenda", new { field = "Notes", text = AddendumText })).Status);
@@ -683,6 +683,68 @@ public class EmergencyAccessTests : IAsyncLifetime
         Assert.Equal(3, await _data.ActiveEmergencyGrantsInDbAsync(holderUserId, DateTime.UtcNow));
         Assert.Equal(0, await _data.EmergencyGrantCountInDbAsync(_p));
         Assert.Equal(0, await AuditedAsync(_p, "EmergencyAccess.Granted"));
+    }
+
+    // ---------- Emergency access beside a stay (Q-177, F-22.14) ----------
+
+    /// <summary>The emergency reads audited on P while the holder reads the list, the draft and its history, with the answers.</summary>
+    private async Task<string> ReadsAsync(TestUser caller)
+    {
+        var before = await AuditedAsync(_p, "EmergencyAccess.Read");
+        var list = await GetAsync(caller, $"/api/MedicalRecord?patientId={_p}");
+        var draft = await GetAsync(caller, $"/api/MedicalRecord/{_r2}");
+        var history = await GetAsync(caller, $"/api/MedicalRecord/{_r2}/history");
+        var status = await GetAsync(caller, $"/api/EmergencyAccess/patient/{_p}");
+        Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.OK }, new[] { list.Status, status.Status });
+        return $"listed {string.Join(",", Ids(list.Body))}; draft {(int)draft.Status}; history {(int)history.Status}; "
+            + $"access {JsonDocument.Parse(status.Body).RootElement.GetProperty("access").GetString()}; "
+            + $"audited {await AuditedAsync(_p, "EmergencyAccess.Read") - before}";
+    }
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-157")]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-22.14")]
+    public async Task Holder_AdmitsThePatient_ReadsAsTeam_NotAuditedAsEmergency_StillCountsTowardThree()
+    {
+        var holderUserId = await _data.ProvisionAsync(_d2);
+        await _data.GrantEmergencyAccessAsync(_d2, _p);
+        for (var i = 0; i < 2; i++) await _data.GrantEmergencyAccessAsync(_d2, await _data.CreatePatientAsync());
+        // Control (rule 4): before the admission each of the three reads is audited as an emergency read.
+        Assert.Equal($"listed {_r2},{_r}; draft 200; history 200; access Emergency; audited 3", await ReadsAsync(_d2));
+
+        await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        var asTeam = await ReadsAsync(_d2);
+        var write = await WriteAsync(_d2, "PUT draft");
+        var fourthPatient = await _data.CreatePatientAsync();
+        using var fourth = await GrantResponseAsync(_d2, new { patientId = fourthPatient, reason = "UrgentConsultation" });
+
+        Assert.Equal($"listed {_r2},{_r}; draft 200; history 200; access CareTeam; audited 0", asTeam);
+        Assert.Equal(HttpStatusCode.OK, write.Item1); // a member of the team writes
+        await ErrorBody.AssertRefusedAsync(fourth, HttpStatusCode.Conflict, "You already have 3 active emergency accesses");
+        Assert.Equal(3, await _data.ActiveEmergencyGrantsInDbAsync(holderUserId, DateTime.UtcNow));
+        Assert.Equal(0, await _data.EmergencyGrantCountInDbAsync(fourthPatient));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-151")]
+    [Trait("Scenario", "F-22.14")]
+    public async Task Holder_AdmissionCancelledWithin24Hours_ReadsOnlyAndAuditedAgain()
+    {
+        await _data.GrantEmergencyAccessAsync(_d2, _p);
+        var stay = await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        Assert.Equal($"listed {_r2},{_r}; draft 200; history 200; access CareTeam; audited 0", await ReadsAsync(_d2)); // rule 18
+        Assert.Equal(HttpStatusCode.OK, (await PostAsync(_d2, $"/api/Admission/{stay}/cancel")).Status);
+
+        var reads = await ReadsAsync(_d2);
+        var before = await SnapshotAsync();
+        var write = await WriteAsync(_d2, "PUT draft");
+
+        Assert.Equal($"listed {_r2},{_r}; draft 200; history 200; access Emergency; audited 3", reads);
+        Assert.Equal(EmptyForbidden, write);
+        Assert.Equal(before, await SnapshotAsync());
     }
 
     // Break exception: Q-174 A adds nothing to the patient's view, so no line exists to break; the test fails if a later change shows emergency access to the patient.

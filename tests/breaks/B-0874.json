@@ -1,0 +1,28 @@
+{
+  "id": "B-0874",
+  "control": "A cancelled stay gives no access to the patient's records (Q-177)",
+  "risks": [
+    "R-158",
+    "R-163"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.Status != AdmissionStatus.Cancelled",
+  "replace": "a.Status != (AdmissionStatus)99",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_OpenOrDischargedCounts_CancelledDoesNot",
+      "row": "Cancelled",
+      "expect_message": "(True, True)"
+    },
+    {
+      "test": "MedicalRecordServiceTests.CareTeamList_HoldsAPatientOfTheTeamsStay_UntilTheStayIsCancelled",
+      "expect_message": "Collections differ"
+    },
+    {
+      "test": "CorrectionServiceTests.GetOpenForCareTeam_HoldsAPatientOfTheTeamsStay_UntilTheStayIsCancelled",
+      "expect_message": "Collections differ"
+    }
+  ],
+  "expect_message": "Assert."
+}

@@ -5,8 +5,8 @@
     "R-147"
   ],
   "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
-  "find": ".Where(r => teamAppointments.Any(a => a.PatientId == r.PatientId))\n                    .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))",
-  "replace": ".Where(r => teamAppointments.Any(a => a.PatientId == r.PatientId))\n                    .OrderBy(r => r.CreatedAt).ThenByDescending(r => r.Id))",
+  "find": ".Where(r => teamPatients.Contains(r.PatientId))\n                    .OrderBy(r => r.CreatedAt).ThenBy(r => r.Id))",
+  "replace": ".Where(r => teamPatients.Contains(r.PatientId))\n                    .OrderBy(r => r.CreatedAt).ThenByDescending(r => r.Id))",
   "level": "unit",
   "tests": [
     "CorrectionServiceTests.Lists_RequestsOfTheSameMoment_AreOrderedById"

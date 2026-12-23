@@ -1,0 +1,247 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HospitalManagement.ApiTests.Infrastructure;
+
+namespace HospitalManagement.ApiTests.Security;
+
+/// <summary>
+/// The care team through a stay (RISK_REGISTER Q-177, Q-186, R-158; BUSINESS_FLOWS F-22.5): the department a patient is
+/// admitted to, and the responsible doctor, reach the patient's records in every list and check, until the stay is
+/// cancelled. Emergency access beside a stay is in <see cref="EmergencyAccessTests"/>, generated mixes of visits and stays in
+/// CareTeamPropertyTests.
+/// <para>
+/// Patient P was seen only in department X, by D1: signed record R with an open correction request, and draft R2. Doctors
+/// D2 and D3 and nurse NY work in Y, where P is admitted under D2; doctor DZ and nurse NZ work in Z. Each test has its
+/// own departments, so an unfiltered list holds nothing of another test.
+/// </para>
+/// </summary>
+[Collection(ApiCollection.Name)]
+[Trait("Category", "Security")]
+public class StayAccessTests : IAsyncLifetime
+{
+    private readonly ApiFactory _factory;
+    private readonly TestData _data;
+    private TestUser _d1 = null!, _d2 = null!, _d3 = null!, _ny = null!, _dz = null!, _nz = null!;
+    private int _y, _z, _d2Id, _p, _r, _r2, _cr;
+
+    public StayAccessTests(ApiFixture fixture)
+    {
+        _factory = fixture.Factory;
+        _data = new TestData(_factory);
+    }
+
+    public async Task InitializeAsync()
+    {
+        _y = await _data.CreateDepartmentAsync();
+        _z = await _data.CreateDepartmentAsync();
+        (_d1, _) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
+        (_d2, _d2Id) = await _data.LinkedDoctorAsync(_y);
+        (_d3, _) = await _data.LinkedDoctorAsync(_y);
+        (_ny, _) = await _data.LinkedNurseAsync(_y);
+        (_dz, _) = await _data.LinkedDoctorAsync(_z);
+        (_nz, _) = await _data.LinkedNurseAsync(_z);
+        (var patient, _p) = await _data.LinkedPatientAsync();
+        _r = await _data.CreateSignedRecordAsync(_d1, _p, "Stay diagnosis signed");
+        _r2 = await _data.CreateRecordAsync(_d1, _p, "Stay diagnosis draft");
+        var request = await SendAsync(patient, "POST", $"/api/MedicalRecord/{_r}/correction-requests", new { text = "Synthetic correction request" });
+        Assert.Equal(HttpStatusCode.Created, request.Status);
+        _cr = JsonDocument.Parse(request.Body).RootElement.GetProperty("id").GetInt32();
+    }
+
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
+
+    private TestUser Caller(string who) => who switch
+    {
+        "D2" => _d2,
+        "D3" => _d3,
+        "NY" => _ny,
+        "DZ" => _dz,
+        "NZ" => _nz,
+        _ => throw new ArgumentOutOfRangeException(nameof(who))
+    };
+
+    private async Task<(HttpStatusCode Status, string Body)> SendAsync(TestUser caller, string method, string path, object? body = null)
+    {
+        using var client = _factory.ClientFor(caller);
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        if (body != null) request.Content = JsonContent.Create(body, options: TestData.Json);
+        using var response = await client.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
+
+    private Task<(HttpStatusCode Status, string Body)> GetAsync(TestUser caller, string path) => SendAsync(caller, "GET", path);
+
+    private static string Ids((HttpStatusCode Status, string Body) answer) => answer.Status == HttpStatusCode.OK
+        ? string.Join(",", JsonDocument.Parse(answer.Body).RootElement.EnumerateArray().Select(e => e.GetProperty("id").GetInt32()))
+        : Shape(answer);
+
+    /// <summary>"200", or a refusal with its body, so an empty 403 shows as one.</summary>
+    private static string Shape((HttpStatusCode Status, string Body) answer) =>
+        answer.Status == HttpStatusCode.OK ? "200" : $"{(int)answer.Status} '{answer.Body}'";
+
+    /// <summary>What the caller gets from each query that asks for the care team: both lists, the filter, a record and its history.</summary>
+    private async Task<string[]> AnswersAsync(TestUser caller) => new[]
+    {
+        "list " + Ids(await GetAsync(caller, "/api/MedicalRecord")),
+        "of the patient " + Ids(await GetAsync(caller, $"/api/MedicalRecord?patientId={_p}")),
+        "correction requests " + Ids(await GetAsync(caller, "/api/MedicalRecord/correction-requests")),
+        "signed " + Shape(await GetAsync(caller, $"/api/MedicalRecord/{_r}")),
+        "draft " + Shape(await GetAsync(caller, $"/api/MedicalRecord/{_r2}")),
+        "history " + Shape(await GetAsync(caller, $"/api/MedicalRecord/{_r2}/history"))
+    };
+
+    private string[] InTheTeam(bool doctor) => new[]
+    {
+        $"list {_r2},{_r}", $"of the patient {_r2},{_r}", "correction requests " + (doctor ? $"{_cr}" : "403 ''"), "signed 200", "draft 200", "history 200"
+    };
+
+    // A nurse sees no correction requests, in the team or outside it (Q-167).
+    private static string[] Outside(bool doctor) => new[]
+    {
+        "list ", "of the patient ", "correction requests " + (doctor ? "" : "403 ''"), "signed 403 ''", "draft 403 ''", "history 403 ''"
+    };
+
+    private async Task CancelAsync(TestUser doctor, int stay) =>
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(doctor, "POST", $"/api/Admission/{stay}/cancel")).Status); // rule 18
+
+    [Theory]
+    [InlineData("D2", "open")]
+    [InlineData("D3", "open")]
+    [InlineData("NY", "open")]
+    [InlineData("D3", "discharged")]
+    [InlineData("NY", "discharged")]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-107")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task Team_ListRecordHistoryAndCorrectionRequestsAgree(string who, string stay)
+    {
+        var caller = Caller(who);
+        var isDoctor = who != "NY";
+        Assert.Equal(Outside(isDoctor), await AnswersAsync(caller)); // before the admission (rule 4)
+
+        if (stay == "open") await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        else await _data.DischargedStayAsync(_d2, _p, _y, _d2Id);
+
+        Assert.Equal(InTheTeam(isDoctor), await AnswersAsync(caller));
+    }
+
+    [Theory]
+    [InlineData("nothing else", false)]
+    [InlineData("an earlier discharged stay", true)]
+    [InlineData("a booked visit", true)]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task Cancel_EndsTheAccessItGave_AnotherLinkKeepsIt(string otherLink, bool keeps)
+    {
+        if (otherLink == "an earlier discharged stay") await _data.DischargedStayAsync(_d2, _p, _y, _d2Id);
+        if (otherLink == "a booked visit") await _data.CreateAppointmentAsync(_p, _d2Id, daysAhead: 21);
+        var stay = await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        Assert.Equal(InTheTeam(doctor: true), await AnswersAsync(_d3)); // the stay gives it (rule 4)
+
+        await CancelAsync(_d3, stay);
+
+        // The responsible doctor, a colleague and the nurse alike.
+        Assert.Equal(keeps ? InTheTeam(doctor: true) : Outside(doctor: true), await AnswersAsync(_d2));
+        Assert.Equal(keeps ? InTheTeam(doctor: true) : Outside(doctor: true), await AnswersAsync(_d3));
+        Assert.Equal(keeps ? InTheTeam(doctor: false) : Outside(doctor: false), await AnswersAsync(_ny));
+    }
+
+    [Theory]
+    [InlineData("DZ")]
+    [InlineData("NZ")]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-111")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task OutsideTheStay_ListLeavesOut_EverythingElseIsTheEmpty403OfAnUnknownId(string who)
+    {
+        var caller = Caller(who);
+        await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        var before = await StateAsync();
+        // Only a doctor signs, so a nurse's 403 there would be her role's, not the team's (rule 21 b); she deletes drafts (Q-158).
+        var calls = new List<(string Method, string Path, object? Body)>
+        {
+            ("GET", "", null), ("GET", "/history", null),
+            ("PUT", "", new { revision = 1, diagnosis = "Stay diagnosis draft", pulseBpm = 72 }),
+            ("DELETE", "", null), ("POST", "/addenda", new { field = "Notes", text = "Written from outside the stay" })
+        };
+        if (who == "DZ") calls.Add(("POST", "/sign", new { revision = 1 }));
+
+        var answers = new List<(string Call, HttpStatusCode Status, string Body)>();
+        foreach (var (method, path, body) in calls)
+            foreach (var id in new[] { _r2, _r, TestData.MissingId })
+            {
+                var (status, text) = await SendAsync(caller, method, $"/api/MedicalRecord/{id}{path}", body);
+                answers.Add(($"{method} {id}{path}", status, text));
+            }
+
+        Assert.Equal("", Ids(await GetAsync(caller, "/api/MedicalRecord")));
+        Assert.Equal(answers.Select(a => (a.Call, HttpStatusCode.Forbidden, "")).ToArray(), answers.ToArray());
+        Assert.Equal(before, await StateAsync());
+        // Positive control (rule 4): the same stay gives its own department the list.
+        Assert.Equal($"{_r2},{_r}", Ids(await GetAsync(_ny, "/api/MedicalRecord")));
+    }
+
+    /// <summary>Both records, the draft's history and their audit trails, as D1 and the administrator see them.</summary>
+    private async Task<string[]> StateAsync() => new[]
+    {
+        (await GetAsync(_d1, $"/api/MedicalRecord/{_r}")).ToString(),
+        (await GetAsync(_d1, $"/api/MedicalRecord/{_r2}")).ToString(),
+        (await GetAsync(_d1, $"/api/MedicalRecord/{_r2}/history")).ToString(),
+        string.Join(",", await _data.AuditActionsAsync("MedicalRecord", _r)),
+        string.Join(",", await _data.AuditActionsAsync("MedicalRecord", _r2))
+    };
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-110")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task ResponsibleDoctorWhoMoved_KeepsTheAccess_TheirNewDepartmentGetsNone_UntilTheStayIsCancelled()
+    {
+        var stay = await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        using var admin = _data.Admin;
+        var current = await admin.GetFromJsonAsync<JsonElement>($"/api/Doctor/{_d2Id}", TestData.Json);
+        using var moved = await admin.PutAsJsonAsync($"/api/Doctor/{_d2Id}", new
+        {
+            firstName = current.GetProperty("firstName").GetString(),
+            lastName = current.GetProperty("lastName").GetString(),
+            departmentId = _z,
+            serviceIds = Array.Empty<int>(),
+            email = current.GetProperty("email").GetString(),
+            employeeNumber = current.GetProperty("employeeNumber").GetString()
+        }, TestData.Json);
+        Assert.Equal(HttpStatusCode.OK, moved.StatusCode); // rule 18
+
+        var responsible = await AnswersAsync(_d2);
+        var oldDepartment = await AnswersAsync(_d3);
+        var newDepartment = await AnswersAsync(_dz);
+        await CancelAsync(_d3, stay);
+
+        Assert.Equal(InTheTeam(doctor: true), responsible);
+        Assert.Equal(InTheTeam(doctor: true), oldDepartment);
+        Assert.Equal(Outside(doctor: true), newDepartment);
+        Assert.Equal(Outside(doctor: true), await AnswersAsync(_d2));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-144")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task DraftOfAVisitElsewhere_ADoctorOfTheStayEditsIt_ANurseOfTheStayIsRefusedWithTheReason()
+    {
+        await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        var body = new { revision = 1, diagnosis = "Stay diagnosis draft", pulseBpm = 72 };
+
+        // The nurse reads the draft, but writes only the records of visits in her own department (Q-159).
+        var nurse = await SendAsync(_ny, "PUT", $"/api/MedicalRecord/{_r2}", body);
+        var doctor = await SendAsync(_d3, "PUT", $"/api/MedicalRecord/{_r2}", body);
+
+        Assert.Equal((HttpStatusCode.Forbidden, "A nurse can write only records of visits in her department"),
+            (nurse.Status, JsonDocument.Parse(nurse.Body).RootElement.GetProperty("detail").GetString()));
+        Assert.Equal(HttpStatusCode.OK, doctor.Status);
+        // The doctor's save is the second revision, so the nurse's stored none.
+        var saved = JsonDocument.Parse(doctor.Body).RootElement;
+        Assert.Equal((2, 72), (saved.GetProperty("revision").GetInt32(), saved.GetProperty("pulseBpm").GetInt32()));
+    }
+}

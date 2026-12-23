@@ -4,8 +4,9 @@ using Domain.Entities;
 namespace Services.CareTeamService
 {
     /// <summary>
-    /// The caller's place in care teams (Q-139, Q-140): a doctor by their own appointments, and doctors and nurses by the
-    /// departments they work in. A patient is in the team when one of their counting appointments matches either.
+    /// The caller's place in care teams (Q-139, Q-140, Q-177): a doctor by their own appointments and the stays they are
+    /// responsible for, and doctors and nurses by the departments they work in. A patient is in the team when one of their
+    /// counting appointments or stays matches either (<see cref="CareTeamPatients"/>).
     /// </summary>
     /// <param name="DoctorId">The caller's doctor profile; null for a nurse.</param>
     /// <param name="DepartmentIds">The caller's departments: a doctor's own, a nurse's own and her active assignment's.</param>
@@ -31,6 +32,18 @@ namespace Services.CareTeamService
                     || a.Status == AppointmentStatus.Completed)
                 && ((doctorId != null && a.DoctorId == doctorId)
                     || (a.DepartmentId != null && departmentIds.Contains(a.DepartmentId.Value)));
+        }
+
+        /// <summary>
+        /// The stays that put their patient in this team: open or discharged, in one of the caller's departments (Q-177), or
+        /// with the caller as the responsible doctor, also after they changed department (Q-186). A cancelled stay never counts.
+        /// </summary>
+        public Expression<Func<Admission, bool>> CountingAdmissions()
+        {
+            var doctorId = DoctorId;
+            var departmentIds = DepartmentIds.ToArray();
+            return a => a.Status != AdmissionStatus.Cancelled
+                && (a.ResponsibleDoctorId == doctorId || departmentIds.Contains(a.DepartmentId));
         }
     }
 }

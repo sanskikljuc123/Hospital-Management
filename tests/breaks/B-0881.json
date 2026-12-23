@@ -1,0 +1,15 @@
+{
+  "id": "B-0881",
+  "control": "The list of open correction requests asks for stays (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "find": "_context.PatientIdsOf(team)",
+  "replace": "_context.Appointments.Where(team.CountingAppointments()).Select(a => a.PatientId)",
+  "level": "unit",
+  "tests": [
+    "CorrectionServiceTests.GetOpenForCareTeam_HoldsAPatientOfTheTeamsStay_UntilTheStayIsCancelled"
+  ],
+  "expect_message": "Collections differ"
+}

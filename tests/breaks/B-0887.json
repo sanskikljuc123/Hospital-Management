@@ -1,0 +1,32 @@
+{
+  "id": "B-0887",
+  "control": "Staff of another department stay outside the stay's care team (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "departmentIds.Contains(a.DepartmentId))",
+  "replace": "departmentIds.Length > 0)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.OutsideTheStay_ListLeavesOut_EverythingElseIsTheEmpty403OfAnUnknownId",
+      "row": "DZ"
+    },
+    {
+      "test": "StayAccessTests.OutsideTheStay_ListLeavesOut_EverythingElseIsTheEmpty403OfAnUnknownId",
+      "row": "NZ"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "NurseAtAssignmentEnd",
+      "expect_message": "AdmittedToEndedAssignmentDepartment"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "endpoint: \"PUT\"",
+      "expect_message": "NurseWhoseAssignmentToTheStayEndedEarly"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -1,0 +1,47 @@
+{
+  "id": "B-0882",
+  "control": "A cancelled stay gives no access to the patient's records, on PostgreSQL (Q-177)",
+  "risks": [
+    "R-158",
+    "R-163"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.Status != AdmissionStatus.Cancelled",
+  "replace": "a.Status != (AdmissionStatus)99",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.Cancel_EndsTheAccessItGave_AnotherLinkKeepsIt",
+      "row": "nothing else"
+    },
+    "StayAccessTests.ResponsibleDoctorWhoMoved_KeepsTheAccess_TheirNewDepartmentGetsNone_UntilTheStayIsCancelled",
+    {
+      "test": "EmergencyAccessTests.Holder_AdmissionCancelledWithin24Hours_ReadsOnlyAndAuditedAgain",
+      "expect_message": "access CareTeam"
+    },
+    {
+      "test": "EmergencyAccessHostTests.Holder_AdmissionCancelledAfter24Hours_Empty403",
+      "expect_message": "Forbidden"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "DoctorInDepartment",
+      "expect_message": "CancelledStayInCallersDepartment"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "DoctorWithoutDepartment",
+      "expect_message": "CancelledStayOfCaller"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_CancelledMissedOrOtherPatientsBookings_ChangeNoAnswer",
+      "expect_message": "CancelledStayInTheTeam"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges",
+      "row": "endpoint: \"GET\"",
+      "expect_message": "DoctorWhoseAdmissionWasCancelled"
+    }
+  ],
+  "expect_message": "Collections differ"
+}
