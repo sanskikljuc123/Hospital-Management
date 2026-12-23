@@ -217,9 +217,9 @@ public static class CareTeamWorldBuilder
 
         // Every stay is entered while its responsible doctor still works in its department.
         var stays = new List<(int Id, WorldCaller By, AdmissionStatus End)>();
-        foreach (var b in booked)
+        foreach (var b in booked.Where(b => Stay(b.Spec.Link, staff) != null))
         {
-            if (Stay(b.Spec.Link, staff) is not { } stay) continue;
+            var stay = Stay(b.Spec.Link, staff)!.Value;
             var by = stay.Doctor == staff.CallerDoctorId ? new WorldCaller(subject, Roles.Doctor) : await AccountOfAsync(world, stay.Doctor);
             var home = (await world.Db.Doctors.FindAsync(stay.Doctor))!.DepartmentId;
             await MoveDoctorAsync(world, stay.Doctor, stay.Department);
