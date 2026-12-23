@@ -154,8 +154,7 @@ public class AdmissionTests : IAsyncLifetime
     [Trait("Risk", "R-163")]
     [Trait("Scenario", "F-22.2")]
     [Trait("Scenario", "F-22.4")]
-    [Trait("Scenario", "F-22.11")]
-    public async Task StaffOfAnotherDepartment_AdmitDischargeAndCancel_Get403WithTheReason_NothingChanges(string role)
+    public async Task StaffOfAnotherDepartment_AdmitOrCancel_Get403WithTheReason_NothingChanges(string role)
     {
         var otherDepartment = await _data.CreateDepartmentAsync();
         var (outsider, _) = role == "Doctor" ? await _data.LinkedDoctorAsync(otherDepartment) : await _data.LinkedNurseAsync(otherDepartment);
@@ -164,16 +163,29 @@ public class AdmissionTests : IAsyncLifetime
         Assert.Equal(0, await StaysInDbAsync());
 
         var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId); // the same body from the department (rule 4)
-        using var discharged = await PostAsync(outsider, $"/api/Admission/{id}/discharge", new { });
         using var cancelled = await PostAsync(outsider, $"/api/Admission/{id}/cancel", new { });
 
-        // A nurse never discharges: her refusal is the role's, with an empty body.
-        Assert.Equal((HttpStatusCode.Forbidden, role == "Doctor" ? "Only a doctor of the patient's current department can discharge the patient" : null),
-            (discharged.StatusCode, await DetailAsync(discharged)));
         await ErrorBody.AssertRefusedAsync(cancelled, HttpStatusCode.Forbidden,
             "Only a doctor of the current department or the nurse who admitted the patient can cancel the admission");
         Assert.Equal((1, 0), (await StaysInDbAsync("Admitted"), await AuditedByAsync(outsider)));
         Assert.Equal(new[] { "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task DoctorOfAnotherDepartment_Discharges_Gets403WithTheReason_TheStayStaysOpen()
+    {
+        var (outsider, _) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
+        var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId);
+
+        using var refused = await PostAsync(outsider, $"/api/Admission/{id}/discharge", new { });
+
+        await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.Forbidden, "Only a doctor of the patient's current department can discharge the patient");
+        Assert.Equal(1, await StaysInDbAsync("Admitted"));
+        Assert.Equal(new[] { "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+        using var discharged = await PostAsync(_doctor, $"/api/Admission/{id}/discharge", new { }); // a doctor of the department (rule 4)
+        Assert.Equal((HttpStatusCode.OK, 1), (discharged.StatusCode, await StaysInDbAsync("Discharged")));
     }
 
     // ---------- Input ----------
@@ -331,13 +343,6 @@ public class AdmissionTests : IAsyncLifetime
         Assert.Equal((HttpStatusCode.OK, before.Body), await GetAsync(_nurse, $"/api/Admission/{id}"));
         Assert.DoesNotContain("Doctor.Deleted", await _data.AuditActionsAsync("Doctor", _doctorId));
         Assert.Equal(stayAudit, await _data.AuditActionsAsync("Admission", id));
-    }
-
-    /// <summary>The problem's reason; <c>null</c> for an empty body.</summary>
-    private static async Task<string?> DetailAsync(HttpResponseMessage response)
-    {
-        var body = await response.Content.ReadAsStringAsync();
-        return body.Length == 0 ? null : JsonDocument.Parse(body).RootElement.GetProperty("detail").GetString();
     }
 
     /// <summary>The audit entries about stays that this caller made: a refusal adds none (rule 5).</summary>
