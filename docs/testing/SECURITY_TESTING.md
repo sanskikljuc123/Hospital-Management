@@ -59,7 +59,7 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `GET /api/MedicalRecord/{id}/history` | 403 | Team or emergency | Team or emergency | 403 | 403 | R-011, R-020, R-107, R-152 |
 | `POST /api/MedicalRecord/{id}/addenda` | 403 | Linked, Team | Linked, Team, visit's department | 403 | 403 | R-145, R-146, R-150 |
 | `POST /api/MedicalRecord/{id}/correction-requests` | 403 | 403 | 403 | Own, signed only | 403 | R-147, R-148, R-150 |
-| `GET /api/MedicalRecord/correction-requests` | 403 | Team (filtered list); with `patientId`, team or emergency (that patient's open requests) | 403 | Own (filtered list) | 403 | R-147, R-148, R-156 |
+| `GET /api/MedicalRecord/correction-requests` | 403 | Team (filtered list; `patientId` does not narrow it); with `patientId` and an emergency access to that patient, that patient's open requests | 403 | Own (filtered list) | 403 | R-147, R-148, R-156 |
 | `POST /api/MedicalRecord/correction-requests/{id}/accept`, `POST /api/MedicalRecord/correction-requests/{id}/refuse` | 403 | Linked, Team | 403 | 403 | 403 | R-146, R-149 |
 | `POST /api/MedicalRecord/correction-requests/{id}/withdraw` | 403 | 403 | 403 | Own | 403 | R-147, R-149 |
 | `POST /api/EmergencyAccess` | 403 | Linked, outside the team | Linked, outside the team | 403 | 403 | R-151, R-152, R-153, R-154, R-155 |

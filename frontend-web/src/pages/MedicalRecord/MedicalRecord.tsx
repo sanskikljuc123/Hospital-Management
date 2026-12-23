@@ -190,15 +190,20 @@ const MedicalRecordPage: React.FC = () => {
   }, [seesRequests]);
 
   // Under emergency access a linked doctor also reads that patient's open requests, read only; a nurse none (Q-170,
-  // 2026-12-23). They are kept with the patient they belong to, so they show only with that patient's access.
+  // 2026-12-23). They are kept with the patient they belong to, so they show only with that patient's access, and an
+  // answer for an earlier choice is dropped.
   const [emergencyRequests, setEmergencyRequests] = useState<{ patientId: number; list: CorrectionRequest[] }>();
   const readsEmergencyRequests = emergency !== undefined && actions.listCorrections && me?.doctorId != null;
   useEffect(() => {
     if (!readsEmergencyRequests || patientId === undefined) return;
+    let current = true;
     api
       .get<CorrectionRequest[]>(`/MedicalRecord/correction-requests?patientId=${patientId}`)
-      .then(({ data }) => setEmergencyRequests({ patientId, list: data }))
+      .then(({ data }) => current && setEmergencyRequests({ patientId, list: data }))
       .catch((failure: unknown) => message.error(apiErrorMessage(failure)));
+    return () => {
+      current = false;
+    };
   }, [patientId, readsEmergencyRequests]);
 
   if (actions.listOwnOnly && me !== undefined && me.patientId === null) return <p>{UNLINKED_PATIENT}</p>;

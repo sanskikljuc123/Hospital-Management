@@ -5,8 +5,8 @@
     "R-156"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": ".then(({ data }) => setEmergencyRequests({ patientId, list: data }))\n      .catch((failure: unknown) => message.error(apiErrorMessage(failure)));",
-  "replace": ".then(({ data }) => setEmergencyRequests({ patientId, list: data }))\n      .catch(() => undefined);",
+  "find": ".then(({ data }) => current && setEmergencyRequests({ patientId, list: data }))\n      .catch((failure: unknown) => message.error(apiErrorMessage(failure)));",
+  "replace": ".then(({ data }) => current && setEmergencyRequests({ patientId, list: data }))\n      .catch(() => undefined);",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDoctor_RequestsCannotBeRead_ShowsTheReason"

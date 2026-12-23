@@ -688,6 +688,40 @@ describe("the correction requests shown are always the chosen patient's @R-156",
     held.open();
   });
 
+  it("BackToTheFirstPatient_ALateListOfTheSecond_IsDropped", async () => {
+    const held = gate();
+    const gets = vi.spyOn(api, "get");
+    answerRecords({ list: [record(51)], me: { doctorId: 8 } });
+    answerTwoPatients({
+      31: () => HttpResponse.json(UNTIL_20),
+      32: () => HttpResponse.json({ ...UNTIL_20, grantId: 10 }),
+    });
+    server.use(
+      http.get(`${API}/MedicalRecord/correction-requests`, async ({ request }) => {
+        const patient = new URL(request.url).searchParams.get("patientId");
+        await (patient === "32" ? held.opened : Promise.resolve()); // patient 32's list arrives last
+        return HttpResponse.json(patient === "31" ? [correction(61, { text: "The allergy is to penicillin" })] : []);
+      }),
+    );
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await screen.findByText("The allergy is to penicillin");
+    await choose(user, "Patient", "Test Patient 32");
+    await screen.findByText(/^Emergency access until .*, read only$/);
+    await choose(user, "Patient", "Test Patient 31");
+    expect(await screen.findByText("The allergy is to penicillin")).toBeInTheDocument(); // patient 31's again (rule 4)
+
+    held.open();
+    const late =
+      gets.mock.results[
+        gets.mock.calls.findIndex(([url]) => url === "/MedicalRecord/correction-requests?patientId=32")
+      ];
+    await late.value; // settled after the page's own handler of the same answer (it was attached first)
+
+    expect(screen.getByText("The allergy is to penicillin")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: EMERGENCY_REQUESTS })).toBeInTheDocument();
+  });
+
   it("EmergencyDoctor_RequestsCannotBeRead_ShowsTheReason", async () => {
     answerRecords({ list: [record(51)], me: { doctorId: 8 }, emergency: UNTIL_20 });
     server.use(

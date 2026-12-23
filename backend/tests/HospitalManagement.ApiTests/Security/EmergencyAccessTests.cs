@@ -252,6 +252,26 @@ public class EmergencyAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Risk", "R-152")]
+    [Trait("Risk", "R-156")]
+    [Trait("Scenario", "F-21.10")]
+    public async Task EmergencyDoctor_PatientWithoutOpenRequests_EmptyList_IsAuditedAsWell()
+    {
+        var withoutRequests = await _data.CreatePatientAsync();
+        await _data.CreateSignedRecordAsync(_d1, withoutRequests);
+        var (grantId, _) = await _data.GrantEmergencyAccessAsync(_d2, withoutRequests);
+        var before = (await _data.AuditEntriesAsync("Patient", withoutRequests)).Select(e => e.GetProperty("id").GetInt64()).ToHashSet();
+
+        var holder = await GetAsync(_d2, $"/api/MedicalRecord/correction-requests?patientId={withoutRequests}");
+
+        Assert.Equal((HttpStatusCode.OK, "[]"), holder);
+        var added = (await _data.AuditEntriesAsync("Patient", withoutRequests)).Where(e => !before.Contains(e.GetProperty("id").GetInt64()));
+        // The doctor looked, so the look is recorded, as for an empty list of records (Q-172).
+        Assert.Equal(new[] { ("EmergencyAccess.Read", $$"""{"GrantId":{{grantId}},"Read":"CorrectionRequests","RecordId":null}""") },
+            added.Select(e => (e.GetProperty("action").GetString()!, e.GetProperty("details").GetString()!)).ToArray());
+    }
+
+    [Fact]
     [Trait("Risk", "R-156")]
     [Trait("Scenario", "F-21.3")]
     public async Task EmergencyNurse_WithThePatient_CorrectionRequests_Returns403()
