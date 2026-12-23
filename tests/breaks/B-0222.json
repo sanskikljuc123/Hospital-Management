@@ -10,8 +10,7 @@
   "replace": "                appointment.DepartmentId = null;",
   "level": "api",
   "tests": [
-    "SampleDataSeedTests.Seed_FreshDatabase_NursesWorkInADepartmentEach_AndVisitsStoreTheirDoctorsDepartment",
-    "SampleDataSeedTests.SampleStaff_EachDoctorAndNurse_ListsTheRecordsOfOnePatient"
+    "SampleDataSeedTests.Seed_FreshDatabase_NursesWorkInADepartmentEach_AndVisitsStoreTheirDoctorsDepartment"
   ],
   "expect_message": "Assert."
 }

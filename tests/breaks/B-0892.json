@@ -1,0 +1,16 @@
+{
+  "id": "B-0892",
+  "control": "Lucy's seeded visits and stay are in the department whose staff read her records; either gives the access (Q-140 3, Q-177)",
+  "risks": [
+    "R-098",
+    "R-107"
+  ],
+  "file": "backend/Data/Seed.cs",
+  "find": "                appointment.DepartmentId = appointment.Doctor!.DepartmentId;\n            lucyStay.DepartmentId = cardiology.Id;",
+  "replace": "                appointment.DepartmentId = null;\n            lucyStay.DepartmentId = generalMedicine.Id;",
+  "level": "api",
+  "tests": [
+    "SampleDataSeedTests.SampleStaff_EachDoctorAndNurse_ListsTheRecordsOfOnePatient"
+  ],
+  "expect_message": "(\"emily.carter\", \"\")"
+}
