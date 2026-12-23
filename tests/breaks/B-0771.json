@@ -1,0 +1,16 @@
+{
+  "id": "B-0771",
+  "control": "Under emergency access a request offers no decision",
+  "risks": [
+    "R-151",
+    "R-156"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "{view === \"doctor\" && request.status === \"Open\" && onAccept && (",
+  "replace": "{view !== \"patient\" && request.status === \"Open\" && (",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDoctor_SeesThePatientsOpenRequests_LabelledAsNotConfirmed_WithoutDecisions"
+  ],
+  "expect_message": "expected"
+}

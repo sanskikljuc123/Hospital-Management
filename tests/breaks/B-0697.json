@@ -1,0 +1,15 @@
+{
+  "id": "B-0697",
+  "control": "The dialog refuses a description of Other outside 10 to 200 characters other than spaces (validOtherText)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/emergencyRules.ts",
+  "find": "return characters >= 10 && characters <= 200 && (text ?? \"\").length <= OTHER_TEXT_LIMIT;",
+  "replace": "return characters > 0;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_OtherWithTextOutsideTheRule_ShowsTheRule_AndSendsNothing ($name)"
+  ],
+  "expect_message": "Unable to find"
+}

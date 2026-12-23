@@ -1,0 +1,15 @@
+{
+  "id": "B-0675",
+  "control": "An administrator may end any emergency access",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (!byHolder && !_caller.IsInRole(Roles.Admin)) return ServiceResult<bool>.Denied();",
+  "replace": "if (!byHolder) return ServiceResult<bool>.Denied();",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.End_ByAdmin_EndsItNow_AndAuditsTheAdmin"
+  ],
+  "expect_message": "Assert."
+}

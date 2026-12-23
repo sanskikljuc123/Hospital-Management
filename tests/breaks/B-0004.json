@@ -9,7 +9,8 @@
   "replace": "                await Results.StatusCode(StatusCodes.Status403Forbidden).ExecuteAsync(context);",
   "level": "api",
   "tests": [
-    "AccountStateTests.DeactivatedUser_NextRequest_Returns403AccountDeactivated"
+    "AccountStateTests.DeactivatedUser_NextRequest_Returns403AccountDeactivated",
+    "EmergencyAccessTests.DeactivatedHolder_NextRead_Returns403AccountDeactivated"
   ],
   "expect_message": "application/problem+json"
 }

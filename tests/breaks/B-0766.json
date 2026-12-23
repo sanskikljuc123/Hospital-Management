@@ -1,0 +1,15 @@
+{
+  "id": "B-0766",
+  "control": "An emergency access opens only its own patient, over HTTP",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": ".Where(g => g.PatientId == patientId && g.Holder!.KeycloakId == subject",
+  "replace": ".Where(g => g.Holder!.KeycloakId == subject",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyDoctor_AskingForAnotherPatientOrNone_GetsTheTeamListOnly_NothingAudited"
+  ],
+  "expect_message": "Assert."
+}

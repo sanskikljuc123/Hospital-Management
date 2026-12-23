@@ -1,0 +1,16 @@
+{
+  "id": "B-0744",
+  "control": "While the emergency access request is on its way the button shows it is busy",
+  "risks": [
+    "R-155",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/EmergencyAccessForm.tsx",
+  "find": "setSending(true);",
+  "replace": "setSending(false);",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_WhileSending_ButtonIsBusy_AfterARefusal_SendsAgain"
+  ],
+  "expect_message": "Unable to find"
+}

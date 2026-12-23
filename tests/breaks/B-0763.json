@@ -1,0 +1,15 @@
+{
+  "id": "B-0763",
+  "control": "A doctor holding an emergency access reads the patient's open correction requests (Q-170, 2026-12-23)",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "if (read.EmergencyGrantId is { } grantId)\n                {\n                    var requests",
+  "replace": "if (read.EmergencyGrantId is { } grantId && onlyPatient < 0)\n                {\n                    var requests",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyDoctor_WithThePatient_SeesOnlyTheirOpenCorrectionRequests_OldestFirst"
+  ],
+  "expect_message": "Assert."
+}

@@ -693,5 +693,22 @@ public sealed class CorrectionServiceTests : IDisposable
         Assert.Equal(new[] { later, earlier }, patients.Select(r => r.Id));
         Assert.Equal(new[] { earlier, later }, doctors.Select(r => r.Id));
     }
-}
 
+    [Fact]
+    [Trait("Risk", "R-156")]
+    [Trait("Scenario", "F-21.3")]
+    public async Task GetOpenOfPatient_OnlyThatPatientsOpenRequests_OldestFirst_ThenById()
+    {
+        var refused = await OpenRequestAsync(Record(), "Refused");
+        Assert.True((await _service.RefuseAsync(refused, new CorrectionRequestRefuseDto { Reason = "Correct as written" }, _signerId)).Success, "refuse");
+        var first = await OpenRequestAsync(Record(), "First");
+        var sameMoment = await OpenRequestAsync(Record(), "Same moment");
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var later = await OpenRequestAsync(Record(), "Later");
+        await OpenRequestAsync(Record(patientId: _otherPatientId), "Other patient");
+
+        var list = await _service.GetOpenOfPatientAsync(_patientId);
+
+        Assert.Equal(new[] { first, sameMoment, later }, list.Select(r => r.Id));
+    }
+}

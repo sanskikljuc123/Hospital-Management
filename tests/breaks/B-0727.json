@@ -1,0 +1,15 @@
+{
+  "id": "B-0727",
+  "control": "Only the holder or an administrator ends an access, over HTTP",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (!byHolder && !_caller.IsInRole(Roles.Admin)) return ServiceResult<bool>.Denied();",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EndEmergencyAccess_ByOtherStaffPatientOrUnknownId_SameEmpty403_AccessStays"
+  ],
+  "expect_message": "Assert."
+}

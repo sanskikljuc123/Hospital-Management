@@ -269,6 +269,20 @@ namespace Data
                 Text = "I was told to take metformin once a day with dinner, not twice daily"
             });
 
+            // Phase E (Q-170 … Q-173): nurse Carter (Cardiology) opened emergency access to Henry, a General Medicine patient,
+            // two hours ago; Dr Holloway's access to Lucy is over. Both are outside the patient's care team.
+            var carterStart = now.AddHours(-2);
+            _context.EmergencyAccessGrants.Add(new EmergencyAccessGrant
+            {
+                Holder = emilyCarter, Nurse = carter, Patient = henry, Reason = EmergencyAccessReason.PatientInEmergencyDepartment,
+                StartsAt = carterStart, EndsAt = carterStart.AddHours(24)
+            });
+            _context.EmergencyAccessGrants.Add(new EmergencyAccessGrant
+            {
+                Holder = graceHolloway, Doctor = holloway, Patient = lucy, Reason = EmergencyAccessReason.Other,
+                ReasonText = "Covered the cardiology ward overnight", StartsAt = At(-4, 22), EndsAt = At(-3, 22)
+            });
+
             // One transaction, so a failing row leaves the database empty. The first save gives the departments their
             // ids; each appointment then stores the department its doctor works in, as a booking does (Q-140 3).
             await using var transaction = _context.Database.CurrentTransaction == null

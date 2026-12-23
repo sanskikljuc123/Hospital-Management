@@ -1,0 +1,15 @@
+{
+  "id": "B-0685",
+  "control": "A team read asks for no emergency access (CheckReadAsync)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/api/Auth/PatientAccessPolicy.cs",
+  "find": "if (decision == AccessDecision.Allow || !resourcePatientId.HasValue",
+  "replace": "if (!resourcePatientId.HasValue",
+  "level": "unit",
+  "tests": [
+    "PatientAccessPolicyTests.TeamRead_IsAllowedWithoutAskingForAGrant"
+  ],
+  "expect_message": "Assert."
+}

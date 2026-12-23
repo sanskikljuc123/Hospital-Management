@@ -12,6 +12,11 @@ namespace Services.MedicalRecordService
         /// </summary>
         Task<IReadOnlyList<MedicalRecordDto>> GetForCareTeamAsync(CareTeam team, int? patientId = null,
             CancellationToken cancellationToken = default);
+        /// <summary>
+        /// One patient's records as staff see them, drafts included, newest first: for a holder of an emergency access only,
+        /// whose access the controller has checked (Q-170).
+        /// </summary>
+        Task<IReadOnlyList<MedicalRecordDto>> GetOfPatientForStaffAsync(int patientId, CancellationToken cancellationToken = default);
         /// <summary>A patient's own signed records, newest first (R-101).</summary>
         Task<IReadOnlyList<MedicalRecordDto>> GetSignedOfPatientAsync(int patientId, CancellationToken cancellationToken = default);
         /// <summary>

@@ -1,0 +1,15 @@
+{
+  "id": "B-0718",
+  "control": "An ended access removes the records (endAccess)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "setAccess(NO_ACCESS);\n        message.success(\"Emergency access ended\");",
+  "replace": "message.success(\"Emergency access ended\");",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EndingEmergencyAccess_SendsTheEnd_AndRemovesTheRecords"
+  ],
+  "expect_message": "Unable to find"
+}

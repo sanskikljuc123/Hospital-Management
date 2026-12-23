@@ -1,0 +1,15 @@
+{
+  "id": "B-0778",
+  "control": "A late list of correction requests for an earlier choice is dropped",
+  "risks": [
+    "R-156"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": ".then(({ data }) => current && setEmergencyRequests({ patientId, list: data }))",
+  "replace": ".then(({ data }) => setEmergencyRequests({ patientId, list: data }))",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > BackToTheFirstPatient_ALateListOfTheSecond_IsDropped"
+  ],
+  "expect_message": "Unable to find"
+}

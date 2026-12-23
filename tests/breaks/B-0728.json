@@ -1,0 +1,15 @@
+{
+  "id": "B-0728",
+  "control": "Ending an access ends it at once (EndsAt = now), over HTTP",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "grant.EndsAt = now;\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EndEmergencyAccess_ByHolder_NextReadIsEmpty403_Audited"
+  ],
+  "expect_message": "Assert."
+}

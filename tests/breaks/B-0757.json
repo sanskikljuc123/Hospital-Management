@@ -1,0 +1,15 @@
+{
+  "id": "B-0757",
+  "control": "Choosing another patient stops the earlier patient's end timer",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "return () => clearTimeout(timer);",
+  "replace": "return undefined;",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > ChoosingAnotherPatient_StopsTheEarlierAccessTimer"
+  ],
+  "expect_message": "expected"
+}

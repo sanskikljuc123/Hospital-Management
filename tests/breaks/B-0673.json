@@ -1,0 +1,15 @@
+{
+  "id": "B-0673",
+  "control": "A listed reason takes no description",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "return text == null ? null : TextOnlyWithOther;",
+  "replace": "return null;",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_ListedReasonWithADescription_IsRefused_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

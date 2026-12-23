@@ -1,0 +1,15 @@
+{
+  "id": "B-0748",
+  "control": "The emergency dialog is open only after the offer is chosen",
+  "risks": [
+    "R-153"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "open={granting && patientId !== undefined}",
+  "replace": "open={patientId !== undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_Cancel_ClosesIt_AndSendsNothing"
+  ],
+  "expect_message": "expected"
+}

@@ -6,7 +6,8 @@ import { ENDPOINT_ROLES, OWN_ONLY, type Operation } from "./access";
 // Q-022).
 // Add = POST, Edit = PUT, Delete = DELETE, View = the list GET (View opens the loaded row, no by-id call).
 // The Appointments page uses every appointment operation except DELETE, which it never offers (RISK_REGISTER Q-102).
-// The Medical records page uses every medical record operation (Q-106 … Q-111).
+// The Medical records page uses every medical record operation (Q-106 … Q-111) and the emergency access ones
+// (Q-170 … Q-173).
 // The doctor and service pages read the department list for their column and picker (Q-126).
 // The Nurses page (Admin only) uses every nurse operation: list, read before Edit, create, edit, assign and end an
 // assignment (Q-139, Q-140).
@@ -45,6 +46,9 @@ const OPERATIONS = [
   "POST /api/MedicalRecord/correction-requests/{id}/accept",
   "POST /api/MedicalRecord/correction-requests/{id}/refuse",
   "POST /api/MedicalRecord/correction-requests/{id}/withdraw",
+  "POST /api/EmergencyAccess",
+  "GET /api/EmergencyAccess/patient/{id}",
+  "POST /api/EmergencyAccess/{id}/end",
   "GET /api/Department",
   "GET /api/Nurse",
   "GET /api/Nurse/{id}",
@@ -57,7 +61,8 @@ const ROLE_COLUMNS = ["Admin", "Doctor", "Nurse", "Patient"];
 // Exactly these cell texts are read (RISK_REGISTER Q-098, Q-102 4); any other text fails the test. "Linked" allows the
 // role; whether the account is linked to a doctor profile is checked at run time from /User/me (Q-108). "Team" allows
 // the role too: the API decides per record whether the patient is in the caller's care team (Q-139, Q-140), and for a
-// nurse's write whether the visit is in her department and the draft hers (Q-158).
+// nurse's write whether the visit is in her department and the draft hers (Q-158). "Team or emergency", "Linked, outside
+// the team" and "Holder" allow the role; the API decides per patient and per grant (Q-170, Q-173).
 const ALLOWED = [
   "Yes",
   "Yes (once started)",
@@ -68,6 +73,10 @@ const ALLOWED = [
   "Linked, visit's department",
   "Linked, Team, visit's department",
   "Linked, Team, own draft",
+  "Team or emergency",
+  "Team or emergency (filtered list)",
+  "Linked, outside the team",
+  "Holder",
 ];
 const OWN = [
   "Own",
@@ -127,7 +136,7 @@ describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => 
   it("SecurityMatrix_CatalogueAppointmentAndMedicalRecordOperations_AreEachFoundExactlyOnce", () => {
     expect(OPERATIONS.map((op) => operations.filter(([key]) => key === op).length)).toEqual([
       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1,
+      1, 1, 1, 1, 1, 1,
     ]);
   });
 

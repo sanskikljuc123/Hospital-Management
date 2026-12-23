@@ -1,0 +1,15 @@
+{
+  "id": "B-0670",
+  "control": "The description of Other may have 200 characters other than spaces",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "characters > MaxTextCharacters ? OtherNeedsText",
+  "replace": "characters >= MaxTextCharacters ? OtherNeedsText",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_OtherWithTextOf10Or200CharactersOtherThanSpaces_IsAccepted"
+  ],
+  "expect_message": "Assert."
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-0770",
+  "control": "Under emergency access a request is labelled as reported by the patient, not confirmed",
+  "risks": [
+    "R-156"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "<Tag color='orange'>{REPORTED_NOT_CONFIRMED}</Tag>",
+  "replace": "<Tag color='orange'>{request.status}</Tag>",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDoctor_SeesThePatientsOpenRequests_LabelledAsNotConfirmed_WithoutDecisions"
+  ],
+  "expect_message": "Unable to find"
+}

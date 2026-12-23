@@ -1,0 +1,15 @@
+{
+  "id": "B-0706",
+  "control": "An access is active from its first instant (GetActiveGrantAsync StartsAt <= now)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.Holder!.KeycloakId == subject && g.StartsAt <= now",
+  "replace": "g.Holder!.KeycloakId == subject && g.StartsAt < now",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.ActiveGrant_FromItsFirstInstantUntil1MicrosecondBefore24Hours_IsActive"
+  ],
+  "expect_message": "Assert."
+}

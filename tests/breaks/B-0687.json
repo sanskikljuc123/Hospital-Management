@@ -1,0 +1,15 @@
+{
+  "id": "B-0687",
+  "control": "An emergency read of a record's history is audited (Q-172)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "backend/api/Controllers/MedicalRecordController.cs",
+  "find": "await _emergency.AuditReadAsync(historyGrant, patientId!.Value, EmergencyRead.History, id, cancellationToken);",
+  "replace": "_ = historyGrant;",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyReads_EachIsAuditedOnThePatient_WithIdsOnly_NeverTheContent"
+  ],
+  "expect_message": "Assert."
+}

@@ -73,7 +73,9 @@ confirmed or cancelled) and a signed medical record and a draft per patient: Luc
 by Dr Bennett, so the signed one has a history, and Henry Walsh's, written by Dr Holloway. Medical records are open only
 to the patient's care team: Lucy's visits that count are with Dr Bennett in Cardiology, so `oliver.bennett` and
 `emily.carter` see her records; Henry's are with Dr Holloway in General Medicine, so `grace.holloway` and
-`james.whitfield` see his. Dates are relative to the day the database was created.
+`james.whitfield` see his. `emily.carter` also holds an active emergency access to Henry's records (read only, 24
+hours from 2 hours before the database was created), and `grace.holloway`'s earlier emergency access to Lucy's has
+ended. Dates are relative to the day the database was created.
 Loading the sample data writes no audit entries; a sample account's first sign-in is audited as `User.Login`.
 
 The API decides what each role may do; the full list per endpoint is the role matrix at the end of

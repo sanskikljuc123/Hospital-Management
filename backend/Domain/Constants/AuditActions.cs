@@ -47,5 +47,14 @@ namespace Domain.Constants
         public const string NurseAssigned = "Nurse.Assigned";
         /// <summary>An administrator ended a nurse's assignment before its planned end.</summary>
         public const string NurseAssignmentEnded = "Nurse.AssignmentEnded";
+        /// <summary>
+        /// A doctor or nurse outside the care team opened emergency access to a patient (Q-170, Q-172): on the patient,
+        /// with the grant id, the reason (and the description with Other) and the end; never clinical content.
+        /// </summary>
+        public const string EmergencyAccessGranted = "EmergencyAccess.Granted";
+        /// <summary>One read under emergency access (list, record or history), on the patient, with ids only (Q-172).</summary>
+        public const string EmergencyAccessRead = "EmergencyAccess.Read";
+        /// <summary>The holder or an administrator ended an emergency access before its 24 hours (Q-170, Q-173).</summary>
+        public const string EmergencyAccessEnded = "EmergencyAccess.Ended";
     }
 }

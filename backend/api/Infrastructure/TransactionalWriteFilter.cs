@@ -24,7 +24,7 @@ namespace api.Infrastructure
 
         public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
         {
-            // Stryker disable once Logical : equivalent; with && a read runs in a transaction of its own (reads change nothing, and none is audited), and no write reaches this filter inside a transaction (the user sync commits its own first, OwnTransaction); look again if a middleware ever opens one (D-8)
+            // Stryker disable once Logical : equivalent; with && a read runs in a transaction of its own (reads change nothing; an emergency read's audit entry commits with it, and a failed one fails the read either way, Q-172), and no write reaches this filter inside a transaction (the user sync commits its own first, OwnTransaction); look again if a middleware ever opens one (D-8)
             if (!WriteMethods.Contains(context.HttpContext.Request.Method) || _context.Database.CurrentTransaction != null)
             {
                 await next();

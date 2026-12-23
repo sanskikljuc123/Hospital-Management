@@ -1,0 +1,15 @@
+{
+  "id": "B-0752",
+  "control": "If the access cannot be read, the page asks for the list and the API decides (R-107)",
+  "risks": [
+    "R-107"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "setAccess(STATUS_UNKNOWN);",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > MedicalRecordsPage_AccessStatusFails_ShowsTheReason_AndAsksForTheList"
+  ],
+  "expect_message": "Unable to find"
+}

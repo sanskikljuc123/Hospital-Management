@@ -1,0 +1,15 @@
+{
+  "id": "B-0716",
+  "control": "The dialog warns against clinical information (Q-171)",
+  "risks": [
+    "R-152"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/EmergencyAccessForm.tsx",
+  "find": "<Alert type='warning' showIcon message={EMERGENCY_WARNING} />",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > EmergencyDialog_ShowsTheWarningAgainstClinicalInformation"
+  ],
+  "expect_message": "Unable to find"
+}

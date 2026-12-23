@@ -1,0 +1,15 @@
+{
+  "id": "B-0676",
+  "control": "Only the holder or an administrator ends an access",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "if (!byHolder && !_caller.IsInRole(Roles.Admin)) return ServiceResult<bool>.Denied();",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.End_ByOtherStaffOrUnknownId_IsTheSameEmptyForbidden_GrantStays"
+  ],
+  "expect_message": "Assert."
+}

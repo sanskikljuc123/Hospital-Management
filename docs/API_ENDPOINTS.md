@@ -231,14 +231,14 @@ department, reaches no record.
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/MedicalRecord` | List records, drafts included for the care team | Doctor, Nurse (care team); Patient (own signed records only) | Query: `patientId` (optional; forced for patients) | `MedicalRecordDto[]` |
-| GET | `/api/MedicalRecord/{id}` | Get one record | Doctor, Nurse (care team); Patient (own signed records only) | – | `MedicalRecordDto` |
+| GET | `/api/MedicalRecord` | List records, drafts included for the care team | Doctor, Nurse (care team; with `patientId`, also under an own emergency access); Patient (own signed records only) | Query: `patientId` (optional; forced for patients) | `MedicalRecordDto[]` |
+| GET | `/api/MedicalRecord/{id}` | Get one record | Doctor, Nurse (care team or own emergency access); Patient (own signed records only) | – | `MedicalRecordDto` |
 | POST | `/api/MedicalRecord` | Create a draft. A doctor writes for an own visit; a nurse writes vital signs and notes for a visit of her department (Q-158 … Q-162) | Doctor (linked); Nurse (linked, care team, visit's department) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
 | PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes and vital signs. Any doctor of the care team may edit a draft; a nurse of the visit's department changes only vital signs and notes; every change becomes a new revision | Doctor (linked, care team); Nurse (linked, care team, visit's department) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
-| GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when, also of a deleted draft | Doctor, Nurse (care team) | – | `MedicalRecordRevisionDto[]` |
+| GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when, also of a deleted draft | Doctor, Nurse (care team or own emergency access) | – | `MedicalRecordRevisionDto[]` |
 | POST | `/api/MedicalRecord/{id}/addenda` | Add an addendum to a signed record; the signed content never changes (Q-133, Q-163) | Doctor (linked, care team); Nurse (linked, care team, visit's department; vital signs and notes only) | `MedicalRecordAddendumCreateDto` | 201 + `MedicalRecordAddendumDto` |
 | POST | `/api/MedicalRecord/{id}/correction-requests` | The patient asks for a correction of an own signed record | Patient (own signed records only) | `CorrectionRequestCreateDto` | 201 + `CorrectionRequestDto` |
-| GET | `/api/MedicalRecord/correction-requests` | A patient's own requests, newest first; a doctor's open requests of the care team's patients, oldest first | Doctor (linked); Patient (own only) | – | `CorrectionRequestDto[]` |
+| GET | `/api/MedicalRecord/correction-requests?patientId=` | A patient's own requests, newest first; a doctor's open requests of the care team's patients, oldest first; a doctor holding an emergency access to `patientId`: that patient's open requests, oldest first, audited (Q-170) | Doctor (linked); Patient (own only) | – | `CorrectionRequestDto[]` |
 | POST | `/api/MedicalRecord/correction-requests/{id}/accept` | Accept an open request by writing the addendum that corrects the record | Doctor (linked, care team) | `MedicalRecordAddendumCreateDto` | `CorrectionRequestDto` |
 | POST | `/api/MedicalRecord/correction-requests/{id}/refuse` | Refuse an open request with a reason | Doctor (linked, care team) | `CorrectionRequestRefuseDto` | `CorrectionRequestDto` |
 | POST | `/api/MedicalRecord/correction-requests/{id}/withdraw` | The patient withdraws an own open request | Patient (own only) | – | `CorrectionRequestDto` |
@@ -277,6 +277,11 @@ department, reaches no record.
   addendum, linked to the request, in the same transaction, or refuses with a reason (400 without one, at most 2000
   characters). A decided or withdrawn request is 409 "This correction request has already been decided". The patient
   may withdraw an own open request. An unknown request id is 403 for a doctor or patient outside it.
+- **Emergency access** (Q-132, Q-170 … Q-174; see below). A doctor or nurse outside the care team who holds an
+  active emergency access to the patient reads the three endpoints above as the team does, drafts and addenda
+  included; a doctor also reads the patient's open correction requests with `?patientId=`, read only, a nurse none
+  (2026-12-23); every write stays the empty 403. The list without `patientId` shows the
+  team only. Each such read is audited before it is returned: when the audit fails, the answer is 500 with no content.
 
 ```jsonc
 // MedicalRecordCreateDto (no doctorId: the author comes from the caller's account)
@@ -381,6 +386,43 @@ Status changes and links are audited.
   "doctorId": null, "nurseId": null, "patientId": 1 }
 ```
 
+## Emergency access — `/api/EmergencyAccess`
+
+A linked doctor or nurse opens read access to one patient outside their care team, with a reason (Q-132,
+Q-170 … Q-174). It starts at once, ends exactly 24 hours later and is never extended; after the end a new one needs a
+new reason. It reads only while the holder stays linked to the doctor or nurse profile that opened it. A person holds at most 3 active accesses and one per patient; a doctor or nurse who ever held one cannot be deleted (409). Administrators and patients never hold one.
+
+| Method | Path | Purpose | Roles | Input | Output |
+|---|---|---|---|---|---|
+| POST | `/api/EmergencyAccess` | Open emergency access to a patient outside the care team | Doctor, Nurse (linked) | `EmergencyAccessCreateDto` | 201 + `EmergencyAccessGrantDto` |
+| GET | `/api/EmergencyAccess/patient/{id}` | How the caller reaches the patient's records: `CareTeam`, `Emergency` (with the grant and its end) or `None` | Doctor, Nurse | – | `EmergencyAccessStatusDto` |
+| POST | `/api/EmergencyAccess/{id}/end` | End an access at once | Admin; Doctor, Nurse (own access only) | – | 204 |
+
+- **Reason.** `PatientInEmergencyDepartment`, `PatientUnconscious`, `UrgentConsultation` or `Other`. Only `Other`
+  takes a `reasonText`: 10 to 200 characters other than spaces, at most 500 in all (400 "With the reason Other,
+  describe it in 10 to 200 characters other than spaces"); with a listed reason it is 400 "A description is given
+  only with the reason Other". Do not enter clinical information.
+- **Refusals.** An unlinked doctor or nurse: 403 with the reason. An unknown patient: 404 "Patient with ID {id} not
+  found". 409 for a patient already in the caller's care team ("This patient is already in your care team"), an
+  archived patient ("The patient is archived."), a second access to the same patient ("You already have emergency
+  access to this patient") and a fourth active access ("You already have 3 active emergency accesses"). Ending an
+  access that is not the caller's own, or an unknown id, is 403 with an empty body; ending it again is 409 "This
+  emergency access has already ended".
+- **Audit.** `EmergencyAccess.Granted` (grant id, reason, description, end), `EmergencyAccess.Read` (grant id, `List`,
+  `Record` or `History`, record id) and `EmergencyAccess.Ended` (grant id, whether an administrator ended it), each
+  on the patient (`entityType` `Patient`), never with record content.
+
+```jsonc
+// EmergencyAccessCreateDto
+{ "patientId": 2, "reason": "Other", "reasonText": "Covered the cardiology ward overnight" }
+
+// EmergencyAccessGrantDto
+{ "id": 1, "patientId": 2, "startsAt": "2026-12-22T08:00:00Z", "endsAt": "2026-12-23T08:00:00Z" }
+
+// EmergencyAccessStatusDto — access: CareTeam, Emergency or None; grantId and endsAt only with Emergency
+{ "access": "Emergency", "grantId": 1, "endsAt": "2026-12-23T08:00:00Z" }
+```
+
 ## Audit log — `/api/AuditLog`
 
 | Method | Path | Purpose | Roles | Input | Output |
@@ -400,7 +442,8 @@ Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`,
 `Appointment.Created`, `Appointment.Updated`, `Appointment.StatusCorrected`, `Appointment.Deleted`,
 `MedicalRecord.Created`, `MedicalRecord.Updated`, `MedicalRecord.Signed`, `MedicalRecord.DraftDeleted`,
 `MedicalRecord.AddendumAdded`, `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`,
-`MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
+`MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn`, `EmergencyAccess.Granted`,
+`EmergencyAccess.Read`, `EmergencyAccess.Ended`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
 `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted`, `Service.Created`, `Service.Updated`, `Service.Deleted`,
 `Department.Created`, `Department.Updated`, `Department.Deleted`, `Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
 `Nurse.AssignmentEnded`.

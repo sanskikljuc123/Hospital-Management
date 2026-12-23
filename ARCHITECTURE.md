@@ -131,7 +131,7 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    | `AdminOnly` | Admin | Master data writes, user management, audit log, hard deletes |
    | `Staff` | Admin, Doctor, Nurse | Reading patients, appointment updates |
    | `PatientRegistration` | Admin, Nurse | Registering and editing patients (BUSINESS_FLOWS F-02; a doctor may not, RISK_REGISTER Q-017) |
-   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history, writing and deleting drafts (each only in their care team, below; a nurse writes only vital signs and notes of visits of her departments, Q-158, Q-159) |
+   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history, writing and deleting drafts (each only in their care team, below; a nurse writes only vital signs and notes of visits of her departments, Q-158, Q-159); opening emergency access |
    | `DoctorOnly` | Doctor | Signing medical records |
 
 3. **Ownership: `IPatientAccessPolicy`** (`api/Auth/PatientAccessPolicy.cs`). The only place that decides
@@ -140,13 +140,16 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    only the patients of their care team (`ICareTeamService`, RISK_REGISTER Q-139, Q-140): the doctor of each
    counting appointment (`Scheduled`, `Confirmed`, `Completed`) and the doctors and nurses of the department stored on
    it, a nurse's department including an active temporary assignment; outside the team, and for an unknown id, they
-   get 403 with an empty body. Anyone else reaches only the patient record linked to their account, and gets 403
+   get 403 with an empty body. The one exception is emergency access (Q-132, Q-170 … Q-174): a doctor or nurse who
+   holds an active grant to a patient outside the team reads that patient's records, by `CheckReadAsync`, for the
+   three reads only; every write keeps `CheckAsync`, so the grant never opens a change (R-151). Anyone else reaches only the patient record linked to their account, and gets 403
    both for someone else's id and for an id that does not exist.
 
    | Controller asks | Policy answers | Controller returns |
    |---|---|---|
    | `ListScopeAsync(scope)` | all patients / the patients of care team *t* / only patient *n* / nobody | the list filtered accordingly (empty for nobody) |
    | `CheckAsync(patientIdOfResource or null, scope)` | `Allow` / `NotFound` / `Forbidden` | the resource / 404 / 403 (`HospitalControllerBase.Denied`) |
+   | `CheckReadAsync(patientIdOfResource or null, scope)` | as `CheckAsync`, or `Allow` with the emergency grant to audit | the resource, after `EmergencyAccess.Read` is recorded / 404 / 403 |
 
    Controllers never resolve ownership themselves: an architecture test (`ArchitectureRulesTests`) fails the
    build if a controller calls `GetCurrentPatientIdAsync`, `IsInRole` or `IsStaff`. A doctor writes records
@@ -167,7 +170,8 @@ Design decisions worth knowing:
   a patient's correction request (`CorrectionRequests`) is accepted by writing the addendum, in one transaction (Q-133).
 - **The web frontend signs in through Keycloak** (`frontend-web/src/auth/`, keycloak-js, Authorization Code
   + PKCE). Tokens stay in memory, are refreshed before each API call, and logout ends the Keycloak session.
-- **Doctors and nurses see all patients.** There is no per-department or per-care-team restriction yet.
+- **Doctors and nurses see the records of their care team only** (Q-140). Outside it, emergency access opens one
+  patient for 24 hours, read only, with a reason, every read audited (Q-170 … Q-174).
 - **Deactivation is local.** `PUT /api/User/{id}/status` blocks a user in this API within the same
   instance immediately. Other API instances honour it within 5 minutes (per-instance cache). The Keycloak
   account stays usable for other applications; disable it in Keycloak to block sign-in entirely.
@@ -312,6 +316,8 @@ erDiagram
     MedicalRecords ||--o{ CorrectionRequests : "correction requests"
     Patients ||--o{ CorrectionRequests : "asked by"
     CorrectionRequests |o--o| MedicalRecordAddenda : "accepted with"
+    Users ||--o{ EmergencyAccessGrants : "holds"
+    Patients ||--o{ EmergencyAccessGrants : "opened to"
 ```
 
 `AuditLogs` stands alone on purpose: it has no foreign keys (see the table below).
@@ -324,6 +330,7 @@ erDiagram
 | `Appointments` | Patient–doctor booking | Status stored as text; index on (`DoctorId`, `ScheduledAt`) |
 | `MedicalRecords` | Current diagnosis, treatment, notes | Optional link to the appointment it came from (same patient and doctor); `LastEditedByDoctorId` |
 | `MedicalRecordRevisions` | Every version of a record: content, changed fields, editing doctor, time | Unique (`MedicalRecordId`, `Revision`); revision 1 is the record as created; never updated or deleted |
+| `EmergencyAccessGrants` | A doctor's or nurse's read access to one patient outside their care team (Q-170) | Holder's user and exactly one of doctor or nurse (`CK_EmergencyAccessGrants_OneProfile`); reason as text, a description only with `Other` (`CK_EmergencyAccessGrants_TextOnlyWithOther`); active while `StartsAt <= now < EndsAt`; an early end sets `EndsAt`, `EndedEarlyAt` and `EndedBy`; indexes on (`HolderUserId`, `EndsAt`) and (`PatientId`, `EndsAt`) |
 | `MedicalRecordAddenda` | Additions to a signed record: field, text, author (doctor or nurse), time | Exactly one author (`CK_MedicalRecordAddenda_OneAuthor`); never updated or deleted |
 | `CorrectionRequests` | A patient's request to correct an own signed record, and its decision | Status stored as text; at most one `Open` request per record (`IX_CorrectionRequests_MedicalRecordId_Open`); `Accepted` exactly when it links an addendum, `Refused` exactly with a reason, a deciding doctor exactly when decided (check constraints) |
 | `AuditLogs` | Append-only audit trail | No foreign keys, so entries survive deletion of what they describe |
@@ -356,7 +363,7 @@ Rules enforced by the schema:
   ```
 
 **Migrations.** `Data/Migrations` holds `InitialPostgres` (the earlier SQL Server migration was replaced)
-and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `AddendaAndCorrectionRequests` (addenda and correction requests, Q-133). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
+and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `EmergencyAccess` (emergency access grants, Q-170). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
 starts, retrying while the database comes up. That is convenient for a single instance. With several
 instances, run migrations as a separate deployment step instead.
 
@@ -375,6 +382,8 @@ Two trails exist, both written **in the same transaction as the change** (decisi
 | `AuditLogs` | By `IAuditService` through the request's `DbContext`, inside the write transaction (`TransactionalWriteFilter`) | A change cannot exist without its audit entry. **Fail closed:** if the audit write fails, the change is rolled back and the request gets 500 | Admins (`GET /api/AuditLog`) |
 
 The clinical content lives only in the revisions; the audit log records who did what, never the content.
+A read under emergency access runs outside the write transaction: its `EmergencyAccess.Read` entry is saved before
+the content is returned, and when it fails the request gets 500 with no content (Q-172).
 Sign-in events (`User.Login`, `User.Provisioned`) are written by the user sync before any action runs, in
 their own short transaction. The link of a patient or nurse account at sign-in (`User.AutoLinked`, Q-105, Q-146) has its own
 transaction too: the link and its audit entry commit together, or both are rolled back and the request goes on
@@ -394,6 +403,7 @@ unlinked.
 | Medical record update | `MedicalRecord.Updated` | Patient, revision number, names of changed fields, editing doctor (never the content) |
 | Addendum on a signed record | `MedicalRecord.AddendumAdded` | Patient, addendum id, field name, author doctor or nurse (never the text) |
 | Correction request | `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`, `MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn` | Patient, request id, addendum id and deciding doctor where they apply (never the text or the reason) |
+| Emergency access (Q-172) | `EmergencyAccess.Granted`, `EmergencyAccess.Read`, `EmergencyAccess.Ended` | On the patient: grant id; the reason and its end (granted); the read (`List`, `Record`, `History`) and record id; whether an administrator ended it (never record content) |
 | User management | `User.Activated`, `User.Deactivated`, `User.Linked` | Target user, linked records |
 | Patient registry | `Patient.Created`, `Patient.Updated`, `Patient.Deleted` | Service id; names of changed fields (no personal data) |
 | Doctor directory | `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted` | Department, service ids |
@@ -489,7 +499,6 @@ with ratings and a fix order in [docs/testing/RISK_REGISTER.md](docs/testing/RIS
 | **Instance-local state.** User-sync cache in memory; migrations and seed at startup | `UserService`, `DatabaseInitializer` | Decided: one instance (D-6); comes back with a second instance (R-038, R-039) |
 | **Domain model.** `Patient` requires a `Service`; entities hold no behavior (the identity fields and the E.164 phone came with R-044, 2026-12-07) | `Domain/Entities` | Move state transitions into the entities |
 | **No paging** on list endpoints | All `GET` lists | One paging convention |
-| Doctors and nurses see all patients (no department or care-team restriction) | Authorization model (§3) | A product decision before it is a technical one |
 
 ## 10. Testing and CI
 

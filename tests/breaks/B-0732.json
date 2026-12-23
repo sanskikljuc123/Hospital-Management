@@ -1,0 +1,18 @@
+{
+  "id": "B-0732",
+  "control": "A nurse's grants are counted with her profile row locked (R-155)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "await _context.FindNurseForUpdateAsync(nurse.Id, cancellationToken);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "EmergencyAccessLimitTests.Grant_TwoAtOnceWhileTwoAreActive_ExactlyOneIsAccepted_ThreeStayActive",
+      "row": "Nurse"
+    }
+  ],
+  "expect_message": "Assert."
+}

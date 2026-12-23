@@ -1,0 +1,15 @@
+{
+  "id": "B-0660",
+  "control": "An access that ends at this instant no longer counts toward the limit (EmergencyAccessService.Active)",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.HolderUserId == holderUserId && g.StartsAt <= now && now < g.EndsAt",
+  "replace": "g.HolderUserId == holderUserId && g.StartsAt <= now && now <= g.EndsAt",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_ExpiredAtThisInstantOrEndedEarly_DoesNotCount"
+  ],
+  "expect_message": "the grant must be accepted"
+}

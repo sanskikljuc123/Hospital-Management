@@ -1,0 +1,15 @@
+{
+  "id": "B-0720",
+  "control": "An access opens the records only for its holder (GetActiveGrantAsync), over HTTP",
+  "risks": [
+    "R-156"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.PatientId == patientId && g.Holder!.KeycloakId == subject &&",
+  "replace": "g.PatientId == patientId &&",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EmergencyAccess_OpensOnlyItsPatient_ForOnlyItsHolder_WhateverTheBodyNames"
+  ],
+  "expect_message": "Assert."
+}

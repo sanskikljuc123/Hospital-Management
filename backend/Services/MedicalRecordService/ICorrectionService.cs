@@ -31,6 +31,9 @@ namespace Services.MedicalRecordService
         /// <summary>A patient's own requests, newest first, with their outcome (Q-165).</summary>
         Task<IReadOnlyList<CorrectionRequestDto>> GetOfPatientAsync(int patientId, CancellationToken cancellationToken = default);
 
+        /// <summary>The open requests of one patient, oldest first: what an emergency access holder reads (Q-170, 2026-12-23).</summary>
+        Task<IReadOnlyList<CorrectionRequestDto>> GetOpenOfPatientAsync(int patientId, CancellationToken cancellationToken = default);
+
         /// <summary>The open requests of the patients of <paramref name="team"/>, oldest first (Q-167).</summary>
         Task<IReadOnlyList<CorrectionRequestDto>> GetOpenForCareTeamAsync(CareTeam team, CancellationToken cancellationToken = default);
 

@@ -1,0 +1,15 @@
+{
+  "id": "B-0722",
+  "control": "At most 3 emergency accesses are active at once (MaxActive, Q-170), over HTTP",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "public const int MaxActive = 3;",
+  "replace": "public const int MaxActive = 4;",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.Grant_FourthActive_Returns409WithTheReason_StoresNothing"
+  ],
+  "expect_message": "Assert."
+}

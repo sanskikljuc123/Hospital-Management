@@ -5,6 +5,7 @@ using Services.AuditService;
 using Services.CareTeamService;
 using Services.DepartmentService;
 using Services.DoctorService;
+using Services.EmergencyAccessService;
 using Services.Integrations;
 using Services.MedicalRecordService;
 using Services.NurseService;
@@ -37,6 +38,8 @@ namespace Services
             services.AddScoped<ICorrectionService, MedicalRecordService.CorrectionService>();
             services.AddScoped<ICareTeamService, CareTeamService.CareTeamService>();
             services.AddScoped<INurseService, NurseService.NurseService>();
+            // Stryker disable once Statement : registrations are resolved only in the API host, whose tests Stryker does not run here; EmergencyAccessTests fail without it
+            services.AddScoped<IEmergencyAccessService, EmergencyAccessService.EmergencyAccessService>();
 
             services.AddScoped<IAuditService, AuditService.AuditService>();
 

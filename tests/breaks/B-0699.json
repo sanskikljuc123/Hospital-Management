@@ -1,0 +1,15 @@
+{
+  "id": "B-0699",
+  "control": "Patients and administrators are not offered emergency access (access.ts emergency)",
+  "risks": [
+    "R-154"
+  ],
+  "file": "frontend-web/src/auth/access.ts",
+  "find": "emergency: mayCall(roles, \"POST /api/EmergencyAccess\"),",
+  "replace": "emergency: true,",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/emergencyAccess.test.tsx > MedicalRecordsPage_%s_NoOfferAndNoEmergencyRequest"
+  ],
+  "expect_message": "Unable to find"
+}

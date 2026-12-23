@@ -1,0 +1,15 @@
+{
+  "id": "B-0739",
+  "control": "An emergency access reads only while its holder stays linked to the profile that opened it (Q-170, 2026-12-22), over HTTP",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": ".Where(g => g.DoctorId != null ? g.Doctor!.UserId == g.HolderUserId : g.Nurse!.UserId == g.HolderUserId)",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.UnlinkedHolder_NextRead_IsTheEmpty403_LinkedAgain_Reads"
+  ],
+  "expect_message": "Assert."
+}

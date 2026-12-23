@@ -1,0 +1,15 @@
+{
+  "id": "B-0661",
+  "control": "An access is not active at its end (GetActiveGrantAsync)",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.Holder!.KeycloakId == subject && g.StartsAt <= now && now < g.EndsAt",
+  "replace": "g.Holder!.KeycloakId == subject && g.StartsAt <= now && now <= g.EndsAt",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.ActiveGrant_At24HoursOrLater_IsNotActive"
+  ],
+  "expect_message": "Assert."
+}
