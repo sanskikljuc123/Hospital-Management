@@ -11,5 +11,5 @@
   "tests": [
     "AdmissionServiceTests.Admit_UnknownPatientOrDepartment_IsInvalid"
   ],
-  "expect_message": "Expected: (Invalid"
+  "expect_message": "Tuple (Invalid"
 }

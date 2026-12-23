@@ -159,11 +159,12 @@ public class CatalogTests : IAsyncLifetime
     [Fact]
     [Trait("Risk", "R-096")]
     [Trait("Scenario", "F-15.7")]
-    public async Task DeleteDepartment_ItsDoctorAndServiceLoseIt_TheAuditNamesOnlyTheDepartment()
+    public async Task DeleteDepartment_ItsDoctorNurseAndServiceLoseIt_TheAuditNamesOnlyTheDepartment()
     {
         var departmentId = await _data.CreateDepartmentAsync();
         var otherDepartmentId = await _data.CreateDepartmentAsync();
         var doctorId = await _data.CreateDoctorAsync(departmentId);
+        var nurseId = await _data.CreateNurseAsync(departmentId);
         var otherDoctorId = await _data.CreateDoctorAsync(otherDepartmentId);
         using var admin = _data.Admin;
         var created = await admin.PostAsJsonAsync("/api/Service",
@@ -173,16 +174,17 @@ public class CatalogTests : IAsyncLifetime
         async Task<string> DepartmentOf(string path) =>
             (await admin.GetFromJsonAsync<JsonElement>(path, TestData.Json)).GetProperty("departmentId").GetRawText();
         var id = departmentId.ToString(CultureInfo.InvariantCulture);
-        Assert.Equal((id, id), (await DepartmentOf($"/api/Doctor/{doctorId}"), await DepartmentOf($"/api/Service/{serviceId}"))); // rule 18
+        Assert.Equal((id, id, id), (await DepartmentOf($"/api/Doctor/{doctorId}"), await DepartmentOf($"/api/Nurse/{nurseId}"),
+            await DepartmentOf($"/api/Service/{serviceId}"))); // rule 18
 
         using var deleted = await admin.DeleteAsync($"/api/Department/{departmentId}");
 
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         await ErrorBody.AssertRefusedAsync(await admin.GetAsync($"/api/Department/{departmentId}"), HttpStatusCode.NotFound,
             $"Department with ID {departmentId} not found");
-        Assert.Equal(("null", "null", otherDepartmentId.ToString(CultureInfo.InvariantCulture)), (await DepartmentOf($"/api/Doctor/{doctorId}"),
-            await DepartmentOf($"/api/Service/{serviceId}"), await DepartmentOf($"/api/Doctor/{otherDoctorId}")));
-        // R-096 (accepted, Q-126): nothing says which doctor or service lost the department.
+        Assert.Equal(("null", "null", "null", otherDepartmentId.ToString(CultureInfo.InvariantCulture)), (await DepartmentOf($"/api/Doctor/{doctorId}"),
+            await DepartmentOf($"/api/Nurse/{nurseId}"), await DepartmentOf($"/api/Service/{serviceId}"), await DepartmentOf($"/api/Doctor/{otherDoctorId}")));
+        // As F-15.7 expects today (R-096, still open): nothing says who lost the department. Recording it fails this test.
         var entry = (await _data.AuditEntriesAsync("Department", departmentId))[0];
         Assert.Equal(("Department.Deleted", JsonValueKind.Null), (entry.GetProperty("action").GetString(), entry.GetProperty("details").ValueKind));
         Assert.Equal(new[] { "Doctor.Created" }, await _data.AuditActionsAsync("Doctor", doctorId));

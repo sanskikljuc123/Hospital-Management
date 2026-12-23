@@ -85,6 +85,14 @@ public class AdmissionRaceTests : IAsyncLifetime
         await ErrorBody.AssertRefusedAsync(secondResponse, secondStatus, secondRefusal);
     }
 
+    /// <summary>Every audited action on the patient's stays, oldest stay first, each stay's newest first: a refusal adds none.</summary>
+    private async Task<string[]> AuditedAsync()
+    {
+        var actions = new List<string>();
+        foreach (var stay in await _data.StaysInDbAsync(_patient)) actions.AddRange(await _data.AuditActionsAsync("Admission", stay.Id));
+        return actions.ToArray();
+    }
+
     private async Task<string[]> StatusesAsync() => (await _data.StaysInDbAsync(_patient)).Select(s => s.Status).ToArray();
 
     private async Task<bool> IsArchivedAsync()
@@ -124,6 +132,9 @@ public class AdmissionRaceTests : IAsyncLifetime
             : RunInOrderAsync(held, Reopen(earlier), HttpStatusCode.OK, AdmitToY, HttpStatusCode.Conflict, HasOpen));
 
         Assert.Equal(admissionFirst ? new[] { "Discharged", "Admitted" } : new[] { "Admitted" }, await StatusesAsync());
+        Assert.Equal(admissionFirst
+            ? new[] { "Admission.Discharged", "Admission.Created", "Admission.Created" }
+            : new[] { "Admission.DischargeCorrected", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
     }
 
     [Theory]
@@ -142,6 +153,10 @@ public class AdmissionRaceTests : IAsyncLifetime
 
         Assert.Equal(admissionFirst ? new[] { "Admitted" } : [], await StatusesAsync());
         Assert.Equal(!admissionFirst, await IsArchivedAsync());
+        // A refused admission has no id to look for; that it is audited nowhere is Admit_ArchivedPatient_IsConflict (unit).
+        Assert.Equal(admissionFirst ? new[] { "Admission.Created" } : [], await AuditedAsync());
+        Assert.Equal(admissionFirst ? new[] { "Patient.Created" } : new[] { "Patient.Archived", "Patient.Created" },
+            await _data.AuditActionsAsync("Patient", _patient));
     }
 
     [Fact]
@@ -157,6 +172,7 @@ public class AdmissionRaceTests : IAsyncLifetime
 
         Assert.Equal(new[] { "Discharged" }, await StatusesAsync());
         Assert.True(await IsArchivedAsync(), "the patient was archived first and must stay archived");
+        Assert.Equal(new[] { "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
     }
 
     [Theory]
@@ -192,6 +208,9 @@ public class AdmissionRaceTests : IAsyncLifetime
             : RunInOrderAsync(held, DeleteX, HttpStatusCode.NoContent, AdmitToX, HttpStatusCode.BadRequest, $"Department with ID {_x} not found"));
 
         Assert.Equal(admissionFirst ? new[] { "Admitted" } : [], await StatusesAsync());
+        Assert.Equal(admissionFirst ? new[] { "Admission.Created" } : [], await AuditedAsync());
+        Assert.Equal(admissionFirst ? new[] { "Department.Created" } : new[] { "Department.Deleted", "Department.Created" },
+            await _data.AuditActionsAsync("Department", _x));
         using var admin = _data.Admin;
         Assert.Equal(admissionFirst ? HttpStatusCode.OK : HttpStatusCode.NotFound, (await admin.GetAsync($"/api/Department/{_x}")).StatusCode);
     }
@@ -207,5 +226,6 @@ public class AdmissionRaceTests : IAsyncLifetime
             DeleteX, HttpStatusCode.NoContent, Reopen(stay), HttpStatusCode.Conflict, "The department of this admission no longer exists");
 
         Assert.Equal(new[] { "Discharged" }, await StatusesAsync());
+        Assert.Equal(new[] { "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
     }
 }

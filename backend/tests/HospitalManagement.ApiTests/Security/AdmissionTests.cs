@@ -145,6 +145,37 @@ public class AdmissionTests : IAsyncLifetime
         Assert.Equal(allowed, Assert.Single(listed.EnumerateArray()).EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
     }
 
+    // ---------- Writing ----------
+
+    [Theory]
+    [InlineData("Doctor")]
+    [InlineData("Nurse")]
+    [Trait("Risk", "R-157")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.2")]
+    [Trait("Scenario", "F-22.4")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task StaffOfAnotherDepartment_AdmitDischargeAndCancel_Get403WithTheReason_NothingChanges(string role)
+    {
+        var otherDepartment = await _data.CreateDepartmentAsync();
+        var (outsider, _) = role == "Doctor" ? await _data.LinkedDoctorAsync(otherDepartment) : await _data.LinkedNurseAsync(otherDepartment);
+        using (var admitted = await PostAsync(outsider, "/api/Admission", Body()))
+            await ErrorBody.AssertRefusedAsync(admitted, HttpStatusCode.Forbidden, "You can admit a patient only to your own department");
+        Assert.Equal(0, await StaysInDbAsync());
+
+        var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId); // the same body from the department (rule 4)
+        using var discharged = await PostAsync(outsider, $"/api/Admission/{id}/discharge", new { });
+        using var cancelled = await PostAsync(outsider, $"/api/Admission/{id}/cancel", new { });
+
+        // A nurse never discharges: her refusal is the role's, with an empty body.
+        Assert.Equal((HttpStatusCode.Forbidden, role == "Doctor" ? "Only a doctor of the patient's current department can discharge the patient" : null),
+            (discharged.StatusCode, await DetailAsync(discharged)));
+        await ErrorBody.AssertRefusedAsync(cancelled, HttpStatusCode.Forbidden,
+            "Only a doctor of the current department or the nurse who admitted the patient can cancel the admission");
+        Assert.Equal((1, 0), (await StaysInDbAsync("Admitted"), await AuditedByAsync(outsider)));
+        Assert.Equal(new[] { "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+    }
+
     // ---------- Input ----------
 
     [Theory]
@@ -162,8 +193,9 @@ public class AdmissionTests : IAsyncLifetime
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
         var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
         Assert.Equal((field, message), (error.Name, Assert.Single(error.Value.EnumerateArray()).GetString()));
-        Assert.Equal(0, await StaysInDbAsync());
+        Assert.Equal((0, 0), (await StaysInDbAsync(), await AuditedByAsync(_nurse)));
         await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId); // the same body, complete (rule 4)
+        Assert.Equal(1, await AuditedByAsync(_nurse));
     }
 
     [Theory]
@@ -186,10 +218,11 @@ public class AdmissionTests : IAsyncLifetime
         using var refused = await PostAsync(_doctor, path, WithTime(time));
         await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.BadRequest,
             member + " must include a time zone: end it with Z (UTC) or an offset such as +01:00");
-        Assert.Equal((before, 0), (await StaysInDbAsync(), await StaysInDbAsync("Discharged")));
+        Assert.Equal((before, 0, 0), (await StaysInDbAsync(), await StaysInDbAsync("Discharged"), await AuditedByAsync(_doctor)));
 
         using var accepted = await PostAsync(_doctor, path, WithTime(time + "Z")); // the same time in UTC (rule 4)
         Assert.Equal(admits ? HttpStatusCode.Created : HttpStatusCode.OK, accepted.StatusCode);
+        Assert.Equal(1, await AuditedByAsync(_doctor));
         Assert.Equal(time + "Z", JsonDocument.Parse(await accepted.Content.ReadAsStringAsync()).RootElement.GetProperty(member).GetString());
     }
 
@@ -288,6 +321,7 @@ public class AdmissionTests : IAsyncLifetime
             using (var closed = await PostAsync(_doctor, $"/api/Admission/{id}/{(state == "discharged" ? "discharge" : "cancel")}", new { }))
                 Assert.Equal(HttpStatusCode.OK, closed.StatusCode);
         var before = await GetAsync(_nurse, $"/api/Admission/{id}");
+        var stayAudit = await _data.AuditActionsAsync("Admission", id);
         using var admin = _data.Admin;
 
         using var deleted = await admin.DeleteAsync($"/api/Doctor/{_doctorId}");
@@ -295,6 +329,22 @@ public class AdmissionTests : IAsyncLifetime
         await ErrorBody.AssertRefusedAsync(deleted, HttpStatusCode.Conflict, "The record is referenced by other data or violates a uniqueness rule.");
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(_nurse, $"/api/Doctor/{_doctorId}")).Status);
         Assert.Equal((HttpStatusCode.OK, before.Body), await GetAsync(_nurse, $"/api/Admission/{id}"));
+        Assert.DoesNotContain("Doctor.Deleted", await _data.AuditActionsAsync("Doctor", _doctorId));
+        Assert.Equal(stayAudit, await _data.AuditActionsAsync("Admission", id));
+    }
+
+    /// <summary>The problem's reason; <c>null</c> for an empty body.</summary>
+    private static async Task<string?> DetailAsync(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync();
+        return body.Length == 0 ? null : JsonDocument.Parse(body).RootElement.GetProperty("detail").GetString();
+    }
+
+    /// <summary>The audit entries about stays that this caller made: a refusal adds none (rule 5).</summary>
+    private async Task<int> AuditedByAsync(TestUser caller)
+    {
+        using var admin = _data.Admin;
+        return (await admin.GetFromJsonAsync<JsonElement>($"/api/AuditLog?userId={caller.Subject}&entityType=Admission", TestData.Json)).GetArrayLength();
     }
 
     private async Task<int> StaysInDbAsync(string? status = null) =>

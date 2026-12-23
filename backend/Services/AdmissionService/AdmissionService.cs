@@ -68,8 +68,9 @@ namespace Services.AdmissionService
             if (await _context.FindDepartmentForUpdateAsync(departmentId, cancellationToken) == null)
                 return ServiceResult<AdmissionDto>.Invalid($"Department with ID {departmentId} not found");
 
-            var staff = await CurrentStaffAsync(cancellationToken);
-            if (staff.Refusal != null) return ServiceResult<AdmissionDto>.Forbidden(staff.Refusal);
+            var caller = await CurrentStaffAsync(cancellationToken);
+            if (!caller.Success) return ServiceResult<AdmissionDto>.Forbidden(caller.Error!);
+            var staff = caller.Value!;
             if (!staff.DepartmentIds.Contains(departmentId)) return ServiceResult<AdmissionDto>.Forbidden(OnlyOwnDepartment);
 
             var patientId = dto.PatientId!.Value;
@@ -123,8 +124,9 @@ namespace Services.AdmissionService
             var admission = await _context.FindAdmissionForUpdateAsync(id, cancellationToken);
             if (admission == null) return NotFound(id);
 
-            var staff = await CurrentStaffAsync(cancellationToken);
-            if (staff.Refusal != null) return ServiceResult<AdmissionDto>.Forbidden(staff.Refusal);
+            var caller = await CurrentStaffAsync(cancellationToken);
+            if (!caller.Success) return ServiceResult<AdmissionDto>.Forbidden(caller.Error!);
+            var staff = caller.Value!;
             if (!IsDoctorOf(admission, staff)) return ServiceResult<AdmissionDto>.Forbidden(OnlyDepartmentDoctorDischarges);
             if (admission.Status != AdmissionStatus.Admitted) return ServiceResult<AdmissionDto>.Conflict(NotOpen);
 
@@ -147,8 +149,9 @@ namespace Services.AdmissionService
             var admission = await _context.FindAdmissionForUpdateAsync(id, cancellationToken);
             if (admission == null) return NotFound(id);
 
-            var staff = await CurrentStaffAsync(cancellationToken);
-            if (staff.Refusal != null) return ServiceResult<AdmissionDto>.Forbidden(staff.Refusal);
+            var caller = await CurrentStaffAsync(cancellationToken);
+            if (!caller.Success) return ServiceResult<AdmissionDto>.Forbidden(caller.Error!);
+            var staff = caller.Value!;
             // The nurse who admitted, only while the department is still one of hers (Q-183). A doctor of the department may
             // cancel anyway, so two missing nurses being equal gives nobody more.
             var byAdmittingNurse = admission.AdmittedByNurseId == staff.NurseId && staff.DepartmentIds.Contains(admission.DepartmentId);
@@ -206,26 +209,32 @@ namespace Services.AdmissionService
         private async Task<ServiceResult<AdmissionDto>> SavedAsync(int id, CancellationToken cancellationToken) =>
             ServiceResult<AdmissionDto>.Ok((await GetByIdAsync(id, includeCancelled: true, cancellationToken))!);
 
-        /// <summary>The caller's profile and the departments they work in now, or why the account cannot act.</summary>
-        private sealed record Staff(int? DoctorId, int? NurseId, IReadOnlyList<int> DepartmentIds, string? Refusal = null);
+        /// <summary>The caller's profile and the departments they work in now.</summary>
+        private sealed record Staff(int? DoctorId, int? NurseId, IReadOnlyList<int> DepartmentIds);
 
         /// <summary>
         /// The caller by their linked profile, with the departments of their care team: a doctor's own, a nurse's own and her
-        /// active assignment's (Q-140, Q-177). A profile without a department is linked, but works nowhere.
+        /// active assignment's (Q-140, Q-177). A profile without a department is linked, but works nowhere. An unlinked account is
+        /// refused with the reason.
         /// </summary>
-        private async Task<Staff> CurrentStaffAsync(CancellationToken cancellationToken)
+        private async Task<ServiceResult<Staff>> CurrentStaffAsync(CancellationToken cancellationToken)
         {
-            var departments = (await _careTeams.GetCurrentAsync(cancellationToken))?.DepartmentIds ?? Array.Empty<int>();
             var subject = _caller.Subject;
+            int? doctorId = null, nurseId = null;
             if (_caller.IsInRole(Roles.Doctor))
             {
-                var doctorId = await _context.Doctors.Where(d => d.User != null && d.User.KeycloakId == subject)
+                doctorId = await _context.Doctors.Where(d => d.User != null && d.User.KeycloakId == subject)
                     .Select(d => (int?)d.Id).FirstOrDefaultAsync(cancellationToken);
-                return new Staff(doctorId, null, departments, doctorId == null ? MedicalRecordService.MedicalRecordService.NotLinkedToDoctor : null);
+                if (doctorId == null) return ServiceResult<Staff>.Forbidden(MedicalRecordService.MedicalRecordService.NotLinkedToDoctor);
             }
-            var nurseId = await _context.Nurses.Where(n => n.User != null && n.User.KeycloakId == subject)
-                .Select(n => (int?)n.Id).FirstOrDefaultAsync(cancellationToken);
-            return new Staff(null, nurseId, departments, nurseId == null ? MedicalRecordService.MedicalRecordService.NotLinkedToNurse : null);
+            else
+            {
+                nurseId = await _context.Nurses.Where(n => n.User != null && n.User.KeycloakId == subject)
+                    .Select(n => (int?)n.Id).FirstOrDefaultAsync(cancellationToken);
+                if (nurseId == null) return ServiceResult<Staff>.Forbidden(MedicalRecordService.MedicalRecordService.NotLinkedToNurse);
+            }
+            var team = await _careTeams.GetCurrentAsync(cancellationToken); // never null for a linked profile
+            return ServiceResult<Staff>.Ok(new Staff(doctorId, nurseId, team!.DepartmentIds));
         }
 
         private IQueryable<Admission> Visible(bool includeCancelled) =>

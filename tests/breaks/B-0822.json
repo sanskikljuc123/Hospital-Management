@@ -12,5 +12,5 @@
   "tests": [
     "AdmissionTests.Patient_CancelledStay_IsNotListed_AndByIdIsTheSameEmpty403AsUnknown"
   ],
-  "expect_message": "Expected: (Forbidden"
+  "expect_message": "Tuple (Forbidden"
 }

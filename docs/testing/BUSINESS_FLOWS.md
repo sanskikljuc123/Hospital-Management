@@ -236,7 +236,7 @@ Steps: the administrator reads the audit trail. API ✅ · UI ❌
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content; emergency access adds `EmergencyAccess.Granted`, `EmergencyAccess.Read` and `EmergencyAccess.Ended` on the patient (F-21.10) | R-013, R-041, R-152 |
+| F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content; emergency access adds `EmergencyAccess.Granted`, `EmergencyAccess.Read` and `EmergencyAccess.Ended` on the patient (F-21.10), an admission its own four (F-22) | R-013, R-041, R-152 |
 | F-14.2 | Non-admin reads the audit log | 403 | R-005 |
 
 ### F-15 Catalogue administration
@@ -252,7 +252,7 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.4 | The department list cannot be loaded | "Department unavailable" in the column (a row without a department still says "No department"); the picker is locked with "Departments could not be loaded. The department is kept as it is."; a save sends the stored id (Q-118) | R-059, R-064 |
 | F-15.5 | The stored department no longer exists | "Unknown department"; a save sends the same id, and the API's 400 is shown with the form open (Q-120) | R-059, R-062 |
 | F-15.6 | Any role opens the Doctors or Services page | The department column is shown (Q-119); only Admin sees Add, Edit and Delete | R-067 |
-| F-15.7 | Admin deletes a department through Swagger | Its doctors and services lose it; the audit names only the department. With an open stay in it: 409 (F-22.15) | R-096 |
+| F-15.7 | Admin deletes a department through Swagger | Its doctors, nurses and services lose it; the audit names only the department. With an open stay in it: 409 (F-22.15) | R-096 |
 | F-15.8 | A non-admin creates, changes or deletes a department | 403 | R-005 |
 | F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
 | F-15.10 | Admin saves a doctor with only first and last name, or a service with only a name; or clears a doctor's address or a service's description, or leaves only spaces in it | Saved: address, birthday and description sent as `null`, services as none; every other field unchanged (Q-137) | R-059, R-106 |

@@ -11,5 +11,5 @@
   "tests": [
     "AdmissionServiceTests.EachAction_UnknownStay_IsNotFound"
   ],
-  "expect_message": "Expected: (NotFound"
+  "expect_message": "Tuple (NotFound"
 }

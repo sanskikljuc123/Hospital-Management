@@ -1,0 +1,19 @@
+{
+  "id": "B-0844",
+  "control": "The doctor who admitted is not deleted with the stay",
+  "risks": [
+    "R-160",
+    "R-019"
+  ],
+  "file": "backend/Data/Migrations/20261223120000_Admissions.cs",
+  "find": "column: x => x.AdmittedByDoctorId, principalTable: \"Doctors\", principalColumn: \"Id\", onDelete: ReferentialAction.Restrict)",
+  "replace": "column: x => x.AdmittedByDoctorId, principalTable: \"Doctors\", principalColumn: \"Id\", onDelete: ReferentialAction.Cascade)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.DeleteDoctor_NamedOnAStay_Returns409_BothStay",
+      "row": "named: \"admitting\""
+    }
+  ],
+  "expect_message": "Conflict"
+}

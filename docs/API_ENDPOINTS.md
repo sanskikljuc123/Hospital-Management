@@ -16,7 +16,7 @@ tests check their requests and mocks against it (docs/testing/TEST_STRATEGY.md Â
   are always taken from that link, never from the request.
 - **Own data.** A user with only the `Patient` role is limited to the patient record an admin linked to their
   account (`PUT /api/User/{id}/link`). Until linked, they see empty lists and get 403 on individual records.
-  A patient gets 403 for any patient, appointment or medical record id that is not theirs, whether or not it
+  A patient gets 403 for any patient, appointment, stay or medical record id that is not theirs, whether or not it
   exists, so ids cannot be probed. Staff get 404 for an id that does not exist.
 - **Common responses.** Since 2026-11-23 every error that has a reason to give is ProblemDetails
   (application/problem+json) with the message in `detail`; model validation adds `errors` per field. Which

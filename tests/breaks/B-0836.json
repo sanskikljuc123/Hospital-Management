@@ -1,6 +1,6 @@
 {
   "id": "B-0836",
-  "control": "An admission locks the patient first",
+  "control": "An admission locks the patient",
   "risks": [
     "R-160"
   ],

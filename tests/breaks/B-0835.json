@@ -9,7 +9,7 @@
   "replace": "AuditActions.DepartmentDeleted, nameof(Department), id, new { department.Name }, cancellationToken",
   "level": "api",
   "tests": [
-    "CatalogTests.DeleteDepartment_ItsDoctorAndServiceLoseIt_TheAuditNamesOnlyTheDepartment"
+    "CatalogTests.DeleteDepartment_ItsDoctorNurseAndServiceLoseIt_TheAuditNamesOnlyTheDepartment"
   ],
-  "expect_message": "Expected: (Department.Deleted"
+  "expect_message": "Department.Deleted"
 }
