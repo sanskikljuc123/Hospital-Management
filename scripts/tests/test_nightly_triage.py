@@ -2,7 +2,7 @@
 counts only on an environment issue, nothing is closed, and an untriaged issue gets one reminder after 1 working day
 (QUALITY_GATES §3, §4). Run: python3 -I -m unittest discover -s scripts/tests
 
-Risk: R-123, R-079
+Risk: R-123, R-079, R-121
 
 gh is replaced by FakeGh, which records every call; no test reaches GitHub.
 """
@@ -21,6 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 URL = "https://github.com/o/r/actions/runs/7"
 FAILED = {"body": triage.failure_text("E2E", "failure", "abc", "https://github.com/o/r/actions/runs/1")}
 PASSED = {"body": triage.pass_text("E2E", "abc", "https://github.com/o/r/actions/runs/3", 1)}
+CANCELLED = {"body": triage.failure_text("E2E", "cancelled", "abc", "https://github.com/o/r/actions/runs/4")}
 PERSON = {"body": "Looks like Keycloak did not start; I will check."}
 # Wednesday 2026-12-16 10:00 UTC: no issue below is overdue at this time unless the test says so.
 NOW = datetime.datetime(2026, 12, 16, 10, 0, tzinfo=UTC)
@@ -167,6 +168,33 @@ class FailureTests(unittest.TestCase):
             "Next step (QUALITY_GATES §3, §4): do not re-run it to green. Within 1 working day, classify the failure "
             "with one label (`triage: product`, `triage: test`, `triage: environment`, `triage: unknown`) and assign "
             "an owner. Fill in the flaky-test or incident template (§6) here. A person closes this issue.\n"))
+
+    def test_a_cancelled_run_is_reported_with_its_possible_causes(self):
+        text = (
+            "<!-- nightly-failure: failed -->\n"
+            f"The scheduled run of **E2E** ended `cancelled` on `abc`: {URL}\n\n"
+            "Next step (QUALITY_GATES §3, §4): do not re-run it to green. Within 1 working day, classify the failure "
+            "with one label (`triage: product`, `triage: test`, `triage: environment`, `triage: unknown`) and assign "
+            "an owner. Fill in the flaky-test or incident template (§6) here. A person closes this issue.\n\n"
+            "`cancelled` means the run did not finish, so its checks are not verified. Possible causes: a job reached "
+            "its time limit (`timeout-minutes`), a person cancelled it, or a newer run on the same commit replaced it. "
+            "The run's annotations say which.\n")
+        # Attempt 2: the re-run rule is about passes only, a cancelled re-run is still a run that did not finish.
+        for issues, attempt, expected in (([], 1, ("create", "E2E", text)), ([issue()], 1, ("comment", 91, text)),
+                                          ([issue()], 2, ("comment", 91, text))):
+            with self.subTest(issues=len(issues), attempt=attempt):
+                gh = FakeGh(issues)
+                run(gh, conclusion="cancelled", attempt=attempt)
+                self.assertEqual(gh.calls, [expected])
+
+    def test_a_pass_after_a_cancelled_night_is_noted_once(self):
+        gh = FakeGh([issue()], {91: [FAILED, PASSED, CANCELLED]})
+        run(gh)
+        self.assertEqual(gh.calls, [("comment", 91, triage.pass_text("E2E", "abc", URL, 1))],
+                         "a cancelled night reopens the wait for a pass")
+        gh = FakeGh([issue()], {91: [FAILED, PASSED, CANCELLED, PASSED]})
+        run(gh)
+        self.assertEqual(gh.calls, [])
 
     def test_the_deadline_is_the_one_quality_gates_states(self):
         text = (ROOT / "docs" / "testing" / "QUALITY_GATES.md").read_text(encoding="utf-8")

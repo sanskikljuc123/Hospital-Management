@@ -48,12 +48,12 @@ class NightlyFailureWorkflowTests(unittest.TestCase):
         self.assertEqual({"CodeQL", "E2E", "Flaky tests", "Mutation"} <= scheduled_workflow_names(), True,
                          "the known scheduled workflows are found, so the comparison above is not over an empty set")
 
-    def test_every_scheduled_run_but_a_cancel_or_a_skip_is_reported(self):
+    def test_every_scheduled_run_but_a_skip_is_reported(self):
         # A pass must reach the script too: it writes the "next run passed" comment and the overdue reminders (R-123).
+        # A cancelled run too: GitHub gives that conclusion to a job over its timeout-minutes (R-121).
         condition = re.search(r"^    if: >-\n((?:      .*\n)+)", REPORT, re.M).group(1)
         self.assertEqual([line.strip() for line in condition.splitlines()], [
             "github.event.workflow_run.event == 'schedule'",
-            "&& github.event.workflow_run.conclusion != 'cancelled'",
             "&& github.event.workflow_run.conclusion != 'skipped'",
         ])
 

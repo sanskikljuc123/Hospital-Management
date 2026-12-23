@@ -122,8 +122,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
     runs-on: ubuntu-24.04
-    # A changed DTO runs the whole API suite once per mutant (AppointmentDtos.cs: 23 mutants, about an hour;
-    # MedicalRecordDtos.cs: 47, about 1 h 45 min), on top of the Stryker areas (Q-143). 300 minutes since phase D
+    # A changed DTO runs the API tests for every mutant (measured with the property tests in every run, the slower way:
+    # AppointmentDtos.cs, 23 mutants, about an hour; MedicalRecordDtos.cs, 47, about 1 h 45 min), on top of the Stryker areas (Q-143). 300 minutes since phase D
     # (product owner, 2026-12-21), when 180 stopped the job before the last DTO mutants and the frontend run.
     timeout-minutes: 300
     env:
@@ -207,7 +207,8 @@ jobs:
           --since:"$BASE_SHA" --break-at 0 --output "$RUNNER_TEMP/stryker-auth"
 
       # Every [Authorize] with a policy or roles in the changed controllers is removed, lets in one role it refuses or
-      # (on a class) loses one role, one mutant at a time against the API tests (about a minute each); a mutant that survives fails the job (TEST_STRATEGY §11).
+      # (on a class) loses one role, one mutant at a time against the authorization matrix, then the whole API suite
+      # when the matrix passes; a mutant that survives fails the job (TEST_STRATEGY §11).
       - name: Authorization attributes of the changed controllers
         env:
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
@@ -238,7 +239,8 @@ jobs:
           --since:"$BASE_SHA" --break-at 0 --output "$RUNNER_TEMP/stryker-data"
 
       # Every Required, Range, MaxLength, MinLength, StringLength and EmailAddress of the changed DTOs is removed or lets
-      # in one more value, one mutant at a time against the API tests; a mutant that survives fails the job (Q-143).
+      # in one more value, one mutant at a time against the API tests (the property tests only when the others pass); a
+      # mutant that survives fails the job (Q-143).
       - name: Validation attributes of the changed DTOs
         env:
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
@@ -301,7 +303,8 @@ jobs:
           retention-days: 14
 
   # Every [Authorize] with a policy or roles in every controller: removed, one refused role let in, or one role
-  # taken away, one mutant at a time against the API tests (scripts/authz_mutants.py). Stryker.NET does not mutate attributes.
+  # taken away, one mutant at a time against the authorization matrix, then the whole API suite when the matrix passes
+  # (scripts/authz_mutants.py). Stryker.NET does not mutate attributes.
   authorization-attributes:
     name: Authorization attribute mutants
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -433,8 +436,8 @@ jobs:
 
   # Every Required, Range, MaxLength, MinLength, StringLength and EmailAddress of the request DTOs (not the phone number's
   # line, Q-143 5): removed, or a bound that lets in one more value, one mutant at a time against the API tests
-  # (scripts/validation_mutants.py, a build and the whole API suite each: about 2½ minutes locally, so 75 mutants need
-  # about three hours). Stryker.NET does not mutate attributes.
+  # (scripts/validation_mutants.py: the API tests without the property tests, then the whole suite when those pass; 123
+  # mutants took 217 minutes on 2026-12-23 with the whole suite for each). Stryker.NET does not mutate attributes.
   validation-attributes:
     name: Validation attribute mutants
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

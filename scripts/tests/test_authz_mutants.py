@@ -9,7 +9,9 @@ import sys
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import authz_mutants  # noqa: E402
+from two_step_support import TwoStepCases  # noqa: E402
 
 POLICIES = {"AdminOnly": {"Admin"}, "Staff": {"Admin", "Doctor", "Nurse"}, "PatientRegistration": {"Admin", "Nurse"},
             "ClinicalStaff": {"Doctor", "Nurse"}, "DoctorOnly": {"Doctor"}, "PatientOnly": {"Patient"},
@@ -119,6 +121,22 @@ class RunTests(unittest.TestCase):
         self.assertEqual("error", self.classify(1, "error CS1002: ; expected\nBuild FAILED."))
         self.assertEqual("error", self.classify(1, ""))
         self.assertEqual("error", self.classify(0, ""))
+
+
+class TwoSteps(TwoStepCases, unittest.TestCase):
+    script = authz_mutants
+    first_step = "FullyQualifiedName~HospitalManagement.ApiTests.Security.AuthorizationMatrixTests."
+    source = controller("[Authorize(Policy = Policies.PatientRegistration)]", "public IActionResult Put() => Ok();")
+    mutant_ids = ("removed", "role+:Doctor", "role+:Patient")
+    in_first_step = "HospitalManagement.ApiTests.Security.AuthorizationMatrixTests.Endpoint_ForEachRole"
+    only_whole_suite = "HospitalManagement.ApiTests.Security.BolaTests.Patient_OtherPatient"
+
+    def test_the_first_step_names_the_matrix_test_class(self):
+        # A renamed class would leave the filter without a test, and every run would stop at the baseline.
+        text = (authz_mutants.ROOT / "backend/tests/HospitalManagement.ApiTests/Security/AuthorizationMatrixTests.cs"
+                ).read_text(encoding="utf-8")
+        self.assertIn("namespace HospitalManagement.ApiTests.Security;", text)
+        self.assertIn("public class AuthorizationMatrixTests\n", text)
 
 
 class PolicyRoles(unittest.TestCase):
