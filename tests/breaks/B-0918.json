@@ -1,0 +1,15 @@
+{
+  "id": "B-0918",
+  "control": "A patient never sees which nurse edited a stay's record (Q-161)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.LastEditedByNurseId == null) return record;",
+  "replace": "if (record.LastEditedByNurseId != 0) return record;",
+  "level": "api",
+  "tests": [
+    "StayRecordTests.NursesDraft_IsHiddenFromThePatient_UntilTheResponsibleDoctorSigns_WithoutTheNurse"
+  ],
+  "expect_message": "Values differ"
+}

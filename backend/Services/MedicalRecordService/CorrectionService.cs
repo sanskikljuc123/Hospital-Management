@@ -67,13 +67,9 @@ namespace Services.MedicalRecordService
                 return ServiceResult<T>.Invalid($"Unknown field '{field}'. Use one of: {string.Join(", ", AddendumFields.Doctor)}");
             if (editor.NurseId == null) return null;
             if (!AddendumFields.Nurse.Contains(field)) return ServiceResult<T>.Forbidden(MedicalRecordService.NurseOnlyVitalsAndNotes);
-            var departmentId = await _context.Appointments.AsNoTracking()
-                .Where(a => a.Id == record.AppointmentId)
-                .Select(a => a.DepartmentId)
-                .FirstOrDefaultAsync(cancellationToken);
-            return departmentId is { } department && editor.DepartmentIds.Contains(department)
+            return await _context.IsInDepartmentsOfAsync(record, editor, cancellationToken)
                 ? null
-                : ServiceResult<T>.Forbidden(MedicalRecordService.NurseOnlyOwnDepartment);
+                : ServiceResult<T>.Forbidden(MedicalRecordService.OutsideDepartments(record));
         }
 
         private MedicalRecordAddendum NewAddendum(int recordId, MedicalRecordAddendumCreateDto dto, RecordEditor editor) => new()

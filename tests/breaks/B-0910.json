@@ -1,0 +1,16 @@
+{
+  "id": "B-0910",
+  "control": "A stay with a record is not cancelled (Q-180)",
+  "risks": [
+    "R-161",
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "m.AdmissionId == id,",
+  "replace": "m.AdmissionId == -id,",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Cancel_WithADraftSignedOrDeletedRecord_IsConflict"
+  ],
+  "expect_message": "has a medical record"
+}

@@ -5,8 +5,8 @@
     "R-140"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (dto.Diagnosis != null || dto.Treatment != null)",
-  "replace": "if (dto.Diagnosis != null)",
+  "find": "if (dto.Diagnosis != null || dto.Treatment != null)\n                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes));\n            }\n            // A doctor attaches",
+  "replace": "if (dto.Diagnosis != null)\n                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes));\n            }\n            // A doctor attaches",
   "level": "unit",
   "tests": [
     "NurseDraftServiceTests.Create_ByNurse_WithADiagnosisOrTreatment_IsForbiddenWithReason_AndStoresNothing"

@@ -1,0 +1,19 @@
+{
+  "id": "B-0911",
+  "control": "A deleted draft keeps the stay too (Q-180)",
+  "risks": [
+    "R-161",
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "m.AdmissionId == id,",
+  "replace": "m.AdmissionId == id && m.DeletedAt == null,",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.Cancel_WithADraftSignedOrDeletedRecord_IsConflict",
+      "row": "deleted draft"
+    }
+  ],
+  "expect_message": "has a medical record"
+}

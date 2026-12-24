@@ -1,0 +1,19 @@
+{
+  "id": "B-0915",
+  "control": "Two drafts of one doctor on one stay that race get the service's text (Q-179)",
+  "risks": [
+    "R-161",
+    "R-117"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": ": stayDraftTaken ? Services.MedicalRecordService.MedicalRecordService.StayHasDraft",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DbUpdateExceptionHandlerTests.LiveStayDraftIndexRefusal_Is409_WithTheServicesText",
+      "row": "LiveDraft"
+    }
+  ],
+  "expect_message": "Values differ"
+}

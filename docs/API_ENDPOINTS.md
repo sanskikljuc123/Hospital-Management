@@ -225,7 +225,8 @@ Admins have no access to clinical content. A doctor or nurse reaches only the re
 team** (RISK_REGISTER Q-139, Q-140): the doctor of each of the patient's `Scheduled`, `Confirmed` or `Completed`
 appointments, and the doctors and nurses of the department stored on it (the doctor's department when it was booked;
 a nurse's department includes an active temporary assignment, see Nurses); in the same way the responsible doctor and
-the department of each of the patient's stays that was not cancelled (Q-177, Q-186). The care team is checked first on every
+the department of each of the patient's stays that was not cancelled, and every doctor with a draft or signed record on
+the stay that is not deleted (Q-177, Q-186, Q-194). The care team is checked first on every
 endpoint below: outside it, and for an id that does not exist, the answer is 403 with an empty body and nothing
 changes; a list simply leaves the record out. A doctor or nurse without a linked profile, or a nurse without a
 department, reaches no record.
@@ -234,10 +235,10 @@ department, reaches no record.
 |---|---|---|---|---|---|
 | GET | `/api/MedicalRecord` | List records, drafts included for the care team | Doctor, Nurse (care team; with `patientId`, also under an own emergency access); Patient (own signed records only) | Query: `patientId` (optional; forced for patients) | `MedicalRecordDto[]` |
 | GET | `/api/MedicalRecord/{id}` | Get one record | Doctor, Nurse (care team or own emergency access); Patient (own signed records only) | – | `MedicalRecordDto` |
-| POST | `/api/MedicalRecord` | Create a draft. A doctor writes for an own visit; a nurse writes vital signs and notes for a visit of her department (Q-158 … Q-162) | Doctor (linked); Nurse (linked, care team, visit's department) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
-| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes and vital signs. Any doctor of the care team may edit a draft; a nurse of the visit's department changes only vital signs and notes; every change becomes a new revision | Doctor (linked, care team); Nurse (linked, care team, visit's department) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
+| POST | `/api/MedicalRecord` | Create a draft. A doctor writes for an own visit or on a stay in their department; a nurse writes vital signs and notes for a visit or a stay of her department (Q-158 … Q-162, Q-179) | Doctor (linked; stay's department); Nurse (linked, care team, visit's or stay's department) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
+| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes and vital signs. Any doctor of the care team may edit a draft; a nurse of the visit's or stay's department changes only vital signs and notes; every change becomes a new revision | Doctor (linked, care team); Nurse (linked, care team, visit's or stay's department) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
 | GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when, also of a deleted draft | Doctor, Nurse (care team or own emergency access) | – | `MedicalRecordRevisionDto[]` |
-| POST | `/api/MedicalRecord/{id}/addenda` | Add an addendum to a signed record; the signed content never changes (Q-133, Q-163) | Doctor (linked, care team); Nurse (linked, care team, visit's department; vital signs and notes only) | `MedicalRecordAddendumCreateDto` | 201 + `MedicalRecordAddendumDto` |
+| POST | `/api/MedicalRecord/{id}/addenda` | Add an addendum to a signed record; the signed content never changes (Q-133, Q-163) | Doctor (linked, care team); Nurse (linked, care team, visit's or stay's department; vital signs and notes only) | `MedicalRecordAddendumCreateDto` | 201 + `MedicalRecordAddendumDto` |
 | POST | `/api/MedicalRecord/{id}/correction-requests` | The patient asks for a correction of an own signed record | Patient (own signed records only) | `CorrectionRequestCreateDto` | 201 + `CorrectionRequestDto` |
 | GET | `/api/MedicalRecord/correction-requests?patientId=` | A patient's own requests, newest first; a doctor's open requests of the care team's patients, oldest first; a doctor holding an emergency access to `patientId`: that patient's open requests, oldest first, audited (Q-170) | Doctor (linked); Patient (own only) | – | `CorrectionRequestDto[]` |
 | POST | `/api/MedicalRecord/correction-requests/{id}/accept` | Accept an open request by writing the addendum that corrects the record | Doctor (linked, care team) | `MedicalRecordAddendumCreateDto` | `CorrectionRequestDto` |
@@ -245,7 +246,8 @@ department, reaches no record.
 | POST | `/api/MedicalRecord/correction-requests/{id}/withdraw` | The patient withdraws an own open request | Patient (own only) | – | `CorrectionRequestDto` |
 
 - **Author.** The record's `doctorId` is the doctor linked to the caller's account (for a nurse's draft, the
-  visit's doctor); a `doctorId` sent in the body is ignored. `appointmentId` is required (400 without it, Q-131; older records may have none) and must be an appointment of the same patient **and** the
+  visit's doctor); a `doctorId` sent in the body is ignored. Exactly one of `appointmentId` and `admissionId` is
+  sent (400 for both or neither, Q-131, Q-179; older records may have none). `appointmentId` must be an appointment of the same patient **and** the
   same doctor (400 otherwise, checked first). The appointment must also be a visit that can have taken
   place: it has started (`scheduledAt` ≤ now) and is `Scheduled`, `Confirmed` or `Completed` — 409 for a
   future, `Cancelled` or `NoShow` appointment, nothing written. An unlinked doctor gets 403.
@@ -253,6 +255,12 @@ department, reaches no record.
   temporary assignment (403 with a reason otherwise). She sends no diagnosis or treatment, and on an edit they must
   stay as they are (403 "A nurse can change only vital signs and notes"). The record's doctor is the appointment's
   doctor. Only the nurse who started a draft, or the record's doctor, may delete it. Only a doctor signs.
+- **On a stay** (`admissionId`, Q-179). From the admission on, also after the discharge, a doctor of the stay's department
+  writes their own record (403 for any other doctor); a nurse of that department starts one for the doctor responsible at
+  that moment. 400 for another patient's stay, 409 for a cancelled one. Each doctor has at most one open draft per
+  stay (409, also when two race: `IX_MedicalRecords_AdmissionId_DoctorId_LiveDraft`), counted apart from the drafts of visits.
+  Only the doctor named on the record signs it, also after the discharge or a change of the responsible doctor. A nurse
+  saves, deletes and adds to it by the department stored on the record when it was started.
 - **One live draft per visit.** A visit has at most one draft that is not deleted: a second one is 409 "This visit
   already has a draft medical record", also when two saves race (unique index `IX_MedicalRecords_AppointmentId_LiveDraft`).
 - **Vital signs** (all optional): systolic 50–300 and diastolic 20–200 mmHg, both or neither, diastolic below
@@ -268,7 +276,7 @@ department, reaches no record.
   never deleted.
 - **Addenda** (Q-133, Q-163 … Q-165). A signed record is never edited; a doctor or nurse of the care team adds an
   addendum instead: one field (`Diagnosis`, `Treatment`, `Notes` or a vital sign; a nurse only vital signs and
-  `Notes`, for a visit of her department) and a text of at most 2000 characters. A draft is 409 "An addendum can be
+  `Notes`, for a visit or a stay of her department) and a text of at most 2000 characters. A draft is 409 "An addendum can be
   added only to a signed medical record"; an unknown field is 400. The addendum stores the author and the time, and
   `MedicalRecordDto.addenda` lists them oldest first. A patient sees the addenda of an own signed record, but not a
   nurse's name. An archived patient's record still takes addenda. Addenda are never changed or deleted.
@@ -287,7 +295,7 @@ department, reaches no record.
 
 ```jsonc
 // MedicalRecordCreateDto (no doctorId: the author comes from the caller's account)
-{ "patientId": 1, "appointmentId": 1, "diagnosis": "Hypertension",
+{ "patientId": 1, "appointmentId": 1, "diagnosis": "Hypertension", // or "admissionId" instead of "appointmentId"
   "treatment": "Lisinopril 10mg", "notes": "Review in 3 months",
   "systolicMmHg": 120, "diastolicMmHg": 80, "pulseBpm": 72, "temperatureC": 37.2, "spO2Percent": 98, "weightKg": 70.5 }
 
@@ -296,7 +304,7 @@ department, reaches no record.
 
 // MedicalRecordDto — revision is the current version number (1 = never edited)
 { "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "doctorId": 1, "doctorName": "Oliver Bennett",
-  "appointmentId": 1, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg",
+  "appointmentId": 1, "admissionId": null, "diagnosis": "Hypertension", "treatment": "Lisinopril 20mg",
   "notes": "Dose increased", "createdAt": "2026-11-12T12:45:44Z", "updatedAt": "2026-11-14T09:10:00Z",
   "lastEditedByDoctorId": 2, "lastEditedByDoctorName": "Jane Smith", "lastEditedByNurseId": null,
   "lastEditedByName": "Jane Smith", "lastEditedByRole": "Doctor", "systolicMmHg": 120, "diastolicMmHg": 80,
@@ -446,7 +454,9 @@ is cancelled, it puts the patient in the care team of its department and of its 
   the admission; left out, each is now.
 - **One stay at a time.** 409 "The patient already has an open admission", also when two admissions race (unique index
   `IX_Admissions_PatientId_Open`); a new stay starts at or after the end of the last one that was not cancelled (409).
-- **End.** Only an open stay is discharged or cancelled (409 "This admission is already discharged or cancelled").
+- **End.** Only an open stay is discharged or cancelled (409 "This admission is already discharged or cancelled"). A stay
+  with a medical record, a deleted draft included, is not cancelled (409 "The admission has a medical record and cannot be
+  cancelled").
 - **Reopening** needs a reason of 10 to 500 characters, kept in the audit log only; do not enter clinical information.
   409 for a stay that is not discharged, that is not the patient's latest, whose department was deleted, whose patient is
   archived or already has an open stay.

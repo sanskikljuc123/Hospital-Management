@@ -13,6 +13,11 @@
     {
       "test": "AdmissionRaceTests.DischargeAndCancel_AtOnce_TheFirstWins",
       "row": "dischargeFirst: True"
+    },
+    {
+      "test": "AdmissionRaceTests.CancelAndNewRecord_AtOnce_TheFirstWins",
+      "row": "False",
+      "expect_message": "Conflict"
     }
   ],
   "expect_message": "This admission is already"

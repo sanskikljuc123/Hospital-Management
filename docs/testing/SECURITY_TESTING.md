@@ -24,8 +24,9 @@ other ID, existing or not. **Own, signed only** — as Own, and a draft medical 
 patient: their own draft gets the same 403 as any other id (R-101, Q-131). **Linked** — allowed only for a Doctor
 account linked to a doctor profile; 403 otherwise. **Team** — allowed only for a record of a patient in the caller's
 care team (Q-139, Q-140): the doctors of the patient's counting appointments and the doctors and nurses of the
-departments they were booked in, and in the same way of the patient's stays that were not cancelled (Q-177, Q-186); outside it, and for an unknown id, an empty 403, and a list leaves the record out
-(R-107, R-111). Signing also needs the doctor of the record's appointment, and
+departments they were booked in, and in the same way of the patient's stays that were not cancelled, with every doctor who has a draft or signed record on
+the stay that is not deleted (Q-177, Q-186, Q-194); outside it, and for an unknown id, an empty 403, and a list leaves the record out
+(R-107, R-111). Signing also needs the doctor of the record's appointment, or the doctor named on a stay's record (R-159), and
 deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **Team or emergency** — as
 Team, or for a patient to whom the caller holds an active emergency access (Q-170): read only, for 24 hours, each read
 audited on the patient (Q-172); it never counts as Team for a write or for deciding a correction request (R-151); a doctor reads the patient's open
@@ -60,12 +61,12 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `POST/PUT/DELETE /api/Doctor…` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/MedicalRecord` | 403 | Team or emergency (filtered list) | Team or emergency (filtered list) | Own, signed only (filtered list) | 403 | R-001, R-020, R-101, R-107 |
 | `GET /api/MedicalRecord/{id}` | 403 | Team or emergency | Team or emergency | Own, signed only | 403 | R-001, R-004, R-020, R-101, R-107, R-111, R-152 |
-| `POST /api/MedicalRecord` | 403 | Linked | Linked, visit's department | 403 | 403 | R-010, R-021, R-122, R-140, R-144 |
-| `PUT /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, visit's department | 403 | 403 | R-011, R-021, R-100, R-107, R-140, R-141, R-144 |
-| `POST /api/MedicalRecord/{id}/sign` | 403 | Linked, Team | 403 | 403 | 403 | R-100, R-107 |
-| `DELETE /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, own draft | 403 | 403 | R-105, R-107, R-144 |
+| `POST /api/MedicalRecord` | 403 | Linked, own visit or stay's department | Linked, visit's or stay's department | 403 | 403 | R-010, R-021, R-122, R-140, R-144, R-159, R-161 |
+| `PUT /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, the record's department (visit's or stay's) | 403 | 403 | R-011, R-021, R-100, R-107, R-140, R-141, R-144, R-159 |
+| `POST /api/MedicalRecord/{id}/sign` | 403 | Linked, Team | 403 | 403 | 403 | R-100, R-107, R-159 |
+| `DELETE /api/MedicalRecord/{id}` | 403 | Linked, Team | Linked, Team, own draft | 403 | 403 | R-105, R-107, R-144, R-159 |
 | `GET /api/MedicalRecord/{id}/history` | 403 | Team or emergency | Team or emergency | 403 | 403 | R-011, R-020, R-107, R-152 |
-| `POST /api/MedicalRecord/{id}/addenda` | 403 | Linked, Team | Linked, Team, visit's department | 403 | 403 | R-145, R-146, R-150 |
+| `POST /api/MedicalRecord/{id}/addenda` | 403 | Linked, Team | Linked, Team, the record's department (visit's or stay's) | 403 | 403 | R-145, R-146, R-150, R-159 |
 | `POST /api/MedicalRecord/{id}/correction-requests` | 403 | 403 | 403 | Own, signed only | 403 | R-147, R-148, R-150 |
 | `GET /api/MedicalRecord/correction-requests` | 403 | Team or emergency (filtered list) | 403 | Own (filtered list) | 403 | R-147, R-148, R-156 |
 | `POST /api/MedicalRecord/correction-requests/{id}/accept`, `POST /api/MedicalRecord/correction-requests/{id}/refuse` | 403 | Linked, Team | 403 | 403 | 403 | R-146, R-149 |
@@ -193,6 +194,8 @@ Y, where P is admitted under D2; doctor DZ and nurse NZ work in Z (`StayAccessTe
 | The admission is cancelled; the same with an earlier discharged stay or a booked visit in Y | D2, D3 and NY are outside again; they keep the access |
 | DZ or NZ lists; reads, saves, deletes or adds an addendum, DZ also signs, on P's draft, signed record or an unknown id | The list leaves them out; the same empty 403 for each; nothing changes |
 | D2 moves to Z; the admission is then cancelled | D2 and Y keep the access, DZ gets none; then D2 has none |
+| A doctor with an own draft or signed record on the stay moves to another department; with only a deleted draft (`StayRecordTests`) | They read and sign their own record, never a colleague's; no access (Q-194) |
+| A doctor or nurse of another department, also with an emergency access, starts a record on the stay (`StayRecordTests`) | 403 with the reason; nothing stored (R-151, R-159) |
 | D3 and NY save P's draft of the visit in X | 200; 403 "A nurse can write only records of visits in her department" |
 | D2, holding an emergency access, admits P; the admission is cancelled within, or after, the 24 hours | Reads and writes as the team, nothing audited as an emergency read, the access still counts toward three; reads only, audited again; an empty 403 (`EmergencyAccessTests`, `EmergencyAccessHostTests`) |
 

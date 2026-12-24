@@ -17,13 +17,19 @@ namespace Services.MedicalRecordService
         public const string StaleRevision = "Someone else saved this medical record in the meantime. Reload it and try again.";
         public const string DiagnosisRequiredToSign = "A diagnosis is required to sign the medical record";
         public const string OnlyAppointmentDoctorSigns = "Only the doctor of the record's appointment can sign it";
+        public const string OnlyRecordDoctorSigns = "Only the doctor named on the record can sign it";
         public const string OnlyAuthorDeletes = "Only the doctor who wrote the draft can delete it";
         public const string NurseOnlyVitalsAndNotes = "A nurse can change only vital signs and notes";
         public const string NurseOnlyOwnDepartment = "A nurse can write only records of visits in her department";
+        public const string NurseOnlyOwnDepartmentStay = "A nurse can write only records of stays in her department";
+        public const string DoctorOnlyOwnDepartmentStay = "Only a doctor of the patient's current department can write a record on the admission";
         public const string OnlyStarterOrDoctorDeletes = "Only the nurse who started the draft or the record's doctor can delete it";
         public const string NotLinkedToDoctor = "This account is not linked to a doctor profile";
         public const string NotLinkedToNurse = "This account is not linked to a nurse profile";
         public const string VisitHasDraft = "This visit already has a draft medical record";
+        public const string StayHasDraft = "The doctor already has a draft medical record for this admission";
+        public const string StayCancelled = "A medical record cannot be written on a cancelled admission";
+        public const string OneSourceRequired = "A medical record needs exactly one source: an appointment or an admission";
 
         private readonly ApplicationDbContext _context;
         private readonly IAuditService _audit;
@@ -178,49 +184,23 @@ namespace Services.MedicalRecordService
             // No new record for an archived patient; existing records can still be amended (Q-095 J).
             if (patient.ArchivedAt != null) return ServiceResult<MedicalRecordDto>.Conflict(PatientRules.Archived);
             var now = _time.GetUtcNow().UtcDateTime;
-            // Every new record documents a visit (Q-131); the API's model validation refuses a missing one first.
-            if (dto.AppointmentId is not { } appointmentId)
-                return ServiceResult<MedicalRecordDto>.Invalid("An appointment is required for a new medical record");
+            // Exactly one source, a visit or a stay (Q-131, Q-179); the API's model validation refuses both and neither first.
+            if (dto.AppointmentId.HasValue == dto.AdmissionId.HasValue)
+                return ServiceResult<MedicalRecordDto>.Invalid(OneSourceRequired);
+            var (source, refused) = dto.AppointmentId is { } appointmentId
+                ? await VisitSourceAsync(appointmentId, dto, editor, now, cancellationToken)
+                : await StaySourceAsync(dto.AdmissionId!.Value, dto, editor, cancellationToken);
+            if (refused != null) return refused;
 
-            // The appointment's row is locked first, so a status change or a second draft at the same moment waits for
-            // this record, or this record sees that change (A-006, AppointmentLocking, R-122).
-            var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken);
-
-            if (editor.NurseId.HasValue)
-            {
-                // A nurse writes for a visit of this patient with any doctor (400 otherwise)...
-                if (appointment == null || appointment.PatientId != dto.PatientId)
-                    return ServiceResult<MedicalRecordDto>.Invalid($"Appointment with ID {appointmentId} not found for this patient");
-                // ...only in her departments (Q-158, R-144)...
-                if (!InDepartments(appointment.DepartmentId, editor))
-                    return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment);
-                // ...and never a diagnosis or a treatment (Q-159, R-140).
-                if (dto.Diagnosis != null || dto.Treatment != null)
-                    return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes);
-            }
-            // A doctor attaches a record only to an appointment of this patient with this doctor (400)...
-            else if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != editor.DoctorId)
-                return ServiceResult<MedicalRecordDto>.Invalid(
-                    $"Appointment with ID {appointmentId} not found for this patient and doctor");
-
-            // ...and only to a visit that can have taken place: started, not cancelled, not missed (R-053, 409).
-            if (appointment.ScheduledAt > now
-                || appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
-                return ServiceResult<MedicalRecordDto>.Conflict(
-                    "A medical record can only be attached to an appointment that has started and was not cancelled or missed");
-
-            // One live draft per visit (Q-158, R-122); the unique index IX_MedicalRecords_AppointmentId_LiveDraft backs it.
-            if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == appointmentId
-                    && m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))
-                return ServiceResult<MedicalRecordDto>.Conflict(VisitHasDraft);
-
-            // Every new record starts as a draft; only signing makes it final (Q-131, R-100). Its doctor is the visit's
-            // doctor, also when a nurse starts it (Q-158).
+            // Every new record starts as a draft; only signing makes it final (Q-131, R-100). Its source names its doctor,
+            // also when a nurse starts it (Q-158, Q-179).
             var record = new MedicalRecord
             {
                 PatientId = dto.PatientId,
-                DoctorId = appointment.DoctorId,
-                AppointmentId = appointmentId,
+                DoctorId = source!.DoctorId,
+                AppointmentId = dto.AppointmentId,
+                AdmissionId = dto.AdmissionId,
+                StayDepartmentId = source.StayDepartmentId,
                 Diagnosis = dto.Diagnosis,
                 Treatment = dto.Treatment,
                 Notes = dto.Notes,
@@ -239,6 +219,84 @@ namespace Services.MedicalRecordService
             return ServiceResult<MedicalRecordDto>.Ok((await GetByIdAsync(record.Id, cancellationToken: cancellationToken))!);
         }
 
+        /// <summary>What a new record takes from its visit or stay: its doctor, and a stay's department.</summary>
+        private sealed record RecordSource(int DoctorId, int? StayDepartmentId);
+
+        /// <summary>The visit a new record documents, or the refusal.</summary>
+        private async Task<(RecordSource? Source, ServiceResult<MedicalRecordDto>? Refused)> VisitSourceAsync(int appointmentId,
+            MedicalRecordCreateDto dto, RecordEditor editor, DateTime now, CancellationToken cancellationToken)
+        {
+            // The appointment's row is locked first, so a status change or a second draft at the same moment waits for
+            // this record, or this record sees that change (A-006, AppointmentLocking, R-122).
+            var appointment = await _context.FindAppointmentForUpdateAsync(appointmentId, cancellationToken);
+
+            if (editor.NurseId.HasValue)
+            {
+                // A nurse writes for a visit of this patient with any doctor (400 otherwise)...
+                if (appointment == null || appointment.PatientId != dto.PatientId)
+                    return (null, ServiceResult<MedicalRecordDto>.Invalid($"Appointment with ID {appointmentId} not found for this patient"));
+                // ...only in her departments (Q-158, R-144)...
+                if (!InDepartments(appointment.DepartmentId, editor))
+                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment));
+                // ...and never a diagnosis or a treatment (Q-159, R-140).
+                if (dto.Diagnosis != null || dto.Treatment != null)
+                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes));
+            }
+            // A doctor attaches a record only to an appointment of this patient with this doctor (400)...
+            else if (appointment == null || appointment.PatientId != dto.PatientId || appointment.DoctorId != editor.DoctorId)
+                return (null, ServiceResult<MedicalRecordDto>.Invalid(
+                    $"Appointment with ID {appointmentId} not found for this patient and doctor"));
+
+            // ...and only to a visit that can have taken place: started, not cancelled, not missed (R-053, 409).
+            if (appointment.ScheduledAt > now
+                || appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.NoShow)
+                return (null, ServiceResult<MedicalRecordDto>.Conflict(
+                    "A medical record can only be attached to an appointment that has started and was not cancelled or missed"));
+
+            // One live draft per visit (Q-158, R-122); the unique index IX_MedicalRecords_AppointmentId_LiveDraft backs it.
+            if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == appointmentId
+                    && m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))
+                return (null, ServiceResult<MedicalRecordDto>.Conflict(VisitHasDraft));
+
+            return (new RecordSource(appointment.DoctorId, null), null);
+        }
+
+        /// <summary>
+        /// The stay a new record is written on, or the refusal: every doctor of the patient's current department writes their own
+        /// record, and a nurse of it starts one for the doctor responsible now (Q-179). It may start after the discharge too.
+        /// </summary>
+        private async Task<(RecordSource? Source, ServiceResult<MedicalRecordDto>? Refused)> StaySourceAsync(int admissionId,
+            MedicalRecordCreateDto dto, RecordEditor editor, CancellationToken cancellationToken)
+        {
+            // The stay's row is locked first, so a cancellation or a second draft at the same moment waits for this record, or
+            // this record sees it (R-161).
+            var admission = await _context.FindAdmissionForUpdateAsync(admissionId, cancellationToken);
+            if (admission == null || admission.PatientId != dto.PatientId)
+                return (null, ServiceResult<MedicalRecordDto>.Invalid($"Admission with ID {admissionId} not found for this patient"));
+
+            if (editor.NurseId.HasValue)
+            {
+                if (!InDepartments(admission.DepartmentId, editor))
+                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartmentStay));
+                if (dto.Diagnosis != null || dto.Treatment != null)
+                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes));
+            }
+            else if (!await _context.Doctors.AnyAsync(d => d.Id == editor.DoctorId && d.DepartmentId == admission.DepartmentId,
+                         cancellationToken))
+                return (null, ServiceResult<MedicalRecordDto>.Forbidden(DoctorOnlyOwnDepartmentStay));
+
+            if (admission.Status == AdmissionStatus.Cancelled)
+                return (null, ServiceResult<MedicalRecordDto>.Conflict(StayCancelled));
+
+            // One live draft per stay and doctor; the unique index IX_MedicalRecords_AdmissionId_DoctorId_LiveDraft backs it.
+            var doctorId = editor.DoctorId ?? admission.ResponsibleDoctorId;
+            if (await _context.MedicalRecords.AnyAsync(m => m.AdmissionId == admissionId && m.DoctorId == doctorId
+                    && m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))
+                return (null, ServiceResult<MedicalRecordDto>.Conflict(StayHasDraft));
+
+            return (new RecordSource(doctorId, admission.DepartmentId), null);
+        }
+
         public Task<ServiceResult<MedicalRecordDto>> UpdateAsync(int id, MedicalRecordUpdateDto dto, int doctorId,
             CancellationToken cancellationToken = default) =>
             UpdateAsync(id, dto, RecordEditor.Doctor(doctorId), cancellationToken);
@@ -250,9 +308,9 @@ namespace Services.MedicalRecordService
             if (record == null || record.DeletedAt != null) return NotFound(id);
             // A signed record never changes (R-100).
             if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(SignedCannotChange);
-            // A nurse writes only drafts of visits in her departments (R-144).
-            if (editor.NurseId.HasValue && !await VisitInDepartmentsAsync(record, editor, cancellationToken))
-                return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment);
+            // A nurse writes only drafts of visits and stays in her departments (R-144, R-159).
+            if (editor.NurseId.HasValue && !await _context.IsInDepartmentsOfAsync(record, editor, cancellationToken))
+                return ServiceResult<MedicalRecordDto>.Forbidden(OutsideDepartments(record));
 
             var lastRevision = await CurrentRevisionAsync(id, cancellationToken);
             // Only the revision the editor saw may be overwritten (R-056).
@@ -323,15 +381,9 @@ namespace Services.MedicalRecordService
         private static bool InDepartments(int? departmentId, RecordEditor editor) =>
             departmentId is { } department && editor.DepartmentIds.Contains(department);
 
-        /// <summary>Whether the visit the record documents is in the nurse's departments; a record without a visit is not.</summary>
-        private async Task<bool> VisitInDepartmentsAsync(MedicalRecord record, RecordEditor editor, CancellationToken cancellationToken)
-        {
-            var departmentId = await _context.Appointments.AsNoTracking()
-                .Where(a => a.Id == record.AppointmentId)
-                .Select(a => a.DepartmentId)
-                .FirstOrDefaultAsync(cancellationToken);
-            return InDepartments(departmentId, editor);
-        }
+        /// <summary>The refusal of a nurse who works in another department than the record's.</summary>
+        internal static string OutsideDepartments(MedicalRecord record) =>
+            record.AdmissionId == null ? NurseOnlyOwnDepartment : NurseOnlyOwnDepartmentStay;
 
         public async Task<ServiceResult<MedicalRecordDto>> SignAsync(int id, MedicalRecordSignDto dto, int doctorId,
             CancellationToken cancellationToken = default)
@@ -340,12 +392,14 @@ namespace Services.MedicalRecordService
             if (record == null || record.DeletedAt != null) return NotFound(id);
             if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<MedicalRecordDto>.Conflict(AlreadySigned);
 
+            // The doctor named on a stay's record signs it, whoever is responsible for the stay now (Q-179, R-159).
+            if (record.AdmissionId != null)
+            {
+                if (record.DoctorId != doctorId) return ServiceResult<MedicalRecordDto>.Forbidden(OnlyRecordDoctorSigns);
+            }
             // Only the doctor of the visit the record documents signs it (point 3 of the plan, R-100).
-            var appointmentDoctorId = await _context.Appointments.AsNoTracking()
-                .Where(a => a.Id == record.AppointmentId)
-                .Select(a => (int?)a.DoctorId)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (appointmentDoctorId != doctorId) return ServiceResult<MedicalRecordDto>.Forbidden(OnlyAppointmentDoctorSigns);
+            else if (await AppointmentDoctorIdAsync(record, cancellationToken) != doctorId)
+                return ServiceResult<MedicalRecordDto>.Forbidden(OnlyAppointmentDoctorSigns);
 
             // The doctor signs exactly the version they saw (Q-136).
             if (dto.Revision != await CurrentRevisionAsync(id, cancellationToken))
@@ -377,10 +431,10 @@ namespace Services.MedicalRecordService
             if (record.Status == MedicalRecordStatus.Signed) return ServiceResult<bool>.Conflict(SignedCannotBeDeleted);
             if (editor.NurseId is { } nurseId)
             {
-                // The nurse who started the draft, while its visit is in her departments.
+                // The nurse who started the draft, while its visit or stay is in her departments.
                 var startedByHer = await _context.MedicalRecordRevisions.AnyAsync(
                     r => r.MedicalRecordId == id && r.Revision == 1 && r.EditedByNurseId == nurseId, cancellationToken);
-                if (!startedByHer || !await VisitInDepartmentsAsync(record, editor, cancellationToken))
+                if (!startedByHer || !await _context.IsInDepartmentsOfAsync(record, editor, cancellationToken))
                     return ServiceResult<bool>.Forbidden(OnlyStarterOrDoctorDeletes);
             }
             else if (record.DoctorId != editor.DoctorId) return ServiceResult<bool>.Forbidden(OnlyAuthorDeletes);
@@ -394,6 +448,12 @@ namespace Services.MedicalRecordService
                 cancellationToken: cancellationToken);
             return ServiceResult<bool>.Ok(true);
         }
+
+        private async Task<int?> AppointmentDoctorIdAsync(MedicalRecord record, CancellationToken cancellationToken) =>
+            await _context.Appointments.AsNoTracking()
+                .Where(a => a.Id == record.AppointmentId)
+                .Select(a => (int?)a.DoctorId)
+                .FirstOrDefaultAsync(cancellationToken);
 
         private static ServiceResult<MedicalRecordDto> NotFound(int id) =>
             ServiceResult<MedicalRecordDto>.NotFound($"Medical record with ID {id} not found");
@@ -434,6 +494,7 @@ namespace Services.MedicalRecordService
                 DoctorId = m.DoctorId,
                 DoctorName = m.Doctor!.FirstName + " " + m.Doctor.LastName,
                 AppointmentId = m.AppointmentId,
+                AdmissionId = m.AdmissionId,
                 Diagnosis = m.Diagnosis,
                 Treatment = m.Treatment,
                 Notes = m.Notes,

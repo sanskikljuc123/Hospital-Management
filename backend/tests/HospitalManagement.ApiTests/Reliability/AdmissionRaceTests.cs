@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalManagement.ApiTests.Reliability;
 
@@ -55,6 +57,9 @@ public class AdmissionRaceTests : IAsyncLifetime
         new { reason = "Discharged by mistake" }, "reopening the stay");
     private Request Discharge(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/discharge", new { }, "the discharge");
     private Request Cancel(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/cancel", new { }, "the cancellation");
+
+    private Request WriteRecord(int id, TestUser? caller = null) => new(caller ?? _doctorX, HttpMethod.Post, "/api/MedicalRecord",
+        new { patientId = _patient, admissionId = id, notes = "Synthetic note" }, "the new record");
 
     private async Task<HttpResponseMessage> SendAsync(Request request)
     {
@@ -192,6 +197,52 @@ public class AdmissionRaceTests : IAsyncLifetime
         var ended = dischargeFirst ? "Discharged" : "Cancelled";
         Assert.Equal(new[] { ended }, await StatusesAsync());
         Assert.Equal(new[] { "Admission." + ended, "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+    }
+
+    private async Task<string[]> RecordsOnAsync(int stay)
+    {
+        using var scope = _fixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        return await db.MedicalRecords.AsNoTracking().Where(m => m.AdmissionId == stay).OrderBy(m => m.Id)
+            .Select(m => m.DoctorId + " " + m.Status).ToArrayAsync();
+    }
+
+    // The stay's row is held without its key, as the patient's above: only a request that locks the stay itself waits.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-161")]
+    [Trait("Scenario", "F-22.4")]
+    [Trait("Scenario", "F-22.7")]
+    public async Task CancelAndNewRecord_AtOnce_TheFirstWins(bool cancelFirst)
+    {
+        var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId);
+        var held = await RowLockHolder.LockAdmissionExceptKeyAsync(_fixture.ConnectionString, id);
+
+        await (cancelFirst
+            ? RunInOrderAsync(held, Cancel(id), HttpStatusCode.OK, WriteRecord(id), HttpStatusCode.Conflict,
+                "A medical record cannot be written on a cancelled admission")
+            : RunInOrderAsync(held, WriteRecord(id), HttpStatusCode.Created, Cancel(id), HttpStatusCode.Conflict,
+                "The admission has a medical record and cannot be cancelled"));
+
+        Assert.Equal(cancelFirst ? new[] { "Cancelled" } : new[] { "Admitted" }, await StatusesAsync());
+        Assert.Equal(cancelFirst ? [] : new[] { $"{_doctorXId} Draft" }, await RecordsOnAsync(id));
+        Assert.Equal(cancelFirst ? new[] { "Admission.Cancelled", "Admission.Created" } : new[] { "Admission.Created" }, await AuditedAsync());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-161")]
+    [Trait("Scenario", "F-22.8")]
+    public async Task TwoDraftsOfOneDoctor_AtOnce_ExactlyOneIsWritten()
+    {
+        var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId);
+        var (nurse, _) = await _data.LinkedNurseAsync(_x); // her draft would belong to the same, responsible doctor
+
+        await RunInOrderAsync(await RowLockHolder.LockAdmissionExceptKeyAsync(_fixture.ConnectionString, id),
+            WriteRecord(id), HttpStatusCode.Created, WriteRecord(id, nurse), HttpStatusCode.Conflict,
+            "The doctor already has a draft medical record for this admission");
+
+        Assert.Equal(new[] { $"{_doctorXId} Draft" }, await RecordsOnAsync(id));
     }
 
     [Theory]

@@ -5,7 +5,7 @@
     "R-144"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (editor.NurseId.HasValue && !await VisitInDepartmentsAsync(record, editor, cancellationToken))\n                return ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyOwnDepartment);",
+  "find": "if (editor.NurseId.HasValue && !await _context.IsInDepartmentsOfAsync(record, editor, cancellationToken))\n                return ServiceResult<MedicalRecordDto>.Forbidden(OutsideDepartments(record));",
   "replace": "",
   "level": "unit",
   "tests": [

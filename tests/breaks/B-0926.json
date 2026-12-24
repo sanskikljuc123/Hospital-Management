@@ -1,0 +1,18 @@
+{
+  "id": "B-0926",
+  "control": "The index of open drafts leaves out signed records (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Data/Migrations/20261224120000_RecordFromStay.cs",
+  "find": "filter: \"\\\"Status\\\" = 'Draft' AND \\\"DeletedAt\\\" IS NULL\"",
+  "replace": "filter: \"\\\"DeletedAt\\\" IS NULL\"",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayRecordTests.LiveStayDraftIndex_SignedRecordOrDeletedDraft_DoesNotBlockANewDraft",
+      "row": "signed record"
+    }
+  ],
+  "expect_message": "IX_MedicalRecords_AdmissionId_DoctorId_LiveDraft"
+}
