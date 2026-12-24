@@ -50,28 +50,6 @@ off), so the review part of G8 is the code owner's merge, not a GitHub setting. 
 be updated in the same pull request, or every later pull request waits for a check that never runs;
 `scripts/check_gate_names.py` (in the G4 job) fails when a check named here is not a job in `.github/workflows/`.
 
-**Advisory, not a gate: the assertion review.** `.github/workflows/assertion-review.yml` runs `qe-reviewer` (mode 1,
-item 11) on pull requests that change tests, for the assertion rules that need judgement and that G4 (g)
-cannot see (1–6, 8–11, 13, 14, 17, 18, 20, 21). It posts one comment, never blocks the merge, and is not in the ruleset:
-two runs can report different findings, and every finding is a proposal (README, AI rule 3) that the person who
-merges checks (G8). It needs the repository secret `ANTHROPIC_API_KEY` and uses API credits per run (Claude Opus
-5.5, an estimated 1–2 USD for a typical pull request); without the secret it passes with a notice and reviews
-nothing. Pull requests from forks get no secrets, so they get the same notice.
-
-- **When it runs**, to limit the cost: when a pull request is opened, reopened or marked ready for review, and when
-  the label `ai-review` is added. Not on every push; to review new commits, remove and re-add the label. A pull
-  request opened with the label on it is reviewed once. Nothing runs on a draft, not even for the label.
-- **No secret in the comment (R-075)**, prevented by design, because the repository and the comment are public:
-  - two jobs: the agent runs in `review` with a read-only token (`contents: read`, `pull-requests: read`, no OIDC
-    token) and cannot post; it returns its review as structured output. `post`, without any AI, refuses text that
-    contains the API key or anything shaped like a key or a GitHub token, and only then posts it;
-  - the agent may only read files in the checkout and run `gh pr diff` (not the comments or the description, which
-    anyone can write); editing, the web and subagents are denied; reading outside the checkout (the runner's hidden
-    and temp folders, system folders such as `/proc` with the process environment) and its `.git` folder is denied;
-    the checkout keeps no token (`persist-credentials: false`). Deny rules win over allow rules;
-  - `scripts/tests/test_assertion_review_workflow.py` (in G4 e) fails when any of this is edited away.
-- **Recommended for the key:** a key used only for this job, in its own workspace with a monthly spend limit.
-
 **Not in the ruleset yet** (added 2026-11-24; the test owner changes the ruleset, an implementer never does):
 
 - **Branches must be up to date before merging** (*Require branches to be up to date*): off on purpose for now,
