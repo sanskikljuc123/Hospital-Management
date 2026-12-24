@@ -206,11 +206,18 @@ public class StayAccessTests : IAsyncLifetime
 
         await _data.TransferAsync(_d2, stay, _z, _dzId);
 
-        foreach (var who in new[] { "DZ", "NZ", "D2", "D3", "NY" })
-            Assert.Equal((who, string.Join("; ", InTheTeam(who[0] == 'D'))), (who, string.Join("; ", await AnswersAsync(Caller(who)))));
+        string[] staff = ["DZ", "NZ", "D2", "D3", "NY"];
+        Assert.Equal(staff.Select(who => $"{who}: {string.Join("; ", InTheTeam(who[0] == 'D'))}"), await AnswersOfAsync(staff));
         await CancelAsync(_dz, stay);
-        foreach (var who in new[] { "DZ", "NZ", "D2", "D3", "NY" })
-            Assert.Equal((who, string.Join("; ", Outside(who[0] == 'D'))), (who, string.Join("; ", await AnswersAsync(Caller(who)))));
+        Assert.Equal(staff.Select(who => $"{who}: {string.Join("; ", Outside(who[0] == 'D'))}"), await AnswersOfAsync(staff));
+    }
+
+    /// <summary>What each of the staff gets, one line per person.</summary>
+    private async Task<IReadOnlyList<string>> AnswersOfAsync(string[] staff)
+    {
+        var answers = new List<string>();
+        foreach (var who in staff) answers.Add($"{who}: {string.Join("; ", await AnswersAsync(Caller(who)))}");
+        return answers;
     }
 
     [Fact]

@@ -225,7 +225,7 @@ the assertion rules above, and these, against R-113 (a property that passes for 
 6. **Worlds are real:** the care-team worlds run on the API tests' PostgreSQL, so the rule runs as SQL; each world
    is built in a transaction that is rolled back (`ServiceWorld`). What decides the team goes through the services:
    visits are booked, given away, confirmed, cancelled and closed through `AppointmentService` (which stores the
-   department), stays are entered, discharged and cancelled through `AdmissionService`, and assignments are made and ended
+   department), stays are entered, moved, discharged and cancelled through `AdmissionService`, and assignments are made and ended
    through `NurseService`. The rest is inserted as the services would
    store it: departments, staff, accounts and patients (catalogue rows), a doctor's move (the `DepartmentId` that
    `DoctorServiceImp` sets) and the records (only their patient, status and deletion matter to the team). P3 and P7
