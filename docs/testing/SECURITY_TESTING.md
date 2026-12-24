@@ -25,7 +25,7 @@ patient: their own draft gets the same 403 as any other id (R-101, Q-131). **Lin
 account linked to a doctor profile; 403 otherwise. **Team** — allowed only for a record of a patient in the caller's
 care team (Q-139, Q-140): the doctors of the patient's counting appointments and the doctors and nurses of the
 departments they were booked in, and in the same way of the patient's stays that were not cancelled, with every doctor who has a draft or signed record on
-the stay that is not deleted (Q-177, Q-186, Q-193); outside it, and for an unknown id, an empty 403, and a list leaves the record out
+the stay that is not deleted (Q-177, Q-186, Q-194); outside it, and for an unknown id, an empty 403, and a list leaves the record out
 (R-107, R-111). Signing also needs the doctor of the record's appointment, or the doctor named on a stay's record (R-159), and
 deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **Team or emergency** — as
 Team, or for a patient to whom the caller holds an active emergency access (Q-170): read only, for 24 hours, each read
@@ -194,7 +194,7 @@ Y, where P is admitted under D2; doctor DZ and nurse NZ work in Z (`StayAccessTe
 | The admission is cancelled; the same with an earlier discharged stay or a booked visit in Y | D2, D3 and NY are outside again; they keep the access |
 | DZ or NZ lists; reads, saves, deletes or adds an addendum, DZ also signs, on P's draft, signed record or an unknown id | The list leaves them out; the same empty 403 for each; nothing changes |
 | D2 moves to Z; the admission is then cancelled | D2 and Y keep the access, DZ gets none; then D2 has none |
-| A doctor with an own draft or signed record on the stay moves to another department; with only a deleted draft (`StayRecordTests`) | They read and sign their own record, never a colleague's; no access (Q-193) |
+| A doctor with an own draft or signed record on the stay moves to another department; with only a deleted draft (`StayRecordTests`) | They read and sign their own record, never a colleague's; no access (Q-194) |
 | A doctor or nurse of another department, also with an emergency access, starts a record on the stay (`StayRecordTests`) | 403 with the reason; nothing stored (R-151, R-159) |
 | D3 and NY save P's draft of the visit in X | 200; 403 "A nurse can write only records of visits in her department" |
 | D2, holding an emergency access, admits P; the admission is cancelled within, or after, the 24 hours | Reads and writes as the team, nothing audited as an emergency read, the access still counts toward three; reads only, audited again; an empty 403 (`EmergencyAccessTests`, `EmergencyAccessHostTests`) |

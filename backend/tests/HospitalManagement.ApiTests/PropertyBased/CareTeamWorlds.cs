@@ -47,7 +47,7 @@ public enum Link
     InEndedAssignmentDepartment,   // a visit in the department of the nurse's assignment, which is over (Q-140 5)
     CancelledStayInCallersDepartment, // a stay in the caller's department, cancelled (Q-177)
     CancelledStayOfCaller,         // the calling doctor was responsible, the stay was cancelled (Q-186)
-    CallersDeletedDraftOnStay,     // the calling doctor has only a deleted draft on a colleague's stay (Q-193)
+    CallersDeletedDraftOnStay,     // the calling doctor has only a deleted draft on a colleague's stay (Q-194)
     AdmittedElsewhere,             // an open stay in the third department
     ResponsibleMovedInAfterAdmission, // a stay in the third department, its doctor moved into the caller's department later
     AdmittedToEndedAssignmentDepartment // a stay in the department of the nurse's assignment, which is over (Q-140 5)
@@ -76,7 +76,7 @@ public sealed record WorldSpec(CallerKind Caller, int AssignmentHours, Immutable
 
 public static class CareTeamWorlds
 {
-    /// <summary>The links that put the patient in the caller's team; every other link keeps them out (Q-140, Q-177, Q-186, Q-193).</summary>
+    /// <summary>The links that put the patient in the caller's team; every other link keeps them out (Q-140, Q-177, Q-186, Q-194).</summary>
     public static readonly ImmutableHashSet<Link> InTeam = ImmutableHashSet.Create(
         Link.BookedWithCaller, Link.BookedInCallersDepartment, Link.GivenToCallersDepartment, Link.BookedInAssignedDepartment,
         Link.AdmittedToCallersDepartment, Link.DischargedFromCallersDepartment, Link.AdmittedToAssignedDepartment, Link.CallerResponsibleThenMoved,

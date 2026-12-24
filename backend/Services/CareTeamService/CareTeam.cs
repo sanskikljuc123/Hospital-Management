@@ -37,7 +37,7 @@ namespace Services.CareTeamService
         /// <summary>
         /// The stays that put their patient in this team: open or discharged, in one of the caller's departments (Q-177), or
         /// with the caller as the responsible doctor or the doctor of a record on it, also after they changed department
-        /// (Q-186); a deleted draft gives no access (Q-193). A cancelled stay never counts.
+        /// (Q-186); a deleted draft gives no access (Q-194). A cancelled stay never counts.
         /// </summary>
         public Expression<Func<Admission, bool>> CountingAdmissions()
         {

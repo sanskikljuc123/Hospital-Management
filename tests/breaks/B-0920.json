@@ -1,6 +1,6 @@
 {
   "id": "B-0920",
-  "control": "A deleted draft gives no access, on PostgreSQL (Q-193)",
+  "control": "A deleted draft gives no access, on PostgreSQL (Q-194)",
   "risks": [
     "R-158",
     "R-159"
