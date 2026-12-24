@@ -436,13 +436,18 @@ jobs:
 
   # Every Required, Range, MaxLength, MinLength, StringLength and EmailAddress of the request DTOs (not the phone number's
   # line, Q-143 5): removed, or a bound that lets in one more value, one mutant at a time against the API tests
-  # (scripts/validation_mutants.py: the API tests without the property tests, then the whole suite when those pass; 123
-  # mutants took 217 minutes on 2026-12-23 with the whole suite for each). Stryker.NET does not mutate attributes.
+  # (scripts/validation_mutants.py: the API tests without the property tests, then the whole suite when those pass).
+  # Four parallel parts, every mutant in exactly one (Q-191): one job was stopped at 240 minutes on 2026-12-24 after 108
+  # of 132 mutants, a little over two minutes each. Stryker.NET does not mutate attributes.
   validation-attributes:
-    name: Validation attribute mutants
+    name: Validation attribute mutants, part ${{ matrix.part }}
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false  # a failed part must not hide what the others find
+      matrix:
+        part: [1, 2, 3, 4]  # 1 to n without a gap: n is the number of jobs (strategy.job-total)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -453,7 +458,8 @@ jobs:
       - name: Mutate every validation attribute
         env:
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
-        run: python3 -I scripts/validation_mutants.py
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: python3 -I scripts/validation_mutants.py --part "$PART"
 
   # The whole web frontend (frontend-web/src), report only (Q-143 4): its score never fails the run, the summary says
   # so, and G9 still gates the changed lines of every pull request. Six shards in parallel (2,247 mutants on 2026-12-14,
