@@ -57,15 +57,27 @@ public sealed class CataloguePage
     /// <summary>
     /// Selects an option of an antd select by clicking it by its title (antd puts the option text in
     /// <c>title</c>). It does not type to filter: the selects filter on the option value (the id), so typing a
-    /// name finds nothing (UI_TEST_DESIGN D-17). The list is virtualized, so this works while the option is among
-    /// the first rendered ones; tests create few services. Escape then closes the list, not the drawer, because
-    /// focus is in the select.
+    /// name finds nothing (UI_TEST_DESIGN D-17). Escape then closes the list, not the drawer, because focus is in
+    /// the select.
     /// </summary>
     public async Task SelectAsync(string label, string optionText)
     {
         await Field(label).ClickAsync();
-        await _page.GetByTitle(optionText, new() { Exact = true }).ClickAsync();
+        await ClickOptionAsync(optionText);
         await _page.Keyboard.PressAsync("Escape");
+    }
+
+    /// <summary>
+    /// The list is virtualized: it renders only the options in view, and a service left by earlier scenarios (a
+    /// service an archived patient uses is kept, Q-094) can push the wanted one out of it. Arrow Down moves the active
+    /// option, and the list scrolls with it, until the option is rendered (the first press opens the list if it is not open yet); then it is clicked.
+    /// </summary>
+    private async Task ClickOptionAsync(string optionText)
+    {
+        var option = _page.GetByTitle(optionText, new() { Exact = true });
+        for (var moves = 0; moves < 500 && await option.CountAsync() == 0; moves++)
+            await _page.Keyboard.PressAsync("ArrowDown");
+        await option.ClickAsync();
     }
 
     /// <summary>
@@ -75,7 +87,7 @@ public sealed class CataloguePage
     public async Task SelectOneAsync(string label, string optionText)
     {
         await Field(label).ClickAsync();
-        await _page.GetByTitle(optionText, new() { Exact = true }).ClickAsync();
+        await ClickOptionAsync(optionText);
     }
 
     /// <summary>

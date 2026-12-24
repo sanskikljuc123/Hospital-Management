@@ -38,17 +38,24 @@ Feature: Editing the catalogue in the web application keeps what the form does n
   @R-060
   Scenario Outline: A birthday picked in the web application is saved as that day
     Given a service with a department
-    When the administrator, in the time zone <zone>, adds a doctor born on "1980-01-02" on the Doctors page with that service
+    When the administrator, in the time zone <zone>, adds a doctor born on "<birthday>" on the Doctors page with that service
     Then the browser's network log shows the save as a POST answered with 201
-    And GET /api/Doctor/:id for the new doctor returns the birthday "1980-01-02" at 00:00 UTC
-    And editing the new doctor shows the birthday "1980-01-02"
+    And GET /api/Doctor/:id for the new doctor returns the birthday "<birthday>" at 00:00 UTC
+    And editing the new doctor shows the birthday "<birthday>"
 
     @timezone:Europe/Sarajevo
     Examples: east of UTC
-      | zone            |
-      | Europe/Sarajevo |
+      | zone            | birthday   |
+      | Europe/Sarajevo | 1980-01-02 |
 
     @timezone:America/New_York
     Examples: west of UTC
-      | zone             |
-      | America/New_York |
+      | zone             | birthday   |
+      | America/New_York | 1980-01-02 |
+
+    # São Paulo moved its clocks from 23:59:59 to 01:00 on the night to 4 November 2018, so that day had no local
+    # midnight (tz database; UI_TEST_DESIGN UI-BND-07, Q-m).
+    @timezone:America/Sao_Paulo
+    Examples: on a day without a local midnight
+      | zone              | birthday   |
+      | America/Sao_Paulo | 2018-11-04 |
