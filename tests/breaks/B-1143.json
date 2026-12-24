@@ -1,0 +1,19 @@
+{
+  "id": "B-1143",
+  "control": "Only answers of an ended test are dropped; a running test gets its own",
+  "risks": [
+    "R-071"
+  ],
+  "file": "frontend-web/src/test/testRun.ts",
+  "find": "return run?.ended ? never : deliver();",
+  "replace": "return never;",
+  "level": "component",
+  "tests": [
+    "src/test/isolation.test.tsx > component tests do not inherit state from earlier tests @R-071 stores a held service inside its own test",
+    {
+      "test": "src/test/isolation.test.tsx > component tests do not inherit state from earlier tests @R-071 reports a held list failure inside its own test",
+      "expect_message": "Unable to find an element with the text: Own list failure"
+    }
+  ],
+  "expect_message": "did not reach the store"
+}

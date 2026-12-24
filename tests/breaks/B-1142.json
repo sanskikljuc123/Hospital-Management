@@ -1,0 +1,15 @@
+{
+  "id": "B-1142",
+  "control": "A failure that arrives after its test ended is dropped, so no toast shows in the next test",
+  "risks": [
+    "R-071"
+  ],
+  "file": "frontend-web/src/test/setup.ts",
+  "find": "(error) => settle(error.config, () => Promise.reject(error)),",
+  "replace": "(error) => Promise.reject(error),",
+  "level": "component",
+  "tests": [
+    "src/test/isolation.test.tsx > component tests do not inherit state from earlier tests @R-071 stays without a toast and with a fresh store when both fail"
+  ],
+  "expect_message": "a late failure showed its toast"
+}

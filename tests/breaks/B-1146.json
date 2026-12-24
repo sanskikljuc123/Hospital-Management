@@ -1,0 +1,15 @@
+{
+  "id": "B-1146",
+  "control": "A mocked answer that belongs to no test is reported",
+  "risks": [
+    "R-071"
+  ],
+  "file": "frontend-web/src/test/testRun.ts",
+  "find": "else unattributed.push(`mocked request ${requestId} belongs to no test`);",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/test/testRun.test.ts > every contract problem and unowned answer is reported @R-071 reports a mocked answer whose request no test sent"
+  ],
+  "expect_message": "a mocked answer of no test passed silently"
+}

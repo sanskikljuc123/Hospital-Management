@@ -1,0 +1,15 @@
+{
+  "id": "B-1144",
+  "control": "A contract problem of a late answer is reported with the test that sent the request, not the running one",
+  "risks": [
+    "R-071"
+  ],
+  "file": "frontend-web/src/test/testRun.ts",
+  "find": "const run = sentBy.get(requestId);",
+  "replace": "const run = current;",
+  "level": "component",
+  "tests": [
+    "src/test/isolation.test.tsx > component tests do not inherit state from earlier tests @R-071 names the test that sent a late broken mock"
+  ],
+  "expect_message": "the late problem was not reported"
+}

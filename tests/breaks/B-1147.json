@@ -1,0 +1,15 @@
+{
+  "id": "B-1147",
+  "control": "A spy a test leaves behind is restored before the next test",
+  "risks": [
+    "R-071"
+  ],
+  "file": "frontend-web/src/test/setup.ts",
+  "find": "vi.restoreAllMocks();",
+  "replace": "vi.clearAllMocks();",
+  "level": "component",
+  "tests": [
+    "src/test/isolation.test.tsx > component tests do not inherit state from earlier tests @R-071 starts the next test with the real API client"
+  ],
+  "expect_message": "the spy of an earlier test is still in place"
+}
