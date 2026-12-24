@@ -1,0 +1,26 @@
+{
+  "id": "B-0889",
+  "control": "The list of records asks for stays, on PostgreSQL (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "_context.PatientIdsOf(team)",
+  "replace": "_context.Appointments.Where(team.CountingAppointments()).Select(a => a.PatientId)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.Team_ListRecordHistoryAndCorrectionRequestsAgree",
+      "row": "who: \"NY\", stay: \"open\""
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "DoctorInDepartment"
+    },
+    {
+      "test": "RecordAnswerPropertyTests.RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer",
+      "expect_message": "unlisted 200/200"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

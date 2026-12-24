@@ -1,0 +1,23 @@
+{
+  "id": "B-0888",
+  "control": "The check of one patient asks for stays, on PostgreSQL (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "_context.PatientIdsOf(team)",
+  "replace": "_context.Appointments.Where(team.CountingAppointments()).Select(a => a.PatientId)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.Team_ListRecordHistoryAndCorrectionRequestsAgree",
+      "row": "who: \"D3\", stay: \"open\"",
+      "expect_message": "signed 403"
+    },
+    {
+      "test": "EmergencyAccessTests.Holder_AdmitsThePatient_ReadsAsTeam_NotAuditedAsEmergency_StillCountsTowardThree",
+      "expect_message": "access Emergency"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

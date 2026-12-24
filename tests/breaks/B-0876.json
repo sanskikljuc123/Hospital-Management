@@ -1,0 +1,18 @@
+{
+  "id": "B-0876",
+  "control": "The responsible doctor keeps the access after changing department (Q-186)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.ResponsibleDoctorId == doctorId",
+  "replace": "a.ResponsibleDoctorId == -doctorId",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_PutsItsPatientInTheTeamOfItsDepartmentAndItsResponsibleDoctor",
+      "row": "after moving away"
+    }
+  ],
+  "expect_message": "Expected: True"
+}

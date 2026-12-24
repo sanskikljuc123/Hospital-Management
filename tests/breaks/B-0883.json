@@ -1,0 +1,27 @@
+{
+  "id": "B-0883",
+  "control": "A discharged stay still counts for the care team, on PostgreSQL (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.Status != AdmissionStatus.Cancelled",
+  "replace": "a.Status == AdmissionStatus.Admitted",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.Team_ListRecordHistoryAndCorrectionRequestsAgree",
+      "row": "who: \"NY\", stay: \"discharged\""
+    },
+    {
+      "test": "StayAccessTests.Cancel_EndsTheAccessItGave_AnotherLinkKeepsIt",
+      "row": "an earlier discharged stay"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "NurseInDepartment",
+      "expect_message": "DischargedFromCallersDepartment"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

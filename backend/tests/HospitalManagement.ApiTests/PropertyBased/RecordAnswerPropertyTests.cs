@@ -102,6 +102,8 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     [Trait("Scenario", "F-17.12")]
     [Trait("Risk", "R-153")]
     [Trait("Scenario", "F-21.3")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
     public void RecordEndpoints_GeneratedWorlds_ListByIdAndHistoryGiveTheSameAnswer()
     {
         PropertyRun.Check("P3 list, record and history agree", 8, ListCases(), async c =>
@@ -135,6 +137,12 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
                 }
                 return answers;
             }
+            // Patient 0 is admitted to a department none of whose staff ever saw them: only the stay puts them in its team (Q-177).
+            var ward = await _data.CreateDepartmentAsync();
+            var (wardDoctor, wardDoctorId) = await _data.LinkedDoctorAsync(ward);
+            var (wardNurse, _) = await _data.LinkedNurseAsync(ward);
+            await _data.AdmitAsync(wardDoctor, patients[0], ward, wardDoctorId);
+
             var answers = await AnswersAsync(("DoctorX", doctorX), ("DoctorY", doctorY), ("NurseX", nurseX), ("NurseY", nurseY));
             var holderAnswers = await AnswersAsync(("Holder", holder));
 
@@ -147,6 +155,19 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
             Assert.Equal(Array.Empty<string>(),
                 holderAnswers.Where(a => !holderAllowed.Contains(a.Answer)).Select(a => $"{a.Answer} for {a.Who}").ToArray());
             Assert.Equal(holderAllowed, holderAllowed.Where(shape => holderAnswers.Any(a => a.Answer == shape)).ToArray());
+            // The ward's exact answers. Patient 0 has one record of each state, in this order, a deleted draft only by its
+            // history; the records of the other patients are nobody's of the ward.
+            var wardAnswers = await AnswersAsync(("WardDoctor", wardDoctor), ("WardNurse", wardNurse));
+            var ofPatient0 = wardAnswers.Where(a => a.Who.Contains(" on P0/", StringComparison.Ordinal)).ToArray();
+            Assert.Equal(new[]
+            {
+                ($"WardDoctor on {records[0].Spec}#{records[0].Id}", InTheTeam), ($"WardDoctor on {records[1].Spec}#{records[1].Id}", InTheTeam),
+                ($"WardDoctor on {records[2].Spec}#{records[2].Id}", DeletedForTheTeam),
+                ($"WardNurse on {records[0].Spec}#{records[0].Id}", InTheTeam), ($"WardNurse on {records[1].Spec}#{records[1].Id}", InTheTeam),
+                ($"WardNurse on {records[2].Spec}#{records[2].Id}", DeletedForTheTeam)
+            }, ofPatient0);
+            Assert.Equal(Array.Empty<string>(),
+                wardAnswers.Except(ofPatient0).Where(a => a.Answer != OutsideTheTeam).Select(a => $"{a.Answer} for {a.Who}").ToArray());
         });
     }
 
@@ -157,6 +178,9 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
         DoctorWithoutDepartment,
         DoctorWhoseBookingWasCancelled,
         NurseWhoseAssignmentEndedEarly,
+        DoctorWhoseAdmissionWasCancelled,
+        /// <summary>Was assigned to the department the patient was discharged from; the stay still counts for its staff.</summary>
+        NurseWhoseAssignmentToTheStayEndedEarly,
         /// <summary>Outside the team with an active emergency access to the patient: it reads, and writes nothing (R-151).</summary>
         DoctorHoldingEmergencyAccess,
         NurseHoldingEmergencyAccess
@@ -185,7 +209,7 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
         "sign" or "DELETE" => new[]
         {
             OutsiderKind.DoctorInOtherDepartment, OutsiderKind.DoctorWithoutDepartment, OutsiderKind.DoctorWhoseBookingWasCancelled,
-            OutsiderKind.DoctorHoldingEmergencyAccess
+            OutsiderKind.DoctorWhoseAdmissionWasCancelled, OutsiderKind.DoctorHoldingEmergencyAccess
         },
         "GET" or "history" => Enum.GetValues<OutsiderKind>()
             .Where(k => k is not (OutsiderKind.DoctorHoldingEmergencyAccess or OutsiderKind.NurseHoldingEmergencyAccess)).ToArray(),
@@ -209,6 +233,8 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     [Trait("Scenario", "F-20.3")]
     [Trait("Risk", "R-151")]
     [Trait("Scenario", "F-21.4")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
     public void OutsiderCall_GeneratedOutsidersAndBodies_SameEmpty403AsUnknownId_AndNothingChanges(string endpoint)
     {
         var x = Run(() => _data.CreateDepartmentAsync());
@@ -217,18 +243,22 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
         var draft = Run(() => CreateAsync(author, patient, State.Draft));
         var signed = Run(() => CreateAsync(author, patient, State.SignedRecord));
         var deleted = Run(() => CreateAsync(author, patient, State.DeletedDraft));
+        var ward = Run(() => _data.CreateDepartmentAsync());
+        var (wardDoctor, wardDoctorId) = Run(() => _data.LinkedDoctorAsync(ward));
+        Run(() => _data.DischargedStayAsync(wardDoctor, patient, ward, wardDoctorId));
         var targets = new[] { ("draft", draft), ("signed", signed), ("deleted draft", deleted), ("unknown id", TestData.MissingId) };
 
         PropertyRun.Check($"P7 {endpoint}", 4, OutsiderCases(), async c =>
         {
             // The records exist and their author reaches them: a refusal below is the team's, not an empty world (rule 4).
             Assert.Equal("200", Shape(await CallAsync(author, "GET", draft)));
+            Assert.Equal("200", Shape(await CallAsync(wardDoctor, "GET", draft))); // through the stay
             var before = await StateAsync(author, draft, signed, deleted);
 
             var answers = new List<string>();
             foreach (var kind in KindsFor(endpoint))
             {
-                var outsider = await OutsiderAsync(kind, x, patient);
+                var outsider = await OutsiderAsync(kind, x, ward, patient);
                 foreach (var (name, id) in targets)
                     answers.Add($"{kind} on {name}: {Shape(await CallAsync(outsider, endpoint, id, c.Revision, c.Diagnosis))}");
             }
@@ -242,7 +272,7 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     private static T Run<T>(Func<Task<T>> work) => Task.Run(work).GetAwaiter().GetResult();
 
     /// <summary>A staff member outside the patient's team, made the way the kind says.</summary>
-    private async Task<TestUser> OutsiderAsync(OutsiderKind kind, int departmentX, int patient)
+    private async Task<TestUser> OutsiderAsync(OutsiderKind kind, int departmentX, int ward, int patient)
     {
         switch (kind)
         {
@@ -256,6 +286,15 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
                 var (doctor, doctorId) = await _data.LinkedDoctorAsync();
                 await CancelAsync(await _data.CreateAppointmentAsync(patient, doctorId, daysAhead: 200 + Interlocked.Increment(ref _days)));
                 return doctor;
+            case OutsiderKind.DoctorWhoseAdmissionWasCancelled:
+                var department = await _data.CreateDepartmentAsync();
+                var (admitter, admitterId) = await _data.LinkedDoctorAsync(department);
+                await CancelStayAsync(admitter, await _data.AdmitAsync(admitter, patient, department, admitterId));
+                return admitter;
+            case OutsiderKind.NurseWhoseAssignmentToTheStayEndedEarly:
+                var (wardNurse, wardNurseId) = await _data.LinkedNurseAsync(await _data.CreateDepartmentAsync());
+                await AssignAndEndEarlyAsync(wardNurseId, ward);
+                return wardNurse;
             case OutsiderKind.DoctorHoldingEmergencyAccess:
                 var (holder, _) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
                 await _data.GrantEmergencyAccessAsync(holder, patient);
@@ -275,6 +314,13 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
     {
         using var admin = _data.Admin;
         using var cancelled = await admin.PostAsync($"/api/Appointment/{appointmentId}/cancel", null);
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode); // rule 18
+    }
+
+    private async Task CancelStayAsync(TestUser doctor, int stayId)
+    {
+        using var client = _factory.ClientFor(doctor);
+        using var cancelled = await client.PostAsync($"/api/Admission/{stayId}/cancel", null);
         Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode); // rule 18
     }
 

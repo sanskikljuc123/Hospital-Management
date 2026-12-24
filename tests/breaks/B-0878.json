@@ -1,0 +1,18 @@
+{
+  "id": "B-0878",
+  "control": "A stay counts for its own department, not for the one its doctor works in now (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "departmentIds.Contains(a.DepartmentId))",
+  "replace": "(a.ResponsibleDoctor!.DepartmentId != null && departmentIds.Contains(a.ResponsibleDoctor.DepartmentId.Value)))",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_PutsItsPatientInTheTeamOfItsDepartmentAndItsResponsibleDoctor",
+      "row": "new department"
+    }
+  ],
+  "expect_message": "Expected: False"
+}

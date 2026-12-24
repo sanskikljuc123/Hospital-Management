@@ -138,7 +138,8 @@ namespace Data
             // finished ones (Completed, NoShow) in the past, whatever the time of day the seed runs; no doctor has two
             // appointments on the same day. Each patient's counting appointments (Scheduled, Confirmed, Completed) are
             // with one doctor; with the other they only missed or cancelled one, which does not count (Q-140 1). So Lucy's
-            // care team is Cardiology (Dr Bennett, Emily Carter) and Henry's General Medicine (Dr Holloway, James Whitfield).
+            // care team is Cardiology (Dr Bennett, Emily Carter) and Henry's General Medicine (Dr Holloway, James Whitfield);
+            // their stays below are in the same departments.
             Appointment Visit(Patient patient, Doctor doctor, Service service, DateTime startsAt, AppointmentStatus status,
                 DateTime bookedAt, User bookedBy, DateTime? changedAt, string reason) => new()
                 {

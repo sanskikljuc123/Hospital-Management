@@ -43,9 +43,9 @@ namespace Services.MedicalRecordService
             CancellationToken cancellationToken = default)
         {
             // Records of the team's patients only, drafts included (Q-140); a filter only narrows that set.
-            var teamAppointments = _context.Appointments.Where(team.CountingAppointments());
+            var teamPatients = _context.PatientIdsOf(team);
             var query = Visible(includeDrafts: true)
-                .Where(m => teamAppointments.Any(a => a.PatientId == m.PatientId));
+                .Where(m => teamPatients.Contains(m.PatientId));
             if (patientId.HasValue) query = query.Where(m => m.PatientId == patientId.Value);
             return await Project(query.OrderByDescending(m => m.CreatedAt)).ToListAsync(cancellationToken);
         }

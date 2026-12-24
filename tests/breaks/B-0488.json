@@ -11,7 +11,11 @@
   "level": "api",
   "tests": [
     "NurseDraftTests.WriteRecord_TeamNurseOfAnotherDepartment_Returns403WithReason_AndChangesNothing",
-    "NurseDraftTests.Assignment_LetsTheNurseWriteTheAssignedDepartmentsDraft_AndEndingItEarlyStopsIt"
+    "NurseDraftTests.Assignment_LetsTheNurseWriteTheAssignedDepartmentsDraft_AndEndingItEarlyStopsIt",
+    {
+      "test": "StayAccessTests.DraftOfAVisitElsewhere_ADoctorOfTheStayEditsIt_ANurseOfTheStayIsRefusedWithTheReason",
+      "expect_message": "(OK, Conflict)"
+    }
   ],
   "expect_message": "Forbidden"
 }

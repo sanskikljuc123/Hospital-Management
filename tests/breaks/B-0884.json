@@ -1,0 +1,20 @@
+{
+  "id": "B-0884",
+  "control": "The responsible doctor keeps the access after changing department, on PostgreSQL (Q-186)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.ResponsibleDoctorId == doctorId",
+  "replace": "a.ResponsibleDoctorId == -doctorId",
+  "level": "api",
+  "tests": [
+    "StayAccessTests.ResponsibleDoctorWhoMoved_KeepsTheAccess_TheirNewDepartmentGetsNone_UntilTheStayIsCancelled",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "DoctorWithoutDepartment",
+      "expect_message": "CallerResponsibleThenMoved"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

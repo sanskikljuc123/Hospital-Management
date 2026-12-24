@@ -26,7 +26,7 @@ public class EmergencyAccessHostTests : IAsyncLifetime
     private readonly ApiFixture _fixture;
     private readonly TestData _data;
     private TestUser _d1 = null!, _d2 = null!;
-    private int _p, _r2;
+    private int _y, _d2Id, _p, _r2;
 
     public EmergencyAccessHostTests(ApiFixture fixture)
     {
@@ -37,7 +37,8 @@ public class EmergencyAccessHostTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         (_d1, _) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
-        (_d2, _) = await _data.LinkedDoctorAsync(await _data.CreateDepartmentAsync());
+        _y = await _data.CreateDepartmentAsync();
+        (_d2, _d2Id) = await _data.LinkedDoctorAsync(_y);
         _p = await _data.CreatePatientAsync();
         _r2 = await _data.CreateRecordAsync(_d1, _p, DraftDiagnosis);
     }
@@ -188,6 +189,36 @@ public class EmergencyAccessHostTests : IAsyncLifetime
             .Select(e => JsonDocument.Parse(e.GetProperty("details").GetString()!).RootElement.GetProperty("Reason").GetString())
             .ToArray();
         Assert.Equal(new[] { "Other", "PatientUnconscious" }, reasons); // newest first
+    }
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-22.14")]
+    public async Task Holder_AdmissionCancelledAfter24Hours_Empty403()
+    {
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var clock = new FakeTimeProvider(start);
+        // Only the emergency-access rules read this clock; the stay is entered on the shared host with the real one.
+        await using var host = new ApiFactory(_fixture.ConnectionString, services =>
+        {
+            services.RemoveAll<IEmergencyAccessService>();
+            services.AddScoped<IEmergencyAccessService>(sp => ActivatorUtilities.CreateInstance<EmergencyAccessService>(sp, clock));
+        });
+        await _data.GrantEmergencyAccessAsync(_d2, _p, host: host);
+        var stay = await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        clock.SetUtcNow(start.AddHours(24));
+        // The emergency access is over; the stay still opens the draft (rule 4).
+        var whileAdmitted = await GetAsync(host, _d2, $"/api/MedicalRecord/{_r2}");
+
+        using (var client = host.ClientFor(_d2))
+        using (var cancelled = await client.PostAsync($"/api/Admission/{stay}/cancel", null))
+            Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode); // rule 18
+        var afterCancel = await GetAsync(host, _d2, $"/api/MedicalRecord/{_r2}");
+
+        Assert.Equal(HttpStatusCode.OK, whileAdmitted.Status);
+        Assert.Contains(DraftDiagnosis, whileAdmitted.Body, StringComparison.Ordinal);
+        Assert.Equal(EmptyForbidden, afterCancel);
     }
 
     [Fact]

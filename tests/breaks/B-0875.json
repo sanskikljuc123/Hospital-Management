@@ -1,0 +1,18 @@
+{
+  "id": "B-0875",
+  "control": "A discharged stay still counts for the care team (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "a.Status != AdmissionStatus.Cancelled",
+  "replace": "a.Status == AdmissionStatus.Admitted",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_OpenOrDischargedCounts_CancelledDoesNot",
+      "row": "Discharged"
+    }
+  ],
+  "expect_message": "(False, False)"
+}

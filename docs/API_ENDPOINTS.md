@@ -224,7 +224,8 @@ patient is notified.
 Admins have no access to clinical content. A doctor or nurse reaches only the records of patients in their **care
 team** (RISK_REGISTER Q-139, Q-140): the doctor of each of the patient's `Scheduled`, `Confirmed` or `Completed`
 appointments, and the doctors and nurses of the department stored on it (the doctor's department when it was booked;
-a nurse's department includes an active temporary assignment, see Nurses). The care team is checked first on every
+a nurse's department includes an active temporary assignment, see Nurses); in the same way the responsible doctor and
+the department of each of the patient's stays that was not cancelled (Q-177, Q-186). The care team is checked first on every
 endpoint below: outside it, and for an id that does not exist, the answer is 403 with an empty body and nothing
 changes; a list simply leaves the record out. A doctor or nurse without a linked profile, or a nurse without a
 department, reaches no record.
@@ -426,8 +427,8 @@ new reason. It reads only while the holder stays linked to the doctor or nurse p
 
 ## Admissions — `/api/Admission`
 
-A patient's stay in a department (Q-177 … Q-185; flow F-22). It holds no clinical content and does not open the
-patient's medical records yet. The web application has no page for it yet.
+A patient's stay in a department (Q-177 … Q-185; flow F-22). It holds no clinical content. Until it
+is cancelled, it puts the patient in the care team of its department and of its responsible doctor (see Medical records). The web application has no page for it yet.
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|

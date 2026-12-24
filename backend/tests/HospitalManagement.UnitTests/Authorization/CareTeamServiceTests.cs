@@ -8,8 +8,8 @@ using Services.CareTeamService;
 namespace HospitalManagement.UnitTests.Authorization;
 
 /// <summary>
-/// Who is in a patient's care team (Q-139, Q-140; BUSINESS_FLOWS F-17): the caller's team by role and profile, and which
-/// appointments put a patient in it. The API tests (CareTeamAccessTests) prove the record endpoints ask for it first.
+/// Who is in a patient's care team (Q-139, Q-140, Q-177, Q-186; BUSINESS_FLOWS F-17, F-22): the caller's team by role and
+/// profile, and which appointments and stays put a patient in it. The API tests (CareTeamAccessTests) prove the record endpoints ask for it first.
 /// </summary>
 [Trait("Category", "Security")]
 public sealed class CareTeamServiceTests : IDisposable
@@ -242,6 +242,61 @@ public sealed class CareTeamServiceTests : IDisposable
             "the appointment's doctor" or "the doctor, for another patient" => new CareTeam(_doctor.Id, Array.Empty<int>()),
             "another doctor in another department" => new CareTeam(otherDoctor.Id, new[] { _surgery.Id }),
             "the department the doctor moved to after the booking" => new CareTeam(null, new[] { _surgery.Id }),
+            _ => new CareTeam(null, new[] { _cardiology.Id })
+        };
+        var patientId = team.Contains("another patient", StringComparison.Ordinal) ? _otherPatientId : _patientId;
+
+        Assert.Equal(includes, await Service.IncludesPatientAsync(asked, patientId));
+    }
+
+    private void AddStay(int patientId, AdmissionStatus status, int departmentId, int responsibleDoctorId)
+    {
+        _db.Admissions.Add(new Admission
+        {
+            PatientId = patientId, DepartmentId = departmentId, ResponsibleDoctorId = responsibleDoctorId, Status = status,
+            AdmittedAt = Now.UtcDateTime.AddDays(-2), DischargedAt = status == AdmissionStatus.Discharged ? Now.UtcDateTime.AddDays(-1) : null,
+            AdmittedByDoctorId = responsibleDoctorId, CreatedAt = Now.UtcDateTime.AddDays(-2)
+        });
+        _db.SaveChanges();
+    }
+
+    [Theory]
+    [InlineData(AdmissionStatus.Admitted, true)]
+    [InlineData(AdmissionStatus.Discharged, true)]
+    [InlineData(AdmissionStatus.Cancelled, false)]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task Stay_OpenOrDischargedCounts_CancelledDoesNot(AdmissionStatus status, bool counts)
+    {
+        AddStay(_patientId, status, _cardiology.Id, _doctor.Id);
+
+        // The same answer for the responsible doctor and for the stay's department (Q-177, Q-186).
+        var byDoctor = await Service.IncludesPatientAsync(new CareTeam(_doctor.Id, Array.Empty<int>()), _patientId);
+        var byDepartment = await Service.IncludesPatientAsync(new CareTeam(null, new[] { _cardiology.Id }), _patientId);
+
+        Assert.Equal((counts, counts), (byDoctor, byDepartment));
+    }
+
+    [Theory]
+    [InlineData("the responsible doctor, after moving away", true)]
+    [InlineData("the stay's department", true)]
+    [InlineData("the responsible doctor's new department", false)]
+    [InlineData("another doctor in another department", false)]
+    [InlineData("the stay's department, for another patient", false)]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-107")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task Stay_PutsItsPatientInTheTeamOfItsDepartmentAndItsResponsibleDoctor(string team, bool includes)
+    {
+        AddStay(_patientId, AdmissionStatus.Admitted, _cardiology.Id, _doctor.Id);
+        _doctor.DepartmentId = _surgery.Id;
+        _db.SaveChanges();
+
+        var asked = team switch
+        {
+            "the responsible doctor, after moving away" => new CareTeam(_doctor.Id, new[] { _surgery.Id }),
+            "the responsible doctor's new department" => new CareTeam(null, new[] { _surgery.Id }),
+            "another doctor in another department" => new CareTeam(_db.AddDoctor("Other").Id, new[] { _surgery.Id }),
             _ => new CareTeam(null, new[] { _cardiology.Id })
         };
         var patientId = team.Contains("another patient", StringComparison.Ordinal) ? _otherPatientId : _patientId;

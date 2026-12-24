@@ -1,0 +1,18 @@
+{
+  "id": "B-0879",
+  "control": "The check of one patient asks for stays (Q-177)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeamService.cs",
+  "find": "_context.PatientIdsOf(team)",
+  "replace": "_context.Appointments.Where(team.CountingAppointments()).Select(a => a.PatientId)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_OpenOrDischargedCounts_CancelledDoesNot",
+      "row": "Admitted"
+    }
+  ],
+  "expect_message": "(False, False)"
+}

@@ -200,15 +200,16 @@ random and checks the rule in each (RISK_REGISTER Q-141, ARCHITECTURE D-17). Whe
 shrinks it to a smaller one that still breaks it and prints both. They add to the example tests, never replace
 them: an example pins one decided case, a property looks for the mixes nobody wrote down (several visits of one
 patient with mixed statuses and departments, a doctor who moved, an assignment at its exact end). Today they cover
-the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111). Every property also keeps
+the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111, R-158). Every property also keeps
 the assertion rules above, and these, against R-113 (a property that passes for the wrong reason):
 
 1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts, the risk and scenario traits
    and red evidence see a property as any other test. No `[Property]` attribute.
 2. **The expected answer is written down when the world is built**, from the requirement (`Link` and
-   `CareTeamWorlds.InTeam` from Q-140), never computed from the generated rows: a second copy of the production rule
+   `CareTeamWorlds.InTeam` from Q-140, Q-177 and Q-186), never computed from the generated rows: a second copy of the production rule
    would pass with the same mistake (rule 2). Rules that need no expected answer compare two answers of the system
-   with each other: the list with the record and its history (P3), an existing record with an unknown id (P7), the
+   with each other: the list with the record and its history (P3, which also names the exact answers of the department a
+   patient is admitted to), an existing record with an unknown id (P7), the
    answers before and after a change that must change nothing (P4, P5).
 3. **Every world holds every risky case of its kind**, and the property asserts that it does (P1, P2, P4, P5: every
    link of the caller kind; P3: every allowed answer; P7: every kind of outsider, in every case); random cases come on
@@ -224,7 +225,8 @@ the assertion rules above, and these, against R-113 (a property that passes for 
 6. **Worlds are real:** the care-team worlds run on the API tests' PostgreSQL, so the rule runs as SQL; each world
    is built in a transaction that is rolled back (`ServiceWorld`). What decides the team goes through the services:
    visits are booked, given away, confirmed, cancelled and closed through `AppointmentService` (which stores the
-   department) and assignments are made and ended through `NurseService`. The rest is inserted as the services would
+   department), stays are entered, discharged and cancelled through `AdmissionService`, and assignments are made and ended
+   through `NurseService`. The rest is inserted as the services would
    store it: departments, staff, accounts and patients (catalogue rows), a doctor's move (the `DepartmentId` that
    `DoctorServiceImp` sets) and the records (only their patient, status and deletion matter to the team). P3 and P7
    run over HTTP, where the empty 403 is made, with data created through the API.

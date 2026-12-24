@@ -5,7 +5,7 @@
     "R-107"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "            var query = Visible(includeDrafts: true)\n                .Where(m => teamAppointments.Any(a => a.PatientId == m.PatientId));",
+  "find": "            var query = Visible(includeDrafts: true)\n                .Where(m => teamPatients.Contains(m.PatientId));",
   "replace": "            var query = Visible(includeDrafts: true);",
   "level": "unit",
   "tests": [

@@ -24,7 +24,7 @@ other ID, existing or not. **Own, signed only** — as Own, and a draft medical 
 patient: their own draft gets the same 403 as any other id (R-101, Q-131). **Linked** — allowed only for a Doctor
 account linked to a doctor profile; 403 otherwise. **Team** — allowed only for a record of a patient in the caller's
 care team (Q-139, Q-140): the doctors of the patient's counting appointments and the doctors and nurses of the
-departments they were booked in; outside it, and for an unknown id, an empty 403, and a list leaves the record out
+departments they were booked in, and in the same way of the patient's stays that were not cancelled (Q-177, Q-186); outside it, and for an unknown id, an empty 403, and a list leaves the record out
 (R-107, R-111). Signing also needs the doctor of the record's appointment, and
 deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **Team or emergency** — as
 Team, or for a patient to whom the caller holds an active emergency access (Q-170): read only, for 24 hours, each read
@@ -182,6 +182,19 @@ Two departments X and Y: doctor D1 and nurse NX work in X, doctor D2 and nurse N
 | NY is assigned to X, then the assignment is ended early | NY reads P's records while assigned; an empty 403 at once after the end; `Nurse.Assigned`, `Nurse.AssignmentEnded` audited |
 | An assignment without a department or end, an end without a time zone, in the past or 15 days away, a second while one is active | 400 with the field or reason; 409; nothing stored |
 | The patient and P's appointments, read by NY | 200: the patient registry and appointments stay open to all staff (Q-139 5) |
+
+**Through a stay** (R-158; RISK_REGISTER Q-177, Q-186). Patient P was seen only by D1 in X. Doctors D2 and D3 and nurse NY work in
+Y, where P is admitted under D2; doctor DZ and nurse NZ work in Z (`StayAccessTests`, `CareTeamPropertyTests`; the rules in
+`CareTeamServiceTests`):
+
+| Case | Expected |
+|---|---|
+| D2, D3 or NY lists, reads and reads the history of P's records, before the admission; while P is admitted; after the discharge | The list without them and an empty 403; then 200, drafts included, and P's open correction requests for the doctors, in both |
+| The admission is cancelled; the same with an earlier discharged stay or a booked visit in Y | D2, D3 and NY are outside again; they keep the access |
+| DZ or NZ lists; reads, saves, deletes or adds an addendum, DZ also signs, on P's draft, signed record or an unknown id | The list leaves them out; the same empty 403 for each; nothing changes |
+| D2 moves to Z; the admission is then cancelled | D2 and Y keep the access, DZ gets none; then D2 has none |
+| D3 and NY save P's draft of the visit in X | 200; 403 "A nurse can write only records of visits in her department" |
+| D2, holding an emergency access, admits P; the admission is cancelled within, or after, the 24 hours | Reads and writes as the team, nothing audited as an emergency read, the access still counts toward three; reads only, audited again; an empty 403 (`EmergencyAccessTests`, `EmergencyAccessHostTests`) |
 
 ### Emergency access (R-151 … R-156; RISK_REGISTER Q-170 … Q-174)
 

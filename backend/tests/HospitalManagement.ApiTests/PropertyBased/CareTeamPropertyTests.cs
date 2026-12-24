@@ -9,8 +9,8 @@ using Services.CareTeamService;
 namespace HospitalManagement.ApiTests.PropertyBased;
 
 /// <summary>
-/// Property tests of the care team (R-107 … R-110, Q-140; TEST_STRATEGY §4, Property tests): FsCheck generates worlds of
-/// patients, visits, colleagues, outsiders and assignments, each patient labelled when it is built with the answer the
+/// Property tests of the care team (R-107 … R-110, R-158, Q-140, Q-177; TEST_STRATEGY §4, Property tests): FsCheck generates worlds of
+/// patients, visits, stays, colleagues, outsiders and assignments, each patient labelled when it is built with the answer the
 /// requirement gives (<see cref="Link"/>), and checks the rule in every world on PostgreSQL. A failure prints the shrunk
 /// world and the seed. Each world is rolled back (<see cref="ServiceWorld"/>).
 /// </summary>
@@ -41,6 +41,8 @@ public class CareTeamPropertyTests
     [Trait("Scenario", "F-17.6")]
     [Trait("Scenario", "F-17.10")]
     [Trait("Scenario", "F-17.14")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
     public void CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed(CallerKind caller)
     {
         PropertyRun.Check("P1 nothing outside the care team", Cases, CareTeamWorlds.For(caller), async spec =>
@@ -78,6 +80,8 @@ public class CareTeamPropertyTests
     [Trait("Scenario", "F-17.4")]
     [Trait("Scenario", "F-17.5")]
     [Trait("Scenario", "F-17.8")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
     public void CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded(CallerKind caller)
     {
         PropertyRun.Check("P2 everything of the care team", Cases, CareTeamWorlds.For(caller), async spec =>
@@ -100,8 +104,12 @@ public class CareTeamPropertyTests
         });
     }
 
-    /// <summary>A change that must leave every answer as it was (Q-140 1, F-17.13).</summary>
-    public enum StepKind { CancelledVisitInTheTeam, MissedVisitInTheTeam, OtherPatientBookedInTheTeam, OutsiderVisit }
+    /// <summary>A change that must leave every answer as it was (Q-140 1, F-17.13, F-22.5).</summary>
+    public enum StepKind
+    {
+        CancelledVisitInTheTeam, MissedVisitInTheTeam, OtherPatientBookedInTheTeam, OutsiderVisit,
+        CancelledStayInTheTeam, OtherPatientAdmittedToTheTeam, OutsiderStay
+    }
 
     public sealed record WorldChange(StepKind Kind, int Target, AppointmentStatus OutsiderStatus)
     {
@@ -133,9 +141,11 @@ public class CareTeamPropertyTests
     [Trait("Risk", "R-108")]
     [Trait("Risk", "R-113")]
     [Trait("Scenario", "F-17.13")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
     public void CareTeam_CancelledMissedOrOtherPatientsBookings_ChangeNoAnswer(CallerKind caller)
     {
-        PropertyRun.Check("P4 bookings that do not count", 8, StepsFor(caller), async c =>
+        PropertyRun.Check("P4 bookings and stays that do not count", 8, StepsFor(caller), async c =>
         {
             await using var world = await ServiceWorld.OpenAsync(_factory);
             var built = await CareTeamWorldBuilder.BuildAsync(world, c.World);
@@ -146,7 +156,9 @@ public class CareTeamPropertyTests
             foreach (var step in c.Changes)
             {
                 var before = await AnswersAsync(world, built);
-                var target = outside[step.Target % outside.Length].PatientId;
+                var candidates = step.Kind is StepKind.CancelledStayInTheTeam or StepKind.OutsiderStay
+                    ? outside.Where(p => !p.HasOpenStay).ToArray() : outside;
+                var target = candidates[step.Target % candidates.Length].PatientId;
                 await ApplyAsync(world, built, step, target, teamDoctor);
                 var after = await AnswersAsync(world, built);
                 if (!before.AsEnumerable().SequenceEqual(after)) changedBy.Add(step.ToString());
@@ -156,12 +168,18 @@ public class CareTeamPropertyTests
             var control = built.Patients.First(p => p.Link == Link.OutsiderOnly && p.Required);
             await BookAsync(world, control.PatientId, teamDoctor, built.Staff.ServiceId, "control booking");
             var afterControl = await AnswersAsync(world, built);
+            // The same for a stay: the patient whose stay in the team was cancelled is admitted again.
+            var admitted = built.Patients.First(p => p.Link == Link.CancelledStayInCallersDepartment && p.Required);
+            await AdmitToTeamAsync(world, built, admitted.PatientId, "control admission");
+            var afterAdmission = await AnswersAsync(world, built);
 
             // Every link of this caller was built, so no risky case was left out by the generator or the shrinker (R-113).
             Assert.Equal(CareTeamWorlds.LinksOf(caller).Order(), built.Patients.Where(p => p.Required).Select(p => p.Link).Order());
             Assert.Equal(Array.Empty<string>(), changedBy.ToArray());
             Assert.Equal(new[] { Name(control) },
                 beforeControl.Zip(afterControl).Where(p => p.First != p.Second).Select(p => p.First.Name).ToArray());
+            Assert.Equal(new[] { Name(admitted) },
+                afterControl.Zip(afterAdmission).Where(p => p.First != p.Second).Select(p => p.First.Name).ToArray());
         });
     }
 
@@ -238,6 +256,8 @@ public class CareTeamPropertyTests
     [Trait("Risk", "R-110")]
     [Trait("Risk", "R-113")]
     [Trait("Scenario", "F-17.14")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
     public void DoctorMovesDepartment_GeneratedWorlds_OtherStaffsAnswersStayTheSame(bool reschedule, bool toDepartmentB)
     {
         PropertyRun.Check("P5 a doctor moves department", 4,
@@ -327,7 +347,29 @@ public class CareTeamPropertyTests
                 if (step.OutsiderStatus != AppointmentStatus.Scheduled)
                     await CareTeamWorldBuilder.UpdateAsync(world, visit, d => d.Status = step.OutsiderStatus, $"{step}: set status");
                 break;
+            case StepKind.CancelledStayInTheTeam:
+                var (cancelledStay, by) = await AdmitToTeamAsync(world, built, target, $"{step}: admit");
+                ServiceWorld.Ok(await world.AdmissionsBy(by).CancelAsync(cancelledStay), $"{step}: cancel");
+                break;
+            case StepKind.OtherPatientAdmittedToTheTeam:
+                await AdmitToTeamAsync(world, built, await CareTeamWorldBuilder.NewPatientAsync(world, staff.ServiceId), $"{step}: admit");
+                break;
+            case StepKind.OutsiderStay:
+                var outsider = staff.Outsiders[step.Target % 2];
+                var outsiderCaller = await CareTeamWorldBuilder.AccountOfAsync(world, outsider);
+                var stay = await CareTeamWorldBuilder.AdmitAsync(world, outsiderCaller, target, staff.DepartmentC, outsider, $"{step}: admit");
+                // Discharged, so a later step can admit the patient again.
+                world.Clock.Advance(TimeSpan.FromHours(1));
+                ServiceWorld.Ok(await world.AdmissionsBy(outsiderCaller).DischargeAsync(stay, new AdmissionDischargeDto()), $"{step}: discharge");
+                break;
         }
+    }
+
+    /// <summary>Admits the patient to the caller's department A under the colleague who works there.</summary>
+    private static async Task<(int Stay, WorldCaller By)> AdmitToTeamAsync(ServiceWorld world, BuiltWorld built, int patientId, string step)
+    {
+        var by = await CareTeamWorldBuilder.AccountOfAsync(world, built.Staff.ColleagueInA);
+        return (await CareTeamWorldBuilder.AdmitAsync(world, by, patientId, built.Staff.DepartmentA, built.Staff.ColleagueInA, step), by);
     }
 
     /// <summary>A new visit one day ahead of the world's clock, at an hour no other step of this world uses.</summary>

@@ -751,6 +751,33 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal(new[] { outside }, (await _service.GetForCareTeamAsync(new CareTeam(_doctorB, Array.Empty<int>()))).Select(r => r.Id).ToArray());
     }
 
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task CareTeamList_HoldsAPatientOfTheTeamsStay_UntilTheStayIsCancelled()
+    {
+        // Both patients were seen only by doctor A; the first is then admitted to a department of the asked team.
+        const int ward = 77;
+        var record = await DraftAsync("Of the admitted patient");
+        await _service.CreateAsync(NewRecord("Of the other patient", _otherPatientId), _doctorA);
+        var stay = new Admission
+        {
+            PatientId = _patientId, DepartmentId = ward, ResponsibleDoctorId = _doctorB, AdmittedByDoctorId = _doctorB,
+            AdmittedAt = Now.UtcDateTime, CreatedAt = Now.UtcDateTime
+        };
+        _db.Admissions.Add(stay);
+        _db.SaveChanges();
+        var team = new CareTeam(null, new[] { ward });
+
+        var whileAdmitted = (await _service.GetForCareTeamAsync(team)).Select(r => r.Id).ToArray();
+        stay.Status = AdmissionStatus.Cancelled;
+        _db.SaveChanges();
+        var afterCancel = (await _service.GetForCareTeamAsync(team)).Select(r => r.Id).ToArray();
+
+        Assert.Equal(new[] { record }, whileAdmitted);
+        Assert.Equal(Array.Empty<int>(), afterCancel);
+    }
+
     [Theory]
     [InlineData("signed", true, true)]
     [InlineData("signed", false, true)]

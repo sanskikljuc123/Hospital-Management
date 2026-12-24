@@ -10,7 +10,7 @@ namespace Services.CareTeamService
         /// </summary>
         Task<CareTeam?> GetCurrentAsync(CancellationToken cancellationToken = default);
 
-        /// <summary>Whether the patient has a counting appointment for <paramref name="team"/>.</summary>
+        /// <summary>Whether the patient has a counting appointment or stay for <paramref name="team"/>.</summary>
         Task<bool> IncludesPatientAsync(CareTeam team, int patientId, CancellationToken cancellationToken = default);
     }
 }
