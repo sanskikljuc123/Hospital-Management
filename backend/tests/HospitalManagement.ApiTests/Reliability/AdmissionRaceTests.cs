@@ -9,7 +9,7 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// <summary>
 /// R-160: two requests at the same moment that each looked before the other wrote. Every action on a stay locks the rows it
 /// decides on, so the second one waits and then sees the first: one open stay per patient, one end per stay, no open stay of
-/// an archived patient or in a deleted department (BUSINESS_FLOWS F-22.3, F-22.11, F-22.15). Real PostgreSQL. The requests
+/// an archived patient or in a deleted department (BUSINESS_FLOWS F-22.3, F-22.6, F-22.11, F-22.15). Real PostgreSQL. The requests
 /// are queued one by one behind a row the test holds, so the first is known; each test reads what was stored (rule 20).
 /// Departments X and Y have one doctor each.
 /// </summary>
@@ -57,6 +57,10 @@ public class AdmissionRaceTests : IAsyncLifetime
         new { reason = "Discharged by mistake" }, "reopening the stay");
     private Request Discharge(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/discharge", new { }, "the discharge");
     private Request Cancel(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/cancel", new { }, "the cancellation");
+
+    private Request DeleteY => new(_data.AdminUser, HttpMethod.Delete, $"/api/Department/{_y}", null, "deleting department Y");
+    private Request TransferToY(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/transfer",
+        new { departmentId = _y, responsibleDoctorId = _doctorYId }, "the transfer to Y");
 
     private Request WriteRecord(int id, TestUser? caller = null) => new(caller ?? _doctorX, HttpMethod.Post, "/api/MedicalRecord",
         new { patientId = _patient, admissionId = id, notes = "Synthetic note" }, "the new record");
@@ -197,6 +201,49 @@ public class AdmissionRaceTests : IAsyncLifetime
         var ended = dischargeFirst ? "Discharged" : "Cancelled";
         Assert.Equal(new[] { ended }, await StatusesAsync());
         Assert.Equal(new[] { "Admission." + ended, "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.6")]
+    public async Task TransferAndDischarge_AtOnce_TheFirstWins(bool transferFirst)
+    {
+        var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId, DateTime.UtcNow.AddHours(-1));
+        var held = await RowLockHolder.LockAdmissionAsync(_fixture.ConnectionString, id);
+
+        // After the transfer the doctor of X is no longer one of the patient's current department.
+        await (transferFirst
+            ? RunInOrderAsync(held, TransferToY(id), HttpStatusCode.OK, Discharge(id), HttpStatusCode.Forbidden,
+                "Only a doctor of the patient's current department can discharge the patient")
+            : RunInOrderAsync(held, Discharge(id), HttpStatusCode.OK, TransferToY(id), HttpStatusCode.Conflict, NotOpen));
+
+        Assert.Equal((id, transferFirst ? "Admitted" : "Discharged", transferFirst ? _y : _x), Assert.Single(await _data.StaysInDbAsync(_patient)));
+        Assert.Equal(new[] { transferFirst ? "Admission.Transferred" : "Admission.Discharged", "Admission.Created" },
+            await _data.AuditActionsAsync("Admission", id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.6")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task TransferAndDeletingTheNewDepartment_AtOnce_TheFirstWins(bool transferFirst)
+    {
+        var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId, DateTime.UtcNow.AddHours(-1));
+        var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _y);
+
+        await (transferFirst
+            ? RunInOrderAsync(held, TransferToY(id), HttpStatusCode.OK, DeleteY, HttpStatusCode.Conflict, DepartmentOpen)
+            : RunInOrderAsync(held, DeleteY, HttpStatusCode.NoContent, TransferToY(id), HttpStatusCode.BadRequest, $"Department with ID {_y} not found"));
+
+        Assert.Equal((id, "Admitted", transferFirst ? _y : _x), Assert.Single(await _data.StaysInDbAsync(_patient)));
+        Assert.Equal(transferFirst ? new[] { "Admission.Transferred", "Admission.Created" } : new[] { "Admission.Created" }, await AuditedAsync());
+        Assert.Equal(transferFirst ? new[] { "Department.Created" } : new[] { "Department.Deleted", "Department.Created" },
+            await _data.AuditActionsAsync("Department", _y));
     }
 
     private async Task<string[]> RecordsOnAsync(int stay)

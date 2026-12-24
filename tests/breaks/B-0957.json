@@ -1,0 +1,16 @@
+{
+  "id": "B-0957",
+  "control": "A transfer time without a zone is refused, not guessed",
+  "risks": [
+    "R-160",
+    "R-051"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (dto.TransferredAt is { Kind: DateTimeKind.Unspecified }) return ServiceResult<AdmissionDto>.Invalid(TransferredWithoutTimeZone);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.Transfer_TimeWithoutAZone_Returns400_NothingChanges_WithAnOffset_IsStoredInUtc"
+  ],
+  "expect_message": "BadRequest"
+}

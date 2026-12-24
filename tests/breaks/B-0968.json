@@ -1,0 +1,15 @@
+{
+  "id": "B-0968",
+  "control": "Only this stay's changes of doctor limit the time of a transfer (Q-197)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == id && c.ChangedAt >= transferredAt",
+  "replace": "c.ChangedAt >= transferredAt",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AnotherPatientsTransfer_LimitsNoTimeOfThisStay"
+  ],
+  "expect_message": "the request must be accepted"
+}

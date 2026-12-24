@@ -6,8 +6,8 @@
     "R-163"
   ],
   "file": "backend/api/Controllers/AdmissionController.cs",
-  "find": "Policies.DoctorOnly",
-  "replace": "Policies.ClinicalStaff",
+  "find": "[HttpPost(\"{id}/discharge\")] [Authorize(Policy = Policies.DoctorOnly)]",
+  "replace": "[HttpPost(\"{id}/discharge\")] [Authorize(Policy = Policies.ClinicalStaff)]",
   "level": "api",
   "tests": [
     {

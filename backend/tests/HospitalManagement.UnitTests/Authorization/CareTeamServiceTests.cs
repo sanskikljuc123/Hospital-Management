@@ -305,6 +305,39 @@ public sealed class CareTeamServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("the former department", AdmissionStatus.Admitted, true)]
+    [InlineData("the former department", AdmissionStatus.Discharged, true)]
+    [InlineData("the former department", AdmissionStatus.Cancelled, false)]
+    [InlineData("the former responsible doctor, after moving away", AdmissionStatus.Admitted, true)]
+    [InlineData("the former responsible doctor, after moving away", AdmissionStatus.Cancelled, false)]
+    [InlineData("the former responsible doctor's new department", AdmissionStatus.Admitted, false)]
+    [InlineData("the former department, for another patient", AdmissionStatus.Admitted, false)]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.6")]
+    public async Task Stay_KeepsItsFormerDepartmentAndDoctorInTheTeam_UntilItIsCancelled(string team, AdmissionStatus status, bool includes)
+    {
+        // From Cardiology under _doctor to a third department under another doctor; _doctor then works in Surgery.
+        var newDepartment = _surgery.Id + 1000;
+        AddStay(_patientId, status, newDepartment, _db.AddDoctor("New").Id);
+        _db.AdmissionChanges.Add(new AdmissionChange
+        {
+            AdmissionId = _db.Admissions.Single().Id, FromDepartmentId = _cardiology.Id, ToDepartmentId = newDepartment,
+            FromDoctorId = _doctor.Id, ChangedAt = Now.UtcDateTime.AddDays(-1)
+        });
+        _db.SaveChanges();
+
+        var asked = team switch
+        {
+            "the former responsible doctor, after moving away" => new CareTeam(_doctor.Id, new[] { _surgery.Id }),
+            "the former responsible doctor's new department" => new CareTeam(null, new[] { _surgery.Id }),
+            _ => new CareTeam(null, new[] { _cardiology.Id })
+        };
+        var patientId = team.Contains("another patient", StringComparison.Ordinal) ? _otherPatientId : _patientId;
+
+        Assert.Equal(includes, await Service.IncludesPatientAsync(asked, patientId));
+    }
+
+    [Theory]
     [InlineData("their draft", true)]
     [InlineData("their signed record", true)]
     [InlineData("their deleted draft", false)]

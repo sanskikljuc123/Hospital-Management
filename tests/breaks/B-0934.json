@@ -1,0 +1,15 @@
+{
+  "id": "B-0934",
+  "control": "A change of the responsible doctor is audited with the former one",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "change.FromDoctorId, admission.ResponsibleDoctorId }",
+  "replace": "admission.ResponsibleDoctorId }",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.ChangeResponsibleDoctor_ByADoctorOfTheDepartment_IsNoTransfer_KeepsTheFormerOne_Audited"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "B-0950",
+  "control": "The staff of a former department keep the access, on PostgreSQL (Q-178)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId)",
+  "replace": "c.FromDoctorId == doctorId",
+  "level": "api",
+  "tests": [
+    "StayAccessTests.Transfer_NewDepartmentReads_OldKeepsReading_UntilTheStayIsCancelled",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "NurseInDepartment",
+      "expect_message": "TransferredFromCallersDepartment"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

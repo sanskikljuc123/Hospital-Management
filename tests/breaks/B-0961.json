@@ -1,0 +1,15 @@
+{
+  "id": "B-0961",
+  "control": "A transfer shows only the agreed fields",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "public int FromDepartmentId { get; set; }",
+  "replace": "public int FromDepartmentId { get; set; } public int FromDoctorId { get; set; }",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.Stay_HasExactlyTheAllowedFields"
+  ],
+  "expect_message": "Collections differ"
+}

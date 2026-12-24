@@ -1,0 +1,15 @@
+{
+  "id": "B-0943",
+  "control": "A change of the responsible doctor limits no discharge time",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == id && c.FromDepartmentId != c.ToDepartmentId",
+  "replace": "c.AdmissionId == id",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.ChangeOfDoctor_LimitsNoDischargeTime"
+  ],
+  "expect_message": "the request must be accepted"
+}

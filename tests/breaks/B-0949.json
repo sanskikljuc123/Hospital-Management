@@ -1,0 +1,18 @@
+{
+  "id": "B-0949",
+  "control": "A former responsible doctor keeps the access after changing department (Q-186, Q-187)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId)",
+  "replace": "departmentIds.Contains(c.FromDepartmentId)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_KeepsItsFormerDepartmentAndDoctorInTheTeam_UntilItIsCancelled",
+      "row": "after moving away\", status: Admitted"
+    }
+  ],
+  "expect_message": "Expected: True"
+}

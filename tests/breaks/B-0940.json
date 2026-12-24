@@ -1,0 +1,18 @@
+{
+  "id": "B-0940",
+  "control": "A transfer is after the last one",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "|| transferredAt <= await LastTransferAsync(id, cancellationToken)",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.Transfer_AtOrBeforeTheAdmissionOrTheLastTransfer_IsInvalid",
+      "row": "second: True"
+    }
+  ],
+  "expect_message": "The transfer must be"
+}

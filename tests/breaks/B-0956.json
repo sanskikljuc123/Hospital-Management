@@ -1,0 +1,18 @@
+{
+  "id": "B-0956",
+  "control": "A change of the responsible doctor names the new one",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "class AdmissionResponsibleDoctorDto { [Required] public",
+  "replace": "class AdmissionResponsibleDoctorDto { public",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.TransferOrChangeOfDoctor_MissingField_Returns400NamingTheField_NothingChanges",
+      "row": "action: \"responsible-doctor\""
+    }
+  ],
+  "expect_message": "BadRequest"
+}

@@ -225,7 +225,8 @@ Admins have no access to clinical content. A doctor or nurse reaches only the re
 team** (RISK_REGISTER Q-139, Q-140): the doctor of each of the patient's `Scheduled`, `Confirmed` or `Completed`
 appointments, and the doctors and nurses of the department stored on it (the doctor's department when it was booked;
 a nurse's department includes an active temporary assignment, see Nurses); in the same way the responsible doctor and
-the department of each of the patient's stays that was not cancelled, and every doctor with a draft or signed record on
+the department of each of the patient's stays that was not cancelled, also the former ones after a transfer or a change of doctor
+(Q-178, Q-187), and every doctor with a draft or signed record on
 the stay that is not deleted (Q-177, Q-186, Q-194). The care team is checked first on every
 endpoint below: outside it, and for an id that does not exist, the answer is 403 with an empty body and nothing
 changes; a list simply leaves the record out. A doctor or nurse without a linked profile, or a nurse without a
@@ -435,14 +436,17 @@ new reason. It reads only while the holder stays linked to the doctor or nurse p
 
 ## Admissions — `/api/Admission`
 
-A patient's stay in a department (Q-177 … Q-185; flow F-22). It holds no clinical content. Until it
-is cancelled, it puts the patient in the care team of its department and of its responsible doctor (see Medical records). The web application has no page for it yet.
+A patient's stay in a department (Q-177 … Q-188; flow F-22). It holds no clinical content. Until it
+is cancelled, it puts the patient in the care team of its department and of its responsible doctor, also of the former
+ones (see Medical records). The web application has no page for it yet.
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
 | GET | `/api/Admission?patientId=` | Stays, latest admission first; staff see all of them, a patient their own without cancelled ones | Any (patients: own only) | – | `AdmissionDto[]` |
 | GET | `/api/Admission/{id}` | Get one stay | Any (patients: own, not cancelled) | – | `AdmissionDto` |
 | POST | `/api/Admission` | Admit a patient to the caller's own department | Doctor, Nurse (linked, own department) | `AdmissionCreateDto` | 201 + `AdmissionDto` |
+| POST | `/api/Admission/{id}/transfer` | Move the patient to another department, under one of its doctors | Doctor (linked, the stay's department) | `AdmissionTransferDto` | `AdmissionDto` |
+| POST | `/api/Admission/{id}/responsible-doctor` | Make another doctor of the same department responsible | Doctor (linked, the stay's department) | `AdmissionResponsibleDoctorDto` | `AdmissionDto` |
 | POST | `/api/Admission/{id}/discharge` | End the stay | Doctor (linked, the stay's department) | `AdmissionDischargeDto` | `AdmissionDto` |
 | POST | `/api/Admission/{id}/cancel` | Undo a mistaken admission | Doctor (linked, the stay's department); Nurse (own admission, own department) | – | `AdmissionDto` |
 | POST | `/api/Admission/{id}/correct-discharge` | Reopen a discharge entered by mistake | Admin | `AdmissionDischargeCorrectionDto` | `AdmissionDto` |
@@ -450,10 +454,14 @@ is cancelled, it puts the patient in the care team of its department and of its 
 - **Own department.** A doctor's department; a nurse's, and the department of her active temporary assignment. Admitting
   elsewhere is 403 "You can admit a patient only to your own department"; an unlinked account is 403 with the reason. The
   responsible doctor must work in the department (400), with or without an account.
-- **Times** carry a time zone (400 otherwise). `admittedAt` is at most 24 hours back, `dischargedAt` any past time after
-  the admission; left out, each is now.
+- **Times** carry a time zone (400 otherwise). `admittedAt` is at most 24 hours back, `transferredAt` too and after the
+  admission, the last transfer or change of doctor and the last record of the stay that is not deleted (Q-197),
+  `dischargedAt` any past time after the admission and the last transfer; left out, each is now.
 - **One stay at a time.** 409 "The patient already has an open admission", also when two admissions race (unique index
   `IX_Admissions_PatientId_Open`); a new stay starts at or after the end of the last one that was not cancelled (409).
+- **Transfer** (Q-178, Q-187, Q-188). Only on an open stay (409). The new responsible doctor must work in the new department,
+  or for a change of doctor in the current one (400); the same department or the same doctor is 400. After a transfer only
+  the new department's doctors act on the stay. `transfers` lists the moves, the earliest first; a change of doctor is no move.
 - **End.** Only an open stay is discharged or cancelled (409 "This admission is already discharged or cancelled"). A stay
   with a medical record, a deleted draft included, is not cancelled (409 "The admission has a medical record and cannot be
   cancelled").
@@ -461,12 +469,18 @@ is cancelled, it puts the patient in the care team of its department and of its 
   409 for a stay that is not discharged, that is not the patient's latest, whose department was deleted, whose patient is
   archived or already has an open stay.
 - **Refusals elsewhere.** An archived patient is not admitted (409 "The patient is archived.").
-- **Audit.** `Admission.Created`, `Admission.Discharged`, `Admission.Cancelled` and `Admission.DischargeCorrected` with
-  ids, the department and times; the last one also with the earlier discharge time and the reason.
+- **Audit.** `Admission.Created`, `Admission.Transferred`, `Admission.ResponsibleDoctorChanged`, `Admission.Discharged`,
+  `Admission.Cancelled` and `Admission.DischargeCorrected` with ids, the departments and times; the last one also with the earlier discharge time and the reason.
 
 ```jsonc
 // AdmissionCreateDto — type: Planned, Emergency or FromAnotherHospital; admittedAt is optional
 { "patientId": 1, "departmentId": 1, "responsibleDoctorId": 1, "type": "Emergency", "admittedAt": "2026-12-23T08:00:00Z" }
+
+// AdmissionTransferDto — transferredAt is optional
+{ "departmentId": 2, "responsibleDoctorId": 3, "transferredAt": "2026-12-24T09:00:00Z" }
+
+// AdmissionResponsibleDoctorDto
+{ "responsibleDoctorId": 2 }
 
 // AdmissionDischargeDto — {} discharges now
 { "dischargedAt": "2026-12-26T10:30:00Z" }
@@ -477,7 +491,8 @@ is cancelled, it puts the patient in the care team of its department and of its 
 // AdmissionDto — status: Admitted, Discharged or Cancelled; dischargedAt only when Discharged
 { "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "departmentId": 1, "responsibleDoctorId": 1,
   "responsibleDoctorName": "Oliver Bennett", "type": "Emergency", "status": "Admitted",
-  "admittedAt": "2026-12-23T08:00:00Z", "dischargedAt": null }
+  "admittedAt": "2026-12-23T08:00:00Z", "dischargedAt": null,
+  "transfers": [{ "fromDepartmentId": 2, "toDepartmentId": 1, "transferredAt": "2026-12-24T09:00:00Z" }] }
 ```
 
 ## Audit log — `/api/AuditLog`
@@ -500,8 +515,8 @@ Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`,
 `MedicalRecord.Created`, `MedicalRecord.Updated`, `MedicalRecord.Signed`, `MedicalRecord.DraftDeleted`,
 `MedicalRecord.AddendumAdded`, `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`,
 `MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn`, `EmergencyAccess.Granted`,
-`EmergencyAccess.Read`, `EmergencyAccess.Ended`, `Admission.Created`, `Admission.Discharged`, `Admission.Cancelled`,
-`Admission.DischargeCorrected`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
+`EmergencyAccess.Read`, `EmergencyAccess.Ended`, `Admission.Created`, `Admission.Transferred`,
+`Admission.ResponsibleDoctorChanged`, `Admission.Discharged`, `Admission.Cancelled`, `Admission.DischargeCorrected`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
 `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted`, `Service.Created`, `Service.Updated`, `Service.Deleted`,
 `Department.Created`, `Department.Updated`, `Department.Deleted`, `Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
 `Nurse.AssignmentEnded`.

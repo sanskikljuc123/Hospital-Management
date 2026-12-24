@@ -1,0 +1,18 @@
+{
+  "id": "B-0967",
+  "control": "Only records of this stay limit the time of a transfer (Q-197)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "m.AdmissionId == id && m.DeletedAt == null",
+  "replace": "m.DeletedAt == null",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.Transfer_BeforeADeletedDraftOrAVisitsRecord_IsAccepted",
+      "row": "record of a visit"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

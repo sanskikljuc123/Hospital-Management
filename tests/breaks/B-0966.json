@@ -1,0 +1,18 @@
+{
+  "id": "B-0966",
+  "control": "A deleted draft does not limit the time of a transfer (Q-197)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "m.AdmissionId == id && m.DeletedAt == null &&",
+  "replace": "m.AdmissionId == id &&",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.Transfer_BeforeADeletedDraftOrAVisitsRecord_IsAccepted",
+      "row": "deleted draft"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

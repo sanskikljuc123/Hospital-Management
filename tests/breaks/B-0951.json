@@ -1,0 +1,19 @@
+{
+  "id": "B-0951",
+  "control": "A former responsible doctor keeps the access after changing department, on PostgreSQL (Q-186, Q-187)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId)",
+  "replace": "departmentIds.Contains(c.FromDepartmentId)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "DoctorInDepartment",
+      "expect_message": "CallerFormerlyResponsibleThenMoved"
+    }
+  ],
+  "expect_message": "CallerFormerlyResponsibleThenMoved"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-0946",
+  "control": "The responsible doctor is not replaced by themselves",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (doctorId == admission.ResponsibleDoctorId) return ServiceResult<AdmissionDto>.Invalid(AlreadyResponsible);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.ChangeResponsibleDoctor_ToADoctorOfAnotherDepartmentOrTheSameDoctor_IsInvalid",
+      "row": "\"responsible\""
+    }
+  ],
+  "expect_message": "This doctor is already"
+}

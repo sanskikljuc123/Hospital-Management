@@ -141,7 +141,7 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    only the patients of their care team (`ICareTeamService`, RISK_REGISTER Q-139, Q-140): the doctor of each
    counting appointment (`Scheduled`, `Confirmed`, `Completed`) and the doctors and nurses of the department stored on
    it, a nurse's department including an active temporary assignment. An open or discharged stay counts the same way, for its
-   responsible doctor and its department (Q-177, Q-186); `CareTeamPatients` is the one query for both. Outside the team, and for an unknown id, they
+   responsible doctor and its department, also the former ones (Q-177, Q-178, Q-186); `CareTeamPatients` is the one query for both. Outside the team, and for an unknown id, they
    get 403 with an empty body. The one exception is emergency access (Q-132, Q-170 … Q-174): a doctor or nurse who
    holds an active grant to a patient outside the team reads that patient's records, by `CheckReadAsync`, for the
    three reads only; every write keeps `CheckAsync`, so the grant never opens a change (R-151). Anyone else reaches only the patient record linked to their account, and gets 403
@@ -175,10 +175,10 @@ Design decisions worth knowing:
   + PKCE). Tokens stay in memory, are refreshed before each API call, and logout ends the Keycloak session.
 - **Doctors and nurses see the records of their care team only** (Q-140). Outside it, emergency access opens one
   patient for 24 hours, read only, with a reason, every read audited (Q-170 … Q-174).
-- **Staff admit and discharge only in their own department** (Q-177), decided in `AdmissionService` from the
+- **Staff admit, transfer and discharge only in their own department** (Q-177, Q-178), decided in `AdmissionService` from the
   departments `ICareTeamService` gives. A stay holds no clinical content, so all staff read every stay. Until
-  it is cancelled, the department's staff, the responsible doctor and every doctor with a draft or signed record on it that is not deleted (Q-194) are in the patient's
-  care team, also after the discharge and after that doctor moves to another department (Q-186).
+  it is cancelled, the staff of the department and of the former ones, the responsible doctor, the former ones and every doctor with a draft or signed record on it that is not deleted (Q-194) are in the patient's
+  care team, also after the discharge and after a doctor moves to another department (Q-186).
 - **A record documents a visit or a stay, never both** (Q-179). On a stay every doctor of the patient's current department
   writes and signs their own record; a nurse's draft belongs to the doctor responsible when she starts it. The record keeps
   that doctor and the department, so a later change of the stay changes neither who signs nor which nurse writes.
@@ -331,6 +331,8 @@ erDiagram
     Patients ||--o{ EmergencyAccessGrants : "opened to"
     Patients ||--o{ Admissions : "stays"
     Doctors ||--o{ Admissions : "responsible for"
+    Admissions ||--o{ AdmissionChanges : "moves and doctor changes"
+    Doctors ||--o{ AdmissionChanges : "was responsible"
     Doctors |o--o{ Admissions : "admitted by"
     Nurses |o--o{ Admissions : "admitted by"
 ```
@@ -347,6 +349,7 @@ erDiagram
 | `MedicalRecordRevisions` | Every version of a record: content, changed fields, editing doctor, time | Unique (`MedicalRecordId`, `Revision`); revision 1 is the record as created; never updated or deleted |
 | `EmergencyAccessGrants` | A doctor's or nurse's read access to one patient outside their care team (Q-170) | Holder's user and exactly one of doctor or nurse (`CK_EmergencyAccessGrants_OneProfile`); reason as text, a description only with `Other` (`CK_EmergencyAccessGrants_TextOnlyWithOther`); active while `StartsAt <= now < EndsAt`; an early end sets `EndsAt`, `EndedEarlyAt` and `EndedBy`; indexes on (`HolderUserId`, `EndsAt`) and (`PatientId`, `EndsAt`) |
 | `Admissions` | A patient's stay in a department (Q-177) | Type and status stored as text; one open stay per patient (`IX_Admissions_PatientId_Open`); a discharge time exactly when discharged and after the admission, exactly one admitting doctor or nurse (check constraints); never deleted. `DepartmentId` has no foreign key, as for appointments (Q-140 3); while the stay is open the API refuses to delete the department |
+| `AdmissionChanges` | Where a stay was and who was responsible before each transfer or change of doctor (Q-178, Q-187) | The same department on both sides is a change of doctor; never changed or deleted; department ids without a foreign key, as on `Admissions` |
 | `MedicalRecordAddenda` | Additions to a signed record: field, text, author (doctor or nurse), time | Exactly one author (`CK_MedicalRecordAddenda_OneAuthor`); never updated or deleted |
 | `CorrectionRequests` | A patient's request to correct an own signed record, and its decision | Status stored as text; at most one `Open` request per record (`IX_CorrectionRequests_MedicalRecordId_Open`); `Accepted` exactly when it links an addendum, `Refused` exactly with a reason, a deciding doctor exactly when decided (check constraints) |
 | `AuditLogs` | Append-only audit trail | No foreign keys, so entries survive deletion of what they describe |
@@ -356,7 +359,7 @@ Rules enforced by the schema:
 - A user can be linked to at most one doctor, one nurse and one patient (unique indexes on `UserId`).
 - A nurse's email and employee number are unique (`IX_Nurses_Email`, `IX_Nurses_EmployeeNumber`); a duplicate is a 409
   with a fixed detail.
-- A doctor or patient with appointments, medical records or stays cannot be deleted (`RESTRICT`); the API returns 409.
+- A doctor or patient with appointments, medical records or stays, also a formerly responsible doctor, cannot be deleted (`RESTRICT`); the API returns 409.
 - A service still used by patients cannot be deleted (`RESTRICT`, migration `PatientServiceRestrictDelete`;
   it used to cascade and delete the patients); the API also refuses while doctors offer it, with 409.
 - Deleting a department or user clears the reference instead of deleting dependants (`SET NULL`); deleting a
@@ -379,7 +382,7 @@ Rules enforced by the schema:
   ```
 
 **Migrations.** `Data/Migrations` holds `InitialPostgres` (the earlier SQL Server migration was replaced)
-and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `RecordFromStay` (records written on a stay, Q-179). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
+and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `StayTransfers` (the history of a stay, Q-178). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
 starts, retrying while the database comes up. That is convenient for a single instance. With several
 instances, run migrations as a separate deployment step instead.
 
@@ -421,7 +424,7 @@ unlinked.
 | Addendum on a signed record | `MedicalRecord.AddendumAdded` | Patient, addendum id, field name, author doctor or nurse (never the text) |
 | Correction request | `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`, `MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn` | Patient, request id, addendum id and deciding doctor where they apply (never the text or the reason) |
 | Emergency access (Q-172) | `EmergencyAccess.Granted`, `EmergencyAccess.Read`, `EmergencyAccess.Ended` | On the patient: grant id; the reason and its end (granted); the read (`List`, `Record`, `History`) and record id; whether an administrator ended it (never record content) |
-| Admissions (Q-180, Q-181, Q-185) | `Admission.Created`, `Admission.Discharged`, `Admission.Cancelled`, `Admission.DischargeCorrected` | Patient, department; responsible doctor and admission time (created); discharge time (discharged); earlier discharge time and the reason (corrected) |
+| Admissions (Q-178, Q-180, Q-181, Q-185, Q-187) | `Admission.Created`, `Admission.Transferred`, `Admission.ResponsibleDoctorChanged`, `Admission.Discharged`, `Admission.Cancelled`, `Admission.DischargeCorrected` | Patient, department; responsible doctor and admission time (created); earlier department, responsible doctor and time (transferred); earlier and new responsible doctor (changed); discharge time (discharged); earlier discharge time and the reason (corrected) |
 | User management | `User.Activated`, `User.Deactivated`, `User.Linked` | Target user, linked records |
 | Patient registry | `Patient.Created`, `Patient.Updated`, `Patient.Deleted` | Service id; names of changed fields (no personal data) |
 | Doctor directory | `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted` | Department, service ids |
@@ -545,7 +548,7 @@ blocks the gap named next to it.
 | D-5 | Synthetic data only, but everything built and tested as in production (`docs/testing/BUSINESS_FLOWS.md`) | Taken (Q-007) |
 | D-6 | One API instance or several | Taken: **one instance**, because the system runs locally only (Q-008, 2026-11-20); revisited with D-7 |
 | D-7 | Deployment target and reference topology (compose vs. Aspire publish vs. Kubernetes) | Taken: **local docker compose only**, tests in GitHub Actions (Q-006, 2026-11-20); the deployment risks are accepted for local use (RISK_REGISTER §5) |
-| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); a patient link and a change of that patient's email by a row lock on the patient (`PatientLocking`, Q-085); a stay's admission, end and reopening by row locks on the stay, its department and its patient (`AdmissionLocking`, R-160), and a new record against the stay's cancellation by the same lock on the stay (R-161); the first requests of one sign-in by a row lock on the user (`UserLocking`, R-164); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
+| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); a patient link and a change of that patient's email by a row lock on the patient (`PatientLocking`, Q-085); a stay's admission, transfer, change of doctor, end and reopening by row locks on the stay, its department and its patient (`AdmissionLocking`, R-160), and a new record against the stay's cancellation by the same lock on the stay (R-161); the first requests of one sign-in by a row lock on the user (`UserLocking`, R-164); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
 | D-9 | Where authorization decisions live: role attributes and policies for *which endpoints*, `IPatientAccessPolicy` for *which patient's data*, services for business invariants (§3); enforced by an architecture test | Taken (architecture review C-3) |
 | D-10 | Error contract: ProblemDetails only | Taken: every error with a reason is ProblemDetails (`HospitalControllerBase`), an ownership or role 403 is empty; pinned by `ErrorContractTests` and described in `contracts/openapi.json` (R-061) |
 | D-11 | API contracts: where DTOs live, versioning, how the front end gets its types | **Open** |

@@ -1,0 +1,16 @@
+{
+  "id": "B-0958",
+  "control": "A former responsible doctor is not deleted with the stay's history",
+  "risks": [
+    "R-160",
+    "R-019"
+  ],
+  "file": "backend/Data/Migrations/20261224180000_StayTransfers.cs",
+  "find": "principalTable: \"Doctors\", principalColumn: \"Id\", onDelete: ReferentialAction.Restrict)",
+  "replace": "principalTable: \"Doctors\", principalColumn: \"Id\", onDelete: ReferentialAction.Cascade)",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.DeleteDoctor_FormerlyResponsibleForAStay_Returns409_TheHistoryStays"
+  ],
+  "expect_message": "Conflict"
+}

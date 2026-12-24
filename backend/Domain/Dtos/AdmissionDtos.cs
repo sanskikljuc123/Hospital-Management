@@ -27,6 +27,25 @@ namespace Domain.Dtos
         public DateTime? DischargedAt { get; set; }
     }
 
+    /// <summary>Body of POST /api/Admission/{id}/transfer: where the patient moves, under which doctor and since when (Q-178, Q-188).</summary>
+    public class AdmissionTransferDto
+    {
+        [Required]
+        public int? DepartmentId { get; set; }
+        /// <summary>A doctor of the new department.</summary>
+        [Required]
+        public int? ResponsibleDoctorId { get; set; }
+        /// <summary>When the patient moved, at most 24 hours ago and after the admission, the last transfer or change of doctor and the last record of the stay; now when it is left out.</summary>
+        public DateTime? TransferredAt { get; set; }
+    }
+
+    /// <summary>Body of POST /api/Admission/{id}/responsible-doctor: another doctor of the same department (Q-187).</summary>
+    public class AdmissionResponsibleDoctorDto
+    {
+        [Required]
+        public int? ResponsibleDoctorId { get; set; }
+    }
+
     /// <summary>Admin correction of a discharge entered by mistake (POST /api/Admission/{id}/correct-discharge, Q-180).</summary>
     public class AdmissionDischargeCorrectionDto
     {
@@ -48,5 +67,15 @@ namespace Domain.Dtos
         public AdmissionStatus Status { get; set; }
         public DateTime AdmittedAt { get; set; }
         public DateTime? DischargedAt { get; set; }
+        /// <summary>The moves between departments, the earliest first; <see cref="DepartmentId"/> is where the last one led (Q-178).</summary>
+        public IReadOnlyList<AdmissionTransferredDto> Transfers { get; set; } = Array.Empty<AdmissionTransferredDto>();
+    }
+
+    /// <summary>One move of a stay to another department.</summary>
+    public class AdmissionTransferredDto
+    {
+        public int FromDepartmentId { get; set; }
+        public int ToDepartmentId { get; set; }
+        public DateTime TransferredAt { get; set; }
     }
 }

@@ -1,0 +1,15 @@
+{
+  "id": "B-0933",
+  "control": "A transfer is audited as a transfer",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "AuditActions.AdmissionTransferred",
+  "replace": "AuditActions.AdmissionCreated",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Transfer_ByADoctorOfTheCurrentDepartment_MovesTheStay_KeepsWhereItWas_Audited"
+  ],
+  "expect_message": "Collections differ"
+}

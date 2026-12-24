@@ -1,0 +1,18 @@
+{
+  "id": "B-0954",
+  "control": "A transfer names its new department",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "class AdmissionTransferDto { [Required] public",
+  "replace": "class AdmissionTransferDto { public",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.TransferOrChangeOfDoctor_MissingField_Returns400NamingTheField_NothingChanges",
+      "row": "missing: \"departmentId\""
+    }
+  ],
+  "expect_message": "BadRequest"
+}

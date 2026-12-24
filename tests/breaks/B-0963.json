@@ -1,0 +1,15 @@
+{
+  "id": "B-0963",
+  "control": "Only this stay's transfers limit its times",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == id && c.FromDepartmentId",
+  "replace": "c.FromDepartmentId",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AnotherPatientsTransfer_LimitsNoTimeOfThisStay"
+  ],
+  "expect_message": "the request must be accepted"
+}

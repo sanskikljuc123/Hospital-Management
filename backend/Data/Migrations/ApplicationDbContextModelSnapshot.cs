@@ -90,6 +90,40 @@ namespace Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Domain.Entities.AdmissionChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AdmissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FromDepartmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FromDoctorId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ToDepartmentId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdmissionId");
+
+                    b.HasIndex("FromDepartmentId");
+
+                    b.HasIndex("FromDoctorId");
+
+                    b.ToTable("AdmissionChanges");
+                });
+
             modelBuilder.Entity("Domain.Entities.Appointment", b =>
                 {
                     b.Property<int>("Id")
@@ -968,6 +1002,23 @@ namespace Data.Migrations
                     b.Navigation("ResponsibleDoctor");
                 });
 
+            modelBuilder.Entity("Domain.Entities.AdmissionChange", b =>
+                {
+                    b.HasOne("Domain.Entities.Admission", null)
+                        .WithMany("Changes")
+                        .HasForeignKey("AdmissionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Domain.Entities.Doctor", "FromDoctor")
+                        .WithMany()
+                        .HasForeignKey("FromDoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FromDoctor");
+                });
+
             modelBuilder.Entity("Domain.Entities.Appointment", b =>
                 {
                     b.HasOne("Domain.Entities.Doctor", "Doctor")
@@ -1265,6 +1316,8 @@ namespace Data.Migrations
 
             modelBuilder.Entity("Domain.Entities.Admission", b =>
                 {
+                    b.Navigation("Changes");
+
                     b.Navigation("Records");
                 });
 

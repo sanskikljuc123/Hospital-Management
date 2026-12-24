@@ -1,0 +1,15 @@
+{
+  "id": "B-0944",
+  "control": "A change of the responsible doctor is not shown as a transfer",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "a.Changes.Where(c => c.FromDepartmentId != c.ToDepartmentId)",
+  "replace": "a.Changes",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.ChangeResponsibleDoctor_ByADoctorOfTheDepartment_IsNoTransfer_KeepsTheFormerOne_Audited"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -47,7 +47,27 @@ namespace Domain.Entities
         public Nurse? AdmittedByNurse { get; set; }
         /// <summary>When the admission was entered; <see cref="AdmittedAt"/> may be up to 24 hours earlier (Q-180).</summary>
         public DateTime CreatedAt { get; set; }
+        /// <summary>The transfers and the changes of the responsible doctor; the stay itself holds the department and doctor of now.</summary>
+        public ICollection<AdmissionChange> Changes { get; set; } = new List<AdmissionChange>();
         /// <summary>The medical records written on the stay, deleted drafts included (Q-179).</summary>
         public ICollection<MedicalRecord> Records { get; set; } = new List<MedicalRecord>();
+    }
+
+    /// <summary>
+    /// A transfer to another department (Q-178) or, with the same department on both sides, a change of the responsible doctor
+    /// (Q-187): what the stay had before. The former department and doctor keep their access (Q-178, Q-186). Rows are never
+    /// changed or deleted.
+    /// </summary>
+    public class AdmissionChange
+    {
+        public int Id { get; set; }
+        public int AdmissionId { get; set; }
+        /// <summary>No foreign key on the departments, as on the stay: a former department may be deleted.</summary>
+        public int FromDepartmentId { get; set; }
+        public int ToDepartmentId { get; set; }
+        public int FromDoctorId { get; set; }
+        public Doctor? FromDoctor { get; set; }
+        /// <summary>When the patient moved, up to 24 hours before it was entered (Q-188); for a change of doctor, when it was entered.</summary>
+        public DateTime ChangedAt { get; set; }
     }
 }

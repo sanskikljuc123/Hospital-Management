@@ -1,0 +1,19 @@
+{
+  "id": "B-0952",
+  "control": "Only a doctor transfers a patient (DoctorOnly on POST /api/Admission/{id}/transfer)",
+  "risks": [
+    "R-005",
+    "R-163"
+  ],
+  "file": "backend/api/Controllers/AdmissionController.cs",
+  "find": "[HttpPost(\"{id}/transfer\")] [Authorize(Policy = Policies.DoctorOnly)]",
+  "replace": "[HttpPost(\"{id}/transfer\")] [Authorize(Policy = Policies.ClinicalStaff)]",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AuthorizationMatrixTests.Endpoint_Identity_IsRefusedWithExactStatus",
+      "row": "method: \"POST\", template: \"/api/Admission/{id}/transfer\", identity: \"Nurse\""
+    }
+  ],
+  "expect_message": "Expected: Forbidden"
+}
