@@ -523,7 +523,7 @@ R-061: G4 (g) refuses a new `GetProperty("detail")` in an API test beyond the fi
 18 files, `DETAIL_READ_BASELINE` in `scripts/check_assertion_rules.py`); the others move to `ErrorBody.AssertDetail`,
 `ErrorBody.AssertRefusedAsync` or `JsonBody.Member` when their test changes, and the count only goes down.
 
-## 2026-12-24: the catalogue actions of each role and the refused deletes, end to end (R-005, R-019, R-060, R-062, R-067), local, then G7 in CI
+## 2026-12-24: the catalogue actions of each role and the refused deletes, end to end (R-005, R-019, R-060, R-062, R-067), local; G7 in CI pending
 
 Evidence for the E2E scenarios of `CatalogueRoleActions.feature` and `CatalogueRefusals.feature` and the new
 São Paulo example of `CatalogueEditing.feature` (UI_TEST_DESIGN Q-m); nothing here changes a status. G11 does not run
@@ -547,5 +547,6 @@ ones and the 3 birthday examples.
 | `DoctorForm.tsx`: the stored birthday read as a time, `dayjs(doctor.birthday)` instead of its date part (R-060) | `CatalogueEditing.feature`, 6 | 2: the São Paulo example (expected `2018-11-04`, was `2018-11-03`) and the New York one (expected `1980-01-02`, was `1980-01-01`) |
 
 No break fails the São Paulo example alone: the read side fails it together with New York (test owner, Q-m (3)). The empty body of the 403 refusals has no break of its own
-here: the policy break turns all of them into accepted writes. The component test added beside them, "keeps the
+here: the policy break turns all of them into accepted writes (open for the test owner). The patient row that stays
+after a refused archive has no break of its own either; the scenario fails on the `Patient.tsx` break. The component test added beside them, "keeps the
 new-doctor form open when the save is refused with an empty 403", is named by B-1100 (G11).

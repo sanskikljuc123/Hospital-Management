@@ -21,7 +21,7 @@ Feature: A delete the API refuses tells the administrator why and keeps the row
     And the Services page still lists the service
     And GET /api/Service/:id shows the service unchanged
 
-  @R-062 @F-02.5
+  @R-019 @R-062 @F-02.5
   Scenario: Archiving a patient with a future appointment shows the API's reason, and the patient stays active
     Given a patient with a Scheduled appointment a week from now
     When the administrator deletes the patient on the Patients page and confirms "Archive this patient? Their appointments and records stay."

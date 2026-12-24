@@ -49,7 +49,9 @@ public sealed class CatalogueRefusalsSteps
     [Given("a patient with a Scheduled appointment a week from now")]
     public async Task PatientWithFutureAppointment()
     {
-        _serviceId = await CreateAsync("/api/Service", new { name = ServiceName, description = "E2E" });
+        // A service already there: a service an archived patient uses cannot be deleted, so a new one would stay on the
+        // stack and fill the service pickers of later scenarios. The Background's sample data has services.
+        _serviceId = (await GetAsync("/api/Service")).EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).Min();
         _patientId = await CreatePatientAsync(_serviceId);
         var doctorId = await CreateAsync("/api/Doctor", new
         {

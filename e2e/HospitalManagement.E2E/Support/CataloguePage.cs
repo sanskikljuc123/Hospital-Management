@@ -75,8 +75,11 @@ public sealed class CataloguePage
     private async Task ClickOptionAsync(string optionText)
     {
         var option = _page.GetByTitle(optionText, new() { Exact = true });
-        for (var moves = 0; moves < 500 && await option.CountAsync() == 0; moves++)
+        var moves = 0;
+        for (; moves < 500 && await option.CountAsync() == 0; moves++)
             await _page.Keyboard.PressAsync("ArrowDown");
+        if (await option.CountAsync() == 0)
+            throw new InvalidOperationException($"No option \"{optionText}\" after {moves} moves down the list");
         await option.ClickAsync();
     }
 
