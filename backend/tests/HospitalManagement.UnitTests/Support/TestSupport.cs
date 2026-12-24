@@ -123,6 +123,9 @@ public sealed class AuditSpy : IAuditService
     public List<(string Action, string? EntityType, string? EntityId, string Details)> Entries { get; } = new();
     public Exception? FailOnce { get; set; }
 
+    /// <summary>Runs after each recorded call, with its action: what another request does at that moment.</summary>
+    public Action<string>? AfterLog { get; set; }
+
     public Task LogAsync(string action, string? entityType = null, object? entityId = null, object? details = null,
         bool success = true, CancellationToken cancellationToken = default)
     {
@@ -133,6 +136,7 @@ public sealed class AuditSpy : IAuditService
         }
         Entries.Add((action, entityType, entityId?.ToString(),
             details == null ? "" : System.Text.Json.JsonSerializer.Serialize(details)));
+        AfterLog?.Invoke(action);
         return Task.CompletedTask;
     }
 

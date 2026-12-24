@@ -1,0 +1,15 @@
+{
+  "id": "B-0870",
+  "control": "An account deactivated while its request is still being checked is not cached as active (unit)",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (active) _cache.Set(",
+  "replace": "_cache.Set(",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_AccountDeactivatedDuringTheLinkAtSignIn_IsRefusedAndNotTrustedAfterwards"
+  ],
+  "expect_message": "must not be let in from the cache"
+}

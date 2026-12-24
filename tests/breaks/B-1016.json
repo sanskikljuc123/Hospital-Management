@@ -6,7 +6,7 @@
   ],
   "file": "backend/Services/UserService/UserService.cs",
   "find": "                if (!user.IsActive) return false;\n",
-  "replace": "",
+  "replace": "                if (!user.IsActive) return true;\n",
   "level": "api",
   "tests": [
     "AccountStateTests.DeactivatedUser_NextRequest_Returns403AccountDeactivated"

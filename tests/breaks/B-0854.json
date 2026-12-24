@@ -1,16 +1,16 @@
 {
   "id": "B-0854",
-  "control": "An account deactivated while its first request waits is refused, judged on the locked row",
+  "control": "The sign-in of an account deactivated while its first request waits is not recorded, judged on the locked row",
   "risks": [
     "R-007",
     "R-164"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "                if (!user.IsActive) return false;\n",
-  "replace": "                if (known is { IsActive: false }) return false;\n",
+  "find": "                if (!user.IsActive) return;\n",
+  "replace": "",
   "level": "api",
   "tests": [
     "SignInAuditTests.GetUserMe_AccountDeactivatedWhileTheRequestWaits_IsRefusedAndNotRecorded"
   ],
-  "expect_message": "Forbidden"
+  "expect_message": "\"session-2\""
 }

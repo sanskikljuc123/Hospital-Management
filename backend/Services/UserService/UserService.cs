@@ -63,8 +63,26 @@ namespace Services.UserService
                 await TryAutoLinkDoctorAsync(user, cancellationToken);
             }
 
-            _cache.Set(CacheKey(subject), session, SyncCacheDuration);
-            return true;
+            return await CacheIfStillActiveAsync(user.Id, subject, session, cancellationToken);
+        }
+
+        /// <summary>
+        /// Trusts the session for the next minutes, unless the account was deactivated since the sync read it (R-007).
+        /// Written while the row is locked: a deactivation either waits and then evicts the entry, or is seen here.
+        /// </summary>
+        private async Task<bool> CacheIfStillActiveAsync(int id, string subject, string session, CancellationToken cancellationToken)
+        {
+            // Stryker disable once Boolean : equivalent; the work below always sets the value or throws
+            var active = false;
+            await _context.InOwnTransactionAsync(async () =>
+            {
+                // Stryker disable once Statement : the in-memory database of the unit tests has no row locks; covered by AccountStateTests (B-0871)
+                await _context.FindUserForUpdateAsync(id, cancellationToken);
+                // Read again: the user tracked by this request keeps the values from before the lock.
+                active = await _context.Users.Where(u => u.Id == id).Select(u => u.IsActive).SingleAsync(cancellationToken);
+                if (active) _cache.Set(CacheKey(subject), session, SyncCacheDuration);
+            }, cancellationToken);
+            return active;
         }
 
         /// <summary>
