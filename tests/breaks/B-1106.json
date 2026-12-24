@@ -1,0 +1,15 @@
+{
+  "id": "B-1106",
+  "control": "An administrator links only a patient that exists (UserService.LinkAsync)",
+  "risks": [
+    "R-076"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (patient == null) return ServiceResult<UserDto>.Invalid($\"Patient with ID {link.PatientId} not found\");",
+  "replace": "if (patient == null) return ServiceResult<UserDto>.NotFound($\"Patient with ID {link.PatientId} not found\");",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Link_UnknownUserOrRecord_IsRefused"
+  ],
+  "expect_message": "Expected: Invalid"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1107",
+  "control": "A doctor's services are replaced, not added to (DoctorServiceImp.UpdateAsync)",
+  "risks": [
+    "R-077"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "_context.DoctorServices.RemoveRange(doctor.DoctorServices);\n            doctor.DoctorServices.Clear();",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "CatalogServiceTests.Doctor_Update_ReplacesServices"
+  ],
+  "expect_message": "Collections differ"
+}

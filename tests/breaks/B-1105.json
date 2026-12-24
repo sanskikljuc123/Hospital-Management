@@ -1,0 +1,15 @@
+{
+  "id": "B-1105",
+  "control": "A new patient's service exists (PatientServiceImp.CreateAsync)",
+  "risks": [
+    "R-076"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (invalid != null) return ServiceResult<PatientDto>.Invalid(invalid);\n            if (!await _context.Services.AnyAsync(s => s.Id == dto.ServiceId, cancellationToken))\n                return ServiceResult<PatientDto>.Invalid($\"Service with ID {dto.ServiceId} not found\");\n            // An archived",
+  "replace": "if (invalid != null) return ServiceResult<PatientDto>.Invalid(invalid);\n            // An archived",
+  "level": "unit",
+  "tests": [
+    "CatalogServiceTests.Patient_UnknownService_IsInvalid_AndStoresNothing"
+  ],
+  "expect_message": "Expected: Tuple (Invalid"
+}

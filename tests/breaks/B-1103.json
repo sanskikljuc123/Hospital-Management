@@ -1,0 +1,18 @@
+{
+  "id": "B-1103",
+  "control": "A doctor's services all exist (DoctorServiceImp.ValidateReferencesAsync)",
+  "risks": [
+    "R-076"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "return known == serviceIds.Length",
+  "replace": "return known <= serviceIds.Length",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CatalogServiceTests.Doctor_UnknownReference_IsInvalid_AndStoresNothing",
+      "row": "service"
+    }
+  ],
+  "expect_message": "Expected: Invalid"
+}

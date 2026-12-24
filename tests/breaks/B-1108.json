@@ -1,0 +1,15 @@
+{
+  "id": "B-1108",
+  "control": "The profile's role follows the token (UserService.SyncCurrentUserAsync)",
+  "risks": [
+    "R-077"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "user.Role = Roles.All.FirstOrDefault(_currentUser.IsInRole);",
+  "replace": "user.Role ??= Roles.All.FirstOrDefault(_currentUser.IsInRole);",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.ProfileFollowsTheToken"
+  ],
+  "expect_message": "Expected: Tuple"
+}
