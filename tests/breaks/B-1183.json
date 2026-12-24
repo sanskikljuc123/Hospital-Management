@@ -12,5 +12,5 @@
     "PatientDuplicateTests.CreatePatient_DuplicateCommittedWhileTheRequestWaits_IsRefusedByTheDatabase_With409TheSameTextAndNoPersonalDataInLogs",
     "ConcurrentRegistrationTests.SameEmailRegisteredInParallel_ExactlyOneIsSaved_TheOthersGet409WithTheSameText"
   ],
-  "expect_message": "violates a uniqueness rule"
+  "expect_message": "A patient with this email is already regi"
 }

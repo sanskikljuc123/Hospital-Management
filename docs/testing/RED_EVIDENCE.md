@@ -420,7 +420,7 @@ B-1074.
 - 68 unit and API tests of Critical and High risks have no break yet (2026-12-15): list and order tests, the archive and restore
   tests of R-044, the migrations, the R-054 DTO tests, the R-061 contract tests, `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`
   and the matrix meta-tests among them. They are reported only (G11 asks for a break or a `Break exception` when a test
-  is added or changed). Resolved 2026-12-24 for 34 of the 37 still left (B-1076, B-1150 … B-1181), below.
+  is added or changed). Resolved 2026-12-24 for the 37 still left (B-1076, B-1150 … B-1183), below.
 
 ## 2026-12-14: order-dependent component tests and the double-submit guard (R-062, R-064, R-071, R-122), local, not CI
 
@@ -555,11 +555,12 @@ new-doctor form open when the save is refused with an empty 403", is named by B-
 
 Not a status change. The last step of the back-fill of 2026-12-08: on master at `228fe9e`, 37 unit and API tests that
 carry a Critical or High risk were named by no break and had no `Break exception` (63 after the 2026-12-15 step; the
-rest got breaks in the pull requests since). 34 of them now have one: 32 new breaks, B-1150 … B-1181, and B-1076, which also
+rest got breaks in the pull requests since). All 37 now have one: 34 new breaks, B-1150 … B-1183, and B-1076, which also
 names `PatientDuplicateTests.UpdatePatient_AsNurse_ToAnotherPatientsEmail_Returns403WithEmptyBody_NotTheDuplicate409`
 (a nurse let through the email rule gets the duplicate 409 instead of the empty 403). Each break was run through
 `scripts/red_evidence.py` locally (`TZ=Europe/Sarajevo`): every named test passed on the unchanged code and failed on its
-break with the message the break expects (34 of 34 test results, two of them in B-1173).
+break with the message the break expects (37 of 37 test results, two each in B-1173 and B-1183). B-1182 and B-1183 were
+written after #162 was merged, because it changed the files they break.
 
 | Break | Control broken | Level | Tests that fail on it |
 |---|---|---|---|
@@ -595,6 +596,8 @@ break with the message the break expects (34 of 34 test results, two of them in 
 | B-1179 | The email migration stores every email trimmed and in lower case (PatientEmailUnique, Q-056, R-049) | api | `PatientEmailMigrationTests.Migration_UniqueEmailsInMixedCase_AreStoredNormalised_AndALaterRegistrationInAnotherCaseGets409` |
 | B-1180 | The patient-model migration gives a name without a space the first name Unknown (PatientModel, R-044, R-086) | api | `PatientModelMigrationTests.Migration_SplitsNames_ReplacesPhones_AndGivesEveryPatientADateOfBirth` |
 | B-1181 | Every endpoint has a row in the authorization matrix (ServiceController route, R-005) | api | `AuthorizationMatrixTests.EveryEndpoint_HasAMatrixRow` |
+| B-1182 | A UTC time is stored and read back as UTC (ApplicationDbContext.UtcDateTimeConverter, R-051) | unit | `AppointmentBoundaryTests.Book_UtcTime_IsStoredUnchanged` |
+| B-1183 | A duplicate email refused by the unique index answers the service's own duplicate text (DbUpdateExceptionHandler, R-049) | api | `PatientDuplicateTests.CreatePatient_DuplicateCommittedWhileTheRequestWaits_IsRefusedByTheDatabase_With409TheSameTextAndNoPersonalDataInLogs`; `ConcurrentRegistrationTests.SameEmailRegisteredInParallel_ExactlyOneIsSaved_TheOthersGet409WithTheSameText` |
 
 **Findings, fixed here.** Three tests failed on their break through an exception, not on a check that names the
 control (rule 19), and were changed so that they fail on their own assertion:
@@ -609,12 +612,6 @@ control (rule 19), and were changed so that they fail on their own assertion:
   `TryGetProperty` and an assertion message, so a 400 without `errors` fails with "The 400 has no field errors" instead
   of a `KeyNotFoundException` (the R-061 finding of 2026-12-08, for `errors`).
 
-**Still open.**
-
-- Three tests wait for pull request #162 (medical records on a stay), which changes the files their controls are in:
-  `AppointmentBoundaryTests.Book_UtcTime_IsStoredUnchanged` (a UTC time stays UTC through
-  `ApplicationDbContext.UtcDateTimeConverter`: a break in `AppointmentService` alone leaves it green, because the
-  converter turns any time back into UTC), and
-  `PatientDuplicateTests.CreatePatient_DuplicateCommittedWhileTheRequestWaits_…` and
-  `ConcurrentRegistrationTests.SameEmailRegisteredInParallel_…` (the unique index's refusal turned into the same 409 by
-  `DbUpdateExceptionHandler`).
+**Finding.** A break of the UTC conversion in `AppointmentService` alone leaves
+`AppointmentBoundaryTests.Book_UtcTime_IsStoredUnchanged` green, because `ApplicationDbContext.UtcDateTimeConverter`
+turns any time back into UTC on save; B-1182 therefore breaks the converter, which is the control the test proves.
