@@ -551,6 +551,23 @@ here: the policy break turns all of them into accepted writes (open for the test
 after a refused archive has no break of its own either; the scenario fails on the `Patient.tsx` break. The component test added beside them, "keeps the
 new-doctor form open when the save is refused with an empty 403", is named by B-1100 (G11).
 
+## 2026-12-24: a patient's browser receives nothing of another patient, end to end (R-001, R-002, R-003), local; G7 in CI pending
+
+Evidence for the scenario of `PatientDataIsolation.feature` (UI_TEST_DESIGN UI-SEC-04, BUSINESS_FLOWS F-10.7); nothing
+here changes a status. G11 does not run E2E breaks, so each break below was applied alone to the local stack of the
+section above (the same two differences, sample data seeded), the API rebuilt, the scenario run, and the file restored
+before the next. Control on the unchanged code: the scenario passed, and so did the whole E2E suite, 33 of 33.
+
+| Break (production code) | Scenario run | Result, with the message |
+|---|---|---|
+| `AppointmentController.cs`: a patient's list is narrowed only when it sends a `patientId` (`if (!scope.AllPatients && patientId.HasValue)`) (R-002) | `PatientDataIsolation.feature`, 1 | failed: `Appointments: GET /api/Appointment 200 carries patientId "14", not the signed-in patient's (124, "E2E E2E Patient aebd43e2") (the API's own-patient list scope, R-001 … R-003)`, one line for each foreign `patientId` and `patientName` |
+| `MedicalRecordService.cs`: a patient's signed records are not filtered by patient (`Visible(includeDrafts: false).OrderByDescending(…)`) (R-001) | same, 1 | failed: `Medical Records: GET /api/MedicalRecord 200 carries patientId "127", not the signed-in patient's (126, "E2E E2E Patient 039df0de") (…)`, one line for each foreign record |
+
+The first run of the first break failed with `Assert.Empty`, whose message cut each entry before the leaked value; the
+two checks now fail with the whole list (rule 19), and the table shows that run. A break that obeys only a `patientId`
+the pages never send is not seen by this scenario; that stays with the API tests (`BolaTests`). The other patient's
+correction requests are not swept: the other patient has none.
+
 ## 2026-12-24: breaks for the unit and API tests of the Critical and High risks that none named (Q-099 (4)), local, then G11 in CI
 
 Not a status change. The last step of the back-fill of 2026-12-08: on master at `228fe9e`, 37 unit and API tests that

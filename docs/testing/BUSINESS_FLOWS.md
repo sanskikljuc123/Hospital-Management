@@ -196,6 +196,7 @@ Steps: the patient signs in and opens appointments and records. API ✅ · UI: a
 | F-10.4 | Response content | Nothing about other patients; no internal fields (account IDs, links) | R-054 |
 | F-10.5 | Web page: a patient without a linked patient record opens Appointments | "Your account is not linked to a patient record yet. Ask the clinic to link it.", no list request (Q-103 3); component tests, no scenario test (Q-103 5) | R-067 |
 | F-10.6 | Web page: a patient opens Medical records | Own records with diagnosis, treatment and notes, no patient picker, no `patientId` in the request, no history (Q-106); without a linked patient record the explanation of F-10.5 and no record request; component tests | R-067, R-065 |
+| F-10.7 | Web page: a linked patient opens every page they can reach (Home, Doctors, Services, Appointments, Medical records, and the Patients page by its address) | No fetch or XHR response names another patient: every `patientId` and `patientName` is the patient's own, and no other patient's name, email address or diagnosis appears (UI_TEST_DESIGN UI-SEC-04) | R-001, R-002, R-003 |
 
 ### F-11 Status correction
 
