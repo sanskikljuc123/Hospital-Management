@@ -38,6 +38,9 @@ namespace Services.AdmissionService
         public const string HasRecord = "The admission has a medical record and cannot be cancelled";
         public const string NotDischarged = "Only a discharged admission can be reopened";
         public const string NotLatestStay = "The patient has a later stay; only the latest discharge can be reopened";
+        public const string TransferOfCancelledStay = "The transfer of a cancelled admission cannot be corrected";
+        public const string NotInDepartment = "The patient is not in this department";
+        public const string NoTransfer = "The admission has no transfer to correct";
         public const string DepartmentGone = "The department of this admission no longer exists";
 
         /// <summary>How far back an admission (Q-180) or a transfer (Q-188) may be entered.</summary>
@@ -153,7 +156,7 @@ namespace Services.AdmissionService
             if (transferredAt <= admission.AdmittedAt || transferredAt <= await LastTransferAsync(id, cancellationToken))
                 return ServiceResult<AdmissionDto>.Invalid(TransferTooEarly);
             // What was done since shows the patient still here (Q-197). A deleted draft does not count.
-            if (await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt, cancellationToken)
+            if (await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt && c.CorrectedAt == null, cancellationToken)
                 || await _context.MedicalRecords.AnyAsync(m => m.AdmissionId == id && m.DeletedAt == null && m.CreatedAt >= transferredAt, cancellationToken))
                 return ServiceResult<AdmissionDto>.Invalid(TransferBeforeLastEntry);
 
@@ -265,6 +268,44 @@ namespace Services.AdmissionService
             return await SavedAsync(admission.Id, cancellationToken);
         }
 
+        public async Task<ServiceResult<AdmissionDto>> CorrectTransferAsync(int id, AdmissionTransferCorrectionDto dto,
+            CancellationToken cancellationToken = default)
+        {
+            var admission = await _context.FindAdmissionForUpdateAsync(id, cancellationToken);
+            if (admission == null) return NotFound(id);
+            if (admission.Status == AdmissionStatus.Cancelled) return ServiceResult<AdmissionDto>.Conflict(TransferOfCancelledStay);
+            // The request names the wrong department, so sent twice it never undoes the transfer before (R-165).
+            if (dto.DepartmentId != admission.DepartmentId) return ServiceResult<AdmissionDto>.Conflict(NotInDepartment);
+            // By id, the order of entry: a change of doctor may have the same time as the transfer before it.
+            var transfer = await _context.AdmissionChanges
+                .Where(c => c.AdmissionId == admission.Id && c.CorrectedAt == null && c.FromDepartmentId != c.ToDepartmentId)
+                .OrderByDescending(c => c.Id).FirstOrDefaultAsync(cancellationToken);
+            if (transfer == null) return ServiceResult<AdmissionDto>.Conflict(NoTransfer);
+            // An open stay never returns to a deleted department; for a discharged one the correction only ends an access.
+            if (admission.Status == AdmissionStatus.Admitted
+                && await _context.FindDepartmentForUpdateAsync(transfer.FromDepartmentId, cancellationToken) == null)
+                return ServiceResult<AdmissionDto>.Conflict(DepartmentGone);
+
+            // The changes of doctor made in the wrong department are undone with the transfer to it.
+            var undone = await _context.AdmissionChanges
+                .Where(c => c.AdmissionId == admission.Id && c.CorrectedAt == null && c.Id >= transfer.Id).ToListAsync(cancellationToken);
+            var now = UtcNow;
+            foreach (var change in undone) change.CorrectedAt = now;
+            var (wrongDepartmentId, wrongDoctorId) = (admission.DepartmentId, admission.ResponsibleDoctorId);
+            admission.DepartmentId = transfer.FromDepartmentId;
+            admission.ResponsibleDoctorId = transfer.FromDoctorId;
+            await _context.SaveChangesAsync(cancellationToken);
+
+            // The only place that shows the correction and its reason (Q-196); only administrators read the audit log.
+            await _audit.LogAsync(AuditActions.AdmissionTransferCorrected, nameof(Admission), admission.Id,
+                new
+                {
+                    admission.PatientId, FromDepartmentId = wrongDepartmentId, admission.DepartmentId, FromDoctorId = wrongDoctorId,
+                    admission.ResponsibleDoctorId, TransferredAt = transfer.ChangedAt, dto.Reason
+                }, cancellationToken: cancellationToken);
+            return await SavedAsync(admission.Id, cancellationToken);
+        }
+
         private static DateTime WholeMicroseconds(DateTime time) => time.AddTicks(-(time.Ticks % TimeSpan.TicksPerMicrosecond));
 
         /// <summary>The open stay, its row locked, for a linked doctor of its current department; otherwise the refusal.</summary>
@@ -285,7 +326,7 @@ namespace Services.AdmissionService
 
         /// <summary>When the patient last moved to another department; null, which refuses no time, when they never did.</summary>
         private Task<DateTime?> LastTransferAsync(int id, CancellationToken cancellationToken) =>
-            _context.AdmissionChanges.Where(c => c.AdmissionId == id && c.FromDepartmentId != c.ToDepartmentId)
+            _context.AdmissionChanges.Where(c => c.AdmissionId == id && c.FromDepartmentId != c.ToDepartmentId && c.CorrectedAt == null)
                 .MaxAsync(c => (DateTime?)c.ChangedAt, cancellationToken);
 
         /// <summary>Gives the stay its new department and doctor and keeps what it had before.</summary>
@@ -358,8 +399,8 @@ namespace Services.AdmissionService
                 Status = a.Status,
                 AdmittedAt = a.AdmittedAt,
                 DischargedAt = a.DischargedAt,
-                // A change of doctor within the department is no move.
-                Transfers = a.Changes.Where(c => c.FromDepartmentId != c.ToDepartmentId).OrderBy(c => c.ChangedAt)
+                // A change of doctor within the department is no move, and a corrected one is not shown (Q-196).
+                Transfers = a.Changes.Where(c => c.FromDepartmentId != c.ToDepartmentId && c.CorrectedAt == null).OrderBy(c => c.ChangedAt)
                     .Select(c => new AdmissionTransferredDto
                     {
                         FromDepartmentId = c.FromDepartmentId,

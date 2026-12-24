@@ -1,0 +1,18 @@
+{
+  "id": "B-1000",
+  "control": "A department the stay was in before the wrong transfer keeps the access (Q-178, Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == admission.Id && c.CorrectedAt == null && c.Id >= transfer.Id",
+  "replace": "c.AdmissionId == admission.Id",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.CorrectTransfer_EndsTheWrongDepartmentsAccess_AnotherLinkKeepsIt",
+      "row": "the same stay was in Z before"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

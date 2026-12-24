@@ -8,7 +8,7 @@ namespace HospitalManagement.ApiTests.Security;
 /// <summary>
 /// The care team through a stay (RISK_REGISTER Q-177, Q-186, R-158; BUSINESS_FLOWS F-22.5): the department a patient is
 /// admitted to or was transferred from, and the responsible doctor, reach the patient's records in every list and check,
-/// until the stay is cancelled. Emergency access beside a stay is in <see cref="EmergencyAccessTests"/>, generated mixes of visits and stays in
+/// until the stay is cancelled or, for the department of a wrong transfer, an administrator corrects it. Emergency access beside a stay is in <see cref="EmergencyAccessTests"/>, generated mixes of visits and stays in
 /// CareTeamPropertyTests.
 /// <para>
 /// Patient P was seen only in department X, by D1: signed record R with an open correction request, and draft R2. Doctors
@@ -210,6 +210,38 @@ public class StayAccessTests : IAsyncLifetime
         Assert.Equal(staff.Select(who => $"{who}: {string.Join("; ", InTheTeam(who[0] == 'D'))}"), await AnswersOfAsync(staff));
         await CancelAsync(_dz, stay);
         Assert.Equal(staff.Select(who => $"{who}: {string.Join("; ", Outside(who[0] == 'D'))}"), await AnswersOfAsync(staff));
+    }
+
+    [Theory]
+    [InlineData("nothing else", false)]
+    [InlineData("a change of doctor in Z", false)]
+    [InlineData("a booked visit in Z", true)]
+    [InlineData("an earlier discharged stay in Z", true)]
+    [InlineData("the same stay was in Z before", true)]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_EndsTheWrongDepartmentsAccess_AnotherLinkKeepsIt(string also, bool keeps)
+    {
+        var (dz2, dz2Id) = await _data.LinkedDoctorAsync(_z);
+        if (also == "a booked visit in Z") await _data.CreateAppointmentAsync(_p, _dzId, daysAhead: 21);
+        if (also == "an earlier discharged stay in Z") await _data.DischargedStayAsync(_dz, _p, _z, _dzId);
+        var inZBefore = also == "the same stay was in Z before";
+        var stay = inZBefore ? await _data.AdmitAsync(_dz, _p, _z, _dzId) : await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        if (inZBefore) await _data.TransferAsync(_dz, stay, _y, _d2Id);
+        await _data.TransferAsync(_d2, stay, _z, _dzId); // the wrong one
+        if (also == "a change of doctor in Z")
+            Assert.Equal(HttpStatusCode.OK, (await SendAsync(_dz, "POST", $"/api/Admission/{stay}/responsible-doctor", new { responsibleDoctorId = dz2Id })).Status);
+        string[] wrong = ["DZ", "NZ"], right = ["D2", "D3", "NY"];
+        string[] Lines(string[] staff, Func<bool, string[]> answers) => staff.Select(who => $"{who}: {string.Join("; ", answers(who[0] == 'D'))}").ToArray();
+        Assert.Equal(Lines(wrong, InTheTeam), await AnswersOfAsync(wrong)); // before the correction (rule 4)
+        Assert.Equal(InTheTeam(doctor: true), await AnswersAsync(dz2));
+
+        await _data.CorrectTransferAsync(stay, _z);
+
+        Assert.Equal(Lines(wrong, keeps ? InTheTeam : Outside), await AnswersOfAsync(wrong));
+        Assert.Equal(keeps ? InTheTeam(doctor: true) : Outside(doctor: true), await AnswersAsync(dz2));
+        Assert.Equal(Lines(right, InTheTeam), await AnswersOfAsync(right)); // the right department loses nothing
     }
 
     /// <summary>What each of the staff gets, one line per person.</summary>

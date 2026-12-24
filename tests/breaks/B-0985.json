@@ -1,0 +1,18 @@
+{
+  "id": "B-0985",
+  "control": "A transfer to a department deleted since is corrected (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (transfer == null) return",
+  "replace": "if (transfer == null || !await _context.Departments.AnyAsync(d => d.Id == admission.DepartmentId, cancellationToken)) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_ADischargedStay_IsCorrected_AndStaysDischarged",
+      "row": "wrong department deleted"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

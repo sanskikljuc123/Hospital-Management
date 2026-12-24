@@ -100,7 +100,7 @@ public class ArchitectureRulesTests
     /// database (SaveChangesAsync, itself or through a private helper of its class) calls IAuditService.LogAsync, itself
     /// or through such a helper; whatever its name or return type. A LogAsync in one branch only is not seen (known limit).
     /// </summary>
-    // Break exception: only the expected count changed, for the two admission writes this PR adds (transfer, change of the responsible doctor); the offenders check is unchanged, and AdmissionServiceTests asserts each of their audit entries.
+    // Break exception: only the expected count changed, for the admission write this PR adds (the correction of a transfer); the offenders check is unchanged, and AdmissionServiceTests asserts its audit entry.
     [Fact]
     [Trait("Risk", "R-013")]
     public void ServiceWrites_AreAudited()
@@ -141,7 +141,7 @@ public class ArchitectureRulesTests
         Assert.True(offenders.Count == 0, "Service writes without an audit entry:\n" + string.Join("\n", offenders));
     }
 
-    private const int ServiceWrites = 42;
+    private const int ServiceWrites = 43;
 
     /// <summary>
     /// The classes of a C# file: name, header (with a primary constructor's parameters), base list, body and the whole

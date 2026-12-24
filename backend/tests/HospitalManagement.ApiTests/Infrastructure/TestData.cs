@@ -499,6 +499,23 @@ public sealed class TestData
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"the patient must be transferred, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     }
 
+    /// <summary>The administrator undoes the stay's last transfer, to the wrong department given; asserts 200 (rule 18).</summary>
+    public async Task CorrectTransferAsync(int stayId, int wrongDepartmentId)
+    {
+        using var admin = Admin;
+        using var response = await admin.PostAsJsonAsync($"/api/Admission/{stayId}/correct-transfer",
+            new { departmentId = wrongDepartmentId, reason = "Moved to the wrong department" }, Json);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"the transfer must be corrected, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+    }
+
+    /// <summary>For each transfer and change of doctor of the stay in order: whether an administrator corrected it.</summary>
+    public async Task<bool[]> CorrectedChangesInDbAsync(int stayId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        return await db.AdmissionChanges.AsNoTracking().Where(c => c.AdmissionId == stayId).OrderBy(c => c.Id).Select(c => c.CorrectedAt != null).ToArrayAsync();
+    }
+
     /// <summary>The patient's stays in the database in the order they were entered, cancelled ones included.</summary>
     public async Task<(int Id, string Status, int DepartmentId)[]> StaysInDbAsync(int patientId)
     {

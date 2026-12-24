@@ -1,0 +1,23 @@
+{
+  "id": "B-1184",
+  "control": "The right department has the stay back after a correction, on PostgreSQL (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.DepartmentId = transfer.FromDepartmentId;",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.CorrectTransfer_EndsTheWrongDepartmentsAccess_AnotherLinkKeepsIt",
+      "row": "nothing else"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "NurseInDepartment",
+      "expect_message": "CorrectedTransferFromCallersDepartment"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

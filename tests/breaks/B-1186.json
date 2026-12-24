@@ -1,0 +1,15 @@
+{
+  "id": "B-1186",
+  "control": "A doctor of the wrong department loses the access with their only draft (Q-194, Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "|| a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)",
+  "replace": "|| a.Records.Any(r => r.DoctorId == doctorId)",
+  "level": "api",
+  "tests": [
+    "StayRecordTests.CorrectedTransfer_DeletingTheOnlyDraft_EndsTheDoctorsAccess"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

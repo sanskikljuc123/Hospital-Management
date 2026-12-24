@@ -1,0 +1,16 @@
+{
+  "id": "B-0977",
+  "control": "A correction sent twice undoes one transfer (Q-196)",
+  "risks": [
+    "R-165"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (dto.DepartmentId != admission.DepartmentId) return ServiceResult<AdmissionDto>.Conflict(NotInDepartment);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_SentTwice_UndoesOnlyTheLastTransfer_TheEarlierOneOnlyWhenNamed",
+    "AdmissionServiceTests.CorrectTransfer_ADepartmentWhereThePatientIsNot_IsConflict"
+  ],
+  "expect_message": "The patient is not"
+}

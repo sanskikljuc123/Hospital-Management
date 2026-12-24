@@ -1,0 +1,15 @@
+{
+  "id": "B-0969",
+  "control": "A corrected transfer brings back the former responsible doctor (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.ResponsibleDoctorId = transfer.FromDoctorId;",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_ReturnsTheStayToItsFormerDepartmentAndDoctor_HidesTheMove_Audited"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

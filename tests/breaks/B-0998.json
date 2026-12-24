@@ -1,0 +1,23 @@
+{
+  "id": "B-0998",
+  "control": "A corrected transfer gives the wrong department no access, on PostgreSQL (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "c.CorrectedAt == null && (c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId))",
+  "replace": "(c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId))",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.CorrectTransfer_EndsTheWrongDepartmentsAccess_AnotherLinkKeepsIt",
+      "row": "a change of doctor in Z"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "NurseInDepartment",
+      "expect_message": "CorrectedTransferToCallersDepartment"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

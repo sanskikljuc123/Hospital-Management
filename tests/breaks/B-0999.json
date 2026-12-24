@@ -1,0 +1,18 @@
+{
+  "id": "B-0999",
+  "control": "The wrong department's changes of doctor give no access after a correction, on PostgreSQL (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == admission.Id && c.CorrectedAt == null && c.Id >= transfer.Id",
+  "replace": "c.Id == transfer.Id",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayAccessTests.CorrectTransfer_EndsTheWrongDepartmentsAccess_AnotherLinkKeepsIt",
+      "row": "a change of doctor in Z"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

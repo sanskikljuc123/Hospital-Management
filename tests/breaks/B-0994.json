@@ -1,0 +1,15 @@
+{
+  "id": "B-0994",
+  "control": "A correction rewrites no record (Q-196, Q-179)",
+  "risks": [
+    "R-159"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.DepartmentId = transfer.FromDepartmentId;",
+  "replace": "admission.DepartmentId = transfer.FromDepartmentId; foreach (var record in _context.MedicalRecords.Where(m => m.AdmissionId == id)) record.StayDepartmentId = transfer.FromDepartmentId;",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_ChangesNoRecord"
+  ],
+  "expect_message": "Collections differ"
+}

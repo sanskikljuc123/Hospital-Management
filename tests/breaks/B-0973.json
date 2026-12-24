@@ -1,0 +1,15 @@
+{
+  "id": "B-0973",
+  "control": "The changes of doctor in the wrong department are undone too (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == admission.Id && c.CorrectedAt == null && c.Id >= transfer.Id",
+  "replace": "c.Id == transfer.Id",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_UndoesTheTransferAndEverythingAfterIt_NothingBefore_NoOtherStay"
+  ],
+  "expect_message": "Collections differ"
+}

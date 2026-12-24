@@ -1,0 +1,15 @@
+{
+  "id": "B-0971",
+  "control": "A corrected transfer is no longer shown on the stay (Q-196)",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.FromDepartmentId != c.ToDepartmentId && c.CorrectedAt == null) .OrderBy(",
+  "replace": "c.FromDepartmentId != c.ToDepartmentId) .OrderBy(",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_ReturnsTheStayToItsFormerDepartmentAndDoctor_HidesTheMove_Audited"
+  ],
+  "expect_message": "Assert.Empty() Failure"
+}

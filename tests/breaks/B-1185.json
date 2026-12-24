@@ -1,0 +1,15 @@
+{
+  "id": "B-1185",
+  "control": "A doctor of the wrong department finishes their own draft after a correction (Q-196)",
+  "risks": [
+    "R-159"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "|| a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)",
+  "replace": "|| a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null && r.StayDepartmentId == a.DepartmentId)",
+  "level": "api",
+  "tests": [
+    "StayRecordTests.CorrectedTransfer_TheDoctorOfADraftFinishesIt_TheNurseWhoStartedItCannot"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}
