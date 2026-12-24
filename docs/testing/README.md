@@ -123,7 +123,7 @@ quality engineering.
 |---|---|---|---|
 | 1 | Input | A person | A requirement, a code change, a new endpoint or a finding (QUALITY_GATES §6 has the finding template). |
 | 2 | Analyse | `qe-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; crosses each new thing with what already exists, and lists what is left out and the smaller combinations to confirm in one answer; asks only the questions that need a person. Advice only. |
-| 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. |
+| 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. Answers given earlier may need a short check before the work starts ([Re-checking earlier decisions](#re-checking-earlier-decisions)). |
 | 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. |
 | 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`, following [Making a change](#making-a-change). `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
 | 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
@@ -134,6 +134,25 @@ quality engineering.
 
 A failure in step 7 or 10 starts the loop again at step 2. The reviewer also validates the analyst's and the test
 designer's output, so no agent checks its own work, and no CI gate calls an AI agent.
+
+### Re-checking earlier decisions
+
+Decided by the test owner on 2026-12-24. Before work starts on a package (a part of the work planned as one unit)
+whose questions were answered earlier, `qe-analyst` checks what has changed since and whether the decisions still
+hold. It is a short check, not a new analysis.
+
+- **When:** the answers are from an earlier day, something merged since touches the package or what its decisions
+  rest on, or an answer differs from what was recommended.
+- **Not needed:** the work starts right after the answers and every answer follows the recommendation, because the
+  analysis already worked out what each option brings.
+- **What the implementer passes on:** the package, its `Q-xxx` decisions with their dates, the earlier analysis if
+  it is still available, and the list of changes merged since (`git log` and the diff of the files concerned),
+  because the agent cannot run git.
+- **Nothing new:** the work starts, and the person is not asked anything. The pull request says that the check ran.
+- **Something new:** only that goes to the person: a Question with options and a recommendation, or a plain note
+  when only the size of the work changed. A blocking question stops the work as in step 3. The answer is a new dated
+  row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and a row it replaces is marked with the new one. An
+  earlier decision holds until the person changes it.
 
 ### Making a change
 
