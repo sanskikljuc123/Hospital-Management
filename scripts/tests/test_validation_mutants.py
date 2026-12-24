@@ -166,7 +166,8 @@ class Parts(unittest.TestCase):
         return output.getvalue().splitlines()
 
     def test_the_parts_of_the_real_dtos_hold_every_mutant_exactly_once(self):
-        # Counted without the script's own list, so a mutant that no part gets shows.
+        # From mutants() directly, not from main()'s list, so a mutant that no part gets shows. That mutants() finds
+        # every attribute is checked in Repository below.
         every = [f"{path.relative_to(validation_mutants.ROOT).as_posix()}:{index + 1} {mutant_id}"
                  for path in validation_mutants.DTOS.glob("*.cs")
                  for index, mutant_id, _ in validation_mutants.mutants(path.read_text(encoding="utf-8"))]
@@ -176,6 +177,19 @@ class Parts(unittest.TestCase):
                 found = [line.split(" (accepted: ")[0] for part in range(1, parts + 1)
                          for line in self.listed("--part", f"{part}/{parts}")]
                 self.assertEqual(sorted(every), sorted(found))
+
+    def test_a_stale_acceptance_fails_every_part(self):
+        # One mutant and an acceptance of another: part 2 has nothing to judge and still fails.
+        text = dto("// Validation mutant accepted: max+1:Range : the upper bound is int.MaxValue already",
+                   "[Range(1, int.MaxValue)]", "public int PatientId { get; set; }")
+        for part in ("1/9", "9/9"):
+            with self.subTest(part), tempfile.TemporaryDirectory() as folder, \
+                    mock.patch.object(validation_mutants, "ROOT", pathlib.Path(folder)), \
+                    contextlib.redirect_stdout(io.StringIO()) as output:
+                path = pathlib.Path(folder) / "Sample.cs"
+                path.write_text(text, encoding="utf-8")
+                self.assertEqual(1, validation_mutants.main(["--list", str(path), "--part", part]))
+                self.assertIn("accepted mutant max+1:Range does not exist", output.getvalue())
 
     def test_anything_but_a_part_of_the_whole_stops_the_run(self):
         for value in (["0/4"], ["5/4"], ["1/0"], ["x"], ["1"], ["/4"], ["1/4/4"], []):
