@@ -9,7 +9,7 @@
   "replace": "rules={[{ required: true, message: \"Please enter the description\" }, { max: 1000, message: \"The description can have at most 1000 characters\" }]}",
   "level": "component",
   "tests": [
-    "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceCreate_NoDescription_SendsDescriptionNull"
+    "src/pages/Service/content/Form/ServiceForm.test.tsx > ServiceForm optional description and limits @R-059 @R-061 ServiceCreate_NoDescription_SendsDescriptionNull @R-106"
   ],
   "expect_message": "Please enter the description"
 }

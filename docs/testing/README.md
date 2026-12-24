@@ -129,7 +129,7 @@ quality engineering.
 | 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
 | 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
 | 8 | Merge | Code owner | Reviews the change and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
-| 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. |
+| 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. The implementer asks for it in the pull request that solves the risk, whatever its rating ([The implementer](#the-implementer), rule 7). |
 | 10 | Monitor | CI | Nightly mutation testing of whole files (score at least 90 %), repeated runs that find flaky tests, nightly E2E, weekly CodeQL; Dependabot proposes updates weekly. |
 
 A failure in step 7 or 10 starts the loop again at step 2. The reviewer also validates the analyst's and the test
@@ -295,6 +295,12 @@ Rules for an AI implementer:
    push, merge and rebase, in the Bash and the PowerShell tool alike (a test in `.claude/hooks/secret-files.test.mjs`
    fails when a Bash rule has no PowerShell twin). These rules match command prefixes, so they guard against mistakes,
    not against a session that sets out to get around them; branch protection on GitHub is the control that holds.
+7. **The status is asked at once.** Decided by the test owner on 2026-12-24, because solved Medium and Low risks had
+   stayed `Proposed` and no gate reports that. When a pull request adds the control or the last missing test of a risk,
+   whatever its rating, the implementer asks the test owner in that pull request, before it is merged, whether the risk
+   becomes `Covered`, `Closed` or accepted in §5 of the register, with the red evidence and a recommendation. The
+   answer is written in the risk's row in the same pull request. When only part of the risk is solved, the row's
+   Evidence cell says what is still open, and nothing is asked.
 
 ## Agents and skills
 

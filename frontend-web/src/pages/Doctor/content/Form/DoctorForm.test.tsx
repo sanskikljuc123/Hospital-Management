@@ -115,7 +115,7 @@ async function replaceText(user: ReturnType<typeof renderWithStore>["user"], lab
 // empty or spaces-only address is sent as null. Q-147: the email and the employee number are required too. The limits
 // are the API's (DoctorCreationDto.cs).
 describe("DoctorForm optional fields and limits @R-059 @R-061", () => {
-  it("DoctorCreate_OnlyRequiredFields_SendsNoAddressBirthdayOrServices", async () => {
+  it("DoctorCreate_OnlyRequiredFields_SendsNoAddressBirthdayOrServices @R-106", async () => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(<DoctorForm onSubmit={onSubmit} />);
 
@@ -156,7 +156,7 @@ describe("DoctorForm optional fields and limits @R-059 @R-061", () => {
     { what: "cleared", typed: "" },
     { what: "only spaces", typed: "   " },
   ];
-  it.each(blankAddresses)("DoctorEdit_AddressBlank_SendsNull: $what", async ({ typed }) => {
+  it.each(blankAddresses)("DoctorEdit_AddressBlank_SendsNull @R-106: $what", async ({ typed }) => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(<DoctorForm doctor={stored} onSubmit={onSubmit} />);
     expect(screen.getByLabelText("Doctor Address")).toHaveValue("1 Test Street"); // there is an address to clear
@@ -168,7 +168,7 @@ describe("DoctorForm optional fields and limits @R-059 @R-061", () => {
     expect(onSubmit.mock.calls[0][0]).toEqual({ ...sentUnchanged, address: null });
   });
 
-  it("DoctorEdit_StoredWithoutOptionalFields_KeepsThemEmpty", async () => {
+  it("DoctorEdit_StoredWithoutOptionalFields_KeepsThemEmpty @R-106", async () => {
     const bare: Doctor = {
       id: 8,
       firstName: "Test",
