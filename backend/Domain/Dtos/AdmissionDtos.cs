@@ -35,7 +35,7 @@ namespace Domain.Dtos
         /// <summary>A doctor of the new department.</summary>
         [Required]
         public int? ResponsibleDoctorId { get; set; }
-        /// <summary>When the patient moved, at most 24 hours ago and after the admission and the last transfer; now when it is left out.</summary>
+        /// <summary>When the patient moved, at most 24 hours ago and after the admission, the last transfer or change of doctor and the last record of the stay; now when it is left out.</summary>
         public DateTime? TransferredAt { get; set; }
     }
 

@@ -27,6 +27,8 @@ namespace Services.AdmissionService
         public const string TransferredWithoutTimeZone = "transferredAt must include a time zone: end it with Z (UTC) or an offset such as +01:00";
         public const string TransferOutsideLast24Hours = "The transfer time must be within the last 24 hours";
         public const string TransferTooEarly = "The transfer must be after the admission and the last transfer";
+        public const string TransferBeforeLastEntry =
+            "The transfer must be after the last change of the responsible doctor and the last medical record of the stay";
         public const string OnlyDepartmentDoctorChangesDoctor =
             "Only a doctor of the patient's current department can change the responsible doctor";
         public const string AlreadyResponsible = "This doctor is already responsible for the patient";
@@ -150,6 +152,10 @@ namespace Services.AdmissionService
             if (transferredAt > now || transferredAt < now - LateEntry) return ServiceResult<AdmissionDto>.Invalid(TransferOutsideLast24Hours);
             if (transferredAt <= admission.AdmittedAt || transferredAt <= await LastTransferAsync(id, cancellationToken))
                 return ServiceResult<AdmissionDto>.Invalid(TransferTooEarly);
+            // What was done since shows the patient still here (Q-197). A deleted draft does not count.
+            if (await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt, cancellationToken)
+                || await _context.MedicalRecords.AnyAsync(m => m.AdmissionId == id && m.DeletedAt == null && m.CreatedAt >= transferredAt, cancellationToken))
+                return ServiceResult<AdmissionDto>.Invalid(TransferBeforeLastEntry);
 
             var change = ChangeTo(admission, departmentId, doctorId, transferredAt);
             await _context.SaveChangesAsync(cancellationToken);

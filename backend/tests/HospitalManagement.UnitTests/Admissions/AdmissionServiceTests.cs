@@ -448,6 +448,7 @@ public sealed class AdmissionServiceTests : IDisposable
         AssertRefused(await As(by).Service.TransferAsync(id, ToY()), ResultStatus.Forbidden, OnlyTransfer, before);
         AssertRefused(await Service.ChangeResponsibleDoctorAsync(id, Under("colleague")), ResultStatus.Forbidden, OnlyChangeDoctor, before);
         Accepted(await As("colleague").Service.ChangeResponsibleDoctorAsync(id, Under("colleague"))); // a doctor who works in X (rule 4)
+        _clock.Advance(TimeSpan.FromMinutes(1)); // a transfer is after a change of doctor (Q-197)
         Accepted(await Service.TransferAsync(id, ToY()));
     }
 
@@ -673,21 +674,68 @@ public sealed class AdmissionServiceTests : IDisposable
         Accepted(await Service.ChangeResponsibleDoctorAsync(id, Under("colleague"))); // rule 4
     }
 
-    [Fact]
+    [Theory]
+    [InlineData("change of doctor", 0L)] // exactly at it
+    [InlineData("change of doctor", -10L)]
+    [InlineData("record", 0L)]
+    [InlineData("record", -10L)]
     [Trait("Risk", "R-160")]
     [Trait("Scenario", "F-22.6")]
-    [Trait("Scenario", "F-22.11")]
-    public async Task ChangeOfDoctor_LimitsNoLaterTime()
+    public async Task Transfer_AtOrBeforeTheLastChangeOfDoctorOrRecord_IsInvalid(string entry, long ticks)
     {
-        // Entered at 14:00; a transfer at 13:00 and a discharge at 13:30 entered afterwards are still possible (Q-180, Q-188).
+        var id = await AdmitAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+        As("colleague");
+        if (entry == "record") AddRecord(id, Start.AddHours(1));
+        else Accepted(await Service.ChangeResponsibleDoctorAsync(id, Under("colleague")));
+        _clock.Advance(TimeSpan.FromHours(1));
+        var before = Stored();
+
+        AssertRefused(await Service.TransferAsync(id, ToY(Start.AddHours(1).AddTicks(ticks))), ResultStatus.Invalid,
+            "The transfer must be after the last change of the responsible doctor and the last medical record of the stay", before);
+        Accepted(await Service.TransferAsync(id, ToY(Start.AddHours(1).AddTicks(10)))); // one microsecond after it (rule 4)
+    }
+
+    [Theory]
+    [InlineData("deleted draft")]
+    [InlineData("record of a visit")]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.6")]
+    public async Task Transfer_BeforeADeletedDraftOrAVisitsRecord_IsAccepted(string kind)
+    {
+        // Positive control (rule 4): Transfer_AtOrBeforeTheLastChangeOfDoctorOrRecord_* refuses a live record of the stay.
+        var id = await AdmitAsync();
+        _clock.Advance(TimeSpan.FromHours(2));
+        AddRecord(kind == "deleted draft" ? id : null, Start.AddHours(1), kind == "deleted draft" ? Start.AddHours(2) : null);
+
+        var stay = Accepted(await As("colleague").Service.TransferAsync(id, ToY(Start.AddMinutes(30))));
+
+        Assert.Equal(Start.AddMinutes(30), Assert.Single(stay.Transfers).TransferredAt);
+    }
+
+    private void AddRecord(int? stayId, DateTime createdAt, DateTime? deletedAt = null)
+    {
+        _db.MedicalRecords.Add(new MedicalRecord
+        {
+            PatientId = _patientId, DoctorId = _staff["responsible"], AdmissionId = stayId, StayDepartmentId = stayId == null ? null : _x,
+            CreatedAt = createdAt, DeletedAt = deletedAt
+        });
+        _db.SaveChanges();
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task ChangeOfDoctor_LimitsNoDischargeTime()
+    {
+        // Entered at 14:00; a discharge at 13:30 entered afterwards is still possible (Q-180).
         var id = await AdmitAsync();
         _clock.Advance(TimeSpan.FromHours(2));
         Accepted(await As("colleague").Service.ChangeResponsibleDoctorAsync(id, Under("colleague")));
 
-        Accepted(await Service.TransferAsync(id, ToY(Start.AddHours(1))));
-        var stay = Accepted(await As("outsideDoctor").Service.DischargeAsync(id, At(Start.AddMinutes(90))));
+        var stay = Accepted(await Service.DischargeAsync(id, At(Start.AddMinutes(90))));
 
-        Assert.Equal((Start.AddMinutes(90), Start.AddHours(1)), (stay.DischargedAt, Assert.Single(stay.Transfers).TransferredAt));
+        Assert.Equal(Start.AddMinutes(90), stay.DischargedAt);
     }
 
     // ---------- Discharge ----------

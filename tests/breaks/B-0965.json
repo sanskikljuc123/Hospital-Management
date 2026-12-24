@@ -1,0 +1,18 @@
+{
+  "id": "B-0965",
+  "control": "A transfer is after the last record of the stay (Q-197)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "|| await _context.MedicalRecords.AnyAsync(m => m.AdmissionId == id && m.DeletedAt == null && m.CreatedAt >= transferredAt, cancellationToken)",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.Transfer_AtOrBeforeTheLastChangeOfDoctorOrRecord_IsInvalid",
+      "row": "\"record\""
+    }
+  ],
+  "expect_message": "The transfer must be"
+}

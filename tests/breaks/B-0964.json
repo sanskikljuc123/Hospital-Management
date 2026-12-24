@@ -1,0 +1,18 @@
+{
+  "id": "B-0964",
+  "control": "A transfer is after the last change of the responsible doctor (Q-197)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt, cancellationToken) || ",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.Transfer_AtOrBeforeTheLastChangeOfDoctorOrRecord_IsInvalid",
+      "row": "\"change of doctor\""
+    }
+  ],
+  "expect_message": "The transfer must be"
+}

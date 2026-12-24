@@ -1,6 +1,6 @@
 {
   "id": "B-0943",
-  "control": "A change of the responsible doctor limits no later time",
+  "control": "A change of the responsible doctor limits no discharge time",
   "risks": [
     "R-160"
   ],
@@ -9,7 +9,7 @@
   "replace": "c.AdmissionId == id",
   "level": "unit",
   "tests": [
-    "AdmissionServiceTests.ChangeOfDoctor_LimitsNoLaterTime"
+    "AdmissionServiceTests.ChangeOfDoctor_LimitsNoDischargeTime"
   ],
   "expect_message": "the request must be accepted"
 }

@@ -455,7 +455,8 @@ ones (see Medical records). The web application has no page for it yet.
   elsewhere is 403 "You can admit a patient only to your own department"; an unlinked account is 403 with the reason. The
   responsible doctor must work in the department (400), with or without an account.
 - **Times** carry a time zone (400 otherwise). `admittedAt` is at most 24 hours back, `transferredAt` too and after the
-  admission and the last transfer, `dischargedAt` any past time after both; left out, each is now.
+  admission, the last transfer or change of doctor and the last record of the stay that is not deleted (Q-197),
+  `dischargedAt` any past time after the admission and the last transfer; left out, each is now.
 - **One stay at a time.** 409 "The patient already has an open admission", also when two admissions race (unique index
   `IX_Admissions_PatientId_Open`); a new stay starts at or after the end of the last one that was not cancelled (409).
 - **Transfer** (Q-178, Q-187, Q-188). Only on an open stay (409). The new responsible doctor must work in the new department,
