@@ -1,0 +1,15 @@
+{
+  "id": "B-1163",
+  "control": "Archiving keeps the patient's medical records (PatientServiceImp.ArchiveAsync, Q-094, R-044)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "            patient.ArchivedAt = now;\n",
+  "replace": "            patient.ArchivedAt = now;\n            _context.MedicalRecords.RemoveRange(_context.MedicalRecords.Where(r => r.PatientId == id));\n",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Archive_KeepsTheMedicalRecords"
+  ],
+  "expect_message": "Assert.Single() Failure: The collection was empty"
+}

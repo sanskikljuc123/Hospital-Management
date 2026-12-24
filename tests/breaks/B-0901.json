@@ -1,0 +1,16 @@
+{
+  "id": "B-0901",
+  "control": "A nurse's new draft on a stay carries no diagnosis and no treatment (Q-159)",
+  "risks": [
+    "R-140",
+    "R-159"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (dto.Diagnosis != null || dto.Treatment != null)\n                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes));\n            }\n            else if (!await",
+  "replace": "if (dto.PatientId < 0)\n                    return (null, ServiceResult<MedicalRecordDto>.Forbidden(NurseOnlyVitalsAndNotes));\n            }\n            else if (!await",
+  "level": "unit",
+  "tests": [
+    "StayRecordServiceTests.Create_ByNurse_WithADiagnosisOrTreatment_IsForbidden"
+  ],
+  "expect_message": "vital signs and notes"
+}

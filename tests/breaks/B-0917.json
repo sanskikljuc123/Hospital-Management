@@ -1,0 +1,15 @@
+{
+  "id": "B-0917",
+  "control": "A patient never sees a draft written on a stay (R-101)",
+  "risks": [
+    "R-101"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "includeDrafts ? query : query.Where(m => m.Status == MedicalRecordStatus.Signed)",
+  "replace": "includeDrafts ? query : query.Where(m => m.Id > 0)",
+  "level": "api",
+  "tests": [
+    "StayRecordTests.NursesDraft_IsHiddenFromThePatient_UntilTheResponsibleDoctorSigns_WithoutTheNurse"
+  ],
+  "expect_message": "Values differ"
+}

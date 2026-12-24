@@ -1,0 +1,16 @@
+{
+  "id": "B-1165",
+  "control": "A restore is audited (PatientServiceImp.RestoreAsync, R-044, R-013)",
+  "risks": [
+    "R-044",
+    "R-013"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "            await _audit.LogAsync(AuditActions.PatientRestored, nameof(Patient), id, cancellationToken: cancellationToken);\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "PatientArchiveTests.Restore_ReturnsThePatient_ListsThemAgain_AndAuditsArchiveAndRestore"
+  ],
+  "expect_message": "Patient.Restored"
+}

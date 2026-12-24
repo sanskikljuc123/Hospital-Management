@@ -1,15 +1,18 @@
 {
   "id": "B-1102",
-  "control": "The list's from filter includes the given time (AppointmentService.GetAllAsync, R-002)",
+  "control": "A booking names a service that exists (AppointmentService.ValidateSlotAsync)",
   "risks": [
-    "R-002"
+    "R-076"
   ],
   "file": "backend/Services/AppointmentService/AppointmentService.cs",
-  "find": "query.Where(a => a.ScheduledAt >= from.Value)",
-  "replace": "query.Where(a => a.ScheduledAt > from.Value)",
+  "find": "if (serviceId.HasValue && !await _context.Services.AnyAsync(s => s.Id == serviceId.Value, cancellationToken))",
+  "replace": "if (serviceId < 0)",
   "level": "unit",
   "tests": [
-    "AppointmentBoundaryTests.List_FiltersByPatientDoctorAndInclusiveTimeRange_OldestFirst"
+    {
+      "test": "AppointmentBoundaryTests.Book_UnknownDoctorOrService_IsInvalid",
+      "row": "service"
+    }
   ],
-  "expect_message": "Assert.Equal() Failure: Collections differ"
+  "expect_message": "Expected: Invalid"
 }

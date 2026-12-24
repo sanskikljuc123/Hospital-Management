@@ -1,0 +1,16 @@
+{
+  "id": "B-0907",
+  "control": "No other doctor signs a stay's record (Q-179)",
+  "risks": [
+    "R-159",
+    "R-100"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (record.DoctorId != doctorId)",
+  "replace": "if (doctorId < 0)",
+  "level": "unit",
+  "tests": [
+    "StayRecordServiceTests.Sign_ByTheNewResponsibleDoctorOrAnother_IsForbidden"
+  ],
+  "expect_message": "Values differ"
+}

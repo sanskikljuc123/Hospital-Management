@@ -1,15 +1,15 @@
 {
   "id": "B-1106",
-  "control": "Restoring a missing patient is 404 (PatientServiceImp.RestoreAsync, R-044)",
+  "control": "An administrator links only a patient that exists (UserService.LinkAsync)",
   "risks": [
-    "R-044"
+    "R-076"
   ],
-  "file": "backend/Services/PatientService/PatientServiceImp.cs",
-  "find": "if (patient == null) return ServiceResult<PatientDto>.NotFound($\"Patient with ID {id} not found\");\n            if (patient.ArchivedAt == null) return ServiceResult<PatientDto>.Conflict(PatientRules.NotArchived);",
-  "replace": "if (patient == null || patient.ArchivedAt == null) return ServiceResult<PatientDto>.Conflict(PatientRules.NotArchived);",
-  "level": "api",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "if (patient == null) return ServiceResult<UserDto>.Invalid($\"Patient with ID {link.PatientId} not found\");",
+  "replace": "if (patient == null) return ServiceResult<UserDto>.NotFound($\"Patient with ID {link.PatientId} not found\");",
+  "level": "unit",
   "tests": [
-    "PatientArchiveTests.DeleteAndRestore_AMissingPatient_Return404"
+    "UserServiceTests.Link_UnknownUserOrRecord_IsRefused"
   ],
-  "expect_message": "Expected: NotFound"
+  "expect_message": "Expected: Invalid"
 }

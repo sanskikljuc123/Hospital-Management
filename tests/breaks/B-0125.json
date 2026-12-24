@@ -5,8 +5,8 @@
     "R-100"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (appointmentDoctorId != doctorId) return ServiceResult<MedicalRecordDto>.Forbidden(OnlyAppointmentDoctorSigns);",
-  "replace": "// if (appointmentDoctorId != doctorId) return ServiceResult<MedicalRecordDto>.Forbidden(OnlyAppointmentDoctorSigns);",
+  "find": "else if (await AppointmentDoctorIdAsync(record, cancellationToken) != doctorId)\n                return ServiceResult<MedicalRecordDto>.Forbidden(OnlyAppointmentDoctorSigns);",
+  "replace": "// The check of the appointment's doctor is gone.",
   "level": "api",
   "tests": [
     "RecordSigningTests.SignRecord_ByALinkedDoctorNotOnTheVisit_Returns403_AndStaysDraft"

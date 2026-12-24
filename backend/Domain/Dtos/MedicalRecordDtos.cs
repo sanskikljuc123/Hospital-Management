@@ -23,7 +23,7 @@ namespace Domain.Dtos
         [Range(0.2, 500.0)]
         public decimal? WeightKg { get; set; }
 
-        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
             if (SystolicMmHg.HasValue != DiastolicMmHg.HasValue)
                 yield return new ValidationResult("Blood pressure needs both the systolic and the diastolic value",
@@ -46,9 +46,10 @@ namespace Domain.Dtos
         [Range(1, int.MaxValue)]
         public int PatientId { get; set; }
         // No DoctorId: the author is always the doctor linked to the caller's account.
-        /// <summary>Every new record documents a visit (Q-131).</summary>
-        [Required]
+        /// <summary>The visit the record documents. Exactly one of this and <see cref="AdmissionId"/> is sent (Q-131, Q-179).</summary>
         public int? AppointmentId { get; set; }
+        /// <summary>The stay the record is written on.</summary>
+        public int? AdmissionId { get; set; }
         /// <summary>Optional while the record is a draft; required to sign it.</summary>
         [MaxLength(2000)]
         public string? Diagnosis { get; set; }
@@ -56,6 +57,14 @@ namespace Domain.Dtos
         public string? Treatment { get; set; }
         [MaxLength(4000)]
         public string? Notes { get; set; }
+
+        public override IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            foreach (var error in base.Validate(validationContext)) yield return error;
+            if (AppointmentId.HasValue == AdmissionId.HasValue)
+                yield return new ValidationResult("A medical record needs exactly one source: an appointment or an admission",
+                    new[] { nameof(AppointmentId), nameof(AdmissionId) });
+        }
     }
 
     public class MedicalRecordUpdateDto : MedicalRecordVitalsDto
@@ -88,7 +97,9 @@ namespace Domain.Dtos
         public string? PatientName { get; set; }
         public int DoctorId { get; set; }
         public string? DoctorName { get; set; }
+        /// <summary>The visit or the stay the record documents: one of the two, neither on the oldest records.</summary>
         public int? AppointmentId { get; set; }
+        public int? AdmissionId { get; set; }
         public string? Diagnosis { get; set; }
         public string? Treatment { get; set; }
         public string? Notes { get; set; }

@@ -1,15 +1,15 @@
 {
   "id": "B-1108",
-  "control": "A service a patient uses is not deleted (ServiceServiceImp.DeleteAsync, R-057)",
+  "control": "The profile's role follows the token (UserService.SyncCurrentUserAsync)",
   "risks": [
-    "R-057"
+    "R-077"
   ],
-  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
-  "find": "if (await _context.Patients.AnyAsync(p => p.ServiceId == id, cancellationToken)\n                || await",
-  "replace": "if (await",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "user.Role = Roles.All.FirstOrDefault(_currentUser.IsInRole);",
+  "replace": "user.Role ??= Roles.All.FirstOrDefault(_currentUser.IsInRole);",
   "level": "unit",
   "tests": [
-    "CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays"
+    "UserServiceTests.ProfileFollowsTheToken"
   ],
-  "expect_message": "Expected: Conflict"
+  "expect_message": "Expected: Tuple"
 }

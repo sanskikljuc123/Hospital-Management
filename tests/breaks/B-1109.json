@@ -1,16 +1,15 @@
 {
   "id": "B-1109",
-  "control": "An unknown service is reported before a duplicate email (PatientServiceImp.CreateAsync, Q-059, R-049)",
+  "control": "The current profile is the caller's own (UserService.GetCurrentAsync)",
   "risks": [
-    "R-049",
-    "R-076"
+    "R-077"
   ],
-  "file": "backend/Services/PatientService/PatientServiceImp.cs",
-  "find": "            if (!await _context.Services.AnyAsync(s => s.Id == dto.ServiceId, cancellationToken))\n                return ServiceResult<PatientDto>.Invalid($\"Service with ID {dto.ServiceId} not found\");\n            // An archived patient's email stays taken: the Admin restores that patient instead (Q-094).\n            var email = NormaliseEmail(dto.Email);\n            if (await _context.Patients.AnyAsync(p => p.Email == email, cancellationToken))\n                return ServiceResult<PatientDto>.Conflict(DuplicateEmail);",
-  "replace": "            var email = NormaliseEmail(dto.Email);\n            if (await _context.Patients.AnyAsync(p => p.Email == email, cancellationToken))\n                return ServiceResult<PatientDto>.Conflict(DuplicateEmail);\n            if (!await _context.Services.AnyAsync(s => s.Id == dto.ServiceId, cancellationToken))\n                return ServiceResult<PatientDto>.Invalid($\"Service with ID {dto.ServiceId} not found\");",
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "return await Query().FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);",
+  "replace": "return await Query().FirstOrDefaultAsync(u => u.KeycloakId != subject, cancellationToken);",
   "level": "unit",
   "tests": [
-    "PatientDuplicateEmailTests.Create_UnknownServiceAndEmailOfAnotherPatient_IsInvalid_NotConflict"
+    "UserServiceTests.CurrentProfileAndUserList"
   ],
-  "expect_message": "Expected: Tuple (Invalid"
+  "expect_message": "a.user"
 }

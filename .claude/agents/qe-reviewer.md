@@ -53,7 +53,9 @@ Check and report each item:
      opens its own transaction without checking `CurrentTransaction` (`TransactionalWriteFilter` already wraps
      every write request); a new migration without a reason.
 6. **Risks touched** by the change that have no test (see the register), and **flow scenarios**
-   (`BUSINESS_FLOWS.md`) the change affects without a `Scenario` trait or Gherkin tag.
+   (`BUSINESS_FLOWS.md`) the change affects without a `Scenario` trait or Gherkin tag. A risk of any rating that the change
+   solves but leaves `Proposed` or `Accepted`, without asking the test owner for its status and without saying in its
+   Evidence cell what is still open (README, *The implementer*, rule 7), is a required fix.
 7. **Test conventions** from TEST_STRATEGY §4 and §8 (determinism) that the new tests break, including a known-gap
    test that asserts the current wrong behavior instead of the correct one. Also check *Test independence* (§8): a
    test that uses data it did not create, asserts on a total or an empty list of a shared database, leaves state

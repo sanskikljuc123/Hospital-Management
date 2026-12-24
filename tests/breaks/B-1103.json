@@ -1,17 +1,18 @@
 {
   "id": "B-1103",
-  "control": "A controller asks IPatientAccessPolicy instead of checking roles itself (ArchitectureRulesTests, R-001 … R-003)",
+  "control": "A doctor's services all exist (DoctorServiceImp.ValidateReferencesAsync)",
   "risks": [
-    "R-001",
-    "R-002",
-    "R-003"
+    "R-076"
   ],
-  "file": "backend/api/Controllers/ServiceController.cs",
-  "find": "            var service = await _services.GetByIdAsync(id, cancellationToken);\n            return service == null",
-  "replace": "            var service = await _services.GetByIdAsync(id, cancellationToken);\n            if (service != null && !User.IsInRole(\"Admin\")) service.DepartmentId = null;\n            return service == null",
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "return known == serviceIds.Length",
+  "replace": "return known <= serviceIds.Length",
   "level": "unit",
   "tests": [
-    "ArchitectureRulesTests.Controllers_DoNotDecideOwnershipThemselves"
+    {
+      "test": "CatalogServiceTests.Doctor_UnknownReference_IsInvalid_AndStoresNothing",
+      "row": "service"
+    }
   ],
-  "expect_message": "'IsInRole(' used in ServiceController.cs"
+  "expect_message": "Expected: Invalid"
 }

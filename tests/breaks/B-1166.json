@@ -1,0 +1,15 @@
+{
+  "id": "B-1166",
+  "control": "Restoring a patient who is not archived is a conflict (PatientServiceImp.RestoreAsync, Q-095, R-044)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "if (patient.ArchivedAt == null) return ServiceResult<PatientDto>.Conflict(PatientRules.NotArchived);",
+  "replace": "if (patient.ArchivedAt == null) return ServiceResult<PatientDto>.NotFound($\"Patient with ID {id} not found\");",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Restore_AnActivePatient_IsConflict_AndChangesNothing"
+  ],
+  "expect_message": "Expected: Tuple (Conflict"
+}

@@ -1,15 +1,18 @@
 {
   "id": "B-1104",
-  "control": "Service contracts carry DTOs, never entities (IPatientService, R-054)",
+  "control": "A doctor's department exists (DoctorServiceImp.ValidateReferencesAsync)",
   "risks": [
-    "R-054"
+    "R-076"
   ],
-  "file": "backend/Services/PatientService/IPatientService.cs",
-  "find": "using Services.Common;\n\nnamespace Services.PatientService\n{\n    public interface IPatientService\n    {",
-  "replace": "using Domain.Entities;\nusing Services.Common;\n\nnamespace Services.PatientService\n{\n    public interface IPatientService\n    {\n        Task<Patient?> FindEntityAsync(int id) => Task.FromResult<Patient?>(null);",
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (dto.DepartmentId.HasValue && !await _context.Departments.AnyAsync(d => d.Id == dto.DepartmentId.Value, cancellationToken))",
+  "replace": "if (dto.DepartmentId < 0)",
   "level": "unit",
   "tests": [
-    "ArchitectureRulesTests.ServiceInterfaces_DoNotExposeEntities"
+    {
+      "test": "CatalogServiceTests.Doctor_UnknownReference_IsInvalid_AndStoresNothing",
+      "row": "department"
+    }
   ],
-  "expect_message": "Entities in service contracts"
+  "expect_message": "Expected: Invalid"
 }

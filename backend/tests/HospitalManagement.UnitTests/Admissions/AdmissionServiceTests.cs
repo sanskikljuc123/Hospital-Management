@@ -544,6 +544,35 @@ public sealed class AdmissionServiceTests : IDisposable
         Assert.Equal(AdmissionStatus.Cancelled, Accepted(await Service.CancelAsync(id)).Status);
     }
 
+    [Theory]
+    [InlineData("draft")]
+    [InlineData("signed record")]
+    [InlineData("deleted draft")]
+    [Trait("Risk", "R-161")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.4")]
+    public async Task Cancel_WithADraftSignedOrDeletedRecord_IsConflict(string kind)
+    {
+        var id = await AdmitAsync();
+        // A visit's record of the same patient, which never blocks (rule 4, below).
+        _db.MedicalRecords.Add(new MedicalRecord { PatientId = _patientId, DoctorId = _staff["responsible"], CreatedAt = Start });
+        var record = new MedicalRecord
+        {
+            PatientId = _patientId, DoctorId = _staff["responsible"], AdmissionId = id, StayDepartmentId = _x, CreatedAt = Start,
+            Status = kind == "signed record" ? MedicalRecordStatus.Signed : MedicalRecordStatus.Draft,
+            DeletedAt = kind == "deleted draft" ? Start : null
+        };
+        _db.MedicalRecords.Add(record);
+        _db.SaveChanges();
+        var before = Stored();
+
+        AssertRefused(await As("responsible").Service.CancelAsync(id), ResultStatus.Conflict,
+            "The admission has a medical record and cannot be cancelled", before);
+        _db.MedicalRecords.Remove(record);
+        _db.SaveChanges();
+        Assert.Equal(AdmissionStatus.Cancelled, Accepted(await Service.CancelAsync(id)).Status);
+    }
+
     // ---------- Correct a discharge ----------
 
     [Fact]

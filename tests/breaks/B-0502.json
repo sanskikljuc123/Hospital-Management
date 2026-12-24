@@ -5,8 +5,8 @@
     "R-122"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "&& m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))",
-  "replace": "&& m.Status == MedicalRecordStatus.Signed && m.DeletedAt == null, cancellationToken))",
+  "find": "m.AppointmentId == appointmentId\n                    && m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null, cancellationToken))",
+  "replace": "m.AppointmentId == appointmentId\n                    && m.Status == MedicalRecordStatus.Signed && m.DeletedAt == null, cancellationToken))",
   "level": "unit",
   "expect_message": "Values differ",
   "tests": [

@@ -1,11 +1,11 @@
 {
   "id": "B-0555",
-  "control": "A nurse adds addenda only for visits of her departments (CorrectionService.CheckAuthorAsync, R-144)",
+  "control": "A nurse adds addenda only for visits of her departments (RecordDepartment.IsInDepartmentsOfAsync, R-144)",
   "risks": [
     "R-145",
     "R-144"
   ],
-  "file": "backend/Services/MedicalRecordService/CorrectionService.cs",
+  "file": "backend/Services/MedicalRecordService/RecordDepartment.cs",
   "find": "departmentId is { } department && editor.DepartmentIds.Contains(department)",
   "replace": "departmentId is { } department && editor.DepartmentIds.Count > 0",
   "level": "unit",

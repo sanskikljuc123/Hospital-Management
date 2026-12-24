@@ -28,6 +28,8 @@
 - **Known gaps closed?** (removed `Skip = "Known gap R-xxx"`): No / Yes — which:
 - **Risk set to `Covered`?** No / Yes — **red evidence** for each: link to a CI run (or pasted output) where its
   test failed on the old or deliberately broken code, then passed with the change. No red evidence, no `Covered`.
+  <!-- A risk of any rating that this change solves: ask the test owner for its status before the merge (README, The
+  implementer, rule 7). -->
 
 ## Validation
 

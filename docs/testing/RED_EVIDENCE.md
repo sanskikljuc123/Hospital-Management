@@ -41,7 +41,7 @@ the branch of the governance audit's P2 findings; there is no CI link, and the r
 
 - R-007: the unit tests that carry R-007 stayed green (they test the user service, not the middleware); the API tests of `AccountStateTests` failed, which is the level the risk is rated at.
 - R-019 and R-048 share one control at the HTTP level (`DbUpdateExceptionHandler` turns a refused write into a 409). The database constraint behind R-048 (`EX_Appointments_DoctorNoOverlap`) was proven before its fix (8 of 10 parallel bookings saved, RISK_REGISTER R-048) and was not removed here.
-- R-057: the break removed only the service's own in-use check. The unit tests failed (their in-memory database has no foreign key; it refused to delete a service whose patient it was tracking until the unit test cleared its tracker, B-1108, 2026-12-24); the API test passed, because the foreign key (`Restrict`) still refuses the delete and the handler answers 409. The risk is held by two controls, and each has a test that sees it.
+- R-057: the break removed only the service's own in-use check. The unit tests failed (their in-memory database has no foreign key; it refused to delete a service whose patient it was tracking until the unit test cleared its tracker, B-1156, 2026-12-24); the API test passed, because the foreign key (`Restrict`) still refuses the delete and the handler answers 409. The risk is held by two controls, and each has a test that sees it.
 
 ## 2026-11-30: outbox notifications and test order (R-042, R-046, R-072), local, not CI
 
@@ -420,7 +420,7 @@ B-1074.
 - 68 unit and API tests of Critical and High risks have no break yet (2026-12-15): list and order tests, the archive and restore
   tests of R-044, the migrations, the R-054 DTO tests, the R-061 contract tests, `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`
   and the matrix meta-tests among them. They are reported only (G11 asks for a break or a `Break exception` when a test
-  is added or changed). Resolved 2026-12-24 for 34 of the 37 still left (B-1076, B-1102 … B-1133), below.
+  is added or changed). Resolved 2026-12-24 for 34 of the 37 still left (B-1076, B-1150 … B-1181), below.
 
 ## 2026-12-14: order-dependent component tests and the double-submit guard (R-062, R-064, R-071, R-122), local, not CI
 
@@ -555,57 +555,57 @@ new-doctor form open when the save is refused with an empty 403", is named by B-
 
 Not a status change. The last step of the back-fill of 2026-12-08: on master at `228fe9e`, 37 unit and API tests that
 carry a Critical or High risk were named by no break and had no `Break exception` (63 after the 2026-12-15 step; the
-rest got breaks in the pull requests since). 34 of them now have one: 32 new breaks, B-1102 … B-1133, and B-1076, which also
+rest got breaks in the pull requests since). 34 of them now have one: 32 new breaks, B-1150 … B-1181, and B-1076, which also
 names `PatientDuplicateTests.UpdatePatient_AsNurse_ToAnotherPatientsEmail_Returns403WithEmptyBody_NotTheDuplicate409`
 (a nurse let through the email rule gets the duplicate 409 instead of the empty 403). Each break was run through
 `scripts/red_evidence.py` locally (`TZ=Europe/Sarajevo`): every named test passed on the unchanged code and failed on its
-break with the message the break expects (34 of 34 test results, two of them in B-1125).
+break with the message the break expects (34 of 34 test results, two of them in B-1173).
 
 | Break | Control broken | Level | Tests that fail on it |
 |---|---|---|---|
-| B-1102 | The list's from filter includes the given time (AppointmentService.GetAllAsync, R-002) | unit | `AppointmentBoundaryTests.List_FiltersByPatientDoctorAndInclusiveTimeRange_OldestFirst` |
-| B-1103 | A controller asks IPatientAccessPolicy instead of checking roles itself (ArchitectureRulesTests, R-001 … R-003) | unit | `ArchitectureRulesTests.Controllers_DoNotDecideOwnershipThemselves` |
-| B-1104 | Service contracts carry DTOs, never entities (IPatientService, R-054) | unit | `ArchitectureRulesTests.ServiceInterfaces_DoNotExposeEntities` |
-| B-1105 | Restoring a missing patient is NotFound (PatientServiceImp.RestoreAsync, R-044) | unit | `CatalogServiceTests.Patient_UpdateArchiveOrRestoreUnknown_IsNotFound` |
-| B-1106 | Restoring a missing patient is 404 (PatientServiceImp.RestoreAsync, R-044) | api | `PatientArchiveTests.DeleteAndRestore_AMissingPatient_Return404` |
-| B-1107 | The patient DTO carries the name of the patient's service (PatientServiceImp.Project, R-054) | unit | `CatalogServiceTests.Patient_Dto_CarriesTheServiceName` |
-| B-1108 | A service a patient uses is not deleted (ServiceServiceImp.DeleteAsync, R-057) | unit | `CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays` |
-| B-1109 | An unknown service is reported before a duplicate email (PatientServiceImp.CreateAsync, Q-059, R-049) | unit | `PatientDuplicateEmailTests.Create_UnknownServiceAndEmailOfAnotherPatient_IsInvalid_NotConflict` |
-| B-1110 | A linked patient's email change is refused for the link before the duplicate (PatientServiceImp.UpdateAsync, Q-079, R-049) | unit | `PatientEmailChangeTests.Update_AdminGivesALinkedPatientAnotherPatientsEmail_ReportsTheLink_NotTheDuplicate` |
-| B-1111 | A linked patient's email change is refused for the link before the duplicate (PatientServiceImp.UpdateAsync, Q-079, R-049) | api | `PatientEmailChangeTests.UpdatePatient_AsAdmin_LinkedPatientToAnotherPatientsEmail_Returns409Linked_NotDuplicate` |
-| B-1112 | The last name is at most 100 characters (PatientServiceImp.Validate, R-044) | unit | `PatientModelTests.Create_LastNameOver100Characters_IsInvalid` |
-| B-1113 | A phone of 8 digits after the + is valid (PhoneNumber.E164Pattern, R-044) | unit | `PatientModelTests.Create_E164Phone_IsStoredAsSent` |
-| B-1114 | Only a future Scheduled or Confirmed appointment blocks the archive (PatientServiceImp.ArchiveAsync, Q-094, R-044) | unit | `PatientModelTests.Archive_WithOnlyPastStartedOrCancelledAppointments_Archives_AndKeepsThem` |
-| B-1115 | Archiving keeps the patient's medical records (PatientServiceImp.ArchiveAsync, Q-094, R-044) | unit | `PatientModelTests.Archive_KeepsTheMedicalRecords` |
-| B-1116 | A restore is audited (PatientServiceImp.RestoreAsync, R-044, R-013) | unit | `PatientModelTests.Restore_ClearsTheArchive_AndIsAudited` |
-| B-1117 | A restore is audited (PatientServiceImp.RestoreAsync, R-044, R-013) | api | `PatientArchiveTests.Restore_ReturnsThePatient_ListsThemAgain_AndAuditsArchiveAndRestore` |
-| B-1118 | Restoring a patient who is not archived is a conflict (PatientServiceImp.RestoreAsync, Q-095, R-044) | unit | `PatientModelTests.Restore_AnActivePatient_IsConflict_AndChangesNothing` |
-| B-1119 | An archived patient is not changed (PatientServiceImp.UpdateAsync, Q-095 C, R-044) | unit | `PatientModelTests.Update_AnArchivedPatient_IsConflict_AndChangesNothing` |
-| B-1120 | A deleted service is removed (ServiceServiceImp.DeleteAsync, R-057) | api | `CatalogTests.DeleteService_Unused_Returns204` |
-| B-1121 | A saved patient is answered with what was stored, not with the patient before the change (PatientServiceImp.UpdateAsync, R-069) | api | `CatalogTests.UpdatePatient_ReturnsTheUpdatedPatient` |
-| B-1122 | Active patients are listed by last name, then first name (PatientServiceImp.GetAllAsync, R-044) | api | `PatientArchiveTests.ListPatients_LeavesOutArchived_SortedByLastNameThenFirstName` |
-| B-1123 | A phone that is not E.164 is refused by validation, with the field named (PatientCreationDto, R-044) | api | `PatientArchiveTests.CreatePatient_InvalidNewField_Returns400_AndStoresNothing` |
-| B-1124 | The duplicate email is refused with the generic text, without the email (PatientServiceImp.CreateAsync, Q-054, R-049, R-017) | api | `PatientDuplicateTests.CreatePatient_EmailOfAnotherPatient_Returns409ProblemDetails_AndStoresNothing` |
-| B-1125 | The email is required, on create and on update (PatientCreationDto, Q-053, R-049) | api | `PatientDuplicateTests.CreatePatient_WithoutEmail_Returns400WithAnEmailError_AndStoresNothing`; `PatientDuplicateTests.UpdatePatient_WithoutEmail_Returns400_AndKeepsTheStoredEmail` |
-| B-1126 | A booking lasts at least 5 and at most 480 minutes (AppointmentCreateDto, R-061) | api | `AppointmentValidationTests.PostAppointment_DurationOutsideFiveTo480Minutes_Returns400_AndBooksNothing` |
-| B-1127 | A booking of exactly 5 or 480 minutes is accepted (AppointmentCreateDto, R-061) | api | `AppointmentValidationTests.PostAppointment_DurationAtTheLimits_Returns201_AndStoresIt` |
-| B-1128 | A service without a name is refused by validation with the field named (ServiceDto, R-061) | api | `ErrorContractTests.InvalidBody_Returns400ProblemDetails_WithFieldErrors` |
-| B-1129 | The API's contract matches contracts/openapi.json (AppointmentController, R-061) | api | `OpenApiContractTests.OpenApiContract_MatchesTheCommittedFile` |
-| B-1130 | The email migration stops with counts and ids only (PatientEmailUnique, Q-054, R-049) | api | `PatientEmailMigrationTests.Migration_DuplicateOrMissingEmails_StopsWithCountsAndIdsButNoPersonalData_AndChangesNothing` |
-| B-1131 | The email migration stores every email trimmed and in lower case (PatientEmailUnique, Q-056, R-049) | api | `PatientEmailMigrationTests.Migration_UniqueEmailsInMixedCase_AreStoredNormalised_AndALaterRegistrationInAnotherCaseGets409` |
-| B-1132 | The patient-model migration gives a name without a space the first name Unknown (PatientModel, R-044, R-086) | api | `PatientModelMigrationTests.Migration_SplitsNames_ReplacesPhones_AndGivesEveryPatientADateOfBirth` |
-| B-1133 | Every endpoint has a row in the authorization matrix (ServiceController route, R-005) | api | `AuthorizationMatrixTests.EveryEndpoint_HasAMatrixRow` |
+| B-1150 | The list's from filter includes the given time (AppointmentService.GetAllAsync, R-002) | unit | `AppointmentBoundaryTests.List_FiltersByPatientDoctorAndInclusiveTimeRange_OldestFirst` |
+| B-1151 | A controller asks IPatientAccessPolicy instead of checking roles itself (ArchitectureRulesTests, R-001 … R-003) | unit | `ArchitectureRulesTests.Controllers_DoNotDecideOwnershipThemselves` |
+| B-1152 | Service contracts carry DTOs, never entities (IPatientService, R-054) | unit | `ArchitectureRulesTests.ServiceInterfaces_DoNotExposeEntities` |
+| B-1153 | Restoring a missing patient is NotFound (PatientServiceImp.RestoreAsync, R-044) | unit | `CatalogServiceTests.Patient_UpdateArchiveOrRestoreUnknown_IsNotFound` |
+| B-1154 | Restoring a missing patient is 404 (PatientServiceImp.RestoreAsync, R-044) | api | `PatientArchiveTests.DeleteAndRestore_AMissingPatient_Return404` |
+| B-1155 | The patient DTO carries the name of the patient's service (PatientServiceImp.Project, R-054) | unit | `CatalogServiceTests.Patient_Dto_CarriesTheServiceName` |
+| B-1156 | A service a patient uses is not deleted (ServiceServiceImp.DeleteAsync, R-057) | unit | `CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays` |
+| B-1157 | An unknown service is reported before a duplicate email (PatientServiceImp.CreateAsync, Q-059, R-049) | unit | `PatientDuplicateEmailTests.Create_UnknownServiceAndEmailOfAnotherPatient_IsInvalid_NotConflict` |
+| B-1158 | A linked patient's email change is refused for the link before the duplicate (PatientServiceImp.UpdateAsync, Q-079, R-049) | unit | `PatientEmailChangeTests.Update_AdminGivesALinkedPatientAnotherPatientsEmail_ReportsTheLink_NotTheDuplicate` |
+| B-1159 | A linked patient's email change is refused for the link before the duplicate (PatientServiceImp.UpdateAsync, Q-079, R-049) | api | `PatientEmailChangeTests.UpdatePatient_AsAdmin_LinkedPatientToAnotherPatientsEmail_Returns409Linked_NotDuplicate` |
+| B-1160 | The last name is at most 100 characters (PatientServiceImp.Validate, R-044) | unit | `PatientModelTests.Create_LastNameOver100Characters_IsInvalid` |
+| B-1161 | A phone of 8 digits after the + is valid (PhoneNumber.E164Pattern, R-044) | unit | `PatientModelTests.Create_E164Phone_IsStoredAsSent` |
+| B-1162 | Only a future Scheduled or Confirmed appointment blocks the archive (PatientServiceImp.ArchiveAsync, Q-094, R-044) | unit | `PatientModelTests.Archive_WithOnlyPastStartedOrCancelledAppointments_Archives_AndKeepsThem` |
+| B-1163 | Archiving keeps the patient's medical records (PatientServiceImp.ArchiveAsync, Q-094, R-044) | unit | `PatientModelTests.Archive_KeepsTheMedicalRecords` |
+| B-1164 | A restore is audited (PatientServiceImp.RestoreAsync, R-044, R-013) | unit | `PatientModelTests.Restore_ClearsTheArchive_AndIsAudited` |
+| B-1165 | A restore is audited (PatientServiceImp.RestoreAsync, R-044, R-013) | api | `PatientArchiveTests.Restore_ReturnsThePatient_ListsThemAgain_AndAuditsArchiveAndRestore` |
+| B-1166 | Restoring a patient who is not archived is a conflict (PatientServiceImp.RestoreAsync, Q-095, R-044) | unit | `PatientModelTests.Restore_AnActivePatient_IsConflict_AndChangesNothing` |
+| B-1167 | An archived patient is not changed (PatientServiceImp.UpdateAsync, Q-095 C, R-044) | unit | `PatientModelTests.Update_AnArchivedPatient_IsConflict_AndChangesNothing` |
+| B-1168 | A deleted service is removed (ServiceServiceImp.DeleteAsync, R-057) | api | `CatalogTests.DeleteService_Unused_Returns204` |
+| B-1169 | A saved patient is answered with what was stored, not with the patient before the change (PatientServiceImp.UpdateAsync, R-069) | api | `CatalogTests.UpdatePatient_ReturnsTheUpdatedPatient` |
+| B-1170 | Active patients are listed by last name, then first name (PatientServiceImp.GetAllAsync, R-044) | api | `PatientArchiveTests.ListPatients_LeavesOutArchived_SortedByLastNameThenFirstName` |
+| B-1171 | A phone that is not E.164 is refused by validation, with the field named (PatientCreationDto, R-044) | api | `PatientArchiveTests.CreatePatient_InvalidNewField_Returns400_AndStoresNothing` |
+| B-1172 | The duplicate email is refused with the generic text, without the email (PatientServiceImp.CreateAsync, Q-054, R-049, R-017) | api | `PatientDuplicateTests.CreatePatient_EmailOfAnotherPatient_Returns409ProblemDetails_AndStoresNothing` |
+| B-1173 | The email is required, on create and on update (PatientCreationDto, Q-053, R-049) | api | `PatientDuplicateTests.CreatePatient_WithoutEmail_Returns400WithAnEmailError_AndStoresNothing`; `PatientDuplicateTests.UpdatePatient_WithoutEmail_Returns400_AndKeepsTheStoredEmail` |
+| B-1174 | A booking lasts at least 5 and at most 480 minutes (AppointmentCreateDto, R-061) | api | `AppointmentValidationTests.PostAppointment_DurationOutsideFiveTo480Minutes_Returns400_AndBooksNothing` |
+| B-1175 | A booking of exactly 5 or 480 minutes is accepted (AppointmentCreateDto, R-061) | api | `AppointmentValidationTests.PostAppointment_DurationAtTheLimits_Returns201_AndStoresIt` |
+| B-1176 | A service without a name is refused by validation with the field named (ServiceDto, R-061) | api | `ErrorContractTests.InvalidBody_Returns400ProblemDetails_WithFieldErrors` |
+| B-1177 | The API's contract matches contracts/openapi.json (AppointmentController, R-061) | api | `OpenApiContractTests.OpenApiContract_MatchesTheCommittedFile` |
+| B-1178 | The email migration stops with counts and ids only (PatientEmailUnique, Q-054, R-049) | api | `PatientEmailMigrationTests.Migration_DuplicateOrMissingEmails_StopsWithCountsAndIdsButNoPersonalData_AndChangesNothing` |
+| B-1179 | The email migration stores every email trimmed and in lower case (PatientEmailUnique, Q-056, R-049) | api | `PatientEmailMigrationTests.Migration_UniqueEmailsInMixedCase_AreStoredNormalised_AndALaterRegistrationInAnotherCaseGets409` |
+| B-1180 | The patient-model migration gives a name without a space the first name Unknown (PatientModel, R-044, R-086) | api | `PatientModelMigrationTests.Migration_SplitsNames_ReplacesPhones_AndGivesEveryPatientADateOfBirth` |
+| B-1181 | Every endpoint has a row in the authorization matrix (ServiceController route, R-005) | api | `AuthorizationMatrixTests.EveryEndpoint_HasAMatrixRow` |
 
 **Findings, fixed here.** Three tests failed on their break through an exception, not on a check that names the
 control (rule 19), and were changed so that they fail on their own assertion:
 
-- `CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays` (B-1108): the in-memory provider
+- `CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays` (B-1156): the in-memory provider
   refused to delete a service whose patient it was tracking, so the test never reached the service's own in-use check.
   The test now clears the change tracker before the delete, as a new request would; the break now fails its
   `Conflict` assertion.
-- `PatientModelTests.Archive_KeepsTheMedicalRecords` (B-1115): `.Single()` became `Assert.Single`, so a deleted record
+- `PatientModelTests.Archive_KeepsTheMedicalRecords` (B-1163): `.Single()` became `Assert.Single`, so a deleted record
   fails with "Assert.Single() Failure: The collection was empty" instead of `Sequence contains no elements`.
-- `PatientArchiveTests.CreatePatient_InvalidNewField_Returns400_AndStoresNothing` (B-1123): the field errors are read with
+- `PatientArchiveTests.CreatePatient_InvalidNewField_Returns400_AndStoresNothing` (B-1171): the field errors are read with
   `TryGetProperty` and an assertion message, so a 400 without `errors` fails with "The 400 has no field errors" instead
   of a `KeyNotFoundException` (the R-061 finding of 2026-12-08, for `errors`).
 

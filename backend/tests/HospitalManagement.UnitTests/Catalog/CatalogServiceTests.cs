@@ -161,7 +161,7 @@ public sealed class CatalogServiceTests : IDisposable
         var service = _db.AddService();
         _db.AddPatient(service.Id);
         // Untracked, as in a new request: otherwise the in-memory provider refuses the delete itself, and the test
-        // would not see whether the service checks the patient (B-1108).
+        // would not see whether the service checks the patient (B-1156).
         _db.ChangeTracker.Clear();
 
         var result = await new ServiceServiceImp(_db, _audit).DeleteAsync(service.Id);

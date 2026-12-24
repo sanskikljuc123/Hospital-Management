@@ -1,0 +1,15 @@
+{
+  "id": "B-1161",
+  "control": "A phone of 8 digits after the + is valid (PhoneNumber.E164Pattern, R-044)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Domain/Constants/PhoneNumber.cs",
+  "find": "@\"^\\+[1-9][0-9]{7,14}$\"",
+  "replace": "@\"^\\+[1-9][0-9]{8,14}$\"",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Create_E164Phone_IsStoredAsSent"
+  ],
+  "expect_message": "Expected: Tuple (Ok"
+}

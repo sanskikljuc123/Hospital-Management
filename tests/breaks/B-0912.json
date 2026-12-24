@@ -1,0 +1,23 @@
+{
+  "id": "B-0912",
+  "control": "A doctor with a record on the stay stays in the care team after changing department (Q-186)",
+  "risks": [
+    "R-158",
+    "R-159"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "|| a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_KeepsTheDoctorOfARecordOnItInTheTeam_AfterTheyMoved",
+      "row": "their draft\""
+    },
+    {
+      "test": "CareTeamServiceTests.Stay_KeepsTheDoctorOfARecordOnItInTheTeam_AfterTheyMoved",
+      "row": "their signed record"
+    }
+  ],
+  "expect_message": "(False, False)"
+}

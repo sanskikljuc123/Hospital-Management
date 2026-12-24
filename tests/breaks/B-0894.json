@@ -1,0 +1,18 @@
+{
+  "id": "B-0894",
+  "control": "A record on a stay may be started after the discharge (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (admission.Status == AdmissionStatus.Cancelled)",
+  "replace": "if (admission.Status != AdmissionStatus.Admitted)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "StayRecordServiceTests.Create_OnAStay_ByADepartmentDoctor_IsTheirOwn_AlsoAfterTheDischarge",
+      "row": "Discharged"
+    }
+  ],
+  "expect_message": "cancelled admission"
+}

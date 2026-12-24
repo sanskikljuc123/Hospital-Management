@@ -46,7 +46,7 @@ async function replaceText(user: ReturnType<typeof renderWithStore>["user"], lab
 // RISK_REGISTER Q-137 (2026-12-09): the description is optional, and empty or only spaces is sent as null. The limits
 // are the API's (ServiceDto.cs).
 describe("ServiceForm optional description and limits @R-059 @R-061", () => {
-  it("ServiceCreate_NoDescription_SendsDescriptionNull", async () => {
+  it("ServiceCreate_NoDescription_SendsDescriptionNull @R-106", async () => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(<ServiceForm onSubmit={onSubmit} />);
 
@@ -61,7 +61,7 @@ describe("ServiceForm optional description and limits @R-059 @R-061", () => {
     { what: "cleared", typed: "" },
     { what: "only spaces", typed: "   " },
   ];
-  it.each(blankDescriptions)("ServiceEdit_DescriptionBlank_SendsNull: $what", async ({ typed }) => {
+  it.each(blankDescriptions)("ServiceEdit_DescriptionBlank_SendsNull @R-106: $what", async ({ typed }) => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(<ServiceForm service={stored} onSubmit={onSubmit} />);
     expect(screen.getByLabelText("Description")).toHaveValue("Before"); // there is a description to clear
@@ -73,7 +73,7 @@ describe("ServiceForm optional description and limits @R-059 @R-061", () => {
     expect(onSubmit.mock.calls[0][0]).toEqual({ id: 5, name: "Test Service", description: null, departmentId: 2 });
   });
 
-  it("ServiceEdit_StoredWithoutDescription_KeepsItEmpty", async () => {
+  it("ServiceEdit_StoredWithoutDescription_KeepsItEmpty @R-106", async () => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(
       <ServiceForm

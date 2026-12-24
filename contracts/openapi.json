@@ -4673,9 +4673,6 @@
         "additionalProperties": false
       },
       "MedicalRecordCreateDto": {
-        "required": [
-          "appointmentId"
-        ],
         "type": "object",
         "properties": {
           "systolicMmHg": {
@@ -4728,7 +4725,13 @@
           },
           "appointmentId": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "nullable": true
+          },
+          "admissionId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           },
           "diagnosis": {
             "maxLength": 2000,
@@ -4772,6 +4775,11 @@
             "nullable": true
           },
           "appointmentId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "admissionId": {
             "type": "integer",
             "format": "int32",
             "nullable": true

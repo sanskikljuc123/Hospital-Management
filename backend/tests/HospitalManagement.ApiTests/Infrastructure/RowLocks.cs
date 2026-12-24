@@ -39,6 +39,10 @@ public sealed class RowLockHolder : IAsyncDisposable
     public static Task<RowLockHolder> LockAdmissionAsync(string connectionString, int admissionId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Admissions" WHERE "Id" = @id FOR UPDATE""", admissionId);
 
+    /// <summary>As <see cref="LockAdmissionAsync"/>, but an insert that only references the stay does not wait (R-161).</summary>
+    public static Task<RowLockHolder> LockAdmissionExceptKeyAsync(string connectionString, int admissionId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Admissions" WHERE "Id" = @id FOR NO KEY UPDATE""", admissionId);
+
     /// <summary>Holds a lock on a department, as an admission to it and its deletion take it (R-160).</summary>
     public static Task<RowLockHolder> LockDepartmentAsync(string connectionString, int departmentId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Departments" WHERE "Id" = @id FOR UPDATE""", departmentId);

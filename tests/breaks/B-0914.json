@@ -1,0 +1,18 @@
+{
+  "id": "B-0914",
+  "control": "Another doctor's record on the stay gives no access (Q-186)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "|| a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)",
+  "replace": "|| a.Records.Any(r => doctorId != null && r.DeletedAt == null)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_KeepsTheDoctorOfARecordOnItInTheTeam_AfterTheyMoved",
+      "row": "another doctor"
+    }
+  ],
+  "expect_message": "(True, False)"
+}

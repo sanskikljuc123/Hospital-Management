@@ -1,15 +1,15 @@
 {
   "id": "B-1105",
-  "control": "Restoring a missing patient is NotFound (PatientServiceImp.RestoreAsync, R-044)",
+  "control": "A new patient's service exists (PatientServiceImp.CreateAsync)",
   "risks": [
-    "R-044"
+    "R-076"
   ],
   "file": "backend/Services/PatientService/PatientServiceImp.cs",
-  "find": "if (patient == null) return ServiceResult<PatientDto>.NotFound($\"Patient with ID {id} not found\");\n            if (patient.ArchivedAt == null) return ServiceResult<PatientDto>.Conflict(PatientRules.NotArchived);",
-  "replace": "if (patient == null || patient.ArchivedAt == null) return ServiceResult<PatientDto>.Conflict(PatientRules.NotArchived);",
+  "find": "if (invalid != null) return ServiceResult<PatientDto>.Invalid(invalid);\n            if (!await _context.Services.AnyAsync(s => s.Id == dto.ServiceId, cancellationToken))\n                return ServiceResult<PatientDto>.Invalid($\"Service with ID {dto.ServiceId} not found\");\n            // An archived",
+  "replace": "if (invalid != null) return ServiceResult<PatientDto>.Invalid(invalid);\n            // An archived",
   "level": "unit",
   "tests": [
-    "CatalogServiceTests.Patient_UpdateArchiveOrRestoreUnknown_IsNotFound"
+    "CatalogServiceTests.Patient_UnknownService_IsInvalid_AndStoresNothing"
   ],
-  "expect_message": "Expected: Tuple (NotFound"
+  "expect_message": "Expected: Tuple (Invalid"
 }

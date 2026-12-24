@@ -1,15 +1,15 @@
 {
   "id": "B-1107",
-  "control": "The patient DTO carries the name of the patient's service (PatientServiceImp.Project, R-054)",
+  "control": "A doctor's services are replaced, not added to (DoctorServiceImp.UpdateAsync)",
   "risks": [
-    "R-054"
+    "R-077"
   ],
-  "file": "backend/Services/PatientService/PatientServiceImp.cs",
-  "find": "ServiceName = p.Service!.Name,",
-  "replace": "ServiceName = p.Service!.Description,",
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "_context.DoctorServices.RemoveRange(doctor.DoctorServices);\n            doctor.DoctorServices.Clear();",
+  "replace": "",
   "level": "unit",
   "tests": [
-    "CatalogServiceTests.Patient_Dto_CarriesTheServiceName"
+    "CatalogServiceTests.Doctor_Update_ReplacesServices"
   ],
-  "expect_message": "Cardiology consultation"
+  "expect_message": "Collections differ"
 }

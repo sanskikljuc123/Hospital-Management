@@ -1,15 +1,19 @@
 {
   "id": "B-0139",
-  "control": "A new record without an appointment is refused by model validation (Q-131)",
+  "control": "A new record without a source is refused by model validation (Q-131, Q-179)",
   "risks": [
     "R-053"
   ],
   "file": "backend/Domain/Dtos/MedicalRecordDtos.cs",
-  "find": "        [Required]\n        public int? AppointmentId { get; set; }",
-  "replace": "        public int? AppointmentId { get; set; }",
+  "find": "if (AppointmentId.HasValue == AdmissionId.HasValue)",
+  "replace": "if (AppointmentId.HasValue && AdmissionId.HasValue)",
   "level": "api",
   "tests": [
-    "RecordSigningTests.CreateRecord_WithoutAppointment_Returns400_AndCreatesNothing"
+    "RecordSigningTests.CreateRecord_WithoutAppointment_Returns400_AndCreatesNothing",
+    {
+      "test": "StayRecordTests.CreateRecord_BothSourcesOrNone_Returns400NamingThem_AndCreatesNothing",
+      "row": "False"
+    }
   ],
   "expect_message": "the model validation did not refuse it"
 }

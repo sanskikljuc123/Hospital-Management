@@ -1,0 +1,18 @@
+{
+  "id": "B-0930",
+  "control": "A nurse starts a draft only on a stay in her departments, seen through the API (Q-179)",
+  "risks": [
+    "R-159"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (!InDepartments(admission.DepartmentId, editor))",
+  "replace": "if (editor.DepartmentIds.Count == 0)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayRecordTests.CreateRecord_ByStaffOfAnotherDepartment_Returns403WithReason_AndCreatesNothing",
+      "row": "\"nurse\""
+    }
+  ],
+  "expect_message": "Forbidden"
+}
