@@ -3,8 +3,8 @@ Feature: A visit from booking to medical record
   A patient books an appointment, the doctor records a diagnosis, the patient reads their own record and nothing
   of another patient. Every step uses a real Keycloak token from a browser sign-in against the deployed API.
 
-  The web application has no appointment or medical record pages yet, so after the sign-in every step is an API
-  call. To repeat a scenario by hand: sign in to the web application as the user, copy the bearer token from any
+  The steps check the API itself, so after the sign-in every step is an API call; what the appointment and medical
+  record pages download is checked by PatientDataIsolation.feature. To repeat a scenario by hand: sign in to the web application as the user, copy the bearer token from any
   /api request in the browser's network log, and send the request the step names with that token. Setup as
   amelia.hart (Admin): create a Keycloak account with the Doctor role and a password, create a doctor profile in the
   Cardiology department (POST /api/Doctor) and link the account to it (PUT /api/User/:id/link with its doctorId); the sample doctors keep
