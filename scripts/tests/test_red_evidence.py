@@ -1,7 +1,7 @@
 """Tests for scripts/red_evidence.py (gate G11, red evidence per test). Run:
 python3 -m unittest discover -s scripts/tests
 
-Risk: R-074, R-079, R-121
+Risk: R-074, R-079, R-123
 """
 import contextlib
 import io
@@ -486,7 +486,10 @@ class PullRequestRun(unittest.TestCase):
         broken.write_text(original.replace("Audit();", "NotThere();"), encoding="utf-8")
         for part in ("1/2", "2/2"):
             with self.subTest("invalid", part=part):
-                self.assertEqual(1, self.run_main("--part", part)[0])
+                self.summary.unlink(missing_ok=True)
+                code, summary = self.run_main("--part", part)
+                self.assertEqual((1, ["- `tests/breaks/B-0002.json`: find occurs 0 times in backend/api/Other.cs, not "
+                                      "exactly once"]), (code, section(summary, "Invalid breaks:")))
         broken.write_text(original, encoding="utf-8")
         tests = self.root / "backend/tests/HospitalManagement.ApiTests/OtherTests.cs"
         tests.write_text(ChangedTests.CS.replace("RecordTests", "OtherTests"), encoding="utf-8")
@@ -494,7 +497,11 @@ class PullRequestRun(unittest.TestCase):
         self.git("commit", "-q", "-m", "a test no break names")
         for part in ("1/2", "2/2"):
             with self.subTest("unnamed", part=part):
-                self.assertEqual(1, self.run_main("--changed-since", "HEAD~1", "--part", part)[0])
+                self.summary.unlink(missing_ok=True)
+                code, summary = self.run_main("--changed-since", "HEAD~1", "--part", part)
+                self.assertEqual(1, code)
+                self.assertIn("New or changed tests that no break names", summary)
+                self.assertIn("- `OtherTests.First (api)`\n", summary)
 
     def test_a_run_of_every_break_that_finds_none_fails(self):
         with mock.patch.object(red_evidence, "load_breaks", lambda: []):
@@ -563,6 +570,7 @@ class Workflow(unittest.TestCase):
                 run = run_bash(["-e", "-c", script], folder, folder, RESULT=result)
                 self.assertEqual(expected, run.code)
                 self.assertIn(f"All parts together: {result}.", run.summary)
+                self.assertEqual(result == "cancelled", "its breaks are not verified" in run.summary)
 
 
 if __name__ == "__main__":

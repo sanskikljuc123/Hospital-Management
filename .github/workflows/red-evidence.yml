@@ -77,4 +77,8 @@ jobs:
         run: |
           echo "All parts together: $RESULT. The breaks and their failure messages are in the summary of each part." \
             | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$RESULT" = cancelled ]; then
+            echo "A part did not finish (its time limit, a person, or a newer run), so its breaks are not verified." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           [ "$RESULT" = success ]
