@@ -13,18 +13,17 @@ namespace HospitalManagement.E2E.Steps;
 public sealed class PatientRegistrySteps : IDisposable
 {
     private readonly BrowserSession _browser;
-    private readonly ScenarioAccounts _accounts;
+    private readonly SignedInUser _signedIn;
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly List<Recorded> _recorded = new();
     private readonly List<Task> _pending = new();
     private HospitalApi? _admin;
     private int _otherPatientId, _serviceId;
-    private string _user = "";
 
-    public PatientRegistrySteps(BrowserSession browser, ScenarioAccounts accounts)
+    public PatientRegistrySteps(BrowserSession browser, SignedInUser signedIn)
     {
         _browser = browser;
-        _accounts = accounts;
+        _signedIn = signedIn;
     }
 
     private string OtherName => $"E2E Other {_tag}";
@@ -35,7 +34,7 @@ public sealed class PatientRegistrySteps : IDisposable
     [Given("another patient is registered")]
     public async Task AnotherPatientRegistered()
     {
-        await SignInAsync(Accounts.Admin);
+        await _signedIn.SignInAsync(Accounts.Admin);
         _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
         var (serviceStatus, service) = await _admin.PostAsync("/api/Service", new { name = $"E2E service {_tag}", description = "E2E" });
         Assert.Equal(HttpStatusCode.Created, serviceStatus);
@@ -46,15 +45,8 @@ public sealed class PatientRegistrySteps : IDisposable
         _otherPatientId = patient.GetProperty("id").GetInt32();
     }
 
-    // Not "{string} calls the API with the token from their own Keycloak sign-in" (ClinicalJourneySteps.SignedIn): that
-    // step only picks an API client, and after the Background the browser is signed in as amelia.hart
-    // (AnotherPatientRegistered).
-    [Given("{string} has signed in to the web application through the Keycloak login page")]
-    public async Task WorksInTheWebApplication(string user)
-    {
-        await SignInAsync(user);
-        _user = user;
-    }
+    // The user under test signs in with "{string} has signed in to the web application through the Keycloak login
+    // page" (SignedInUser); after the Background the browser is signed in as amelia.hart (AnotherPatientRegistered).
 
     // ---------- Act ----------
 
@@ -63,16 +55,14 @@ public sealed class PatientRegistrySteps : IDisposable
     public async Task OpenPatientsPage()
     {
         var page = _browser.Page;
-        // The sign-in returns as soon as the browser is back on the app, before the sign-in library of that page has
-        // exchanged its code for a token with Keycloak; the name appears only once that answer was read (AuthGate).
-        // Without this wait the exchange ran into the navigation below, was recorded, and its body was gone when
-        // read (flaky G7 on pull request #92; the trace shows the token POST of / sent 38 ms after the goto).
-        await Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(_accounts.DisplayNameFor(_user));
+        // Without this wait the token exchange of the sign-in ran into the navigation below, was recorded, and its body
+        // was gone when read (flaky G7 on pull request #92; the trace shows the token POST of / sent 38 ms after the goto).
+        await _signedIn.ExpectShownAsync();
         page.Request += OnRequest;
         page.Response += OnResponse;
         await _browser.OpenAppAsync("/patient");
         // The signed-in name proves which user the browser is (rule 18).
-        await Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(_accounts.DisplayNameFor(_user));
+        await _signedIn.ExpectShownAsync();
         // Absence is asserted only after the page's load-time requests have finished (rule 9).
         await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
         page.Request -= OnRequest;
@@ -161,13 +151,6 @@ public sealed class PatientRegistrySteps : IDisposable
     }
 
     // ---------- Helpers ----------
-
-    private async Task SignInAsync(string user)
-    {
-        await _browser.Page.Context.ClearCookiesAsync(); // a fresh Keycloak session for this user
-        var (userName, password) = _accounts.CredentialsFor(user);
-        await _browser.SignInFromStartAsync(userName, password);
-    }
 
     /// <summary>
     /// Asks GET /api/Patient with the token the frontend holds for the signed-in user. Capturing it opens another

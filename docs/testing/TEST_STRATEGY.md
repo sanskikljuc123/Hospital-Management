@@ -452,7 +452,9 @@ Still known:
 | Feature | Scenarios |
 |---|---|
 | `SignIn.feature` | each role signs in and sees its name; no password-reset link; an account without a hospital role sees "No access" and its token gets 403; sign-out ends the Keycloak session |
-| `CatalogueEditing.feature` | in the web application the administrator renames a doctor, renames a patient and changes a service's description, and every field the form does not change stays as stored (R-059); a birthday picked in the UTC+1 and UTC−5 time zones is stored and shown as that day (R-060). Browser time zone set per scenario with an `@timezone:` tag |
+| `CatalogueEditing.feature` | in the web application the administrator renames a doctor, renames a patient and changes a service's description, and every field the form does not change stays as stored (R-059); a birthday picked in the UTC+1 and UTC−5 time zones, and on a day without a local midnight (São Paulo, 2018-11-04), is stored and shown as that day (R-060). Browser time zone set per scenario with an `@timezone:` tag |
+| `CatalogueRoleActions.feature` | each role sees exactly the Add, View, Edit and Delete it may use on the Doctors, Services and Patients pages (R-067); a doctor, nurse or patient who sends POST, PUT or DELETE for doctors and services with their own browser token, and a nurse who archives a patient that way, gets 403 with an empty body and nothing changes; the administrator's same requests are accepted (R-005) |
+| `CatalogueRefusals.feature` | deleting a service a patient uses, and archiving a patient with a future appointment, show the API's 409 reason on the page and keep the row and the record (R-019, R-062) |
 | `ClinicalJourney.feature` | a patient books and sees only own appointments; cannot book for another patient; the doctor's diagnosis reaches the patient with the linked doctor as author, another patient's and a missing record give 403; an amendment shows in the history for clinical staff and is refused to the patient |
 
 How they run:

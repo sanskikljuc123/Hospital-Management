@@ -522,3 +522,31 @@ controls in two files refuse with the same empty 403, and each has its own break
 R-061: G4 (g) refuses a new `GetProperty("detail")` in an API test beyond the file's count on 2026-12-21 (53 reads in
 18 files, `DETAIL_READ_BASELINE` in `scripts/check_assertion_rules.py`); the others move to `ErrorBody.AssertDetail`,
 `ErrorBody.AssertRefusedAsync` or `JsonBody.Member` when their test changes, and the count only goes down.
+
+## 2026-12-24: the catalogue actions of each role and the refused deletes, end to end (R-005, R-019, R-060, R-062, R-067), local; G7 in CI pending
+
+Evidence for the E2E scenarios of `CatalogueRoleActions.feature` and `CatalogueRefusals.feature` and the new
+São Paulo example of `CatalogueEditing.feature` (UI_TEST_DESIGN Q-m); nothing here changes a status. G11 does not run
+E2E breaks, so each break below was applied alone to a local stack and the scenarios of its feature were run, the file
+restored before the next. The stack was the one of `docker-compose.yml` with two differences the session's network
+needed: the Keycloak image keycloak/keycloak, tag 26.8, from Docker Hub instead of the pinned `quay.io` digest, and the API
+built with `dotnet build -c Release` and run on the host with the compose file's settings and its override (sample data
+seeded), not in its container. The frontend was the production build (`npm run build`, `vite preview`), rebuilt for
+each frontend break. Controls on the unchanged code, on a fresh database: all 32 scenarios passed, among them the 12 new
+ones and the 3 birthday examples.
+
+| Break (production code) | Scenarios run | Scenarios that failed, with the message |
+|---|---|---|
+| `access.ts`: `DELETE /api/Patient/{id}` also for Nurse (R-067) | `CatalogueRoleActions.feature`, 9 | 1: "A nurse adds and edits patients but only views doctors and services": expected `Patients: … on the row [View, Edit]` but was `[View, Edit, Delete]` |
+| `access.ts`: `POST /api/Doctor` also for Doctor (R-067) | same, 9 | 1: "A doctor sees only View on the Doctors, Services and Patients pages": expected `Doctors: above the list []` but was `[Add a new Doctor]` |
+| `access.ts`: `DELETE /api/Service/{id}` also for Patient (R-067) | same, 9 | 1: "A patient sees only View on the Doctors and Services pages": expected `Services: … on the row [View]` but was `[View, Delete]` |
+| `Policies.cs`: `AdminOnly` lets every signed-in user in (`RequireAuthenticatedUser()`) (R-005) | same, 9 | 4: the doctor's, nurse's and patient's forced writes (`POST /api/Doctor 201`, `PUT … 200`, `DELETE … 204` where `403 ""` was expected) and the nurse's archive (`DELETE /api/Patient/:id 204`) |
+| `Service.tsx`: a refused delete shows "Delete failed" instead of the API's reason (R-062) | `CatalogueRefusals.feature`, 2 | 1: "Deleting a service a patient still uses …": `GetByText("The service is still used by patients or doctors", Exact)` not visible |
+| `Patient.tsx`: a refused archive shows "Delete failed" (R-062) | same, 2 | 1: "Archiving a patient with a future appointment …": `GetByText("The patient has future appointments. Cancel them before archiving the patient.", Exact)` not visible |
+| `serviceSlice.ts`: a refused delete drops the row (R-062) | same, 2 | 1: "Deleting a service a patient still uses …": the row "E2E used service …" not visible |
+| `DoctorForm.tsx`: the stored birthday read as a time, `dayjs(doctor.birthday)` instead of its date part (R-060) | `CatalogueEditing.feature`, 6 | 2: the São Paulo example (expected `2018-11-04`, was `2018-11-03`) and the New York one (expected `1980-01-02`, was `1980-01-01`) |
+
+No break fails the São Paulo example alone: the read side fails it together with New York (test owner, Q-m (3)). The empty body of the 403 refusals has no break of its own
+here: the policy break turns all of them into accepted writes (open for the test owner). The patient row that stays
+after a refused archive has no break of its own either; the scenario fails on the `Patient.tsx` break. The component test added beside them, "keeps the
+new-doctor form open when the save is refused with an empty 403", is named by B-1100 (G11).

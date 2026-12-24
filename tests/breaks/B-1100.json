@@ -1,0 +1,16 @@
+{
+  "id": "B-1100",
+  "control": "An empty 403 is shown as \"You are not allowed to do this.\"",
+  "risks": [
+    "R-067",
+    "R-062"
+  ],
+  "file": "frontend-web/src/api/apiError.ts",
+  "find": "  if (response.status === 403) return \"You are not allowed to do this.\";\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > catalogue pages show the API's errors @R-061 @R-062 keeps the new-doctor form open when the save is refused with an empty 403 @R-067"
+  ],
+  "expect_message": "Unable to find an element with the text: You are not allowed to do this."
+}

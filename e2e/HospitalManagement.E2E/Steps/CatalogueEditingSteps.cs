@@ -27,7 +27,12 @@ public sealed class CatalogueEditingSteps : IDisposable
 
     public CatalogueEditingSteps(BrowserSession browser) => _browser = browser;
 
-    private HospitalApi Admin => _admin ?? throw new InvalidOperationException("The administrator is not signed in.");
+    /// <summary>
+    /// The token the administrator's browser holds, taken once by the Background. Other step classes of a feature with
+    /// this Background use it too: a second capture right after the sign-in can be interrupted by the sign-in's own
+    /// redirect.
+    /// </summary>
+    public HospitalApi Admin => _admin ?? throw new InvalidOperationException("The administrator is not signed in.");
     private string LastName => $"E2E-{_tag}";
     private string ServiceName => $"E2E service {_tag}";
 

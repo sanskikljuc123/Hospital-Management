@@ -146,6 +146,25 @@ describe("catalogue pages show the API's errors @R-061 @R-062", () => {
     expect(screen.getByLabelText("Doctor Last Name")).toHaveValue("Doctor");
   });
 
+  it("keeps the new-doctor form open when the save is refused with an empty 403 @R-067", async () => {
+    // A role without Add never sends this from the page (Q-015); the E2E forces it with the role's own token and gets
+    // this empty 403 (UI_TEST_DESIGN UI-NEG-04, Q-m). apiError.ts gives the text.
+    server.use(
+      http.get(`${API}/doctor`, () => HttpResponse.json([keptDoctor])),
+      http.post(`${API}/doctor`, () => new HttpResponse(null, { status: 403 })),
+    );
+    const { user } = renderWithStore(<Doctor />);
+
+    await fillNewDoctor(user);
+    await user.click(screen.getByRole("button", { name: "Create Doctor" }));
+
+    expect(await screen.findByText("You are not allowed to do this.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create Doctor" })).toBeVisible();
+    expect(screen.getByLabelText("Doctor Last Name")).toHaveValue("Doctor");
+    expect(screen.queryByText("Doctor created")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("row", { name: /Doctor Kept/ })).toHaveLength(1);
+  });
+
   it("confirms a saved doctor and closes the form (201)", async () => {
     server.use(
       http.get(`${API}/doctor`, () => HttpResponse.json([])),
