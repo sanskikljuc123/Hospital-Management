@@ -84,6 +84,7 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.14 | An archive and a booking of the same patient at the same moment | Never both: either archived with no future appointment, or booked and still active (Q-096) | R-084 |
 | F-02.15 | Staff enter a date of birth after today, or more than 130 years before it, in the patient form; today is the UTC date, not the browser's | Refused at the field with "The date of birth cannot be in the future" or "…more than 130 years ago", before any request; today and exactly 130 years back are saved (Q-137, Q-095 F) | R-044, R-060, R-061 |
 | F-02.16 | Staff open the Patients page or a patient's View panel | The "Service" column and "Service:" line show the service name from the patient's own data, never the id; "Unknown service" when the name is missing; the panel shows only that patient's service (Q-153 … Q-155) | R-065, R-063 |
+| F-02.17 | A Nurse archives a patient: the Patients page offers no Delete, and a forced `DELETE /api/Patient/{id}` sent with her own token | 403 with an empty body; the patient stays active (UI_TEST_DESIGN Q-m) | R-067, R-005 |
 
 ### F-03 Booking an appointment
 
@@ -258,6 +259,8 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
 | F-15.10 | Admin saves a doctor with only first and last name, or a service with only a name; or clears a doctor's address or a service's description, or leaves only spaces in it | Saved: address, birthday and description sent as `null`, services as none; every other field unchanged (Q-137) | R-059, R-106 |
 | F-15.11 | Admin types a doctor name over 100 characters or only spaces, an address over 300, a service name over 200 or only spaces, or a description over 1000 | Refused at that field with its message, before any request; at exactly the limit the save goes through (Q-137) | R-061 |
+| F-15.12 | A Doctor, Nurse or Patient creates, changes or deletes a doctor or a service: the page offers no such action, and a forced request is sent with their own token | 403 with an empty body; nothing added or changed (UI_TEST_DESIGN Q-m) | R-067, R-005 |
+| F-15.13 | Admin deletes a service a patient or doctor still uses | 409 "The service is still used by patients or doctors" shown on the page; the row stays, and the service is unchanged | R-019, R-062 |
 
 ### F-16 Signing a medical record
 
