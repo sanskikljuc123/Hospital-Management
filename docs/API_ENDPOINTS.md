@@ -226,7 +226,7 @@ team** (RISK_REGISTER Q-139, Q-140): the doctor of each of the patient's `Schedu
 appointments, and the doctors and nurses of the department stored on it (the doctor's department when it was booked;
 a nurse's department includes an active temporary assignment, see Nurses); in the same way the responsible doctor and
 the department of each of the patient's stays that was not cancelled, also the former ones after a transfer or a change of doctor
-(Q-178, Q-187), and every doctor with a draft or signed record on
+(Q-178, Q-187) unless an administrator corrected the transfer (Q-196), and every doctor with a draft or signed record on
 the stay that is not deleted (Q-177, Q-186, Q-194). The care team is checked first on every
 endpoint below: outside it, and for an id that does not exist, the answer is 403 with an empty body and nothing
 changes; a list simply leaves the record out. A doctor or nurse without a linked profile, or a nurse without a
@@ -450,6 +450,7 @@ ones (see Medical records). The web application has no page for it yet.
 | POST | `/api/Admission/{id}/discharge` | End the stay | Doctor (linked, the stay's department) | `AdmissionDischargeDto` | `AdmissionDto` |
 | POST | `/api/Admission/{id}/cancel` | Undo a mistaken admission | Doctor (linked, the stay's department); Nurse (own admission, own department) | – | `AdmissionDto` |
 | POST | `/api/Admission/{id}/correct-discharge` | Reopen a discharge entered by mistake | Admin | `AdmissionDischargeCorrectionDto` | `AdmissionDto` |
+| POST | `/api/Admission/{id}/correct-transfer` | Undo the last transfer, made to the wrong department | Admin | `AdmissionTransferCorrectionDto` | `AdmissionDto` |
 
 - **Own department.** A doctor's department; a nurse's, and the department of her active temporary assignment. Admitting
   elsewhere is 403 "You can admit a patient only to your own department"; an unlinked account is 403 with the reason. The
@@ -468,9 +469,15 @@ ones (see Medical records). The web application has no page for it yet.
 - **Reopening** needs a reason of 10 to 500 characters, kept in the audit log only; do not enter clinical information.
   409 for a stay that is not discharged, that is not the patient's latest, whose department was deleted, whose patient is
   archived or already has an open stay.
+- **Correcting a transfer** (Q-196, Q-198) undoes the last one and the changes of doctor made since: the stay returns to the
+  former department and doctor, and the wrong department loses the access, except a doctor with a draft or signed record on the
+  stay. `departmentId` names the wrong department: 409 "The patient is not in this department" otherwise, so sent twice it
+  undoes one. The reason has the same limits and is kept in the audit log only; `transfers` no longer lists the move. 409
+  for a stay without a transfer, a cancelled one, and an open one whose former department was deleted.
 - **Refusals elsewhere.** An archived patient is not admitted (409 "The patient is archived.").
 - **Audit.** `Admission.Created`, `Admission.Transferred`, `Admission.ResponsibleDoctorChanged`, `Admission.Discharged`,
-  `Admission.Cancelled` and `Admission.DischargeCorrected` with ids, the departments and times; the last one also with the earlier discharge time and the reason.
+  `Admission.Cancelled`, `Admission.DischargeCorrected` and `Admission.TransferCorrected` with ids, the departments and
+  times; the two corrections also with the earlier discharge or transfer time and the reason.
 
 ```jsonc
 // AdmissionCreateDto — type: Planned, Emergency or FromAnotherHospital; admittedAt is optional
@@ -487,6 +494,9 @@ ones (see Medical records). The web application has no page for it yet.
 
 // AdmissionDischargeCorrectionDto
 { "reason": "Discharged the wrong patient" }
+
+// AdmissionTransferCorrectionDto — departmentId: the wrong department, where the patient is now
+{ "departmentId": 2, "reason": "Moved to the wrong department" }
 
 // AdmissionDto — status: Admitted, Discharged or Cancelled; dischargedAt only when Discharged
 { "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "departmentId": 1, "responsibleDoctorId": 1,
@@ -516,7 +526,8 @@ Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`,
 `MedicalRecord.AddendumAdded`, `MedicalRecord.CorrectionRequested`, `MedicalRecord.CorrectionAccepted`,
 `MedicalRecord.CorrectionRefused`, `MedicalRecord.CorrectionWithdrawn`, `EmergencyAccess.Granted`,
 `EmergencyAccess.Read`, `EmergencyAccess.Ended`, `Admission.Created`, `Admission.Transferred`,
-`Admission.ResponsibleDoctorChanged`, `Admission.Discharged`, `Admission.Cancelled`, `Admission.DischargeCorrected`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
+`Admission.ResponsibleDoctorChanged`, `Admission.Discharged`, `Admission.Cancelled`, `Admission.DischargeCorrected`,
+`Admission.TransferCorrected`, `Patient.Created`, `Patient.Updated`, `Patient.Deleted`, `Patient.Archived`, `Patient.Restored`,
 `Doctor.Created`, `Doctor.Updated`, `Doctor.Deleted`, `Service.Created`, `Service.Updated`, `Service.Deleted`,
 `Department.Created`, `Department.Updated`, `Department.Deleted`, `Nurse.Created`, `Nurse.Updated`, `Nurse.Assigned`,
 `Nurse.AssignmentEnded`.
