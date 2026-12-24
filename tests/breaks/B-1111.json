@@ -3,7 +3,8 @@
   "control": "A linked patient's email change is refused for the link before the duplicate (PatientServiceImp.UpdateAsync, Q-079, R-049)",
   "risks": [
     "R-049",
-    "R-008"
+    "R-008",
+    "R-017"
   ],
   "file": "backend/Services/PatientService/PatientServiceImp.cs",
   "find": "if (patient.UserId.HasValue) return ServiceResult<PatientDto>.Conflict(LinkedEmail);",

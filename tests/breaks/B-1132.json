@@ -12,5 +12,5 @@
   "tests": [
     "PatientModelMigrationTests.Migration_SplitsNames_ReplacesPhones_AndGivesEveryPatientADateOfBirth"
   ],
-  "expect_message": "Assert.Equal() Failure: Collections differ"
+  "expect_message": "Tuple (2, \"Solo\", \"Solo\")"
 }

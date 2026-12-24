@@ -2,7 +2,8 @@
   "id": "B-1109",
   "control": "An unknown service is reported before a duplicate email (PatientServiceImp.CreateAsync, Q-059, R-049)",
   "risks": [
-    "R-049"
+    "R-049",
+    "R-076"
   ],
   "file": "backend/Services/PatientService/PatientServiceImp.cs",
   "find": "            if (!await _context.Services.AnyAsync(s => s.Id == dto.ServiceId, cancellationToken))\n                return ServiceResult<PatientDto>.Invalid($\"Service with ID {dto.ServiceId} not found\");\n            // An archived patient's email stays taken: the Admin restores that patient instead (Q-094).\n            var email = NormaliseEmail(dto.Email);\n            if (await _context.Patients.AnyAsync(p => p.Email == email, cancellationToken))\n                return ServiceResult<PatientDto>.Conflict(DuplicateEmail);",

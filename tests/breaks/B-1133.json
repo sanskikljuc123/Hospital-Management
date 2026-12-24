@@ -11,5 +11,5 @@
   "tests": [
     "AuthorizationMatrixTests.EveryEndpoint_HasAMatrixRow"
   ],
-  "expect_message": "Assert.Empty() Failure"
+  "expect_message": "GET /api/Service/item/{id}"
 }

@@ -12,5 +12,5 @@
   "tests": [
     "PatientDuplicateTests.CreatePatient_EmailOfAnotherPatient_Returns409ProblemDetails_AndStoresNothing"
   ],
-  "expect_message": "Assert.Equal() Failure: Strings differ"
+  "expect_message": "already registered. (patient."
 }

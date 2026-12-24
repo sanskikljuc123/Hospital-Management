@@ -11,5 +11,5 @@
   "tests": [
     "AppointmentBoundaryTests.List_FiltersByPatientDoctorAndInclusiveTimeRange_OldestFirst"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.Equal() Failure: Collections differ"
 }

@@ -12,5 +12,5 @@
   "tests": [
     "PatientArchiveTests.ListPatients_LeavesOutArchived_SortedByLastNameThenFirstName"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Assert.Equal() Failure: Collections differ"
 }

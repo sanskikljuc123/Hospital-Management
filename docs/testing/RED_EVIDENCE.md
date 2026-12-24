@@ -41,7 +41,7 @@ the branch of the governance audit's P2 findings; there is no CI link, and the r
 
 - R-007: the unit tests that carry R-007 stayed green (they test the user service, not the middleware); the API tests of `AccountStateTests` failed, which is the level the risk is rated at.
 - R-019 and R-048 share one control at the HTTP level (`DbUpdateExceptionHandler` turns a refused write into a 409). The database constraint behind R-048 (`EX_Appointments_DoctorNoOverlap`) was proven before its fix (8 of 10 parallel bookings saved, RISK_REGISTER R-048) and was not removed here.
-- R-057: the break removed only the service's own in-use check. The unit tests failed (their in-memory database has no foreign key); the API test passed, because the foreign key (`Restrict`) still refuses the delete and the handler answers 409. The risk is held by two controls, and each has a test that sees it.
+- R-057: the break removed only the service's own in-use check. The unit tests failed (their in-memory database has no foreign key; it still refuses to delete a service whose patient it tracks, B-1108, 2026-12-24); the API test passed, because the foreign key (`Restrict`) still refuses the delete and the handler answers 409. The risk is held by two controls, and each has a test that sees it.
 
 ## 2026-11-30: outbox notifications and test order (R-042, R-046, R-072), local, not CI
 
@@ -420,7 +420,7 @@ B-1074.
 - 68 unit and API tests of Critical and High risks have no break yet (2026-12-15): list and order tests, the archive and restore
   tests of R-044, the migrations, the R-054 DTO tests, the R-061 contract tests, `TokenValidationTests.ProtectedEndpoint_ValidToken_Returns200`
   and the matrix meta-tests among them. They are reported only (G11 asks for a break or a `Break exception` when a test
-  is added or changed).
+  is added or changed). Resolved 2026-12-24 for 34 of the 37 still left (B-1076, B-1102 … B-1133), below.
 
 ## 2026-12-14: order-dependent component tests and the double-submit guard (R-062, R-064, R-071, R-122), local, not CI
 
@@ -554,8 +554,8 @@ new-doctor form open when the save is refused with an empty 403", is named by B-
 ## 2026-12-24: breaks for the unit and API tests of the Critical and High risks that none named (Q-099 (4)), local, then G11 in CI
 
 Not a status change. The last step of the back-fill of 2026-12-08: on master at `228fe9e`, 37 unit and API tests that
-carry a Critical or High risk were named by no break and had no `Break exception` (68 on 2026-12-15; the rest got
-breaks in the pull requests since). 34 of them now have one: 32 new breaks, B-1102 … B-1133, and B-1076, which also
+carry a Critical or High risk were named by no break and had no `Break exception` (63 after the 2026-12-15 step; the
+rest got breaks in the pull requests since). 34 of them now have one: 32 new breaks, B-1102 … B-1133, and B-1076, which also
 names `PatientDuplicateTests.UpdatePatient_AsNurse_ToAnotherPatientsEmail_Returns403WithEmptyBody_NotTheDuplicate409`
 (a nurse let through the email rule gets the duplicate 409 instead of the empty 403). Each break was run through
 `scripts/red_evidence.py` locally (`TZ=Europe/Sarajevo`): every named test passed on the unchanged code and failed on its
@@ -595,6 +595,7 @@ break with the message the break expects (34 of 34 test results, two of them in 
 | B-1131 | The email migration stores every email trimmed and in lower case (PatientEmailUnique, Q-056, R-049) | api | `PatientEmailMigrationTests.Migration_UniqueEmailsInMixedCase_AreStoredNormalised_AndALaterRegistrationInAnotherCaseGets409` |
 | B-1132 | The patient-model migration gives a name without a space the first name Unknown (PatientModel, R-044, R-086) | api | `PatientModelMigrationTests.Migration_SplitsNames_ReplacesPhones_AndGivesEveryPatientADateOfBirth` |
 | B-1133 | Every endpoint has a row in the authorization matrix (ServiceController route, R-005) | api | `AuthorizationMatrixTests.EveryEndpoint_HasAMatrixRow` |
+
 **Findings.**
 
 - B-1108: without the service's own in-use check, the unit test fails because the in-memory provider refuses to delete
@@ -603,7 +604,9 @@ break with the message the break expects (34 of 34 test results, two of them in 
 - B-1123: without `[E164Phone]` the service's own phone check still answers 400, but as a `detail` without `errors`, so
   the test fails with a `KeyNotFoundException` when it reads `errors` (the R-061 finding of 2026-12-08, for `errors`
   instead of `detail`).
-- Three tests wait for the medical-records-on-a-stay pull request, which changes the files their controls are in:
+- B-1115: the test fails at its `.Single()` on the medical records (`Sequence contains no elements`), before its
+  assertion on the record; the message names no control. Open for the test owner, with B-1108 and B-1123.
+- Three tests wait for pull request #162 (medical records on a stay), which changes the files their controls are in:
   `AppointmentBoundaryTests.Book_UtcTime_IsStoredUnchanged` (a UTC time stays UTC through
   `ApplicationDbContext.UtcDateTimeConverter`: a break in `AppointmentService` alone leaves it green, because the
   converter turns any time back into UTC), and
