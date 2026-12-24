@@ -1,7 +1,7 @@
 """Tests for scripts/red_evidence.py (gate G11, red evidence per test). Run:
 python3 -m unittest discover -s scripts/tests
 
-Risk: R-074
+Risk: R-074, R-079, R-123
 """
 import contextlib
 import io
@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import red_evidence  # noqa: E402
+from bash_support import make_stubs, run_bash, step_script  # noqa: E402
 
 VALID = {"id": "B-0100", "control": "Only a doctor may create a medical record", "risks": ["R-020"],
          "file": "backend/api/Controllers/MedicalRecordController.cs",
@@ -452,15 +453,124 @@ class PullRequestRun(unittest.TestCase):
         self.assertNotIn("Selected breaks and why:", summary)  # positive control: the pull-request test above
         self.assertEqual(0, code)
 
+    def broken_files(self):
+        return [broken for _, _, broken in self.calls if broken]
+
+    def test_each_part_runs_its_own_breaks_and_the_parts_together_run_them_all(self):
+        for part, expected in ((1, [[GUARD]]), (2, [[OTHER]])):
+            with self.subTest(part):
+                self.calls.clear()
+                self.summary.unlink(missing_ok=True)
+                code, summary = self.run_main("--part", f"{part}/2")
+                self.assertEqual((0, expected), (code, self.broken_files()))
+                self.assertIn(f"Part {part} of 2: 1 of the 2 valid break(s) to run; the other parts run the rest.",
+                              summary)
+
+    def test_a_part_without_breaks_says_that_it_verified_none(self):
+        code, summary = self.run_main("--part", "3/3")
+        self.assertEqual((0, []), (code, self.calls))
+        self.assertIn("This part has no break to run, so it verified none.", summary)
+
+    def test_a_break_that_does_not_hold_fails_only_the_part_that_runs_it(self):
+        def stays_green_without_audit(level, names, errors):
+            found = self.fake_run(level, names, errors)
+            broken = self.calls[-1][2]
+            return {n: [("Passed", "", n)] for n in names} if broken == [OTHER] else found
+        with mock.patch.object(red_evidence, "run_tests", stays_green_without_audit):
+            codes = [self.run_main("--part", f"{part}/2")[0] for part in (1, 2)]
+        self.assertEqual([0, 1], codes)
+
+    def test_an_invalid_break_and_an_unnamed_changed_test_fail_every_part(self):
+        broken = self.root / "tests/breaks/B-0002.json"
+        original = broken.read_text(encoding="utf-8")
+        broken.write_text(original.replace("Audit();", "NotThere();"), encoding="utf-8")
+        for part in ("1/2", "2/2"):
+            with self.subTest("invalid", part=part):
+                self.summary.unlink(missing_ok=True)
+                code, summary = self.run_main("--part", part)
+                self.assertEqual((1, ["- `tests/breaks/B-0002.json`: find occurs 0 times in backend/api/Other.cs, not "
+                                      "exactly once"]), (code, section(summary, "Invalid breaks:")))
+        broken.write_text(original, encoding="utf-8")
+        tests = self.root / "backend/tests/HospitalManagement.ApiTests/OtherTests.cs"
+        tests.write_text(ChangedTests.CS.replace("RecordTests", "OtherTests"), encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "a test no break names")
+        for part in ("1/2", "2/2"):
+            with self.subTest("unnamed", part=part):
+                self.summary.unlink(missing_ok=True)
+                code, summary = self.run_main("--changed-since", "HEAD~1", "--part", part)
+                self.assertEqual(1, code)
+                self.assertIn("New or changed tests that no break names", summary)
+                self.assertIn("- `OtherTests.First (api)`\n", summary)
+
+    def test_a_run_of_every_break_that_finds_none_fails(self):
+        with mock.patch.object(red_evidence, "load_breaks", lambda: []):
+            code, summary = self.run_main("--part", "1/2")
+        self.assertEqual(1, code)
+        self.assertIn("No valid break found, so nothing was verified.", summary)
+
+
+class Parts(unittest.TestCase):
+    def ids(self, items):
+        return [entry["id"] for _, entry in items]
+
+    def test_the_parts_of_the_real_catalog_hold_every_break_exactly_once(self):
+        catalog = red_evidence.load_breaks()
+        self.assertGreater(len(catalog), 900, "the real catalog was read")
+        for parts in (1, 2, 6, 7, len(catalog) + 1):
+            with self.subTest(parts=parts):
+                found = [i for part in range(1, parts + 1) for i in self.ids(red_evidence.part_of(catalog, part, parts))]
+                self.assertEqual(sorted(self.ids(catalog)), sorted(found))
+
+    def test_every_level_is_spread_evenly_over_the_parts(self):
+        catalog = [(None, {"id": f"{level}{n}", "level": level}) for n in range(12) for level in ("api", "unit", "component")]
+        for part in range(1, 7):
+            with self.subTest(part=part):
+                levels = [entry["level"] for _, entry in red_evidence.part_of(catalog, part, 6)]
+                self.assertEqual(["unit", "unit", "api", "api", "component", "component"], levels)
+
+    def test_the_part_argument_is_read_and_anything_else_stops_the_run(self):
+        self.assertEqual((1, 1), red_evidence.part_argument(["--check"]))
+        self.assertEqual((2, 6), red_evidence.part_argument(["--changed-since", "abc", "--part", "2/6"]))
+        for value in (["0/6"], ["7/6"], ["1/0"], ["x"], ["1"], ["/6"], ["1/6/6"], []):
+            with self.subTest(value), self.assertRaisesRegex(SystemExit, "--part needs <k>/<n>"):
+                red_evidence.part_argument(["--part", *value])
+
 
 class Workflow(unittest.TestCase):
     TEXT = (red_evidence.ROOT / ".github" / "workflows" / "red-evidence.yml").read_text(encoding="utf-8")
 
     def test_the_job_has_the_gate_name_and_runs_the_script_for_a_pull_request_and_nightly(self):
         self.assertIn("    name: Red evidence (G11)\n", self.TEXT)
-        self.assertIn('python3 -I scripts/red_evidence.py --changed-since "$BASE_SHA"', self.TEXT)
-        self.assertIn("python3 -I scripts/red_evidence.py\n", self.TEXT)
+        runs = re.findall(r"^        if: (.+)\n        env:\n((?:          .+\n)+)        run: (.+)$", self.TEXT, re.M)
+        part = "          PART: ${{ matrix.part }}/${{ strategy.job-total }}\n"
+        self.assertEqual([
+            ("github.event_name == 'pull_request'",
+             "          BASE_SHA: ${{ github.event.pull_request.base.sha }}\n" + part,
+             'python3 -I scripts/red_evidence.py --changed-since "$BASE_SHA" --part "$PART"'),
+            ("github.event_name != 'pull_request'", part, 'python3 -I scripts/red_evidence.py --part "$PART"')], runs)
+        self.assertEqual(2, self.TEXT.count("scripts/red_evidence.py --"), "no other step runs the script")
         self.assertIn("  schedule:\n", self.TEXT)
+
+    def test_the_parts_are_numbered_without_a_gap(self):
+        # job-total is the number of entries: [1, 2, 2] would leave part 3 of 3 out, and every job would be green.
+        parts = [int(n) for n in re.search(r"^        part: \[([\d, ]+)\]", self.TEXT, re.M).group(1).split(",")]
+        self.assertEqual(list(range(1, len(parts) + 1)), parts)
+        self.assertNotRegex(self.TEXT, r"(?m)^\s+(?:exclude|include|continue-on-error):")
+        self.assertIn("      fail-fast: false", self.TEXT)
+
+    def test_the_gate_passes_only_when_every_part_passed(self):
+        gate = self.TEXT[self.TEXT.index("  red-evidence:\n"):]
+        self.assertIn("    needs: parts\n    if: always()", gate)
+        self.assertIn("          RESULT: ${{ needs.parts.result }}\n", gate)
+        script = step_script(gate, "- name: Every part passed")
+        for result, expected in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1), ("", 1)):
+            with self.subTest(result), tempfile.TemporaryDirectory() as folder:
+                make_stubs(folder)
+                run = run_bash(["-e", "-c", script], folder, folder, RESULT=result)
+                self.assertEqual(expected, run.code)
+                self.assertIn(f"All parts together: {result}.", run.summary)
+                self.assertEqual(result == "cancelled", "its breaks are not verified" in run.summary)
 
 
 if __name__ == "__main__":

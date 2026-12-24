@@ -83,7 +83,7 @@ Check and report each item:
    checks only when you found a case it missed, as a finding against the script too.
    For rule 21, for every new or changed test: (a) find its break in `tests/breaks/` (an E2E step: its red evidence in
    the pull request) and check that the break hits exactly the control the test names, not a neighbour, and that the
-   `Red evidence (G11)` job summary shows the test failing on it with the expected message; a `// Break exception` is
+   summaries of the parts of the `Red evidence` run show the test failing on it with the expected message; a `// Break exception` is
    for the code owner to approve, so name it in the summary; (b) name at least one other path to the same status or
    result (another check, validation, empty data) and check that the test rules it out; (c) check that what the test
    expects to be refused, hidden or unchanged was first shown to exist. A test without red evidence of its own is a
