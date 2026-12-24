@@ -2,10 +2,13 @@
 
 Usage: python3 docs/images/make_testing_flow.py
 
-Writes docs/images/testing-flow-overview.png (mind map, root Readme.md) and docs/images/testing-flow-lanes.png
-(swimlanes, docs/testing/README.md). Both come from STEPS below, so a changed step changes both pictures.
+Writes docs/images/testing-flow-detailed.png (what each step is responsible for, root Readme.md),
+docs/images/testing-flow-overview.png (mind map) and docs/images/testing-flow-lanes.png (swimlanes), both in
+docs/testing/README.md. The steps come from STEPS below, so a changed step changes every picture; the detailed picture
+adds DUTIES, which sum up the agent definitions, docs/testing/README.md and QUALITY_GATES.md.
 Needs Chrome, Chromium or Microsoft Edge to turn the generated HTML into PNG (headless, no network).
 """
+import html
 import os
 import shutil
 import subprocess
@@ -24,29 +27,81 @@ STYLE = {  # fill, stroke, title colour, text colour
     NEUTRAL: ("#F1EFE8", "#5F5E5A", "#2C2C2A", "#444441"),
 }
 
-# The single source of truth for both pictures: (who, lane, title, two-line detail, one-line summary).
+# The single source of truth for every picture: (who, lane, title, two-line detail, one-line summary).
 STEPS = [
     (NEUTRAL, PERSON, "Input", ("A requirement, code change,", "new endpoint or a finding"),
-     "Requirement, code change, endpoint or finding"),
-    (AI, AI, "Analyse · qe-analyst", ("Acceptance criteria, gaps, proposed", "risks and abuse cases (advice only)"),
-     "Criteria, gaps, proposed risks, abuse cases"),
-    (PERSON, PERSON, "Decide · product & test owner", ("Confirm the expected behaviour;", "rate the risk in RISK_REGISTER.md"),
-     "Confirm behaviour, rate the risk"),
+     "Requirement, change, endpoint or finding"),
+    (AI, AI, "Analyse · qe-analyst", ("Criteria, risks, abuse cases, combinations;", "re-checks earlier decisions"),
+     "Criteria, risks, abuse cases; re-checks"),
+    (PERSON, PERSON, "Decide · product & test owner", ("Confirm the expected behaviour, rate the", "risk; no code while a question is open"),
+     "Behaviour, risk; no open question"),
     (AI, AI, "Design tests · qe-test-designer", ("Lowest level that proves the risk:", "unit, API or end-to-end"),
      "Lowest level that proves the risk"),
     (PERSON, PERSON, "Implement · developer", ("Code + tests tagged with the risk ID;", "scripts/verify.sh, branch smoke on push"),
      "Code + risk-tagged tests; verify.sh, smoke"),
-    (AI, AI, "Review · qe-reviewer", ("Weakened or missing tests, auth changes;", "PR template with “red evidence”"),
-     "Weakened tests, auth changes, red evidence"),
-    (CI, CI, "Pull request gates · CI", ("G1 build + lint · G2 unit · G3 API · G4–G6", "G7 E2E · G9 mutation of new lines · G10 CodeQL"),
-     "G1–G6 · G7 E2E · G9 mutation · G10 CodeQL"),
+    (AI, AI, "Review · qe-reviewer", ("Weakened or missing tests, auth changes;", "proof that each new test can fail"),
+     "Weakened tests, auth; new tests can fail"),
+    (CI, CI, "Pull request gates · CI", ("G1 build + lint · G2 unit · G3 API · G4–G6", "G7 E2E · G9 mutation · G10 CodeQL · G11 breaks"),
+     "G1–G6 · G7 E2E · G9 mutation · G10 · G11"),
     (PERSON, PERSON, "Merge · code owner", ("Reviews the change and merges it", "when every required check is green (G8)"),
      "Merges when required checks are green (G8)"),
-    (PERSON, PERSON, "Covered · test owner", ("Marks the risk Covered; from then on", "G4 fails if its last test disappears"),
-     "From now on G4 keeps the risk's test"),
-    (CI, CI, "Monitor · CI", ("Nightly mutation (≥ 90 %), flaky-test and", "E2E runs; weekly Dependabot updates"),
-     "Nightly mutation, flaky, E2E; weekly Dependabot"),
+    (PERSON, PERSON, "Covered · test owner", ("Asked in the PR that solves the risk;", "then G4 fails if its last test disappears"),
+     "Asked in the solving PR; G4 keeps the test"),
+    (CI, CI, "Monitor · CI", ("Nightly mutation (≥ 90 %), G11, flaky and", "E2E runs; weekly CodeQL and Dependabot"),
+     "Nightly mutation, G11, flaky; weekly CodeQL"),
 ]
+# The detailed picture: what each step is responsible for, in the order of STEPS. "# " starts a group heading.
+DUTIES = [
+    # 1 Input
+    ("New requirement", "Change to existing behaviour", "New or changed endpoint", "Bug or audit finding",
+     "Failed CI or nightly run", "Surviving mutant", "Open risk in the register"),
+    # 2 Analyse
+    ("Acceptance criteria to confirm", "Gaps and contradictions in docs and code", "Unexpected combinations",
+     "Proposed risks with ratings", "Security gaps: roles, ownership, exposure",
+     "Abuse cases for Critical and High risks", "Questions with options and consequences",
+     "Assumptions, and what was not covered", "What is left out, and who will notice",
+     "Draft text for the risk register", "Re-check of earlier decisions"),
+    # 3 Decide
+    ("Confirm or correct the criteria", "Answer the blocking questions", "Rate each risk",
+     "Accept a risk with reason and end date", "Accept or reject assumptions"),
+    # 4 Design tests
+    ("Lowest level that proves the risk, and why", "Test cases: identity, steps, expected result",
+     "What each test proves, in one sentence", "Link to risk and business scenario",
+     "Negative cases and boundary values", "Exact status and stored state", "The break that must make it fail",
+     "Rule out other paths to the same result", "Show first that the data exists",
+     "A test for a surviving mutant", "Smallest test that reproduces a failure",
+     "Draft test code and Gherkin on request", "Risks left for later, and why"),
+    # 5 Implement
+    ("Ask, do not guess", "Code and tests on a feature branch", "Tests tagged with the risk ID",
+     "A break for every new test", "Never weaken a test to make it pass", "Run builds, tests and gate scripts",
+     "Run the agents, pass their output on whole", "Update the docs after the review",
+     "Fill in the PR template", "Report failures and skipped steps", "Ask for the status of a solved risk"),
+    # 6 Review
+    ("# Reviews a change", "Removed, skipped or weakened tests", "Missing risk and scenario tags",
+     "Access changes without security tests", "New endpoints missing from the matrix", "Architecture rules",
+     "Touched risks without a test or a status", "Test independence and determinism",
+     "Changed lines no test would catch", "API contract and frontend mocks",
+     "Lint or CodeQL silenced without a reason", "Assertion rules, proof each test can fail",
+     "# Explains a failure", "Product, test or environment defect", "Likely causes and one next step",
+     "# Checks the other agents", "Citations, scope and hard rules"),
+    # 7 Pull request gates
+    ("G1 build, lint, audits", "G2 unit and component tests", "G3 API tests and API contract",
+     "G4 risks covered, docs and IDs valid, assertion rules, safe configuration", "G5 no silent skips",
+     "G6 secret scan", "G7 end-to-end tests", "G8 PR template filled in", "G9 mutation of changed code",
+     "G10 CodeQL", "G11 every break makes its test fail"),
+    # 8 Merge
+    ("Review the change", "Check the PR template answers (G8)", "Approve or refuse break exceptions",
+     "Merge, or send it back"),
+    # 9 Covered
+    ("Asked in the PR that solves the risk", "Check the red evidence",
+     "Set Covered or Closed, or accept the risk", "Partly solved: the risk stays open"),
+    # 10 Monitor
+    ("Nightly mutation of the full scope", "Nightly run of every break (G11)", "Nightly end-to-end tests",
+     "Repeated runs to find flaky tests", "Shuffled test order", "Property tests with a new seed",
+     "Weekly CodeQL", "Dependabot updates", "An issue for a failed nightly run"),
+]
+# Who acts, where the detailed picture says more than the title in STEPS.
+ACTORS = {"": "what starts the flow", "developer": "a person, or AI working for one"}
 LOOP_NOTE = "A failure in 7 or 10 goes back to 2"
 TITLE = "Hospital Management: how a change is tested"
 
@@ -82,7 +137,7 @@ def legend(y, x0):
 def overview():
     """Mind map: the steps around one centre, 1–5 on the left and 6–10 on the right."""
     w, h, bw, bh = 1400, 900, 420, 110
-    cx0, cx1, cy = 590, 810, 465
+    cx0, cx1, cy = 575, 825, 465
     out = [f'<text x="{w // 2}" y="44" text-anchor="middle" class="h">{TITLE}</text>',
            f'<text x="{w // 2}" y="72" text-anchor="middle" class="sub">Read 1 → 5 on the left, then 6 → 10 on the right</text>']
     boxes = []
@@ -162,6 +217,39 @@ def lanes():
     return w, h, "".join(out)
 
 
+DETAILED_CSS = """*{box-sizing:border-box}
+body{margin:0;background:#fff;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;padding:30px 36px;color:#2C2C2A}
+h1{font-size:28px;margin:0;text-align:center}p{text-align:center;color:#5F5E5A;margin:6px 0 20px;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}.box{border:1.5px solid;border-radius:12px;padding:16px}
+.head{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.no{width:36px;height:36px;border-radius:50%;color:#fff;font-weight:700;line-height:36px;text-align:center;flex:none}
+b{font-size:20px;display:block}small{font-size:14px}ul{margin:0;padding-left:18px}
+li{font-size:15px;line-height:1.3;margin-bottom:8px}.group{list-style:none;margin:12px 0 8px -18px;font-weight:700}
+.legend{text-align:center;margin-top:18px;font-size:15px;color:#444441}.legend span{margin:0 18px}
+.key{display:inline-block;width:15px;height:15px;border:1.5px solid;border-radius:3px;margin-right:8px;vertical-align:-2px}"""
+
+
+def detailed():
+    """One box per step with everything it is responsible for: 1–5 in the top row, 6–10 in the bottom row."""
+    w, h = 1800, 1290
+    boxes = []
+    for i, ((who, _, title, _, _), duties) in enumerate(zip(STEPS, DUTIES, strict=True)):
+        fill, stroke, tcol, scol = STYLE[who]
+        name, _, actor = title.partition(" · ")
+        items = "".join(f'<li class="group">{html.escape(d[2:])}</li>' if d.startswith("# ")
+                        else f"<li>{html.escape(d)}</li>" for d in duties)
+        boxes.append(f'<div class="box" style="background:{fill};border-color:{stroke};color:{scol}"><div class="head">'
+                     f'<div class="no" style="background:{stroke}">{i + 1}</div><div><b style="color:{tcol}">{name}</b>'
+                     f'<small>{html.escape(ACTORS.get(actor, actor))}</small></div></div><ul>{items}</ul></div>')
+    keys = [(AI, "AI agent (advises only)"), (PERSON, "Person decides"), (CI, "Automated, no AI")]
+    legend_html = "".join(f'<span><i class="key" style="background:{STYLE[who][0]};border-color:{STYLE[who][1]}"></i>'
+                          f'{text}</span>' for who, text in keys)
+    return w, h, (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Testing flow</title><style>'
+                  f'{DETAILED_CSS}</style></head><body><h1>{TITLE}</h1><p>Read 1 → 5 in the top row, then 6 → 10 in the '
+                  f'bottom row</p><div class="grid">{"".join(boxes)}</div><div class="legend">{legend_html}'
+                  f'<span>↻ {LOOP_NOTE}</span></div></body></html>')
+
+
 def find_browser():
     names = ["chrome", "google-chrome", "chromium", "chromium-browser", "msedge", "microsoft-edge"]
     for name in names:
@@ -175,12 +263,12 @@ def find_browser():
     sys.exit("No Chrome, Chromium or Edge found to render the PNG files.")
 
 
-def render(browser, name, width, height, svg, workdir):
-    html = Path(workdir, name + ".html")
-    html.write_text(page(width, height, svg), encoding="utf-8")
+def render(browser, name, width, height, content, workdir):
+    source = Path(workdir, name + ".html")
+    source.write_text(content, encoding="utf-8")
     png = HERE / (name + ".png")
     subprocess.run([browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2",
-                    f"--window-size={width},{height}", f"--screenshot={png}", html.resolve().as_uri()],
+                    f"--window-size={width},{height}", f"--screenshot={png}", source.resolve().as_uri()],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     print(f"wrote {png.relative_to(HERE.parent.parent)}")
 
@@ -188,8 +276,11 @@ def render(browser, name, width, height, svg, workdir):
 def main():
     browser = find_browser()
     with tempfile.TemporaryDirectory() as workdir:
-        render(browser, "testing-flow-overview", *overview(), workdir)
-        render(browser, "testing-flow-lanes", *lanes(), workdir)
+        w, h, svg = overview()
+        render(browser, "testing-flow-overview", w, h, page(w, h, svg), workdir)
+        w, h, svg = lanes()
+        render(browser, "testing-flow-lanes", w, h, page(w, h, svg), workdir)
+        render(browser, "testing-flow-detailed", *detailed(), workdir)
 
 
 if __name__ == "__main__":

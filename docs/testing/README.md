@@ -113,10 +113,15 @@ for what belongs where.
 
 ## How the work flows
 
+![The ten steps of the testing flow at a glance](../images/testing-flow-overview.png)
+
+The same steps as three lanes, by who acts:
+
 ![The testing flow as three lanes: AI agents advise, people decide, CI checks automatically](../images/testing-flow-lanes.png)
 
-The picture is drawn by `docs/images/make_testing_flow.py` from one list of steps, which also draws the overview in
-the root [Readme](../../Readme.md); change a step there and run the script again. The agents are named `qe-` for
+The pictures are drawn by `docs/images/make_testing_flow.py` from one list of steps, which also draws the detailed
+picture in the root [Readme](../../Readme.md), with what each step is responsible for; change a step there and run the
+script again. The agents are named `qe-` for
 quality engineering.
 
 | # | Step | Who | What happens |
