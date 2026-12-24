@@ -1,0 +1,18 @@
+{
+  "id": "B-1102",
+  "control": "A booking names a service that exists (AppointmentService.ValidateSlotAsync)",
+  "risks": [
+    "R-076"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (serviceId.HasValue && !await _context.Services.AnyAsync(s => s.Id == serviceId.Value, cancellationToken))",
+  "replace": "if (serviceId < 0)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AppointmentBoundaryTests.Book_UnknownDoctorOrService_IsInvalid",
+      "row": "service"
+    }
+  ],
+  "expect_message": "Expected: Invalid"
+}

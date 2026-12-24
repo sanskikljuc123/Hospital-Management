@@ -1,0 +1,15 @@
+{
+  "id": "B-1109",
+  "control": "The current profile is the caller's own (UserService.GetCurrentAsync)",
+  "risks": [
+    "R-077"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "return await Query().FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);",
+  "replace": "return await Query().FirstOrDefaultAsync(u => u.KeycloakId != subject, cancellationToken);",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.CurrentProfileAndUserList"
+  ],
+  "expect_message": "a.user"
+}

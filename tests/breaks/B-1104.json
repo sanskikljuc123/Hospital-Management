@@ -1,0 +1,18 @@
+{
+  "id": "B-1104",
+  "control": "A doctor's department exists (DoctorServiceImp.ValidateReferencesAsync)",
+  "risks": [
+    "R-076"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "if (dto.DepartmentId.HasValue && !await _context.Departments.AnyAsync(d => d.Id == dto.DepartmentId.Value, cancellationToken))",
+  "replace": "if (dto.DepartmentId < 0)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CatalogServiceTests.Doctor_UnknownReference_IsInvalid_AndStoresNothing",
+      "row": "department"
+    }
+  ],
+  "expect_message": "Expected: Invalid"
+}
