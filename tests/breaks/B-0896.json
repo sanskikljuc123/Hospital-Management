@@ -1,0 +1,18 @@
+{
+  "id": "B-0896",
+  "control": "A new record never has both a visit and a stay, also when the service is called directly (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (dto.AppointmentId.HasValue == dto.AdmissionId.HasValue)",
+  "replace": "if (!dto.AppointmentId.HasValue && !dto.AdmissionId.HasValue)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "StayRecordServiceTests.Create_BothSourcesOrNone_IsInvalid",
+      "row": "True"
+    }
+  ],
+  "expect_message": "exactly one source"
+}

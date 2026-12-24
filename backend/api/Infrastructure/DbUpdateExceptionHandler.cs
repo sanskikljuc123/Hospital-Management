@@ -54,6 +54,12 @@ namespace api.Infrastructure
                 SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: Data.ApplicationDbContext.LiveDraftIndex
             };
 
+            // The same for two drafts of one doctor on one stay (Q-179, R-161).
+            var stayDraftTaken = postgres is
+            {
+                SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: Data.ApplicationDbContext.LiveStayDraftIndex
+            };
+
             // Two open correction requests for one record that both passed the service's check (Q-166, R-149).
             var requestOpen = postgres is
             {
@@ -74,6 +80,7 @@ namespace api.Infrastructure
                     : staffEmailTaken ? Services.Common.StaffRegister.DuplicateEmail
                     : staffNumberTaken ? Services.Common.StaffRegister.DuplicateEmployeeNumber
                     : draftTaken ? Services.MedicalRecordService.MedicalRecordService.VisitHasDraft
+                    : stayDraftTaken ? Services.MedicalRecordService.MedicalRecordService.StayHasDraft
                     : requestOpen ? Services.MedicalRecordService.CorrectionService.RecordHasOpenRequest
                     : admissionOpen ? Services.AdmissionService.AdmissionService.HasOpenAdmission
                     : deadlock ? "Another change to the same data was saved at the same moment; reload and try again."

@@ -1,0 +1,22 @@
+{
+  "id": "B-0923",
+  "control": "The database keeps a stay's department exactly on a stay's record (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Data/Migrations/20261224120000_RecordFromStay.cs",
+  "find": "\"(\\\"AdmissionId\\\" IS NULL) = (\\\"StayDepartmentId\\\" IS NULL)\"",
+  "replace": "\"TRUE\"",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayRecordTests.SourceConstraints_ImpossibleRecordInsertedDirectly_IsRefused",
+      "row": "a stay without its"
+    },
+    {
+      "test": "StayRecordTests.SourceConstraints_ImpossibleRecordInsertedDirectly_IsRefused",
+      "row": "a visit with a"
+    }
+  ],
+  "expect_message": "No exception was thrown"
+}

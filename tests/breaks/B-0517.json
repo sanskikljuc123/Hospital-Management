@@ -5,8 +5,8 @@
     "R-105"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (!startedByHer || !await VisitInDepartmentsAsync(record, editor, cancellationToken))",
-  "replace": "if (!await VisitInDepartmentsAsync(record, editor, cancellationToken))",
+  "find": "if (!startedByHer || !await _context.IsInDepartmentsOfAsync(record, editor, cancellationToken))",
+  "replace": "if (!await _context.IsInDepartmentsOfAsync(record, editor, cancellationToken))",
   "level": "unit",
   "tests": [
     "NurseDraftServiceTests.DeleteDraft_ByANurseWhoDidNotStartIt_OrOutsideHerDepartments_IsForbiddenWithReason"

@@ -14,6 +14,7 @@ namespace Data
         public const string PhoneCheckSql = "\"Phone\" ~ '" + PhoneNumber.E164Pattern + "'";
         /// <summary>The partial unique index that allows one live draft per appointment (Q-158, R-122).</summary>
         public const string LiveDraftIndex = "IX_MedicalRecords_AppointmentId_LiveDraft";
+        public const string LiveStayDraftIndex = "IX_MedicalRecords_AdmissionId_DoctorId_LiveDraft";
         /// <summary>At most one open correction request per record (Q-166, R-149).</summary>
         public const string OpenCorrectionIndex = "IX_CorrectionRequests_MedicalRecordId_Open";
         /// <summary>At most one open stay per patient (R-160).</summary>
@@ -197,9 +198,21 @@ namespace Data
                 e.Property(m => m.WeightKg).HasPrecision(4, 1);
                 e.HasIndex(m => m.PatientId);
                 e.HasIndex(m => m.AppointmentId, "IX_MedicalRecords_AppointmentId");
+                // A stay with records cannot be deleted either.
+                e.HasOne(m => m.Admission).WithMany(a => a.Records)
+                    .HasForeignKey(m => m.AdmissionId).OnDelete(DeleteBehavior.Restrict);
                 // At most one live draft per visit (Q-158, R-122); a signed record or a deleted draft does not count.
                 e.HasIndex(m => m.AppointmentId, LiveDraftIndex).IsUnique()
                     .HasFilter("\"Status\" = 'Draft' AND \"DeletedAt\" IS NULL");
+                e.HasIndex(m => m.AdmissionId, "IX_MedicalRecords_AdmissionId");
+                // At most one live draft per stay and doctor (Q-179, R-161), counted apart from the visits' drafts.
+                e.HasIndex(m => new { m.AdmissionId, m.DoctorId }, LiveStayDraftIndex).IsUnique()
+                    .HasFilter("\"Status\" = 'Draft' AND \"DeletedAt\" IS NULL");
+                // Records from before Q-131 have no source, so the database refuses only two.
+                e.ToTable(t => t.HasCheckConstraint("CK_MedicalRecords_OneSource",
+                    "\"AppointmentId\" IS NULL OR \"AdmissionId\" IS NULL"));
+                e.ToTable(t => t.HasCheckConstraint("CK_MedicalRecords_StayDepartment",
+                    "(\"AdmissionId\" IS NULL) = (\"StayDepartmentId\" IS NULL)"));
                 e.ToTable(t => t.HasCheckConstraint("CK_MedicalRecords_OneLastEditor",
                     "\"LastEditedByDoctorId\" IS NULL OR \"LastEditedByNurseId\" IS NULL"));
             });

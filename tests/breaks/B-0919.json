@@ -1,0 +1,16 @@
+{
+  "id": "B-0919",
+  "control": "A doctor who moved keeps the access to a stay with their record, on PostgreSQL (Q-186)",
+  "risks": [
+    "R-158",
+    "R-159"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "|| a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "StayRecordTests.DoctorWithADraftOnTheStay_WhoMoved_ReadsAndSigns_WithoutADraftThereIsNoAccess"
+  ],
+  "expect_message": "Collections differ"
+}

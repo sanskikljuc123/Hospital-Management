@@ -1,0 +1,16 @@
+{
+  "id": "B-0928",
+  "control": "A new record locks its stay, so a cancellation or a second draft at the same moment waits (Q-180)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "_context.FindAdmissionForUpdateAsync(admissionId, cancellationToken)",
+  "replace": "_context.Admissions.FindAsync(new object[] { admissionId }, cancellationToken)",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.CancelAndNewRecord_AtOnce_TheFirstWins",
+    "AdmissionRaceTests.TwoDraftsOfOneDoctor_AtOnce_ExactlyOneIsWritten"
+  ],
+  "expect_message": "waited"
+}

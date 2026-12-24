@@ -5,8 +5,8 @@
     "R-010"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "DoctorId = appointment.DoctorId,\n                AppointmentId = appointmentId,",
-  "replace": "DoctorId = _context.Doctors.Max(d => d.Id),\n                AppointmentId = appointmentId,",
+  "find": "DoctorId = source!.DoctorId,",
+  "replace": "DoctorId = source!.DoctorId > 0 ? _context.Doctors.Max(d => d.Id) : 0,",
   "level": "api",
   "tests": [
     "RecordAuthorTests.CreateRecord_BodyNamesAnotherDoctor_AuthorIsTheCaller"

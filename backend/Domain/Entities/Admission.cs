@@ -47,5 +47,7 @@ namespace Domain.Entities
         public Nurse? AdmittedByNurse { get; set; }
         /// <summary>When the admission was entered; <see cref="AdmittedAt"/> may be up to 24 hours earlier (Q-180).</summary>
         public DateTime CreatedAt { get; set; }
+        /// <summary>The medical records written on the stay, deleted drafts included (Q-179).</summary>
+        public ICollection<MedicalRecord> Records { get; set; } = new List<MedicalRecord>();
     }
 }

@@ -6,7 +6,7 @@
     "R-144"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (!startedByHer || !await VisitInDepartmentsAsync(record, editor, cancellationToken))",
+  "find": "if (!startedByHer || !await _context.IsInDepartmentsOfAsync(record, editor, cancellationToken))",
   "replace": "if (!startedByHer)",
   "level": "unit",
   "tests": [

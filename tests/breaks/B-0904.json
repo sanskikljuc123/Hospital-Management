@@ -1,0 +1,18 @@
+{
+  "id": "B-0904",
+  "control": "Another doctor's draft on the stay does not block (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "m.AdmissionId == admissionId && m.DoctorId == doctorId\n                    && m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null",
+  "replace": "m.AdmissionId == admissionId\n                    && m.Status == MedicalRecordStatus.Draft && m.DeletedAt == null",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "StayRecordServiceTests.Create_BesideAnythingElse_IsAccepted",
+      "row": "another doctor"
+    }
+  ],
+  "expect_message": "The doctor already has a draft"
+}

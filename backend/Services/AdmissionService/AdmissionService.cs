@@ -23,6 +23,7 @@ namespace Services.AdmissionService
         public const string NotOpen = "This admission is already discharged or cancelled";
         public const string OnlyDepartmentDoctorOrAdmitterCancels =
             "Only a doctor of the current department or the nurse who admitted the patient can cancel the admission";
+        public const string HasRecord = "The admission has a medical record and cannot be cancelled";
         public const string NotDischarged = "Only a discharged admission can be reopened";
         public const string NotLatestStay = "The patient has a later stay; only the latest discharge can be reopened";
         public const string DepartmentGone = "The department of this admission no longer exists";
@@ -158,6 +159,10 @@ namespace Services.AdmissionService
             if (!IsDoctorOf(admission, staff) && !byAdmittingNurse)
                 return ServiceResult<AdmissionDto>.Forbidden(OnlyDepartmentDoctorOrAdmitterCancels);
             if (admission.Status != AdmissionStatus.Admitted) return ServiceResult<AdmissionDto>.Conflict(NotOpen);
+
+            // Any record keeps the stay, a deleted draft too (Q-180). A new record locks the stay's row, so none starts meanwhile.
+            if (await _context.MedicalRecords.AnyAsync(m => m.AdmissionId == id, cancellationToken))
+                return ServiceResult<AdmissionDto>.Conflict(HasRecord);
 
             admission.Status = AdmissionStatus.Cancelled;
             await _context.SaveChangesAsync(cancellationToken);

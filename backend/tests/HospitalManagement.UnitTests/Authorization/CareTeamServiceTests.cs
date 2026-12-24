@@ -305,6 +305,35 @@ public sealed class CareTeamServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("their draft", true)]
+    [InlineData("their signed record", true)]
+    [InlineData("their deleted draft", false)]
+    [InlineData("another doctor's draft", false)]
+    [InlineData("their draft on a cancelled stay", false)]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-159")]
+    [Trait("Scenario", "F-22.5")]
+    public async Task Stay_KeepsTheDoctorOfARecordOnItInTheTeam_AfterTheyMoved(string record, bool includes)
+    {
+        var writer = _db.AddDoctor("Writer");
+        AddStay(_patientId, record.Contains("cancelled", StringComparison.Ordinal) ? AdmissionStatus.Cancelled : AdmissionStatus.Admitted,
+            _cardiology.Id, _doctor.Id);
+        _db.MedicalRecords.Add(new MedicalRecord
+        {
+            PatientId = _patientId, DoctorId = record.StartsWith("another", StringComparison.Ordinal) ? _doctor.Id : writer.Id,
+            AdmissionId = _db.Admissions.Single().Id, StayDepartmentId = _cardiology.Id, CreatedAt = Now.UtcDateTime,
+            Status = record.Contains("signed", StringComparison.Ordinal) ? MedicalRecordStatus.Signed : MedicalRecordStatus.Draft,
+            DeletedAt = record.Contains("deleted", StringComparison.Ordinal) ? Now.UtcDateTime : null
+        });
+        _db.SaveChanges();
+
+        // The writer works in another department now (Q-186); a nurse there has no link at all.
+        Assert.Equal((includes, false),
+            (await Service.IncludesPatientAsync(new CareTeam(writer.Id, new[] { _surgery.Id }), _patientId),
+                await Service.IncludesPatientAsync(new CareTeam(null, new[] { _surgery.Id }), _patientId)));
+    }
+
+    [Theory]
     [InlineData("same doctor and departments", true)]
     [InlineData("another doctor", false)]
     [InlineData("other departments", false)]

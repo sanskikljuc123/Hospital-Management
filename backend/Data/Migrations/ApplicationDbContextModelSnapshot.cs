@@ -432,6 +432,9 @@ namespace Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("AdmissionId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("AppointmentId")
                         .HasColumnType("integer");
 
@@ -481,6 +484,9 @@ namespace Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<int?>("StayDepartmentId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("SystolicMmHg")
                         .HasColumnType("integer");
 
@@ -511,6 +517,12 @@ namespace Data.Migrations
 
                     b.HasIndex("SignedByDoctorId");
 
+                    b.HasIndex(new[] { "AdmissionId" }, "IX_MedicalRecords_AdmissionId");
+
+                    b.HasIndex(new[] { "AdmissionId", "DoctorId" }, "IX_MedicalRecords_AdmissionId_DoctorId_LiveDraft")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Draft' AND \"DeletedAt\" IS NULL");
+
                     b.HasIndex(new[] { "AppointmentId" }, "IX_MedicalRecords_AppointmentId");
 
                     b.HasIndex(new[] { "AppointmentId" }, "IX_MedicalRecords_AppointmentId_LiveDraft")
@@ -520,6 +532,10 @@ namespace Data.Migrations
                     b.ToTable("MedicalRecords", t =>
                         {
                             t.HasCheckConstraint("CK_MedicalRecords_OneLastEditor", "\"LastEditedByDoctorId\" IS NULL OR \"LastEditedByNurseId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_MedicalRecords_OneSource", "\"AppointmentId\" IS NULL OR \"AdmissionId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_MedicalRecords_StayDepartment", "(\"AdmissionId\" IS NULL) = (\"StayDepartmentId\" IS NULL)");
                         });
                 });
 
@@ -1082,6 +1098,11 @@ namespace Data.Migrations
 
             modelBuilder.Entity("Domain.Entities.MedicalRecord", b =>
                 {
+                    b.HasOne("Domain.Entities.Admission", "Admission")
+                        .WithMany("Records")
+                        .HasForeignKey("AdmissionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Domain.Entities.Appointment", "Appointment")
                         .WithMany()
                         .HasForeignKey("AppointmentId")
@@ -1113,6 +1134,8 @@ namespace Data.Migrations
                         .WithMany()
                         .HasForeignKey("SignedByDoctorId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Admission");
 
                     b.Navigation("Appointment");
 
@@ -1238,6 +1261,11 @@ namespace Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("Domain.Entities.Admission", b =>
+                {
+                    b.Navigation("Records");
                 });
 
             modelBuilder.Entity("Domain.Entities.Department", b =>

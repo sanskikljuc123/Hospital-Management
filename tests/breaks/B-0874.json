@@ -22,6 +22,11 @@
     {
       "test": "CorrectionServiceTests.GetOpenForCareTeam_HoldsAPatientOfTheTeamsStay_UntilTheStayIsCancelled",
       "expect_message": "Collections differ"
+    },
+    {
+      "test": "CareTeamServiceTests.Stay_KeepsTheDoctorOfARecordOnItInTheTeam_AfterTheyMoved",
+      "row": "cancelled",
+      "expect_message": "(True, False)"
     }
   ],
   "expect_message": "Assert."
