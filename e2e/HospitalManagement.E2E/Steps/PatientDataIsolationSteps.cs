@@ -8,7 +8,7 @@ using Reqnroll;
 namespace HospitalManagement.E2E.Steps;
 
 /// <summary>
-/// What a linked patient's browser receives on every page it can open (UI_TEST_DESIGN UI-SEC-04; R-001 … R-003).
+/// What a linked patient's browser receives on every page it can open (UI_TEST_DESIGN UI-SEC-04; R-001, R-002).
 /// The API tests prove the list scopes for requests they write themselves (DataExposureTests); this proves them for the
 /// requests the pages really send, with a real Keycloak token, on the deployed stack.
 /// </summary>
@@ -112,7 +112,7 @@ public sealed class PatientDataIsolationSteps
         var foreign = named
             .Where(n => n.Value != (n.Member == "patientId" ? ownId : _own.Name))
             .Select(n => $"{n.Response} carries {n.Member} \"{n.Value}\", not the signed-in patient's "
-                       + $"({ownId}, \"{_own.Name}\") (the API's own-patient list scope, R-001 … R-003)")
+                       + $"({ownId}, \"{_own.Name}\") (the API's own-patient list scope, R-001, R-002)")
             .Distinct().ToArray();
         // Assert.True with the whole list: Assert.Empty would cut each entry before the leaked value (rule 19).
         Assert.True(foreign.Length == 0, string.Join("\n", foreign));
@@ -130,7 +130,7 @@ public sealed class PatientDataIsolationSteps
         var leaks = captured.SelectMany(c => foreign
             .Where(f => c.Strings.Any(s => s.Contains(f.Value, StringComparison.Ordinal)))
             .Select(f => $"{c} contains the other patient's {f.What} \"{f.Value}\" (patient {_other.Id}; "
-                       + "the API's own-patient list scope, R-001 … R-003)"))
+                       + "the API's own-patient list scope, R-001, R-002)"))
             .Distinct().ToArray();
         Assert.True(leaks.Length == 0, string.Join("\n", leaks)); // the whole list, as above (rule 19)
     }
@@ -154,7 +154,8 @@ public sealed class PatientDataIsolationSteps
         var (status, p) = await admin.GetAsync($"/api/Patient/{id}");
         Assert.Equal(HttpStatusCode.OK, status); // rule 18: the patient exists and staff may read it
         var last = p.GetProperty("lastName").GetString()!;
-        // patientName is "first last" (AppointmentService.ToDto, MedicalRecordService).
+        // Assertion rule 2 exception: no document fixes the format of patientName, so it is taken from the API's own
+        // mapping ("first last", AppointmentService.ToDto); the positive control in OnlyOwnPatientNamed fails if it changes.
         return new(id, $"{p.GetProperty("firstName").GetString()} {last}", last, p.GetProperty("email").GetString()!);
     }
 

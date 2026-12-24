@@ -551,7 +551,7 @@ here: the policy break turns all of them into accepted writes (open for the test
 after a refused archive has no break of its own either; the scenario fails on the `Patient.tsx` break. The component test added beside them, "keeps the
 new-doctor form open when the save is refused with an empty 403", is named by B-1100 (G11).
 
-## 2026-12-24: a patient's browser receives nothing of another patient, end to end (R-001, R-002, R-003), local; G7 in CI pending
+## 2026-12-24: a patient's browser receives nothing of another patient, end to end (R-001, R-002), local; G7 in CI pending
 
 Evidence for the scenario of `PatientDataIsolation.feature` (UI_TEST_DESIGN UI-SEC-04, BUSINESS_FLOWS F-10.7); nothing
 here changes a status. G11 does not run E2E breaks, so each break below was applied alone to the local stack of the
@@ -566,7 +566,9 @@ before the next. Control on the unchanged code: the scenario passed, and so did 
 The first run of the first break failed with `Assert.Empty`, whose message cut each entry before the leaked value; the
 two checks now fail with the whole list (rule 19), and the table shows that run. A break that obeys only a `patientId`
 the pages never send is not seen by this scenario; that stays with the API tests (`BolaTests`). The other patient's
-correction requests are not swept: the other patient has none.
+correction requests are not swept: the other patient has none. The email check is weaker than the name and diagnosis
+checks: no list the patient's pages load carries a patient's email, so only `GET /api/User/me` finds the patient's own.
+R-003 is not claimed: no page a patient opens requests a patient profile (`PatientRegistry.feature`, UI-NEG-05).
 
 ## 2026-12-24: breaks for the unit and API tests of the Critical and High risks that none named (Q-099 (4)), local, then G11 in CI
 

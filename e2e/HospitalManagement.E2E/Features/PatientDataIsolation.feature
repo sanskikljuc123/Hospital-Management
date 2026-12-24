@@ -1,9 +1,11 @@
-@R-001 @R-002 @R-003
+@R-001 @R-002
 Feature: A patient's browser receives nothing of another patient
   A linked patient opens Home, Doctors, Services, Appointments and Medical Records from the menu, and the Patients page
   by typing its address (UI_TEST_DESIGN UI-SEC-04). Whatever data the browser downloads there names only the patient
-  themselves: no other patient's id, name, email address or diagnosis (R-001 records, R-002 appointments, R-003 profile).
-  Only fetch and XHR responses carry data to the page (RISK_REGISTER Q-093).
+  themselves: no other patient's id, name, email address or diagnosis (R-001 records, R-002 appointments). No page a
+  patient opens asks for a patient profile, so another patient's profile (R-003) is left to PatientRegistry.feature
+  (UI-NEG-05). Only fetch and XHR responses carry data to the page (RISK_REGISTER Q-093). The last step shows that the
+  other patient's appointments exist, so their absence from the patient's pages means something (rule 21).
 
   To repeat by hand: prepare the data as in ClinicalJourney.feature, then sign the other patient's record as its doctor
   (POST /api/MedicalRecord/:id/sign, revision 1), and let the first doctor record and sign a diagnosis for the patient.
