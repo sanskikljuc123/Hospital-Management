@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Data
 {
     /// <summary>
-    /// Locks the rows an admission decides on (<c>SELECT … FOR UPDATE</c>, R-160): the stay itself, so a discharge and a
-    /// cancellation at the same moment end it once, and its department, so a department is never deleted while a patient is
-    /// being admitted to it. The patient's row is locked by <see cref="PatientLocking"/>. Same pattern as there, tested on
+    /// Locks the rows an admission decides on (<c>SELECT … FOR UPDATE</c>, R-160): the stay itself, so a discharge, a
+    /// transfer and a cancellation at the same moment each see the one before, and its department, so a department is never deleted while a patient is
+    /// being admitted or transferred to it. The patient's row is locked by <see cref="PatientLocking"/>. Same pattern as there, tested on
     /// PostgreSQL by <c>RowLockingTests</c> and <c>AdmissionRaceTests</c>.
     /// </summary>
     public static class AdmissionLocking

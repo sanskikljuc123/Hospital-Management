@@ -615,6 +615,23 @@ public sealed class AdmissionServiceTests : IDisposable
             (stay.Status, stay.DepartmentId, stay.ResponsibleDoctorId, stay.Transfers.Count));
     }
 
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.6")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task AnotherPatientsTransfer_LimitsNoTimeOfThisStay()
+    {
+        var other = Accepted(await As("nurse").Service.AdmitAsync(Request(patientId: _db.AddPatient(_db.AddService().Id).Id))).Id;
+        var id = await AdmitAsync();
+        _clock.Advance(TimeSpan.FromHours(3));
+        Accepted(await As("colleague").Service.TransferAsync(other, ToY(Start.AddHours(2))));
+
+        Accepted(await Service.TransferAsync(id, ToY(Start.AddMinutes(30))));
+        var stay = Accepted(await As("outsideDoctor").Service.DischargeAsync(id, At(Start.AddHours(1))));
+
+        Assert.Equal((Start.AddHours(1), Start.AddMinutes(30)), (stay.DischargedAt, Assert.Single(stay.Transfers).TransferredAt));
+    }
+
     // ---------- Change of the responsible doctor ----------
 
     [Theory]

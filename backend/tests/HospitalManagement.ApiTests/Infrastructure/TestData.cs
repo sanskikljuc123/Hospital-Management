@@ -507,4 +507,13 @@ public sealed class TestData
         return (await db.Admissions.AsNoTracking().Where(a => a.PatientId == patientId).OrderBy(a => a.Id).ToListAsync())
             .Select(a => (a.Id, a.Status.ToString(), a.DepartmentId)).ToArray();
     }
+
+    /// <summary>What the stay keeps of each transfer and change of doctor, in the database in order; the API leaves out the former doctors.</summary>
+    public async Task<(int FromDepartmentId, int ToDepartmentId, int FromDoctorId)[]> StayChangesInDbAsync(int stayId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        return (await db.AdmissionChanges.AsNoTracking().Where(c => c.AdmissionId == stayId).OrderBy(c => c.Id).ToListAsync())
+            .Select(c => (c.FromDepartmentId, c.ToDepartmentId, c.FromDoctorId)).ToArray();
+    }
 }

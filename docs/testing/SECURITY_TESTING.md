@@ -24,7 +24,7 @@ other ID, existing or not. **Own, signed only** — as Own, and a draft medical 
 patient: their own draft gets the same 403 as any other id (R-101, Q-131). **Linked** — allowed only for a Doctor
 account linked to a doctor profile; 403 otherwise. **Team** — allowed only for a record of a patient in the caller's
 care team (Q-139, Q-140): the doctors of the patient's counting appointments and the doctors and nurses of the
-departments they were booked in, and in the same way of the patient's stays that were not cancelled, now or before a transfer (Q-178), with every doctor who has a draft or signed record on
+departments they were booked in, and in the same way of the patient's stays that were not cancelled, with the former departments and responsible doctors (Q-178, Q-187) and every doctor who has a draft or signed record on
 the stay that is not deleted (Q-177, Q-186, Q-194); outside it, and for an unknown id, an empty 403, and a list leaves the record out
 (R-107, R-111). Signing also needs the doctor of the record's appointment, or the doctor named on a stay's record (R-159), and
 deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **Team or emergency** — as

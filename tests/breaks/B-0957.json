@@ -10,7 +10,7 @@
   "replace": "",
   "level": "api",
   "tests": [
-    "AdmissionTests.Transfer_TimeWithoutAZone_Returns400_NothingChanges"
+    "AdmissionTests.Transfer_TimeWithoutAZone_Returns400_NothingChanges_WithAnOffset_IsStoredInUtc"
   ],
   "expect_message": "BadRequest"
 }

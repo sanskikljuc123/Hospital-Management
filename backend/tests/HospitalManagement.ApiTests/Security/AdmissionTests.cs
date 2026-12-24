@@ -235,12 +235,14 @@ public class AdmissionTests : IAsyncLifetime
         var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId);
         var body = new Dictionary<string, int> { ["departmentId"] = otherDepartment, ["responsibleDoctorId"] = newDoctorId };
         var incomplete = body.Where(m => m.Key != missing).ToDictionary();
+        var before = await GetAsync(_nurse, $"/api/Admission/{id}");
 
         using var refused = await PostAsync(_doctor, $"/api/Admission/{id}/{action}", incomplete);
 
         var problem = ErrorBody.AssertRevealsNothing(refused, await refused.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
         var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
         Assert.Equal((field, $"The {field} field is required."), (error.Name, Assert.Single(error.Value.EnumerateArray()).GetString()));
+        Assert.Equal(before, await GetAsync(_nurse, $"/api/Admission/{id}"));
         Assert.Equal(new[] { "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
         using var accepted = await PostAsync(_doctor, $"/api/Admission/{id}/{action}", body); // the same body, complete (rule 4)
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
@@ -250,23 +252,28 @@ public class AdmissionTests : IAsyncLifetime
     [Trait("Risk", "R-160")]
     [Trait("Risk", "R-051")]
     [Trait("Scenario", "F-22.6")]
-    public async Task Transfer_TimeWithoutAZone_Returns400_NothingChanges()
+    public async Task Transfer_TimeWithoutAZone_Returns400_NothingChanges_WithAnOffset_IsStoredInUtc()
     {
         var other = await _data.CreateDepartmentAsync();
         var (_, newDoctorId) = await _data.LinkedDoctorAsync(other);
         var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId, DateTime.UtcNow.AddHours(-3));
-        var time = DateTime.UtcNow.AddHours(-1).ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
-        object WithTime(string transferredAt) => new { departmentId = other, responsibleDoctorId = newDoctorId, transferredAt };
+        var transferredAt = DateTime.UtcNow.AddHours(-1);
+        OutsideUtc.Require(transferredAt);
+        string Clock(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
+        object WithTime(string time) => new { departmentId = other, responsibleDoctorId = newDoctorId, transferredAt = time };
+        var before = await GetAsync(_nurse, $"/api/Admission/{id}");
 
-        using var refused = await PostAsync(_doctor, $"/api/Admission/{id}/transfer", WithTime(time));
+        using var refused = await PostAsync(_doctor, $"/api/Admission/{id}/transfer", WithTime(Clock(transferredAt)));
 
         await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.BadRequest,
             "transferredAt must include a time zone: end it with Z (UTC) or an offset such as +01:00");
+        Assert.Equal(before, await GetAsync(_nurse, $"/api/Admission/{id}"));
         Assert.Equal(new[] { "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
-        using var accepted = await PostAsync(_doctor, $"/api/Admission/{id}/transfer", WithTime(time + "Z")); // the same time in UTC (rule 4)
+        // The same moment as the clock on a wall in UTC+01:00 shows it (rules 4 and 17).
+        using var accepted = await PostAsync(_doctor, $"/api/Admission/{id}/transfer", WithTime(Clock(transferredAt.AddHours(1)) + "+01:00"));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
         var transfer = Assert.Single(JsonDocument.Parse(await accepted.Content.ReadAsStringAsync()).RootElement.GetProperty("transfers").EnumerateArray());
-        Assert.Equal(time + "Z", transfer.GetProperty("transferredAt").GetString());
+        Assert.Equal(Clock(transferredAt) + "Z", transfer.GetProperty("transferredAt").GetString());
     }
 
     [Theory]
@@ -435,6 +442,7 @@ public class AdmissionTests : IAsyncLifetime
         var id = await _data.AdmitAsync(_nurse, _patientId, _department, formerId);
         using (var changed = await PostAsync(_doctor, $"/api/Admission/{id}/responsible-doctor", new { responsibleDoctorId = _doctorId }))
             Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Equal(new[] { (_department, _department, formerId) }, await _data.StayChangesInDbAsync(id));
         using var admin = _data.Admin;
 
         using var deleted = await admin.DeleteAsync($"/api/Doctor/{formerId}");
@@ -442,9 +450,11 @@ public class AdmissionTests : IAsyncLifetime
         await ErrorBody.AssertRefusedAsync(deleted, HttpStatusCode.Conflict, "The record is referenced by other data or violates a uniqueness rule.");
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(_nurse, $"/api/Doctor/{formerId}")).Status);
         Assert.DoesNotContain("Doctor.Deleted", await _data.AuditActionsAsync("Doctor", formerId));
+        Assert.Equal(new[] { (_department, _department, formerId) }, await _data.StayChangesInDbAsync(id));
         // Control (rule 4): a doctor no stay names is deleted.
         var (_, unnamedId) = await _data.LinkedDoctorAsync(_department);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/Doctor/{unnamedId}")).StatusCode);
+        Assert.Contains("Doctor.Deleted", await _data.AuditActionsAsync("Doctor", unnamedId));
     }
 
     /// <summary>The audit entries about stays that this caller made: a refusal adds none (rule 5).</summary>

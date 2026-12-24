@@ -1,0 +1,16 @@
+{
+  "id": "B-0962",
+  "control": "A transfer time with an offset is converted to UTC, not relabelled",
+  "risks": [
+    "R-160",
+    "R-109"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "dto.TransferredAt is { } sent ? WholeMicroseconds(sent.ToUniversalTime())",
+  "replace": "dto.TransferredAt is { } sent ? WholeMicroseconds(DateTime.SpecifyKind(sent, DateTimeKind.Utc))",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.Transfer_TimeWithoutAZone_Returns400_NothingChanges_WithAnOffset_IsStoredInUtc"
+  ],
+  "expect_message": "Expected:"
+}

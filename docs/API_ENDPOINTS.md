@@ -225,7 +225,8 @@ Admins have no access to clinical content. A doctor or nurse reaches only the re
 team** (RISK_REGISTER Q-139, Q-140): the doctor of each of the patient's `Scheduled`, `Confirmed` or `Completed`
 appointments, and the doctors and nurses of the department stored on it (the doctor's department when it was booked;
 a nurse's department includes an active temporary assignment, see Nurses); in the same way the responsible doctor and
-the department of each of the patient's stays that was not cancelled, and every doctor with a draft or signed record on
+the department of each of the patient's stays that was not cancelled, also the former ones after a transfer or a change of doctor
+(Q-178, Q-187), and every doctor with a draft or signed record on
 the stay that is not deleted (Q-177, Q-186, Q-194). The care team is checked first on every
 endpoint below: outside it, and for an id that does not exist, the answer is 403 with an empty body and nothing
 changes; a list simply leaves the record out. A doctor or nurse without a linked profile, or a nurse without a
