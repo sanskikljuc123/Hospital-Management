@@ -6,11 +6,12 @@ Risk: R-119, R-120
 import pathlib
 import subprocess
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import validation_mutants  # noqa: E402
+from two_step_support import TwoStepCases  # noqa: E402
 
 
 def dto(*body):
@@ -112,31 +113,25 @@ class RunTests(unittest.TestCase):
         self.assertEqual("error", self.classify(1, ""))
 
 
-class Restores(unittest.TestCase):
-    def test_the_file_is_restored_byte_for_byte_also_when_the_test_run_is_interrupted(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = pathlib.Path(folder) / "SampleDto.cs"
-            original = dto("[Range(5, 480)]", "public int DurationMinutes { get; set; }").replace("\n", "\r\n").encode()
-            path.write_bytes(original)
-            calls = []
+class TwoSteps(TwoStepCases, unittest.TestCase):
+    script = validation_mutants
+    first_step = "Category!=Property"
+    source = dto("[Range(5, 480)]", "public int DurationMinutes { get; set; }")
+    mutant_ids = ("removed:Range", "min-1:Range", "max+1:Range")
+    in_first_step = "HospitalManagement.ApiTests.Security.BolaTests.Patient_OtherPatient"
+    only_whole_suite = "HospitalManagement.ApiTests.PropertyBased.CareTeamPropertyTests.Property"
 
-            def tests():
-                calls.append(path.read_bytes())
-                if len(calls) == 1:
-                    return "survived", ""  # the baseline on the unchanged file
-                raise KeyboardInterrupt  # the first mutant's run is cancelled
+    def test_the_property_tests_carry_the_category_the_first_step_leaves_out(self):
+        folder = validation_mutants.ROOT / "backend/tests/HospitalManagement.ApiTests/PropertyBased"
+        classes = sorted(path.name for path in folder.glob("*PropertyTests.cs")
+                         if '[Trait("Category", "Property")]' in path.read_text(encoding="utf-8"))
+        self.assertEqual(["CareTeamPropertyTests.cs", "RecordAnswerPropertyTests.cs"], classes)
 
-            run, root = validation_mutants.run_tests, validation_mutants.ROOT
-            validation_mutants.run_tests = tests
-            validation_mutants.ROOT = pathlib.Path(folder)
-            try:
-                with self.assertRaises(KeyboardInterrupt):
-                    validation_mutants.main([str(path)])
-            finally:
-                validation_mutants.run_tests, validation_mutants.ROOT = run, root
-            # Precondition (rule 18): the interrupted run saw a mutated file.
-            self.assertNotEqual(original, calls[-1])
-            self.assertEqual(original, path.read_bytes())
+    def test_the_category_is_used_only_in_the_folder_the_script_takes_the_property_tests_from(self):
+        tests = validation_mutants.ROOT / "backend/tests/HospitalManagement.ApiTests"
+        folders = {str(path.parent.relative_to(tests)) for path in tests.rglob("*.cs")
+                   if '[Trait("Category", "Property")]' in path.read_text(encoding="utf-8")}
+        self.assertEqual({"PropertyBased"}, folders)
 
 
 class Repository(unittest.TestCase):

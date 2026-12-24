@@ -1,4 +1,4 @@
-# Keeps a GitHub issue for every failed scheduled run and keeps those issues triaged, so a nightly failure is not seen
+# Keeps a GitHub issue for every failed or cancelled scheduled run and keeps those issues triaged, so it is not seen
 # only by whoever reads the e-mail. The rules are in QUALITY_GATES §3 (*Triage of a nightly failure*); the logic is
 # scripts/nightly_triage.py. Plain gh, no AI.
 #
@@ -17,10 +17,10 @@ permissions: {}
 jobs:
   issue:
     name: Open, update and triage the nightly failure issues
-    # Failure, success, timed out, startup failure, action required: anything but a cancel or a skip.
+    # Failure, success, timed out, startup failure, action required, cancelled: anything but a skip. GitHub reports a
+    # job over its timeout-minutes as cancelled, so leaving that out hid the nights that never finished (R-121).
     if: >-
       github.event.workflow_run.event == 'schedule'
-      && github.event.workflow_run.conclusion != 'cancelled'
       && github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

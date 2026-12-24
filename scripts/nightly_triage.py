@@ -21,6 +21,10 @@ CLASSIFICATIONS = ("triage: product", "triage: test", "triage: environment", "tr
 DEADLINE = "1 working day"
 FAILED_MARK = "<!-- nightly-failure: failed -->"
 PASSED_MARK = "<!-- nightly-failure: passed -->"
+# GitHub gives a job over its timeout-minutes the conclusion `cancelled`, the same as a cancel by a person (R-121).
+CANCELLED_NOTE = ("\n`cancelled` means the run did not finish, so its checks are not verified. Possible causes: a job "
+                  "reached its time limit (`timeout-minutes`), a person cancelled it, or a newer run on the same commit "
+                  "replaced it. The run's annotations say which.\n")
 WORKING_DAY = datetime.timedelta(hours=24)
 
 
@@ -33,7 +37,7 @@ def failure_text(workflow, conclusion, sha, url):
     return (f"{FAILED_MARK}\nThe scheduled run of **{workflow}** ended `{conclusion}` on `{sha}`: {url}\n\n"
             f"Next step (QUALITY_GATES §3, §4): do not re-run it to green. Within {DEADLINE}, classify the failure "
             f"with one label ({labels}) and assign an owner. Fill in the flaky-test or incident template (§6) here. "
-            "A person closes this issue.\n")
+            "A person closes this issue.\n" + (CANCELLED_NOTE if conclusion == "cancelled" else ""))
 
 
 def pass_text(workflow, sha, url, attempt):

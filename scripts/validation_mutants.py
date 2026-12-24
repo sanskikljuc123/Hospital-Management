@@ -20,10 +20,17 @@ lets in one more value is the one a missing boundary test lets through (TEST_STR
 phone number's own attribute (E164Phone) is left out, with every attribute on it (test owner, Q-143 5): its format
 rule is the attribute itself.
 
-First the API tests run once on the unchanged code and must pass; then, for each mutant, it builds and runs the API
-tests and restores the file byte for byte (also after Ctrl+C, a cancelled job or an error). A mutant is killed only
-when the tests ran and some failed, survived when they pass, and an error otherwise. Exit code 1 when the baseline
-failed, a mutant survived or could not be run, or an accepted mutant no longer exists.
+First the API tests run once on the unchanged code and must pass, then the tests of the first step on their own. Then,
+for each mutant, it builds and runs the API tests in two steps, as scripts/authz_mutants.py, and restores the file byte
+for byte (also after Ctrl+C, a cancelled job or an error):
+
+  first step    every API test but the property tests (FIRST_STEP): when one fails, the mutant is killed
+  whole suite   every API test, only when the first step passed: its result decides
+
+So a mutant survives only when the whole suite passed on it. A mutant is killed only when the tests ran and some
+failed, and is an error when a step could not run or when only tests that passed in the first step fail in the whole
+suite: those are unstable and prove nothing. An error in the first step is never judged by the second. Exit code 1 when
+a baseline failed, a mutant survived or could not be run, or an accepted mutant no longer exists.
 
 A mutant that truly cannot be killed (for example a rule the service checks again with the same answer) is accepted
 with a comment directly above the attribute line, reviewed in the diff:
@@ -45,6 +52,10 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DTOS = ROOT / "backend" / "Domain" / "Dtos"
 TEST_COMMAND = ["dotnet", "test", "backend/tests/HospitalManagement.ApiTests", "-c", "Release"]
+# Without the property tests, which build their worlds again for every mutant (Q-141 6, as in the Stryker configs).
+FIRST_STEP = "Category!=Property"
+# The tests only the whole suite runs, by full name.
+OUTSIDE_FIRST_STEP = re.compile(r"HospitalManagement\.ApiTests\.PropertyBased\.")
 
 MUTATED = ("Required", "Range", "MaxLength", "MinLength", "StringLength", "EmailAddress")
 # A line with one of these is left out with all its attributes (Q-143 5).
@@ -167,16 +178,34 @@ def stale_acceptances(text, found):
     return stale
 
 
-def run_tests():
-    """'killed' (tests ran and some failed), 'survived' (all passed) or 'error', and the result lines of the output."""
-    process = subprocess.run(TEST_COMMAND, cwd=ROOT, capture_output=True, text=True)
+def run_tests(selection=None):
+    """'killed' (tests ran and some failed), 'survived' (all passed) or 'error' (also when `selection` matches no test),
+    the result lines of the output and the names of the failed tests. The whole API suite, or only the tests of the
+    --filter `selection`."""
+    command = TEST_COMMAND + (["--filter", selection] if selection else [])
+    process = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     output = process.stdout + process.stderr
     tail = "\n".join(line for line in output.splitlines() if re.search(r"Failed!|Passed!|error CS|Build FAILED", line))
     if process.returncode == 0 and re.search(r"Passed!.*Failed:\s+0\b", output):
-        return "survived", tail
+        return "survived", tail, []
     if process.returncode != 0 and re.search(r"Failed!\s+-\s+Failed:\s+[1-9]", output):
-        return "killed", tail
-    return "error", tail
+        return "killed", tail, re.findall(r"^\s+Failed (HospitalManagement\.[\w.]+)", output, re.M)
+    return "error", tail, []
+
+
+def judge():
+    """(status, result lines, deciding step) of the mutant that is in the file now. The first step can only confirm a
+    kill; when all its tests pass, the whole suite decides, so 'survived' always means that every API test passed. A test
+    that passed in the first step and fails in the whole suite is unstable on this mutant and proves nothing, so
+    without another failed test the result is an error, never a kill: no test gets two chances to kill by accident."""
+    status, tail, _ = run_tests(FIRST_STEP)
+    if status != "survived":
+        return status, tail, "first step"
+    status, tail, failed = run_tests()
+    if status == "killed" and not any(OUTSIDE_FIRST_STEP.match(name) for name in failed):
+        names = ", ".join(failed) or "no test name in the output"
+        return "error", f"Passed in the first step, failed in the whole suite: {names}", "whole suite"
+    return status, tail, "whole suite"
 
 
 def _terminated(signum, frame):
@@ -189,7 +218,7 @@ def main(argv):
     listing = "--list" in args
     files = [ROOT / a for a in args if a != "--list"] or sorted(DTOS.glob("*.cs"))
 
-    rows, failed = [], False
+    rows, failed, whole_suite = [], False, 0
     for path in files:
         original = path.read_text(encoding="utf-8")
         for index, stale in stale_acceptances(original, mutants(original)):
@@ -197,10 +226,17 @@ def main(argv):
                   "(any more): remove or correct the comment")
             failed = True
     if not listing:
-        status, tail = run_tests()
+        status, tail, _ = run_tests()
         print(f"Baseline (unchanged code): {status}", flush=True)
         if status != "survived":
             print("The API tests must pass on the unchanged code before mutants can be judged:\n" + tail)
+            return 1
+        # Tests that fail when they run without the others would count every mutant as killed.
+        status, tail, _ = run_tests(FIRST_STEP)
+        print(f"Baseline of the first step (unchanged code): {status}", flush=True)
+        if status != "survived":
+            print(f"The tests of the first step (--filter {FIRST_STEP}) must pass on the unchanged code on their own "
+                  "before mutants can be judged:\n" + tail)
             return 1
     for path in files:
         original_bytes = path.read_bytes()
@@ -216,10 +252,11 @@ def main(argv):
                 continue
             try:
                 path.write_bytes(mutated.encode("utf-8"))
-                status, tail = run_tests()
+                status, tail, step = judge()
             finally:
                 path.write_bytes(original_bytes)
-            print(f"{name}: {status}", flush=True)
+            whole_suite += step == "whole suite"
+            print(f"{name}: {status} ({step})", flush=True)
             rows.append((name, status, tail.replace("\n", " ")[:200]))
             failed |= status != "killed"
     if listing:
@@ -227,7 +264,8 @@ def main(argv):
     counts = {s: sum(1 for _, status, _ in rows if status == s) for s in ("killed", "survived", "error", "accepted")}
     summary = ["## Mutation of the validation attributes", "",
                f"{counts['killed']} killed, {counts['survived']} survived, {counts['error']} could not be run, "
-               f"{counts['accepted']} accepted, of {len(rows)} mutants in {len(files)} DTO file(s).", ""]
+               f"{counts['accepted']} accepted, of {len(rows)} mutants in {len(files)} DTO file(s). "
+               f"{whole_suite} mutant(s) needed the whole suite.", ""]
     if rows:
         summary += ["| Mutant | Result | Detail |", "|---|---|---|"]
         summary += [f"| `{name}` | {status} | {detail.replace('|', '/')} |" for name, status, detail

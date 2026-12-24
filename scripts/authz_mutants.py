@@ -17,10 +17,18 @@ backend/api/Controllers/*.cs:
 
 A bare [Authorize] is not mutated: removing it leaves the fallback policy, which is the same policy (Policies.cs),
 so that mutant is equivalent. First the API tests run once on the unchanged code and must pass: otherwise a broken environment (Docker, a restore,
-a flaky test) would count every mutant as killed. Then, for each mutant, it builds and runs the API tests (one command,
-below) and restores the file byte for byte (also after Ctrl+C, a cancelled job or an error). A mutant is killed only when the tests ran
-and some failed, survived when they pass, and an error otherwise (the build failed, or no test result). Exit code 1
-when the baseline failed, a mutant survived or could not be run, or an accepted mutant no longer exists.
+a flaky test) would count every mutant as killed. The tests of the first step must then pass on their own too.
+Then, for each mutant, it builds and runs the API tests in two steps and restores the file byte for byte (also after
+Ctrl+C, a cancelled job or an error):
+
+  first step    only the authorization matrix (FIRST_STEP): when one of its tests fails, the mutant is killed
+  whole suite   every API test, only when the first step passed: its result decides
+
+So a mutant survives only when the whole suite passed on it, as if every mutant ran every test. A mutant is killed
+only when the tests ran and some failed, and is an error when a step could not run (the build failed, or no test
+result) or when only tests that passed in the first step fail in the whole suite: those are unstable and prove nothing.
+An error in the first step is never judged by the second. Exit code 1 when a baseline failed, a mutant survived or
+could not be run, or an accepted mutant no longer exists.
 
 A mutant that truly cannot be killed is accepted with a comment directly above the attribute, reviewed in the diff:
     // Authorization mutant accepted: <mutant id> : <reason of at least ten characters>
@@ -44,6 +52,10 @@ CONTROLLERS = ROOT / "backend" / "api" / "Controllers"
 POLICIES = ROOT / "backend" / "api" / "Auth" / "Policies.cs"
 ROLES = ("Admin", "Doctor", "Nurse", "Patient")
 TEST_COMMAND = ["dotnet", "test", "backend/tests/HospitalManagement.ApiTests", "-c", "Release"]
+# The role-by-endpoint matrix: a test for every endpoint and identity, so it kills these mutants in seconds.
+FIRST_STEP = "FullyQualifiedName~HospitalManagement.ApiTests.Security.AuthorizationMatrixTests."
+# The tests only the whole suite runs, by full name.
+OUTSIDE_FIRST_STEP = re.compile(r"(?!HospitalManagement\.ApiTests\.Security\.AuthorizationMatrixTests\.)")
 
 ATTRIBUTE = re.compile(r"^(?P<indent>\s*)\[Authorize\((?P<args>[^\]]*)\)\]\s*$")
 ACCEPTED = re.compile(r"//\s*Authorization mutant accepted:\s*(?P<id>[\w:+-]+)\s*:\s*(?P<reason>.*)$")
@@ -150,16 +162,34 @@ def stale_acceptances(text, found):
     return [(index, accepted_id) for index in ids for accepted_id in accepted(text, index) if accepted_id not in ids[index]]
 
 
-def run_tests():
-    """'killed' (tests ran and some failed), 'survived' (all passed) or 'error', and the result lines of the output."""
-    process = subprocess.run(TEST_COMMAND, cwd=ROOT, capture_output=True, text=True)
+def run_tests(selection=None):
+    """'killed' (tests ran and some failed), 'survived' (all passed) or 'error' (also when `selection` matches no test),
+    the result lines of the output and the names of the failed tests. The whole API suite, or only the tests of the
+    --filter `selection`."""
+    command = TEST_COMMAND + (["--filter", selection] if selection else [])
+    process = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
     output = process.stdout + process.stderr
     tail = "\n".join(line for line in output.splitlines() if re.search(r"Failed!|Passed!|error CS|Build FAILED", line))
     if process.returncode == 0 and re.search(r"Passed!.*Failed:\s+0\b", output):
-        return "survived", tail
+        return "survived", tail, []
     if process.returncode != 0 and re.search(r"Failed!\s+-\s+Failed:\s+[1-9]", output):
-        return "killed", tail
-    return "error", tail
+        return "killed", tail, re.findall(r"^\s+Failed (HospitalManagement\.[\w.]+)", output, re.M)
+    return "error", tail, []
+
+
+def judge():
+    """(status, result lines, deciding step) of the mutant that is in the file now. The first step can only confirm a
+    kill; when all its tests pass, the whole suite decides, so 'survived' always means that every API test passed. A test
+    that passed in the first step and fails in the whole suite is unstable on this mutant and proves nothing, so
+    without another failed test the result is an error, never a kill: no test gets two chances to kill by accident."""
+    status, tail, _ = run_tests(FIRST_STEP)
+    if status != "survived":
+        return status, tail, "first step"
+    status, tail, failed = run_tests()
+    if status == "killed" and not any(OUTSIDE_FIRST_STEP.match(name) for name in failed):
+        names = ", ".join(failed) or "no test name in the output"
+        return "error", f"Passed in the first step, failed in the whole suite: {names}", "whole suite"
+    return status, tail, "whole suite"
 
 
 def _terminated(signum, frame):
@@ -173,7 +203,7 @@ def main(argv):
     files = [ROOT / a for a in args if a != "--list"] or sorted(CONTROLLERS.glob("*.cs"))
     policies = policy_roles()
 
-    rows, failed = [], False
+    rows, failed, whole_suite = [], False, 0
     for path in files:
         original = path.read_text(encoding="utf-8")
         for index, stale in stale_acceptances(original, mutants(path, original, policies)):
@@ -181,10 +211,17 @@ def main(argv):
                   "(any more): remove or correct the comment")
             failed = True
     if not listing:
-        status, tail = run_tests()
+        status, tail, _ = run_tests()
         print(f"Baseline (unchanged code): {status}", flush=True)
         if status != "survived":
             print("The API tests must pass on the unchanged code before mutants can be judged:\n" + tail)
+            return 1
+        # Tests that fail when they run without the others would count every mutant as killed.
+        status, tail, _ = run_tests(FIRST_STEP)
+        print(f"Baseline of the first step (unchanged code): {status}", flush=True)
+        if status != "survived":
+            print(f"The tests of the first step (--filter {FIRST_STEP}) must pass on the unchanged code on their own "
+                  "before mutants can be judged:\n" + tail)
             return 1
     for path in files:
         original_bytes = path.read_bytes()
@@ -200,10 +237,11 @@ def main(argv):
                 continue
             try:
                 path.write_bytes(mutated.encode("utf-8"))
-                status, tail = run_tests()
+                status, tail, step = judge()
             finally:
                 path.write_bytes(original_bytes)
-            print(f"{name}: {status}", flush=True)
+            whole_suite += step == "whole suite"
+            print(f"{name}: {status} ({step})", flush=True)
             rows.append((name, status, tail.replace("\n", " ")[:200]))
             failed |= status != "killed"
     if listing:
@@ -211,7 +249,8 @@ def main(argv):
     counts = {s: sum(1 for _, status, _ in rows if status == s) for s in ("killed", "survived", "error", "accepted")}
     summary = ["## Mutation of the authorization attributes", "",
                f"{counts['killed']} killed, {counts['survived']} survived, {counts['error']} could not be run, "
-               f"{counts['accepted']} accepted, of {len(rows)} mutants in {len(files)} controller file(s).", ""]
+               f"{counts['accepted']} accepted, of {len(rows)} mutants in {len(files)} controller file(s). "
+               f"{whole_suite} mutant(s) needed the whole suite.", ""]
     if rows:
         summary += ["| Mutant | Result | Detail |", "|---|---|---|"]
         summary += [f"| `{name}` | {status} | {detail.replace('|', '/')} |" for name, status, detail
