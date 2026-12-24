@@ -1,0 +1,15 @@
+{
+  "id": "B-1123",
+  "control": "A phone that is not E.164 is refused by validation, with the field named (PatientCreationDto, R-044)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Domain/Dtos/PatientCreationDto.cs",
+  "find": "[Required(ErrorMessage = PhoneNumber.Message), E164Phone, MaxLength(PhoneNumber.MaxLength)]",
+  "replace": "[Required(ErrorMessage = PhoneNumber.Message), MaxLength(PhoneNumber.MaxLength)]",
+  "level": "api",
+  "tests": [
+    "PatientArchiveTests.CreatePatient_InvalidNewField_Returns400_AndStoresNothing"
+  ],
+  "expect_message": "KeyNotFoundException"
+}

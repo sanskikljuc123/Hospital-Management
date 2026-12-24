@@ -1,0 +1,15 @@
+{
+  "id": "B-1133",
+  "control": "Every endpoint has a row in the authorization matrix (ServiceController route, R-005)",
+  "risks": [
+    "R-005"
+  ],
+  "file": "backend/api/Controllers/ServiceController.cs",
+  "find": "        [HttpGet(\"{id}\")]\n        [ProducesResponseType<ServiceDto>(StatusCodes.Status200OK)]",
+  "replace": "        [HttpGet(\"item/{id}\")]\n        [ProducesResponseType<ServiceDto>(StatusCodes.Status200OK)]",
+  "level": "api",
+  "tests": [
+    "AuthorizationMatrixTests.EveryEndpoint_HasAMatrixRow"
+  ],
+  "expect_message": "Assert.Empty() Failure"
+}

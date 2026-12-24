@@ -1,0 +1,15 @@
+{
+  "id": "B-1108",
+  "control": "A service a patient uses is not deleted (ServiceServiceImp.DeleteAsync, R-057)",
+  "risks": [
+    "R-057"
+  ],
+  "file": "backend/Services/ServiceService/ServiceServiceImp.cs",
+  "find": "if (await _context.Patients.AnyAsync(p => p.ServiceId == id, cancellationToken)\n                || await",
+  "replace": "if (await",
+  "level": "unit",
+  "tests": [
+    "CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays"
+  ],
+  "expect_message": "The association between entity types 'Service' and 'Patient'"
+}

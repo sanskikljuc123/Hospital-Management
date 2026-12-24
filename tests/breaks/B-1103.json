@@ -1,0 +1,17 @@
+{
+  "id": "B-1103",
+  "control": "A controller asks IPatientAccessPolicy instead of checking roles itself (ArchitectureRulesTests, R-001 … R-003)",
+  "risks": [
+    "R-001",
+    "R-002",
+    "R-003"
+  ],
+  "file": "backend/api/Controllers/ServiceController.cs",
+  "find": "            var service = await _services.GetByIdAsync(id, cancellationToken);\n            return service == null",
+  "replace": "            var service = await _services.GetByIdAsync(id, cancellationToken);\n            if (service != null && !User.IsInRole(\"Admin\")) service.DepartmentId = null;\n            return service == null",
+  "level": "unit",
+  "tests": [
+    "ArchitectureRulesTests.Controllers_DoNotDecideOwnershipThemselves"
+  ],
+  "expect_message": "'IsInRole(' used in ServiceController.cs"
+}

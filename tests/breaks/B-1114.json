@@ -1,0 +1,15 @@
+{
+  "id": "B-1114",
+  "control": "Only a future Scheduled or Confirmed appointment blocks the archive (PatientServiceImp.ArchiveAsync, Q-094, R-044)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "\n                    && (a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed)",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Archive_WithOnlyPastStartedOrCancelledAppointments_Archives_AndKeepsThem"
+  ],
+  "expect_message": "Expected: Ok"
+}

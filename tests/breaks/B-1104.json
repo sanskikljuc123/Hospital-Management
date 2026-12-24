@@ -1,0 +1,15 @@
+{
+  "id": "B-1104",
+  "control": "Service contracts carry DTOs, never entities (IPatientService, R-054)",
+  "risks": [
+    "R-054"
+  ],
+  "file": "backend/Services/PatientService/IPatientService.cs",
+  "find": "using Services.Common;\n\nnamespace Services.PatientService\n{\n    public interface IPatientService\n    {",
+  "replace": "using Domain.Entities;\nusing Services.Common;\n\nnamespace Services.PatientService\n{\n    public interface IPatientService\n    {\n        Task<Patient?> FindEntityAsync(int id) => Task.FromResult<Patient?>(null);",
+  "level": "unit",
+  "tests": [
+    "ArchitectureRulesTests.ServiceInterfaces_DoNotExposeEntities"
+  ],
+  "expect_message": "Entities in service contracts"
+}

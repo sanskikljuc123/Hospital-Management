@@ -1,0 +1,15 @@
+{
+  "id": "B-1126",
+  "control": "A booking lasts at least 5 and at most 480 minutes (AppointmentCreateDto, R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "backend/Domain/Dtos/AppointmentDtos.cs",
+  "find": "        [Range(5, 480)]\n        public int DurationMinutes { get; set; } = 30;\n        [MaxLength(500)]\n        public string? Reason { get; set; }\n    }\n\n    public class AppointmentUpdateDto",
+  "replace": "        [Range(4, 481)]\n        public int DurationMinutes { get; set; } = 30;\n        [MaxLength(500)]\n        public string? Reason { get; set; }\n    }\n\n    public class AppointmentUpdateDto",
+  "level": "api",
+  "tests": [
+    "AppointmentValidationTests.PostAppointment_DurationOutsideFiveTo480Minutes_Returns400_AndBooksNothing"
+  ],
+  "expect_message": "Expected: BadRequest"
+}

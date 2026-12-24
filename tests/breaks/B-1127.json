@@ -1,0 +1,15 @@
+{
+  "id": "B-1127",
+  "control": "A booking of exactly 5 or 480 minutes is accepted (AppointmentCreateDto, R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "backend/Domain/Dtos/AppointmentDtos.cs",
+  "find": "        [Range(5, 480)]\n        public int DurationMinutes { get; set; } = 30;\n        [MaxLength(500)]\n        public string? Reason { get; set; }\n    }\n\n    public class AppointmentUpdateDto",
+  "replace": "        [Range(6, 479)]\n        public int DurationMinutes { get; set; } = 30;\n        [MaxLength(500)]\n        public string? Reason { get; set; }\n    }\n\n    public class AppointmentUpdateDto",
+  "level": "api",
+  "tests": [
+    "AppointmentValidationTests.PostAppointment_DurationAtTheLimits_Returns201_AndStoresIt"
+  ],
+  "expect_message": "Expected: Created"
+}

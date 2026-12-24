@@ -1,0 +1,16 @@
+{
+  "id": "B-1119",
+  "control": "An archived patient is not changed (PatientServiceImp.UpdateAsync, Q-095 C, R-044)",
+  "risks": [
+    "R-044",
+    "R-085"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "            if (patient.ArchivedAt != null) return ServiceResult<PatientDto>.Conflict(PatientRules.Archived);\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "PatientModelTests.Update_AnArchivedPatient_IsConflict_AndChangesNothing"
+  ],
+  "expect_message": "Expected: Tuple (Conflict"
+}

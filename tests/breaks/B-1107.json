@@ -1,0 +1,15 @@
+{
+  "id": "B-1107",
+  "control": "The patient DTO carries the name of the patient's service (PatientServiceImp.Project, R-054)",
+  "risks": [
+    "R-054"
+  ],
+  "file": "backend/Services/PatientService/PatientServiceImp.cs",
+  "find": "ServiceName = p.Service!.Name,",
+  "replace": "ServiceName = p.Service!.Description,",
+  "level": "unit",
+  "tests": [
+    "CatalogServiceTests.Patient_Dto_CarriesTheServiceName"
+  ],
+  "expect_message": "Cardiology consultation"
+}
