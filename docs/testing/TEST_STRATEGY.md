@@ -161,7 +161,7 @@ How they are enforced:
   see in the text (which ones: QUALITY_GATES §1, G4 checks). Same result on every run; it blocks the merge. It is a
   text heuristic; the exact patterns and known limits are listed at the top of the script.
 - **Review**, for the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20, 21): `qe-reviewer` checks every rule in a
-  change review (mode 1, item 11), also as the advisory CI job *Assertion review* when the repository has an API key;
+  change review (mode 1, item 11), before the pull request is opened (README, step 6);
   its findings are proposals. The code owner decides at the merge (G8).
 - `qe-test-designer` designs to the rules, and the pull request answers for them (QUALITY_GATES §2).
 
