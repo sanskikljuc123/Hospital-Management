@@ -7,8 +7,8 @@ namespace HospitalManagement.ApiTests.Security;
 
 /// <summary>
 /// The care team through a stay (RISK_REGISTER Q-177, Q-186, R-158; BUSINESS_FLOWS F-22.5): the department a patient is
-/// admitted to, and the responsible doctor, reach the patient's records in every list and check, until the stay is
-/// cancelled. Emergency access beside a stay is in <see cref="EmergencyAccessTests"/>, generated mixes of visits and stays in
+/// admitted to or was transferred from, and the responsible doctor, reach the patient's records in every list and check,
+/// until the stay is cancelled. Emergency access beside a stay is in <see cref="EmergencyAccessTests"/>, generated mixes of visits and stays in
 /// CareTeamPropertyTests.
 /// <para>
 /// Patient P was seen only in department X, by D1: signed record R with an open correction request, and draft R2. Doctors
@@ -23,7 +23,7 @@ public class StayAccessTests : IAsyncLifetime
     private readonly ApiFactory _factory;
     private readonly TestData _data;
     private TestUser _d1 = null!, _d2 = null!, _d3 = null!, _ny = null!, _dz = null!, _nz = null!;
-    private int _y, _z, _d2Id, _p, _r, _r2, _cr;
+    private int _y, _z, _d2Id, _dzId, _p, _r, _r2, _cr;
 
     public StayAccessTests(ApiFixture fixture)
     {
@@ -39,7 +39,7 @@ public class StayAccessTests : IAsyncLifetime
         (_d2, _d2Id) = await _data.LinkedDoctorAsync(_y);
         (_d3, _) = await _data.LinkedDoctorAsync(_y);
         (_ny, _) = await _data.LinkedNurseAsync(_y);
-        (_dz, _) = await _data.LinkedDoctorAsync(_z);
+        (_dz, _dzId) = await _data.LinkedDoctorAsync(_z);
         (_nz, _) = await _data.LinkedNurseAsync(_z);
         (var patient, _p) = await _data.LinkedPatientAsync();
         _r = await _data.CreateSignedRecordAsync(_d1, _p, "Stay diagnosis signed");
@@ -193,6 +193,25 @@ public class StayAccessTests : IAsyncLifetime
         string.Join(",", await _data.AuditActionsAsync("MedicalRecord", _r)),
         string.Join(",", await _data.AuditActionsAsync("MedicalRecord", _r2))
     };
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-107")]
+    [Trait("Scenario", "F-22.6")]
+    public async Task Transfer_NewDepartmentReads_OldKeepsReading_UntilTheStayIsCancelled()
+    {
+        var stay = await _data.AdmitAsync(_d2, _p, _y, _d2Id);
+        Assert.Equal(Outside(doctor: true), await AnswersAsync(_dz)); // before the transfer (rule 4)
+        Assert.Equal(Outside(doctor: false), await AnswersAsync(_nz));
+
+        await _data.TransferAsync(_d2, stay, _z, _dzId);
+
+        foreach (var who in new[] { "DZ", "NZ", "D2", "D3", "NY" })
+            Assert.Equal((who, string.Join("; ", InTheTeam(who[0] == 'D'))), (who, string.Join("; ", await AnswersAsync(Caller(who)))));
+        await CancelAsync(_dz, stay);
+        foreach (var who in new[] { "DZ", "NZ", "D2", "D3", "NY" })
+            Assert.Equal((who, string.Join("; ", Outside(who[0] == 'D'))), (who, string.Join("; ", await AnswersAsync(Caller(who)))));
+    }
 
     [Fact]
     [Trait("Risk", "R-158")]

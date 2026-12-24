@@ -17,6 +17,10 @@ namespace Domain.Constants
         public const string AdmissionCreated = "Admission.Created";
         public const string AdmissionDischarged = "Admission.Discharged";
         public const string AdmissionCancelled = "Admission.Cancelled";
+        /// <summary>The patient moved to another department, with the former one, the new doctor and the time (Q-178).</summary>
+        public const string AdmissionTransferred = "Admission.Transferred";
+        /// <summary>Another doctor of the same department became responsible, with the former one (Q-187).</summary>
+        public const string AdmissionResponsibleDoctorChanged = "Admission.ResponsibleDoctorChanged";
         /// <summary>An administrator reopened a mistaken discharge, with the previous time and the reason (Q-185).</summary>
         public const string AdmissionDischargeCorrected = "Admission.DischargeCorrected";
         public const string MedicalRecordCreated = "MedicalRecord.Created";

@@ -1,0 +1,17 @@
+{
+  "id": "B-0932",
+  "control": "A transfer keeps who was responsible before it",
+  "risks": [
+    "R-158",
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "FromDoctorId = admission.ResponsibleDoctorId,",
+  "replace": "FromDoctorId = doctorId,",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Transfer_ByADoctorOfTheCurrentDepartment_MovesTheStay_KeepsWhereItWas_Audited",
+    "AdmissionServiceTests.ChangeResponsibleDoctor_ByADoctorOfTheDepartment_IsNoTransfer_KeepsTheFormerOne_Audited"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

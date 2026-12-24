@@ -11,8 +11,8 @@ namespace api.Controllers
     /// <summary>
     /// Stays in the hospital (F-22, Q-177 … Q-185). All staff read every stay, which holds no clinical content (Q-181); a
     /// patient reads their own, without cancelled ones. A doctor or nurse admits to their own department, a doctor of the
-    /// department discharges, and an administrator only reopens a mistaken discharge. An admission does not decide yet who
-    /// reads medical records.
+    /// current department transfers, changes the responsible doctor and discharges, and an administrator only reopens a
+    /// mistaken discharge. Who reads medical records through a stay is the care team's rule (R-158).
     /// </summary>
     [Route("api/[controller]")]
     [ApiController]
@@ -66,6 +66,30 @@ namespace api.Controllers
                 ? CreatedAtAction(nameof(GetAdmissionById), new { id = result.Value!.Id }, result.Value)
                 : FromResult(result);
         }
+
+        /// <summary>A doctor of the current department moves the patient to another one, now or up to 24 hours back (Q-178, Q-188).</summary>
+        [HttpPost("{id}/transfer")]
+        [Authorize(Policy = Policies.DoctorOnly)]
+        [ProducesResponseType<AdmissionDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> TransferAdmission([FromRoute] int id, [FromBody] AdmissionTransferDto dto,
+            CancellationToken cancellationToken) =>
+            FromResult(await _admissions.TransferAsync(id, dto, cancellationToken));
+
+        /// <summary>A doctor of the current department makes another doctor of it responsible for the patient (Q-187).</summary>
+        [HttpPost("{id}/responsible-doctor")]
+        [Authorize(Policy = Policies.DoctorOnly)]
+        [ProducesResponseType<AdmissionDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> ChangeResponsibleDoctor([FromRoute] int id, [FromBody] AdmissionResponsibleDoctorDto dto,
+            CancellationToken cancellationToken) =>
+            FromResult(await _admissions.ChangeResponsibleDoctorAsync(id, dto, cancellationToken));
 
         /// <summary>A doctor of the patient's department ends the stay, now or at an earlier time after the admission (Q-180).</summary>
         [HttpPost("{id}/discharge")]

@@ -1,0 +1,15 @@
+{
+  "id": "B-0959",
+  "control": "A transfer locks its new department, so it is not deleted meanwhile",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "return ServiceResult<AdmissionDto>.Invalid(AlreadyInDepartment); if (await _context.FindDepartmentForUpdateAsync(departmentId, cancellationToken)",
+  "replace": "return ServiceResult<AdmissionDto>.Invalid(AlreadyInDepartment); if (await _context.Departments.FindAsync(new object[] { departmentId }, cancellationToken)",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.TransferAndDeletingTheNewDepartment_AtOnce_TheFirstWins"
+  ],
+  "expect_message": "requests waited"
+}

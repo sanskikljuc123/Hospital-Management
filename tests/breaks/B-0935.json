@@ -1,0 +1,15 @@
+{
+  "id": "B-0935",
+  "control": "The new responsible doctor works in the new department",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!await WorksInAsync(doctorId, departmentId, cancellationToken)) return ServiceResult<AdmissionDto>.Invalid(DoctorNotOfNewDepartment);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Transfer_ResponsibleDoctorNotOfTheNewDepartment_IsInvalid"
+  ],
+  "expect_message": "The responsible doctor must"
+}

@@ -1,15 +1,17 @@
 {
   "id": "B-0793",
-  "control": "Any doctor of the department may discharge, not only the responsible one",
+  "control": "Any doctor of the department may discharge, transfer and hand over, not only the responsible one",
   "risks": [
     "R-163"
   ],
   "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "if (!IsDoctorOf(admission, staff)) return",
-  "replace": "if (admission.ResponsibleDoctorId != staff.DoctorId) return",
+  "find": "if (!IsDoctorOf(admission, caller.Value!)) return",
+  "replace": "if (admission.ResponsibleDoctorId != caller.Value!.DoctorId) return",
   "level": "unit",
   "tests": [
-    "AdmissionServiceTests.Discharge_ByADoctorOfTheDepartment_ClosesTheStay_Audited"
+    "AdmissionServiceTests.Discharge_ByADoctorOfTheDepartment_ClosesTheStay_Audited",
+    "AdmissionServiceTests.Transfer_ByADoctorOfTheCurrentDepartment_MovesTheStay_KeepsWhereItWas_Audited",
+    "AdmissionServiceTests.ChangeResponsibleDoctor_ByADoctorOfTheDepartment_IsNoTransfer_KeepsTheFormerOne_Audited"
   ],
   "expect_message": "the request must be accepted"
 }

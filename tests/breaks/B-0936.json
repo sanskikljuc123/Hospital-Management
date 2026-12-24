@@ -1,0 +1,15 @@
+{
+  "id": "B-0936",
+  "control": "A patient is not transferred to the department they are in",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (departmentId == admission.DepartmentId) return ServiceResult<AdmissionDto>.Invalid(AlreadyInDepartment);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Transfer_ToTheSameOrAnUnknownDepartment_IsInvalid"
+  ],
+  "expect_message": "The patient is already"
+}

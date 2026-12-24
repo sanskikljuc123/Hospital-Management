@@ -1,0 +1,18 @@
+{
+  "id": "B-0945",
+  "control": "Only a doctor of the department takes the patient over (Q-187)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!await WorksInAsync(doctorId, admission.DepartmentId, cancellationToken)) return ServiceResult<AdmissionDto>.Invalid(DoctorNotOfDepartment);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.ChangeResponsibleDoctor_ToADoctorOfAnotherDepartmentOrTheSameDoctor_IsInvalid",
+      "row": "\"outsideDoctor\""
+    }
+  ],
+  "expect_message": "The responsible doctor must"
+}

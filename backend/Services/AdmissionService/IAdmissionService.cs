@@ -4,7 +4,7 @@ using Services.Common;
 namespace Services.AdmissionService
 {
     /// <summary>
-    /// Stays of patients in the hospital (F-22): admit, discharge, cancel a mistaken admission, reopen a mistaken discharge.
+    /// Stays of patients in the hospital (F-22): admit, transfer, change the responsible doctor, discharge, cancel a mistaken admission, reopen a mistaken discharge.
     /// Who may call which action by role is decided by the controller, which patient's stays a caller reads by the patient
     /// access policy; this service decides the caller's department and the state of the stay.
     /// </summary>
@@ -26,6 +26,16 @@ namespace Services.AdmissionService
         /// of the last stay (409, Q-182).
         /// </summary>
         Task<ServiceResult<AdmissionDto>> AdmitAsync(AdmissionCreateDto dto, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Moves an open stay to another department under a doctor of it; only a linked doctor of the current department (Q-178).
+        /// The time is within the last 24 hours, after the admission and the last transfer (400, Q-188).
+        /// </summary>
+        Task<ServiceResult<AdmissionDto>> TransferAsync(int id, AdmissionTransferDto dto, CancellationToken cancellationToken = default);
+
+        /// <summary>Makes another doctor of the current department responsible for an open stay; any linked doctor of it (Q-187).</summary>
+        Task<ServiceResult<AdmissionDto>> ChangeResponsibleDoctorAsync(int id, AdmissionResponsibleDoctorDto dto,
+            CancellationToken cancellationToken = default);
 
         /// <summary>Ends an open stay; only a linked doctor of its department (Q-177).</summary>
         Task<ServiceResult<AdmissionDto>> DischargeAsync(int id, AdmissionDischargeDto dto, CancellationToken cancellationToken = default);

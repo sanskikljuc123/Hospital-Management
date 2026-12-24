@@ -35,6 +35,7 @@ namespace Data
         public DbSet<CorrectionRequest> CorrectionRequests { get; set; }
         public DbSet<EmergencyAccessGrant> EmergencyAccessGrants { get; set; }
         public DbSet<Admission> Admissions { get; set; }
+        public DbSet<AdmissionChange> AdmissionChanges { get; set; }
         public DbSet<OutboxMessage> OutboxMessages { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
 
@@ -333,6 +334,16 @@ namespace Data
                     "\"DischargedAt\" IS NULL OR \"DischargedAt\" > \"AdmittedAt\""));
                 e.ToTable(t => t.HasCheckConstraint("CK_Admissions_OneAdmitter",
                     "(\"AdmittedByDoctorId\" IS NULL) <> (\"AdmittedByNurseId\" IS NULL)"));
+            });
+
+            modelBuilder.Entity<AdmissionChange>(e =>
+            {
+                // The history of a stay stays with it, and a former responsible doctor is not deleted.
+                e.HasOne<Admission>().WithMany(a => a.Changes)
+                    .HasForeignKey(c => c.AdmissionId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(c => c.FromDoctor).WithMany()
+                    .HasForeignKey(c => c.FromDoctorId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(c => c.FromDepartmentId);
             });
 
             modelBuilder.Entity<OutboxMessage>(e =>

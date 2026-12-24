@@ -1,0 +1,15 @@
+{
+  "id": "B-0942",
+  "control": "The last transfer counts, not the first",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "MaxAsync(",
+  "replace": "MinAsync(",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Discharge_AtOrBeforeTheLastOfTwoTransfers_IsInvalid"
+  ],
+  "expect_message": "The discharge must be"
+}

@@ -5,7 +5,7 @@ namespace Services.CareTeamService
 {
     /// <summary>
     /// The caller's place in care teams (Q-139, Q-140, Q-177): a doctor by their own appointments and the stays they are
-    /// responsible for or wrote a record on, and doctors and nurses by the departments they work in. A patient is in the team when one of their
+    /// or were responsible for or wrote a record on, and doctors and nurses by the departments they work in. A patient is in the team when one of their
     /// counting appointments or stays matches either (<see cref="CareTeamPatients"/>).
     /// </summary>
     /// <param name="DoctorId">The caller's doctor profile; null for a nurse.</param>
@@ -35,9 +35,9 @@ namespace Services.CareTeamService
         }
 
         /// <summary>
-        /// The stays that put their patient in this team: open or discharged, in one of the caller's departments (Q-177), or
-        /// with the caller as the responsible doctor or the doctor of a record on it, also after they changed department
-        /// (Q-186); a deleted draft gives no access (Q-194). A cancelled stay never counts.
+        /// The stays that put their patient in this team: open or discharged, now or before a transfer in one of the caller's
+        /// departments (Q-177, Q-178), or with the caller as the responsible doctor, also a former one, or the doctor of a
+        /// record on it, also after they changed department (Q-186); a deleted draft gives no access (Q-194). A cancelled stay never counts.
         /// </summary>
         public Expression<Func<Admission, bool>> CountingAdmissions()
         {
@@ -46,6 +46,7 @@ namespace Services.CareTeamService
             return a => a.Status != AdmissionStatus.Cancelled
                 && (a.ResponsibleDoctorId == doctorId
                     || a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)
+                    || a.Changes.Any(c => c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId))
                     || departmentIds.Contains(a.DepartmentId));
         }
     }

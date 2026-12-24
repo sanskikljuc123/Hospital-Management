@@ -1,0 +1,18 @@
+{
+  "id": "B-0939",
+  "control": "A transfer is after the admission",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "transferredAt <= admission.AdmittedAt || ",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.Transfer_AtOrBeforeTheAdmissionOrTheLastTransfer_IsInvalid",
+      "row": "second: False"
+    }
+  ],
+  "expect_message": "The transfer must be"
+}

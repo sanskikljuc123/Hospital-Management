@@ -1,0 +1,15 @@
+{
+  "id": "B-0941",
+  "control": "A discharge is after the last transfer",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (dischargedAt <= await LastTransferAsync(id, cancellationToken)) return ServiceResult<AdmissionDto>.Invalid(DischargeBeforeTransfer);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Discharge_AtOrBeforeTheLastOfTwoTransfers_IsInvalid"
+  ],
+  "expect_message": "The discharge must be"
+}

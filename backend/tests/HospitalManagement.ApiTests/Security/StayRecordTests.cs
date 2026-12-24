@@ -109,6 +109,42 @@ public class StayRecordTests : IAsyncLifetime
     }
 
     [Fact]
+    [Trait("Risk", "R-159")]
+    [Trait("Risk", "R-144")]
+    [Trait("Scenario", "F-22.9")]
+    [Trait("Scenario", "F-22.10")]
+    public async Task DraftFromBeforeATransfer_StaysWithItsDoctorAndDepartment_ANewOneGoesToTheNewDoctor()
+    {
+        var y = await _data.CreateDepartmentAsync();
+        var (newDoctor, newDoctorId) = await _data.LinkedDoctorAsync(y);
+        var (newNurse, _) = await _data.LinkedNurseAsync(y);
+        var draft = await DraftAsync(_nurse); // of the responsible doctor of X
+        await _data.TransferAsync(_doctor, _stay, y, newDoctorId);
+        object Save(int revision, string? diagnosis = null) => new { revision, diagnosis, pulseBpm = 80 };
+
+        var byNewNurse = await SendAsync(newNurse, "PUT", $"/api/MedicalRecord/{draft}", Save(1));
+        var byOldNurse = await SendAsync(_nurse, "PUT", $"/api/MedicalRecord/{draft}", Save(1));
+        var diagnosed = await SendAsync(_responsible, "PUT", $"/api/MedicalRecord/{draft}", Save(2, "Synthetic diagnosis"));
+        var signedByNewDoctor = await SendAsync(newDoctor, "POST", $"/api/MedicalRecord/{draft}/sign", new { revision = 3 });
+        var startedByOldNurse = await SendAsync(_nurse, "POST", "/api/MedicalRecord", new { patientId = _patientId, admissionId = _stay, pulseBpm = 72 });
+        var recordsBefore = await _data.RecordCountInDbAsync(_patientId);
+        var second = await DraftAsync(newNurse);
+
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden),
+            (byNewNurse.Status, byOldNurse.Status, diagnosed.Status, signedByNewDoctor.Status, startedByOldNurse.Status));
+        ErrorBody.AssertDetail(JsonDocument.Parse(byNewNurse.Body).RootElement, "A nurse can write only records of stays in her department");
+        ErrorBody.AssertDetail(JsonDocument.Parse(signedByNewDoctor.Body).RootElement, "Only the doctor named on the record can sign it");
+        ErrorBody.AssertDetail(JsonDocument.Parse(startedByOldNurse.Body).RootElement, "A nurse can write only records of stays in her department");
+        Assert.Equal(1, recordsBefore); // the refused nurse stored nothing (rule 5)
+        // The old save and the diagnosis are the two after the first; the refused nurse and doctor left no revision.
+        var stored = JsonDocument.Parse((await SendAsync(_responsible, "GET", $"/api/MedicalRecord/{draft}")).Body).RootElement;
+        Assert.Equal((_responsibleId, "Draft", 3), (stored.GetProperty("doctorId").GetInt32(), stored.GetProperty("status").GetString(), stored.GetProperty("revision").GetInt32()));
+        var secondStored = JsonDocument.Parse((await SendAsync(newDoctor, "GET", $"/api/MedicalRecord/{second}")).Body).RootElement;
+        Assert.Equal(newDoctorId, secondStored.GetProperty("doctorId").GetInt32());
+        await _data.SignRecordAsync(_responsible, draft); // asserts 200: the doctor of the record signs, after the transfer
+    }
+
+    [Fact]
     [Trait("Risk", "R-101")]
     [Trait("Risk", "R-159")]
     [Trait("Scenario", "F-22.9")]

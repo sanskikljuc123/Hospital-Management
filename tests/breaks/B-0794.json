@@ -1,15 +1,19 @@
 {
   "id": "B-0794",
-  "control": "The responsible doctor who left the department no longer discharges",
+  "control": "The responsible doctor who left the department no longer discharges, transfers or hands over",
   "risks": [
     "R-163"
   ],
   "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "if (!IsDoctorOf(admission, staff)) return",
-  "replace": "if (!IsDoctorOf(admission, staff) && admission.ResponsibleDoctorId != staff.DoctorId) return",
+  "find": "if (!IsDoctorOf(admission, caller.Value!)) return",
+  "replace": "if (!IsDoctorOf(admission, caller.Value!) && admission.ResponsibleDoctorId != caller.Value!.DoctorId) return",
   "level": "unit",
   "tests": [
-    "AdmissionServiceTests.Discharge_ByAnyoneButADoctorOfTheDepartment_IsForbidden"
+    "AdmissionServiceTests.Discharge_ByAnyoneButADoctorOfTheDepartment_IsForbidden",
+    {
+      "test": "AdmissionServiceTests.TransferOrChangeOfDoctor_ByAnyoneButADoctorOfTheCurrentDepartment_IsForbidden",
+      "row": "\"responsible\""
+    }
   ],
   "expect_message": "Only a doctor of"
 }

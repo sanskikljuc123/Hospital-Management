@@ -107,7 +107,7 @@ public sealed class StayRecordServiceTests : IDisposable
         _db.SaveChanges();
     }
 
-    /// <summary>As a transfer will: the stay is now in Y under a doctor of Y.</summary>
+    /// <summary>As a transfer does: the stay is now in Y under a doctor of Y.</summary>
     private void MoveStayToY()
     {
         _stay.DepartmentId = _y;

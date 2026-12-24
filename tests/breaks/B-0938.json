@@ -1,0 +1,15 @@
+{
+  "id": "B-0938",
+  "control": "A transfer is not in the future and at most 24 hours ago (Q-188)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (transferredAt > now || transferredAt < now - LateEntry) return ServiceResult<AdmissionDto>.Invalid(TransferOutsideLast24Hours);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Transfer_TimeOutsideTheLast24Hours_IsInvalid"
+  ],
+  "expect_message": "The transfer time must"
+}

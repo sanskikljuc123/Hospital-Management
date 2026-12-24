@@ -1,0 +1,15 @@
+{
+  "id": "B-0937",
+  "control": "A transfer may be entered up to exactly 24 hours later (Q-188)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "transferredAt < now - LateEntry",
+  "replace": "transferredAt <= now - LateEntry",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.Transfer_TimeInTheLast24Hours_IsStoredAsSent"
+  ],
+  "expect_message": "the request must be accepted"
+}

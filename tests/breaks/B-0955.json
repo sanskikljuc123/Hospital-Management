@@ -1,0 +1,18 @@
+{
+  "id": "B-0955",
+  "control": "A transfer names its new responsible doctor",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "/// <summary>A doctor of the new department.</summary> [Required]",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.TransferOrChangeOfDoctor_MissingField_Returns400NamingTheField_NothingChanges",
+      "row": "action: \"transfer\", missing: \"responsibleDoctorId\""
+    }
+  ],
+  "expect_message": "BadRequest"
+}

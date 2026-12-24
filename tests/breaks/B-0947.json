@@ -1,0 +1,19 @@
+{
+  "id": "B-0947",
+  "control": "After a transfer only the new department acts on the stay",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.DepartmentId = departmentId;",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AfterATransfer_OnlyTheNewDepartmentsDoctorsAct",
+    {
+      "test": "AdmissionServiceTests.CorrectDischarge_AfterATransfer_ReturnsToTheLastDepartment",
+      "expect_message": "the request must be accepted"
+    }
+  ],
+  "expect_message": "Only a doctor of"
+}
