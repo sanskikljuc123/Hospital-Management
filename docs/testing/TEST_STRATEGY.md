@@ -491,7 +491,9 @@ changes (each once; the summary says why it was selected), and it requires every
 API or component test the pull request adds or changes to be named by a break, or to carry `// Break exception:
 <reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every break, so an old
 test that stops protecting its control shows up, also when a pull request weakened it through a file that is not the
-break's `file` (a policy, a shared helper). A break should replace the control with the nearest wrong rule (a
+break's `file` (a policy, a shared helper). Since 2026-12-24 six parallel jobs share the breaks (`--part k/n`: every
+break is in exactly one part and is judged as before), because one job no longer finished them within two hours; the
+check `Red evidence (G11)` is a last job that passes only when every part passed. A break should replace the control with the nearest wrong rule (a
 role check by an ownership check, an exact detail by another detail), not only delete it: a deleted check is often
 refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
 scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from

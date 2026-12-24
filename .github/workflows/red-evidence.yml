@@ -6,6 +6,9 @@
 #   and every unit, API or component test it adds or changes must be named by a break, or carry a
 #   `// Break exception: <reason>` that the code owner approves in review.
 # - Nightly and on demand: every break, so an old test that stops protecting its control shows up.
+# Six jobs share the breaks (--part, every break in exactly one), because one job no longer finished every break within
+# two hours (cancelled every night 2026-12-19 … 12-23, Q-191). The check is the last job, `Red evidence (G11)`: it passes
+# only when every part passed. The table of breaks is in the summaries of the parts, on the same page of the run.
 # Reports only until the test owner adds the check to the ruleset (Q-099: two weeks after it was added, 2026-12-08).
 name: Red evidence
 
@@ -23,10 +26,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  red-evidence:
-    name: Red evidence (G11)
+  parts:
+    name: Red evidence, part ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false  # a failed part must not hide what the others find
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]  # 1 to n without a gap: n is the number of jobs (strategy.job-total)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,8 +55,26 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 -I scripts/red_evidence.py --changed-since "$BASE_SHA"
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: python3 -I scripts/red_evidence.py --changed-since "$BASE_SHA" --part "$PART"
 
       - name: Every break
         if: github.event_name != 'pull_request'
-        run: python3 -I scripts/red_evidence.py
+        env:
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: python3 -I scripts/red_evidence.py --part "$PART"
+
+  red-evidence:
+    name: Red evidence (G11)
+    needs: parts
+    if: always()  # without it a failed or cancelled part would skip this job, and GitHub counts a skipped check as passed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.parts.result }}
+        run: |
+          echo "All parts together: $RESULT. The breaks and their failure messages are in the summary of each part." \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$RESULT" = success ]
