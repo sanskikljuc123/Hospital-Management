@@ -1,0 +1,16 @@
+{
+  "id": "B-1173",
+  "control": "The email is required, on create and on update (PatientCreationDto, Q-053, R-049)",
+  "risks": [
+    "R-049"
+  ],
+  "file": "backend/Domain/Dtos/PatientCreationDto.cs",
+  "find": "[Required, EmailAddress, MaxLength(254)]",
+  "replace": "[EmailAddress, MaxLength(254)]",
+  "level": "api",
+  "tests": [
+    "PatientDuplicateTests.CreatePatient_WithoutEmail_Returns400WithAnEmailError_AndStoresNothing",
+    "PatientDuplicateTests.UpdatePatient_WithoutEmail_Returns400_AndKeepsTheStoredEmail"
+  ],
+  "expect_message": "Expected: BadRequest"
+}
