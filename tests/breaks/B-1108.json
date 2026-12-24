@@ -11,5 +11,5 @@
   "tests": [
     "CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays"
   ],
-  "expect_message": "The association between entity types 'Service' and 'Patient'"
+  "expect_message": "Expected: Conflict"
 }

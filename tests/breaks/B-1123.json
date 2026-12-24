@@ -11,5 +11,5 @@
   "tests": [
     "PatientArchiveTests.CreatePatient_InvalidNewField_Returns400_AndStoresNothing"
   ],
-  "expect_message": "KeyNotFoundException"
+  "expect_message": "The 400 has no field errors"
 }

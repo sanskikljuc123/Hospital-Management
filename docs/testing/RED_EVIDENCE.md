@@ -41,7 +41,7 @@ the branch of the governance audit's P2 findings; there is no CI link, and the r
 
 - R-007: the unit tests that carry R-007 stayed green (they test the user service, not the middleware); the API tests of `AccountStateTests` failed, which is the level the risk is rated at.
 - R-019 and R-048 share one control at the HTTP level (`DbUpdateExceptionHandler` turns a refused write into a 409). The database constraint behind R-048 (`EX_Appointments_DoctorNoOverlap`) was proven before its fix (8 of 10 parallel bookings saved, RISK_REGISTER R-048) and was not removed here.
-- R-057: the break removed only the service's own in-use check. The unit tests failed (their in-memory database has no foreign key; it still refuses to delete a service whose patient it tracks, B-1108, 2026-12-24); the API test passed, because the foreign key (`Restrict`) still refuses the delete and the handler answers 409. The risk is held by two controls, and each has a test that sees it.
+- R-057: the break removed only the service's own in-use check. The unit tests failed (their in-memory database has no foreign key; it refused to delete a service whose patient it was tracking until the unit test cleared its tracker, B-1108, 2026-12-24); the API test passed, because the foreign key (`Restrict`) still refuses the delete and the handler answers 409. The risk is held by two controls, and each has a test that sees it.
 
 ## 2026-11-30: outbox notifications and test order (R-042, R-046, R-072), local, not CI
 
@@ -596,16 +596,21 @@ break with the message the break expects (34 of 34 test results, two of them in 
 | B-1132 | The patient-model migration gives a name without a space the first name Unknown (PatientModel, R-044, R-086) | api | `PatientModelMigrationTests.Migration_SplitsNames_ReplacesPhones_AndGivesEveryPatientADateOfBirth` |
 | B-1133 | Every endpoint has a row in the authorization matrix (ServiceController route, R-005) | api | `AuthorizationMatrixTests.EveryEndpoint_HasAMatrixRow` |
 
-**Findings.**
+**Findings, fixed here.** Three tests failed on their break through an exception, not on a check that names the
+control (rule 19), and were changed so that they fail on their own assertion:
 
-- B-1108: without the service's own in-use check, the unit test fails because the in-memory provider refuses to delete
-  a service a patient needs (an `InvalidOperationException` about the association), not on its `Conflict` assertion.
-  The test still sees the break; at the API level the foreign key and B-1072 hold the same rule.
-- B-1123: without `[E164Phone]` the service's own phone check still answers 400, but as a `detail` without `errors`, so
-  the test fails with a `KeyNotFoundException` when it reads `errors` (the R-061 finding of 2026-12-08, for `errors`
-  instead of `detail`).
-- B-1115: the test fails at its `.Single()` on the medical records (`Sequence contains no elements`), before its
-  assertion on the record; the message names no control. Open for the test owner, with B-1108 and B-1123.
+- `CatalogServiceTests.Service_UsedByAPatient_CannotBeDeleted_AndThePatientStays` (B-1108): the in-memory provider
+  refused to delete a service whose patient it was tracking, so the test never reached the service's own in-use check.
+  The test now clears the change tracker before the delete, as a new request would; the break now fails its
+  `Conflict` assertion.
+- `PatientModelTests.Archive_KeepsTheMedicalRecords` (B-1115): `.Single()` became `Assert.Single`, so a deleted record
+  fails with "Assert.Single() Failure: The collection was empty" instead of `Sequence contains no elements`.
+- `PatientArchiveTests.CreatePatient_InvalidNewField_Returns400_AndStoresNothing` (B-1123): the field errors are read with
+  `TryGetProperty` and an assertion message, so a 400 without `errors` fails with "The 400 has no field errors" instead
+  of a `KeyNotFoundException` (the R-061 finding of 2026-12-08, for `errors`).
+
+**Still open.**
+
 - Three tests wait for pull request #162 (medical records on a stay), which changes the files their controls are in:
   `AppointmentBoundaryTests.Book_UtcTime_IsStoredUnchanged` (a UTC time stays UTC through
   `ApplicationDbContext.UtcDateTimeConverter`: a break in `AppointmentService` alone leaves it green, because the

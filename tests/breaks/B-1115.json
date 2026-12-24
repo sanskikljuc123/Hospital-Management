@@ -11,5 +11,5 @@
   "tests": [
     "PatientModelTests.Archive_KeepsTheMedicalRecords"
   ],
-  "expect_message": "Sequence contains no elements"
+  "expect_message": "Assert.Single() Failure: The collection was empty"
 }
