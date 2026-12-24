@@ -317,8 +317,8 @@ Every test:
    healthy" across a shared database, because another test's rows change those.
 4. **Leaves no state that another test can see,** or removes it when it ends. On the shared API database this
    means data that changes a system-wide result (a failed outbox message makes `/health` Degraded). In
-   `frontend-web`, `src/test/setup.ts` resets the Redux store and removes antd toasts after every test, because
-   Vitest isolates files, not tests (R-071).
+   `frontend-web`, `src/test/setup.ts` resets the Redux store, removes antd toasts and restores spies after every test,
+   and drops an answer that arrives after its test ended, because Vitest isolates files, not tests (R-071).
 5. **Declares any exception,** with its reason, in this section:
    - `src/test/isolation.test.tsx` runs its test pairs in file order (`shuffle: false`). The first test of each pair
      leaves state behind on purpose, and the second checks that the setup removed it.

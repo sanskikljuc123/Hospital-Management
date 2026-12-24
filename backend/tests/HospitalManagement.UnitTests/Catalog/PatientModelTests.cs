@@ -309,7 +309,7 @@ public sealed class PatientModelTests : IDisposable
 
         Assert.Equal(ResultStatus.Ok, (await Service.ArchiveAsync(patient.Id)).Status);
 
-        var record = _db.MedicalRecords.AsNoTracking().Single();
+        var record = Assert.Single(_db.MedicalRecords.AsNoTracking()); // fails with a message, not an exception (rule 19)
         Assert.Equal((patient.Id, "Synthetic diagnosis"), (record.PatientId, record.Diagnosis));
         Assert.Equal(Now, _db.Patients.AsNoTracking().Single().ArchivedAt);
     }

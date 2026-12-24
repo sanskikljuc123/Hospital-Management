@@ -234,7 +234,9 @@ public class PatientArchiveTests : IAsyncLifetime
 
         // The 400 names the field under test: "firstName" by validation, "$.dateOfBirth" when the JSON does not bind.
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
-        Assert.Contains(problem.GetProperty("errors").EnumerateObject().Select(e => e.Name),
+        // TryGetProperty: a 400 without field errors fails with a message, not a KeyNotFoundException (rule 19).
+        Assert.True(problem.TryGetProperty("errors", out var errors), $"The 400 has no field errors: {problem.GetRawText()}");
+        Assert.Contains(errors.EnumerateObject().Select(e => e.Name),
             name => name.Equals(field, StringComparison.OrdinalIgnoreCase) || name.Equals("$." + field, StringComparison.Ordinal));
         Assert.DoesNotContain((await ListAsync(admin)).Select(p => p.GetProperty("lastName").GetString()), n => n == $"Zz{tag}");
         // Positive control (rule 4): the same body with the field as TestData sends it is stored and found by that filter.

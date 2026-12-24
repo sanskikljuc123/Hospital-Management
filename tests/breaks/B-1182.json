@@ -1,0 +1,15 @@
+{
+  "id": "B-1182",
+  "control": "A UTC time is stored and read back as UTC (ApplicationDbContext.UtcDateTimeConverter, R-051)",
+  "risks": [
+    "R-051"
+  ],
+  "file": "backend/Data/ApplicationDbContext.cs",
+  "find": "DateTime.SpecifyKind(v, DateTimeKind.Utc) : v.ToUniversalTime(),",
+  "replace": "DateTime.SpecifyKind(v, DateTimeKind.Utc) : v.ToLocalTime(),",
+  "level": "unit",
+  "tests": [
+    "AppointmentBoundaryTests.Book_UtcTime_IsStoredUnchanged"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

@@ -120,7 +120,9 @@ Or using docker:
 Every change is tested against the risks it could cause, and a person makes every decision. AI agents help to
 find risks, design tests and review changes, but they only advise; the automated checks in CI never call an AI.
 
-![How a change is tested: ten steps from input to monitoring](docs/images/testing-flow-overview.png)
+[![How a change is tested: ten steps from input to monitoring, with what each step is responsible for](docs/images/testing-flow-detailed.png)](docs/images/testing-flow-detailed.png)
+
+*Select the picture to open it in full size.*
 
 In short: a change starts as a requirement or a finding (1). It is analysed in plain language for behaviour and risks (2); the product
 owner confirms the expected behaviour and the test owner rates the risks in the risk register, before any code

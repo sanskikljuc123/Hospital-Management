@@ -1,0 +1,16 @@
+{
+  "id": "B-1183",
+  "control": "A duplicate email refused by the unique index answers the service's own duplicate text (DbUpdateExceptionHandler, R-049)",
+  "risks": [
+    "R-049"
+  ],
+  "file": "backend/api/Infrastructure/DbUpdateExceptionHandler.cs",
+  "find": ": emailTaken ? Services.PatientService.PatientServiceImp.DuplicateEmail",
+  "replace": ": emailTaken ? \"The record is referenced by other data or violates a uniqueness rule.\"",
+  "level": "api",
+  "tests": [
+    "PatientDuplicateTests.CreatePatient_DuplicateCommittedWhileTheRequestWaits_IsRefusedByTheDatabase_With409TheSameTextAndNoPersonalDataInLogs",
+    "ConcurrentRegistrationTests.SameEmailRegisteredInParallel_ExactlyOneIsSaved_TheOthersGet409WithTheSameText"
+  ],
+  "expect_message": "A patient with this email is already regi"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-1148",
+  "control": "A contract problem of the running test is collected and fails it",
+  "risks": [
+    "R-061",
+    "R-071"
+  ],
+  "file": "frontend-web/src/test/testRun.ts",
+  "find": "const own = checks.filter(({ run }) => run === current);",
+  "replace": "const own = checks.filter(({ run }) => run !== current);",
+  "level": "component",
+  "tests": [
+    "src/test/testRun.test.ts > every contract problem and unowned answer is reported @R-071 reports a contract problem of the running test, once"
+  ],
+  "expect_message": "a contract problem of the running test was lost"
+}
