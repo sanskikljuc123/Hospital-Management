@@ -13,6 +13,10 @@
     {
       "test": "NurseDraftServiceTests.DeleteDraft_ByANurseWhoDidNotStartIt_OrOutsideHerDepartments_IsForbiddenWithReason",
       "row": "her draft"
+    },
+    {
+      "test": "StayRecordServiceTests.NurseRule_UsesTheDepartmentOnTheRecord_TheNurseOfTheNewDepartmentIsRefused",
+      "expect_message": "Values differ"
     }
   ],
   "expect_message": "Only the nurse who started"

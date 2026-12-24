@@ -409,7 +409,7 @@ administrator may end it early (Q-132, Q-170 … Q-174). API ✅ · UI ✅ (Medi
 Steps: a doctor or nurse admits a patient to their own department under a responsible doctor of that department; a
 doctor of the department discharges the patient. A mistaken admission is cancelled, a mistaken discharge is reopened by
 an administrator (Q-177, Q-180 … Q-185). Until it is cancelled, a stay puts the patient in the care team
-of its department, of its responsible doctor and of every doctor with a record on it (Q-177, Q-186, Q-193). A medical record may be written on
+of its department, of its responsible doctor and of every doctor with a draft or signed record on it that is not deleted (Q-177, Q-186, Q-193). A medical record may be written on
 the stay instead of a visit (Q-179). API ✅ · UI not
 yet. The numbers left out belong to the later parts of the phase (Q-177).
 

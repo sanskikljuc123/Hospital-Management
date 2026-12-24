@@ -10,7 +10,17 @@
   "replace": "",
   "level": "api",
   "tests": [
-    "StayRecordTests.DoctorWithADraftOnTheStay_WhoMoved_ReadsAndSigns_WithoutADraftThereIsNoAccess"
+    "StayRecordTests.DoctorWithADraftOnTheStay_WhoMoved_ReadsAndSigns_WithoutADraftThereIsNoAccess",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "DoctorInDepartment",
+      "expect_message": "CallerWroteOnStayThenMoved"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_EveryRecordOfTheTeamIsListed_AndEveryTeamPatientIncluded",
+      "row": "DoctorWithoutDepartment",
+      "expect_message": "CallerWroteOnStayThenMoved"
+    }
   ],
   "expect_message": "Collections differ"
 }

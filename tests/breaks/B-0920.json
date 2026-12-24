@@ -10,7 +10,17 @@
   "replace": "|| a.Records.Any(r => r.DoctorId == doctorId)",
   "level": "api",
   "tests": [
-    "StayRecordTests.DoctorWithADraftOnTheStay_WhoMoved_ReadsAndSigns_WithoutADraftThereIsNoAccess"
+    "StayRecordTests.DoctorWithADraftOnTheStay_WhoMoved_ReadsAndSigns_WithoutADraftThereIsNoAccess",
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "DoctorInDepartment",
+      "expect_message": "CallersDeletedDraftOnStay"
+    },
+    {
+      "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
+      "row": "DoctorWithoutDepartment",
+      "expect_message": "CallersDeletedDraftOnStay"
+    }
   ],
   "expect_message": "Values differ"
 }

@@ -177,7 +177,7 @@ Design decisions worth knowing:
   patient for 24 hours, read only, with a reason, every read audited (Q-170 … Q-174).
 - **Staff admit and discharge only in their own department** (Q-177), decided in `AdmissionService` from the
   departments `ICareTeamService` gives. A stay holds no clinical content, so all staff read every stay. Until
-  it is cancelled, the department's staff, the responsible doctor and every doctor with a record on it are in the patient's
+  it is cancelled, the department's staff, the responsible doctor and every doctor with a draft or signed record on it that is not deleted (Q-193) are in the patient's
   care team, also after the discharge and after that doctor moves to another department (Q-186).
 - **A record documents a visit or a stay, never both** (Q-179). On a stay every doctor of the patient's current department
   writes and signs their own record; a nurse's draft belongs to the doctor responsible when she starts it. The record keeps

@@ -86,6 +86,28 @@ public class StayRecordTests : IAsyncLifetime
         Assert.Equal(1, await _data.RecordCountInDbAsync(_patientId));
     }
 
+    [Theory]
+    [InlineData("doctor", "Only a doctor of the patient's current department can write a record on the admission")]
+    [InlineData("doctor with an emergency access", "Only a doctor of the patient's current department can write a record on the admission")]
+    [InlineData("nurse", "A nurse can write only records of stays in her department")]
+    [Trait("Risk", "R-159")]
+    [Trait("Risk", "R-151")]
+    [Trait("Scenario", "F-22.7")]
+    [Trait("Scenario", "F-22.10")]
+    public async Task CreateRecord_ByStaffOfAnotherDepartment_Returns403WithReason_AndCreatesNothing(string who, string reason)
+    {
+        var other = await _data.CreateDepartmentAsync();
+        var caller = who == "nurse" ? (await _data.LinkedNurseAsync(other)).User : (await _data.LinkedDoctorAsync(other)).User;
+        if (who.Contains("emergency", StringComparison.Ordinal)) await _data.GrantEmergencyAccessAsync(caller, _patientId);
+
+        var (status, body) = await SendAsync(caller, "POST", "/api/MedicalRecord", new { patientId = _patientId, admissionId = _stay, pulseBpm = 72 });
+
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        ErrorBody.AssertDetail(JsonDocument.Parse(body).RootElement, reason);
+        Assert.Equal(0, await _data.RecordCountInDbAsync(_patientId));
+        await DraftAsync(_nurse); // the same request in the stay's department (rule 4)
+    }
+
     [Fact]
     [Trait("Risk", "R-101")]
     [Trait("Risk", "R-159")]

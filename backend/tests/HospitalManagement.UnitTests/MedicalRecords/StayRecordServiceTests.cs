@@ -376,7 +376,8 @@ public sealed class StayRecordServiceTests : IDisposable
         var before = Stored();
 
         AssertRefused(await _service.UpdateAsync(draft, Save(), Editor("outsideNurse")), ResultStatus.Forbidden, NurseDepartment, before);
-        AssertRefused(await _service.DeleteDraftAsync(draft, Editor("outsideNurse")), ResultStatus.Forbidden, DeleteRule, before);
+        // Only the nurse who started it may delete it, so here she is asked, working in Y now (rule 21).
+        AssertRefused(await _service.DeleteDraftAsync(draft, RecordEditor.Nurse(_staff["nurse"], new[] { _y })), ResultStatus.Forbidden, DeleteRule, before);
         AssertRefused(await _corrections.AddAddendumAsync(signed, Addendum(), Editor("outsideNurse")), ResultStatus.Forbidden, NurseDepartment, before);
         // A new record goes by the patient's department now, so there the two nurses change places.
         AssertRefused(await CreateAsync("nurse"), ResultStatus.Forbidden, NurseDepartment, before);

@@ -225,7 +225,8 @@ Admins have no access to clinical content. A doctor or nurse reaches only the re
 team** (RISK_REGISTER Q-139, Q-140): the doctor of each of the patient's `Scheduled`, `Confirmed` or `Completed`
 appointments, and the doctors and nurses of the department stored on it (the doctor's department when it was booked;
 a nurse's department includes an active temporary assignment, see Nurses); in the same way the responsible doctor and
-the department of each of the patient's stays that was not cancelled (Q-177, Q-186). The care team is checked first on every
+the department of each of the patient's stays that was not cancelled, and every doctor with a draft or signed record on
+the stay that is not deleted (Q-177, Q-186, Q-193). The care team is checked first on every
 endpoint below: outside it, and for an id that does not exist, the answer is 403 with an empty body and nothing
 changes; a list simply leaves the record out. A doctor or nurse without a linked profile, or a nurse without a
 department, reaches no record.
@@ -235,9 +236,9 @@ department, reaches no record.
 | GET | `/api/MedicalRecord` | List records, drafts included for the care team | Doctor, Nurse (care team; with `patientId`, also under an own emergency access); Patient (own signed records only) | Query: `patientId` (optional; forced for patients) | `MedicalRecordDto[]` |
 | GET | `/api/MedicalRecord/{id}` | Get one record | Doctor, Nurse (care team or own emergency access); Patient (own signed records only) | – | `MedicalRecordDto` |
 | POST | `/api/MedicalRecord` | Create a draft. A doctor writes for an own visit or on a stay in their department; a nurse writes vital signs and notes for a visit or a stay of her department (Q-158 … Q-162, Q-179) | Doctor (linked; stay's department); Nurse (linked, care team, visit's or stay's department) | `MedicalRecordCreateDto` | 201 + `MedicalRecordDto` |
-| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes and vital signs. Any doctor of the care team may edit a draft; a nurse of the visit's department changes only vital signs and notes; every change becomes a new revision | Doctor (linked, care team); Nurse (linked, care team, visit's department) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
+| PUT | `/api/MedicalRecord/{id}` | Update diagnosis, treatment, notes and vital signs. Any doctor of the care team may edit a draft; a nurse of the visit's or stay's department changes only vital signs and notes; every change becomes a new revision | Doctor (linked, care team); Nurse (linked, care team, visit's or stay's department) | `MedicalRecordUpdateDto` | `MedicalRecordDto` |
 | GET | `/api/MedicalRecord/{id}/history` | Every version of the record, oldest first, with who changed what and when, also of a deleted draft | Doctor, Nurse (care team or own emergency access) | – | `MedicalRecordRevisionDto[]` |
-| POST | `/api/MedicalRecord/{id}/addenda` | Add an addendum to a signed record; the signed content never changes (Q-133, Q-163) | Doctor (linked, care team); Nurse (linked, care team, visit's department; vital signs and notes only) | `MedicalRecordAddendumCreateDto` | 201 + `MedicalRecordAddendumDto` |
+| POST | `/api/MedicalRecord/{id}/addenda` | Add an addendum to a signed record; the signed content never changes (Q-133, Q-163) | Doctor (linked, care team); Nurse (linked, care team, visit's or stay's department; vital signs and notes only) | `MedicalRecordAddendumCreateDto` | 201 + `MedicalRecordAddendumDto` |
 | POST | `/api/MedicalRecord/{id}/correction-requests` | The patient asks for a correction of an own signed record | Patient (own signed records only) | `CorrectionRequestCreateDto` | 201 + `CorrectionRequestDto` |
 | GET | `/api/MedicalRecord/correction-requests?patientId=` | A patient's own requests, newest first; a doctor's open requests of the care team's patients, oldest first; a doctor holding an emergency access to `patientId`: that patient's open requests, oldest first, audited (Q-170) | Doctor (linked); Patient (own only) | – | `CorrectionRequestDto[]` |
 | POST | `/api/MedicalRecord/correction-requests/{id}/accept` | Accept an open request by writing the addendum that corrects the record | Doctor (linked, care team) | `MedicalRecordAddendumCreateDto` | `CorrectionRequestDto` |
@@ -275,7 +276,7 @@ department, reaches no record.
   never deleted.
 - **Addenda** (Q-133, Q-163 … Q-165). A signed record is never edited; a doctor or nurse of the care team adds an
   addendum instead: one field (`Diagnosis`, `Treatment`, `Notes` or a vital sign; a nurse only vital signs and
-  `Notes`, for a visit of her department) and a text of at most 2000 characters. A draft is 409 "An addendum can be
+  `Notes`, for a visit or a stay of her department) and a text of at most 2000 characters. A draft is 409 "An addendum can be
   added only to a signed medical record"; an unknown field is 400. The addendum stores the author and the time, and
   `MedicalRecordDto.addenda` lists them oldest first. A patient sees the addenda of an own signed record, but not a
   nurse's name. An archived patient's record still takes addenda. Addenda are never changed or deleted.

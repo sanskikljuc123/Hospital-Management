@@ -35,6 +35,7 @@ public enum Link
     DischargedFromCallersDepartment, // the same stay, discharged: the access stays (Q-177)
     AdmittedToAssignedDepartment,  // an open stay in the department of the nurse's active assignment (Q-177)
     CallerResponsibleThenMoved,    // the calling doctor is responsible for the stay, then left its department (Q-186)
+    CallerWroteOnStayThenMoved,    // the calling doctor has a draft or signed record on a colleague's stay, then left (Q-186)
 
     // Outside the team.
     OutsiderOnly,                  // only visits with doctors of a third department
@@ -46,6 +47,7 @@ public enum Link
     InEndedAssignmentDepartment,   // a visit in the department of the nurse's assignment, which is over (Q-140 5)
     CancelledStayInCallersDepartment, // a stay in the caller's department, cancelled (Q-177)
     CancelledStayOfCaller,         // the calling doctor was responsible, the stay was cancelled (Q-186)
+    CallersDeletedDraftOnStay,     // the calling doctor has only a deleted draft on a colleague's stay (Q-193)
     AdmittedElsewhere,             // an open stay in the third department
     ResponsibleMovedInAfterAdmission, // a stay in the third department, its doctor moved into the caller's department later
     AdmittedToEndedAssignmentDepartment // a stay in the department of the nurse's assignment, which is over (Q-140 5)
@@ -74,10 +76,11 @@ public sealed record WorldSpec(CallerKind Caller, int AssignmentHours, Immutable
 
 public static class CareTeamWorlds
 {
-    /// <summary>The links that put the patient in the caller's team; every other link keeps them out (Q-140, Q-177, Q-186).</summary>
+    /// <summary>The links that put the patient in the caller's team; every other link keeps them out (Q-140, Q-177, Q-186, Q-193).</summary>
     public static readonly ImmutableHashSet<Link> InTeam = ImmutableHashSet.Create(
         Link.BookedWithCaller, Link.BookedInCallersDepartment, Link.GivenToCallersDepartment, Link.BookedInAssignedDepartment,
-        Link.AdmittedToCallersDepartment, Link.DischargedFromCallersDepartment, Link.AdmittedToAssignedDepartment, Link.CallerResponsibleThenMoved);
+        Link.AdmittedToCallersDepartment, Link.DischargedFromCallersDepartment, Link.AdmittedToAssignedDepartment, Link.CallerResponsibleThenMoved,
+        Link.CallerWroteOnStayThenMoved);
 
     /// <summary>Every link a caller of this kind can have, in and outside the team; each world holds all of them.</summary>
     public static Link[] LinksOf(CallerKind caller) => caller switch
@@ -88,12 +91,14 @@ public static class CareTeamWorlds
             Link.OutsiderOnly, Link.CancelledWithCaller, Link.NoShowInCallersDepartment, Link.GivenAwayToOutsider,
             Link.OutsiderMovedInAfterBooking,
             Link.AdmittedToCallersDepartment, Link.DischargedFromCallersDepartment, Link.CallerResponsibleThenMoved,
-            Link.CancelledStayInCallersDepartment, Link.ResponsibleMovedInAfterAdmission
+            Link.CancelledStayInCallersDepartment, Link.ResponsibleMovedInAfterAdmission,
+            Link.CallerWroteOnStayThenMoved, Link.CallersDeletedDraftOnStay
         },
         CallerKind.DoctorWithoutDepartment => new[]
         {
             Link.BookedWithCaller, Link.OutsiderOnly, Link.CancelledWithCaller, Link.GivenAwayToOutsider,
-            Link.CallerResponsibleThenMoved, Link.CancelledStayOfCaller, Link.AdmittedElsewhere
+            Link.CallerResponsibleThenMoved, Link.CancelledStayOfCaller, Link.AdmittedElsewhere,
+            Link.CallerWroteOnStayThenMoved, Link.CallersDeletedDraftOnStay
         },
         CallerKind.NurseInDepartment => new[]
         {
@@ -137,9 +142,14 @@ public static class CareTeamWorlds
     };
 
     // A required patient of the team has a record the list must show, so the list is never empty by chance (rule 4).
-    private static RecordState[] RecordStates(Link link, bool required) => required && InTeam.Contains(link)
-        ? new[] { RecordState.Draft, RecordState.SignedRecord }
-        : Enum.GetValues<RecordState>();
+    // The two links made by the record itself name its state.
+    private static RecordState[] RecordStates(Link link, bool required) => link switch
+    {
+        Link.CallersDeletedDraftOnStay => new[] { RecordState.DeletedDraft },
+        Link.CallerWroteOnStayThenMoved => new[] { RecordState.Draft, RecordState.SignedRecord },
+        _ when required && InTeam.Contains(link) => new[] { RecordState.Draft, RecordState.SignedRecord },
+        _ => Enum.GetValues<RecordState>()
+    };
 
     private static Gen<PatientSpec> Patient(Link link, bool required) =>
         from anchor in Gen.Elements(AnchorStatuses(link))
@@ -169,7 +179,8 @@ public sealed record BuiltPatient(Link Link, bool InTeam, bool Required, int Pat
 {
     /// <summary>A patient has at most one open stay (Q-177), so a step can admit only the others.</summary>
     public bool HasOpenStay => Link is Link.AdmittedToCallersDepartment or Link.AdmittedToAssignedDepartment or Link.CallerResponsibleThenMoved
-        or Link.AdmittedElsewhere or Link.ResponsibleMovedInAfterAdmission or Link.AdmittedToEndedAssignmentDepartment;
+        or Link.AdmittedElsewhere or Link.ResponsibleMovedInAfterAdmission or Link.AdmittedToEndedAssignmentDepartment
+        or Link.CallerWroteOnStayThenMoved or Link.CallersDeletedDraftOnStay;
 }
 
 /// <summary>The world as built: the caller and its patients.</summary>
@@ -185,7 +196,7 @@ public sealed record BuiltStaff(int ServiceId, int DepartmentA, int DepartmentB,
 /// which stores the department (Q-140 3), every stay is entered, discharged and cancelled through
 /// <see cref="Services.AdmissionService.AdmissionService"/> by a linked doctor of its department, and the nurse's assignment goes through <see cref="Services.NurseService.NurseService"/>,
 /// so the world holds only states the services produce (analysis A3). Records are inserted: only their patient,
-/// status and deletion matter to the team.
+/// status and deletion matter to the team, and for a record on a stay its doctor.
 /// </summary>
 public static class CareTeamWorldBuilder
 {
@@ -216,13 +227,13 @@ public static class CareTeamWorldBuilder
         }
 
         // Every stay is entered while its responsible doctor still works in its department.
-        var stays = new List<(int Id, WorldCaller By, AdmissionStatus End)>();
+        var stays = new List<(int Id, int PatientId, WorldCaller By, AdmissionStatus End)>();
         foreach (var (b, stay) in booked.SelectMany(b => Stay(b.Spec.Link, staff) is { } stay ? new[] { (b, stay) } : []))
         {
             var by = stay.Doctor == staff.CallerDoctorId ? new WorldCaller(subject, Roles.Doctor) : await AccountOfAsync(world, stay.Doctor);
             var home = (await world.Db.Doctors.FindAsync(stay.Doctor))!.DepartmentId;
             await MoveDoctorAsync(world, stay.Doctor, stay.Department);
-            stays.Add((await AdmitAsync(world, by, b.PatientId, stay.Department, stay.Doctor, $"admit {b.Spec.Link}"), by, stay.End));
+            stays.Add((await AdmitAsync(world, by, b.PatientId, stay.Department, stay.Doctor, $"admit {b.Spec.Link}"), b.PatientId, by, stay.End));
             if (stay.End == AdmissionStatus.Cancelled)
                 ServiceWorld.Ok(await world.AdmissionsBy(by).CancelAsync(stays[^1].Id), $"cancel the stay of {b.Spec.Link}");
             await MoveDoctorAsync(world, stay.Doctor, home);
@@ -239,13 +250,16 @@ public static class CareTeamWorldBuilder
         foreach (var (id, status) in visits.Where(v => v.Item2 is AppointmentStatus.Completed or AppointmentStatus.NoShow))
             await UpdateAsync(world, id, d => d.Status = status, $"set appointment {id} to {status}");
 
-        foreach (var (id, by, _) in stays.Where(s => s.End == AdmissionStatus.Discharged))
+        foreach (var (id, _, by, _) in stays.Where(s => s.End == AdmissionStatus.Discharged))
             ServiceWorld.Ok(await world.AdmissionsBy(by).DischargeAsync(id, new AdmissionDischargeDto()), $"discharge stay {id}");
 
         var patients = new List<BuiltPatient>();
         foreach (var b in booked)
         {
-            var recordId = await world.AddAsync(Record(b.PatientId, b.AnchorDoctor, b.Spec.Record, world.Clock.GetUtcNow().UtcDateTime), r => r.Id);
+            var onStay = b.Spec.Link is Link.CallerWroteOnStayThenMoved or Link.CallersDeletedDraftOnStay;
+            var record = Record(b.PatientId, onStay ? CallerDoctor(staff) : b.AnchorDoctor, b.Spec.Record, world.Clock.GetUtcNow().UtcDateTime);
+            if (onStay) (record.AdmissionId, record.StayDepartmentId) = (stays.Single(s => s.PatientId == b.PatientId).Id, staff.DepartmentB);
+            var recordId = await world.AddAsync(record, r => r.Id);
             patients.Add(new BuiltPatient(b.Spec.Link, CareTeamWorlds.InTeam.Contains(b.Spec.Link), b.Spec.Required, b.PatientId,
                 recordId, b.Spec.Record == RecordState.DeletedDraft));
         }
@@ -276,6 +290,7 @@ public static class CareTeamWorldBuilder
         // Linked by a stay only: the visit is an outsider's.
         Link.AdmittedToCallersDepartment or Link.DischargedFromCallersDepartment or Link.AdmittedToAssignedDepartment
             or Link.CallerResponsibleThenMoved or Link.CancelledStayInCallersDepartment or Link.CancelledStayOfCaller or Link.AdmittedElsewhere
+            or Link.CallerWroteOnStayThenMoved or Link.CallersDeletedDraftOnStay
             or Link.ResponsibleMovedInAfterAdmission or Link.AdmittedToEndedAssignmentDepartment => (s.Outsiders[1], s.Outsiders[1]),
         _ => throw new ArgumentOutOfRangeException(nameof(link))
     };
@@ -286,7 +301,9 @@ public static class CareTeamWorldBuilder
         Link.AdmittedToCallersDepartment => (s.DepartmentA, s.ColleagueInA, AdmissionStatus.Admitted),
         Link.DischargedFromCallersDepartment => (s.DepartmentA, s.ColleagueInA, AdmissionStatus.Discharged),
         Link.CancelledStayInCallersDepartment => (s.DepartmentA, s.ColleagueInA, AdmissionStatus.Cancelled),
-        Link.AdmittedToAssignedDepartment or Link.AdmittedToEndedAssignmentDepartment => (s.DepartmentB, s.DoctorInB, AdmissionStatus.Admitted),
+        // The caller wrote while they worked in B, under the doctor responsible there.
+        Link.AdmittedToAssignedDepartment or Link.AdmittedToEndedAssignmentDepartment
+            or Link.CallerWroteOnStayThenMoved or Link.CallersDeletedDraftOnStay => (s.DepartmentB, s.DoctorInB, AdmissionStatus.Admitted),
         // Entered while the caller worked in B, where they do not work when they ask.
         Link.CallerResponsibleThenMoved => (s.DepartmentB, CallerDoctor(s), AdmissionStatus.Admitted),
         Link.CancelledStayOfCaller => (s.DepartmentB, CallerDoctor(s), AdmissionStatus.Cancelled),
