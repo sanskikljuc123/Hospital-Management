@@ -39,6 +39,8 @@ with a comment directly above the attribute line, reviewed in the diff:
 Usage:
   python3 -I scripts/validation_mutants.py --list [files...]      the mutants, nothing run
   python3 -I scripts/validation_mutants.py [files...]             every DTO file when no file is named
+  ... --part <k>/<n>            with either: only part k of n of the mutants, so n jobs share them (mutation.yml); every
+                                mutant is in exactly one part, and a stale acceptance fails every part
 Writes a Markdown summary to $GITHUB_STEP_SUMMARY when it is set. Changes the DTO files while it runs and restores
 them; run it in a clean checkout.
 """
@@ -212,11 +214,27 @@ def _terminated(signum, frame):
     raise KeyboardInterrupt  # so the finally below restores the mutated file when the job is cancelled
 
 
+def part_argument(args):
+    """(k, n) of `--part k/n`, (1, 1) without it; both are taken out of `args`. Anything else stops the run, so no part
+    is silently left out."""
+    if "--part" not in args:
+        return 1, 1
+    at = args.index("--part")
+    value = "".join(args[at + 1:at + 2])
+    match = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", value)
+    if not match or int(match.group(1)) > int(match.group(2)):
+        raise SystemExit(f"--part needs <k>/<n> with 1 <= k <= n, not '{value}'")
+    del args[at:at + 2]
+    return int(match.group(1)), int(match.group(2))
+
+
 def main(argv):
     signal.signal(signal.SIGTERM, _terminated)
     args = list(argv)
+    part, parts = part_argument(args)
     listing = "--list" in args
-    files = [ROOT / a for a in args if a != "--list"] or sorted(DTOS.glob("*.cs"))
+    named = [ROOT / a for a in args if a != "--list"]
+    files = named or sorted(DTOS.glob("*.cs"))
 
     rows, failed, whole_suite = [], False, 0
     for path in files:
@@ -225,6 +243,12 @@ def main(argv):
             print(f"{path.relative_to(ROOT).as_posix()}:{index + 1}: accepted mutant {stale} does not exist "
                   "(any more): remove or correct the comment")
             failed = True
+    # Every n-th mutant of one list over all files: every mutant is in exactly one part.
+    every = [(path, *mutant) for path in files for mutant in mutants(path.read_bytes().decode("utf-8"))]
+    chosen = every[part - 1::parts]
+    if not every and not named:
+        print("No validation attribute found, so nothing was verified.")
+        return 1
     if not listing:
         status, tail, _ = run_tests()
         print(f"Baseline (unchanged code): {status}", flush=True)
@@ -238,27 +262,25 @@ def main(argv):
             print(f"The tests of the first step (--filter {FIRST_STEP}) must pass on the unchanged code on their own "
                   "before mutants can be judged:\n" + tail)
             return 1
-    for path in files:
+    for path, index, mutant_id, mutated in chosen:
         original_bytes = path.read_bytes()
-        original = original_bytes.decode("utf-8")
-        for index, mutant_id, mutated in mutants(original):
-            name = f"{path.relative_to(ROOT).as_posix()}:{index + 1} {mutant_id}"
-            reason = accepted(original, index).get(mutant_id)
-            if listing:
-                print(name + (f" (accepted: {reason})" if reason else ""))
-                continue
-            if reason:
-                rows.append((name, "accepted", reason))
-                continue
-            try:
-                path.write_bytes(mutated.encode("utf-8"))
-                status, tail, step = judge()
-            finally:
-                path.write_bytes(original_bytes)
-            whole_suite += step == "whole suite"
-            print(f"{name}: {status} ({step})", flush=True)
-            rows.append((name, status, tail.replace("\n", " ")[:200]))
-            failed |= status != "killed"
+        name = f"{path.relative_to(ROOT).as_posix()}:{index + 1} {mutant_id}"
+        reason = accepted(original_bytes.decode("utf-8"), index).get(mutant_id)
+        if listing:
+            print(name + (f" (accepted: {reason})" if reason else ""))
+            continue
+        if reason:
+            rows.append((name, "accepted", reason))
+            continue
+        try:
+            path.write_bytes(mutated.encode("utf-8"))
+            status, tail, step = judge()
+        finally:
+            path.write_bytes(original_bytes)
+        whole_suite += step == "whole suite"
+        print(f"{name}: {status} ({step})", flush=True)
+        rows.append((name, status, tail.replace("\n", " ")[:200]))
+        failed |= status != "killed"
     if listing:
         return 1 if failed else 0
     counts = {s: sum(1 for _, status, _ in rows if status == s) for s in ("killed", "survived", "error", "accepted")}
@@ -266,6 +288,9 @@ def main(argv):
                f"{counts['killed']} killed, {counts['survived']} survived, {counts['error']} could not be run, "
                f"{counts['accepted']} accepted, of {len(rows)} mutants in {len(files)} DTO file(s). "
                f"{whole_suite} mutant(s) needed the whole suite.", ""]
+    if parts > 1:
+        summary += [f"Part {part} of {parts}: {len(chosen)} of the {len(every)} mutant(s); the other parts judge the "
+                    "rest.", ""]
     if rows:
         summary += ["| Mutant | Result | Detail |", "|---|---|---|"]
         summary += [f"| `{name}` | {status} | {detail.replace('|', '/')} |" for name, status, detail

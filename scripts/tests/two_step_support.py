@@ -24,7 +24,7 @@ class TwoStepCases:
     in_first_step = ""  # the full name of a test the first step runs
     only_whole_suite = ""  # the full name of a test only the whole suite runs
 
-    def run_main(self, results):
+    def run_main(self, results, *args):
         """Runs main() on a temporary file with scripted run_tests results; KeyboardInterrupt as a result is raised,
         and a list is a kill by the tests it names ("killed" alone: by one only the whole suite runs).
         Returns the exit code (None when interrupted), the calls as (filter, file bytes), the original and the final
@@ -49,7 +49,7 @@ class TwoStepCases:
                     mock.patch.object(self.script, "ROOT", pathlib.Path(folder)), \
                     mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(output):
                 try:
-                    code = self.script.main([str(path)])
+                    code = self.script.main([str(path), *args])
                 except KeyboardInterrupt:
                     pass
             return code, calls, original, path.read_bytes(), output.getvalue()

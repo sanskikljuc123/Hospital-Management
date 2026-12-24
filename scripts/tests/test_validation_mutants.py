@@ -3,15 +3,19 @@ python3 -m unittest discover -s scripts/tests
 
 Risk: R-119, R-120
 """
+import contextlib
+import io
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import validation_mutants  # noqa: E402
-from two_step_support import TwoStepCases  # noqa: E402
+from two_step_support import GREEN, TwoStepCases  # noqa: E402
 
 
 def dto(*body):
@@ -132,6 +136,58 @@ class TwoSteps(TwoStepCases, unittest.TestCase):
         folders = {str(path.parent.relative_to(tests)) for path in tests.rglob("*.cs")
                    if '[Trait("Category", "Property")]' in path.read_text(encoding="utf-8")}
         self.assertEqual({"PropertyBased"}, folders)
+
+
+    def test_a_part_judges_its_own_mutants_and_the_parts_together_judge_them_all(self):
+        judged = []
+        for part, expected in ((1, [self.mutant_ids[0], self.mutant_ids[2]]), (2, [self.mutant_ids[1]])):
+            with self.subTest(part=part):
+                code, calls, original, final, output = self.run_main(GREEN + ["killed"] * len(expected),
+                                                                     "--part", f"{part}/2")
+                ids = [line.split(" ")[1].removesuffix(":") for line in output.splitlines()
+                       if line.startswith("Sample.cs:")]
+                self.assertEqual((0, expected, len(GREEN) + len(expected)), (code, ids, len(calls)))
+                self.assertEqual(original, final)
+                self.assertIn(f"Part {part} of 2: {len(expected)} of the 3 mutant(s); the other parts judge the rest.",
+                              output)
+                judged += ids
+        self.assertEqual(sorted(self.mutant_ids), sorted(judged))
+
+    def test_a_survivor_fails_the_part_that_judges_it(self):
+        self.assertEqual(1, self.run_main([*GREEN, "survived", "survived"], "--part", "2/2")[0])
+        self.assertEqual(0, self.run_main([*GREEN, "killed"], "--part", "2/2")[0], "positive control")
+
+
+class Parts(unittest.TestCase):
+    def listed(self, *args):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(0, validation_mutants.main(["--list", *args]))
+        return output.getvalue().splitlines()
+
+    def test_the_parts_of_the_real_dtos_hold_every_mutant_exactly_once(self):
+        # Counted without the script's own list, so a mutant that no part gets shows.
+        every = [f"{path.relative_to(validation_mutants.ROOT).as_posix()}:{index + 1} {mutant_id}"
+                 for path in validation_mutants.DTOS.glob("*.cs")
+                 for index, mutant_id, _ in validation_mutants.mutants(path.read_text(encoding="utf-8"))]
+        self.assertGreater(len(every), 100, "the real DTOs were read")
+        for parts in (1, 4, 7):
+            with self.subTest(parts=parts):
+                found = [line.split(" (accepted: ")[0] for part in range(1, parts + 1)
+                         for line in self.listed("--part", f"{part}/{parts}")]
+                self.assertEqual(sorted(every), sorted(found))
+
+    def test_anything_but_a_part_of_the_whole_stops_the_run(self):
+        for value in (["0/4"], ["5/4"], ["1/0"], ["x"], ["1"], ["/4"], ["1/4/4"], []):
+            with self.subTest(value), self.assertRaisesRegex(SystemExit, "--part needs <k>/<n>"):
+                validation_mutants.main(["--list", "--part", *value])
+
+    def test_a_run_of_every_dto_that_finds_no_mutant_fails(self):
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(output), \
+                mock.patch.object(validation_mutants, "DTOS", pathlib.Path(folder)):
+            self.assertEqual(1, validation_mutants.main(["--part", "1/4"]))
+        self.assertIn("No validation attribute found, so nothing was verified.", output.getvalue())
 
 
 class Repository(unittest.TestCase):

@@ -81,6 +81,21 @@ class NightlyJobs(unittest.TestCase):
                 self.assertIn("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'", text)
                 self.assertIn(marker, text)
 
+    def test_the_validation_mutants_are_shared_by_parts_numbered_without_a_gap(self):
+        # job-total is the number of entries: [1, 2, 2] would leave part 3 of 3 out, and every job would be green.
+        text = job("validation-attributes")
+        parts = [int(n) for n in re.search(r"^        part: \[([\d, ]+)\]", text, re.M).group(1).split(",")]
+        self.assertGreater(len(parts), 1)
+        self.assertEqual(list(range(1, len(parts) + 1)), parts)
+        self.assertIn("          PART: ${{ matrix.part }}/${{ strategy.job-total }}\n"
+                      '        run: python3 -I scripts/validation_mutants.py --part "$PART"\n', text)
+        self.assertIn("      fail-fast: false", text)
+        self.assertNotRegex(text, r"(?m)^\s+(?:exclude|include|continue-on-error):")
+
+    def test_the_first_run_of_the_component_tests_may_take_longer_than_the_default_five_minutes(self):
+        stryker = (ROOT / "frontend-web" / "stryker.config.mjs").read_text(encoding="utf-8")
+        self.assertGreaterEqual(int(re.search(r"^  dryRunTimeoutMinutes: (\d+),$", stryker, re.M).group(1)), 10)
+
     def test_the_frontend_nightly_run_is_report_only(self):
         # Q-143 4: no --break-at and the config's own break stays null, so the score never fails the run.
         self.assertNotIn("--break", job("frontend-mutation"))

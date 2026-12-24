@@ -17,6 +17,9 @@ export default {
   // Stryker restores every file when it ends; locally, commit or stash first.
   inPlace: true,
   concurrency: 2,
+  // The first run of all component tests, before any mutant. The default of 5 minutes stopped a nightly shard on
+  // 2026-12-24, when the same run took 3 to 4½ minutes in the others; a run that hangs still ends at the job's limit.
+  dryRunTimeoutMinutes: 15,
   // The gate is about changed lines (mutation_summary.py), not a file's score.
   thresholds: { high: 95, low: 90, break: null },
 };
