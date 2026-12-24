@@ -1,0 +1,15 @@
+{
+  "id": "B-1141",
+  "control": "An answer that arrives after its test ended is dropped, so the next test's store stays fresh",
+  "risks": [
+    "R-071"
+  ],
+  "file": "frontend-web/src/test/setup.ts",
+  "find": "(response) => settle(response.config, () => response),",
+  "replace": "(response) => response,",
+  "level": "component",
+  "tests": [
+    "src/test/isolation.test.tsx > component tests do not inherit state from earlier tests @R-071 keeps a fresh store when that service arrives"
+  ],
+  "expect_message": "a late answer changed the store"
+}
