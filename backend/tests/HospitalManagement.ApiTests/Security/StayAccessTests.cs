@@ -231,7 +231,7 @@ public class StayAccessTests : IAsyncLifetime
         if (inZBefore) await _data.TransferAsync(_dz, stay, _y, _d2Id);
         await _data.TransferAsync(_d2, stay, _z, _dzId); // the wrong one
         if (also == "a change of doctor in Z")
-            Assert.Equal(HttpStatusCode.OK, (await SendAsync(_dz, "POST", $"/api/Admission/{stay}/responsible-doctor", new { responsibleDoctorId = dz2Id })).Status);
+            await _data.ChangeResponsibleDoctorAsync(_dz, stay, dz2Id);
         string[] wrong = ["DZ", "NZ"], right = ["D2", "D3", "NY"];
         string[] Lines(string[] staff, Func<bool, string[]> answers) => staff.Select(who => $"{who}: {string.Join("; ", answers(who[0] == 'D'))}").ToArray();
         Assert.Equal(Lines(wrong, InTheTeam), await AnswersOfAsync(wrong)); // before the correction (rule 4)

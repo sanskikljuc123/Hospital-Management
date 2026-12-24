@@ -412,8 +412,8 @@ administrator may end it early (Q-132, Q-170 … Q-174). API ✅ · UI ✅ (Medi
 Steps: a doctor or nurse admits a patient to their own department under a responsible doctor of that department; a
 doctor of the department discharges the patient, transfers them to another department or hands them to another doctor
 (Q-178, Q-187, Q-188). A mistaken admission is cancelled, a mistaken discharge is reopened and a
-transfer to the wrong department undone by an administrator (Q-177, Q-180 … Q-185). Until it is cancelled, a stay puts the patient in the care team
-of its department, of its responsible doctor, of its former ones (Q-178) and of every doctor with a draft or signed record on it that is not deleted (Q-177, Q-186, Q-194). A medical record may be written on
+transfer to the wrong department undone by an administrator (Q-177, Q-180 … Q-185, Q-196). Until it is cancelled, a stay puts the patient in the care team
+of its department, of its responsible doctor, of its former ones (Q-178), except through a corrected transfer (Q-196), and of every doctor with a draft or signed record on it that is not deleted (Q-177, Q-186, Q-194). A medical record may be written on
 the stay instead of a visit (Q-179). API ✅ · UI not
 yet. The numbers left out belong to the later parts of the phase (Q-177).
 

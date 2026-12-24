@@ -499,6 +499,14 @@ public sealed class TestData
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"the patient must be transferred, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     }
 
+    /// <summary>A doctor of the stay's department makes another doctor of it responsible; asserts 200 (rule 18).</summary>
+    public async Task ChangeResponsibleDoctorAsync(TestUser doctor, int stayId, int responsibleDoctorId)
+    {
+        using var client = _factory.ClientFor(doctor);
+        using var response = await client.PostAsJsonAsync($"/api/Admission/{stayId}/responsible-doctor", new { responsibleDoctorId }, Json);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"the doctor must be changed, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+    }
+
     /// <summary>The administrator undoes the stay's last transfer, to the wrong department given; asserts 200 (rule 18).</summary>
     public async Task CorrectTransferAsync(int stayId, int wrongDepartmentId)
     {

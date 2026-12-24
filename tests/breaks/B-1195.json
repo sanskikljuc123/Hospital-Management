@@ -1,0 +1,15 @@
+{
+  "id": "B-1195",
+  "control": "A refused correction of a cancelled stay changes nothing (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "return ServiceResult<AdmissionDto>.Conflict(TransferOfCancelledStay);",
+  "replace": "{ admission.ResponsibleDoctorId = await _context.Doctors.MinAsync(d => d.Id, cancellationToken); await _context.SaveChangesAsync(cancellationToken); return ServiceResult<AdmissionDto>.Conflict(TransferOfCancelledStay); }",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_ACancelledStay_IsConflict"
+  ],
+  "expect_message": "Strings differ"
+}

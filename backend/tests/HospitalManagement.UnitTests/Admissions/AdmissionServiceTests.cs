@@ -174,6 +174,13 @@ public sealed class AdmissionServiceTests : IDisposable
         Assert.Equal(before, Stored());
     }
 
+    /// <summary>The administrator's correction is a 409 with this text and changes nothing: what is stored is read before the call.</summary>
+    private async Task AssertCorrectionRefusedAsync(int id, AdmissionTransferCorrectionDto dto, string error)
+    {
+        var before = Stored();
+        AssertRefused(await As("admin").Service.CorrectTransferAsync(id, dto), ResultStatus.Conflict, error, before);
+    }
+
     // ---------- Admit ----------
 
     [Theory]
@@ -1118,9 +1125,9 @@ public sealed class AdmissionServiceTests : IDisposable
         Accepted(await As("outsideDoctor").Service.TransferAsync(id, toZ));
         As("admin");
 
-        AssertRefused(await Service.CorrectTransferAsync(id, Wrong(_y)), ResultStatus.Conflict, NotInDepartment, Stored());
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), NotInDepartment);
         var first = Accepted(await Service.CorrectTransferAsync(id, Wrong(z)));
-        AssertRefused(await Service.CorrectTransferAsync(id, Wrong(z)), ResultStatus.Conflict, NotInDepartment, Stored());
+        await AssertCorrectionRefusedAsync(id, Wrong(z), NotInDepartment);
         Assert.Equal((_y, 1), (first.DepartmentId, first.Transfers.Count));
         Assert.Equal(new DateTime?[] { null, Now }, Marks(id));
 
@@ -1128,8 +1135,8 @@ public sealed class AdmissionServiceTests : IDisposable
         var second = Accepted(await Service.CorrectTransferAsync(id, Wrong(_y)));
         Assert.Equal((_x, _staff["responsible"], 0), (second.DepartmentId, second.ResponsibleDoctorId, second.Transfers.Count));
         Assert.Equal(new DateTime?[] { Now, Now.AddHours(-1) }, Marks(id)); // the first correction keeps its time
-        AssertRefused(await Service.CorrectTransferAsync(id, Wrong(_y)), ResultStatus.Conflict, NotInDepartment, Stored());
-        AssertRefused(await Service.CorrectTransferAsync(id, Wrong(_x)), ResultStatus.Conflict, NoTransfer, Stored());
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), NotInDepartment);
+        await AssertCorrectionRefusedAsync(id, Wrong(_x), NoTransfer);
     }
 
     [Theory]
@@ -1171,8 +1178,7 @@ public sealed class AdmissionServiceTests : IDisposable
         var id = await TransferredStayAsync();
         Accepted(await As("outsideDoctor").Service.CancelAsync(id));
 
-        AssertRefused(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)), ResultStatus.Conflict,
-            "The transfer of a cancelled admission cannot be corrected", Stored());
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), "The transfer of a cancelled admission cannot be corrected");
     }
 
     [Theory]
@@ -1185,7 +1191,7 @@ public sealed class AdmissionServiceTests : IDisposable
         var id = await AdmitAsync();
         if (doctorChanged) Accepted(await As("colleague").Service.ChangeResponsibleDoctorAsync(id, Under("colleague")));
 
-        AssertRefused(await As("admin").Service.CorrectTransferAsync(id, Wrong(_x)), ResultStatus.Conflict, NoTransfer, Stored());
+        await AssertCorrectionRefusedAsync(id, Wrong(_x), NoTransfer);
         _clock.Advance(TimeSpan.FromHours(1));
         Accepted(await As("colleague").Service.TransferAsync(id, ToY()));
         Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y))); // once it moved (rule 4)
@@ -1200,8 +1206,7 @@ public sealed class AdmissionServiceTests : IDisposable
     {
         var id = await TransferredStayAsync();
 
-        AssertRefused(await As("admin").Service.CorrectTransferAsync(id, Wrong(named == "former department" ? _x : 876543)),
-            ResultStatus.Conflict, NotInDepartment, Stored());
+        await AssertCorrectionRefusedAsync(id, Wrong(named == "former department" ? _x : 876543), NotInDepartment);
         Accepted(await Service.CorrectTransferAsync(id, Wrong(_y))); // rule 4
     }
 
@@ -1214,7 +1219,7 @@ public sealed class AdmissionServiceTests : IDisposable
         _db.Departments.Remove(_db.Departments.Single(d => d.Id == _x));
         _db.SaveChanges();
 
-        AssertRefused(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)), ResultStatus.Conflict, DepartmentGone, Stored());
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), DepartmentGone);
         _clock.Advance(TimeSpan.FromHours(1));
         Accepted(await As("outsideDoctor").Service.DischargeAsync(id, At(null)));
         Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y))); // no patient lies there any more (rule 4)
