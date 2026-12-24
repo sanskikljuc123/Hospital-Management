@@ -15,8 +15,8 @@ namespace api.Controllers
     /// Clinical content. Doctors and nurses reach the records of their care team's patients, drafts included (Q-139,
     /// Q-140); patients only their own signed records (R-101). The care team is checked before anything else, and
     /// outside it, as for an unknown id, every call is an empty 403 (Q-140 4, R-111). Doctors and nurses write drafts: a
-    /// nurse only the vital signs and notes of visits in her departments (Q-158, Q-159). A record is a draft until the
-    /// doctor of its appointment signs it, and a signed record never changes (R-100). Admins have no access to clinical
+    /// nurse only the vital signs and notes of visits and stays in her departments (Q-158, Q-159, Q-179). A record is a draft
+    /// until the doctor of its appointment, or the doctor named on a stay's record, signs it, and a signed record never changes (R-100). Admins have no access to clinical
     /// content. A doctor or nurse outside the team who holds an active emergency access to the patient reads the list of
     /// that patient, a record and its history, each read audited before it is returned; every write still asks the team
     /// only (Q-170, Q-172, R-151).
@@ -111,7 +111,7 @@ namespace api.Controllers
         }
 
         /// <summary>
-        /// Any doctor of the care team, and a nurse of the visit's department, may edit a draft; a nurse only its vital signs
+        /// Any doctor of the care team, and a nurse of the visit's or stay's department, may edit a draft; a nurse only its vital signs
         /// and notes (Q-159). Every change is kept as a new revision with its editor. A signed record (409) and a stale
         /// revision (409, R-056) are refused.
         /// </summary>
@@ -135,7 +135,7 @@ namespace api.Controllers
         }
 
         /// <summary>
-        /// The doctor of the record's appointment signs the revision they saw (Q-136); from then on the record never
+        /// The doctor of the record's appointment, or named on a stay's record, signs the revision they saw (Q-136, Q-179); from then on the record never
         /// changes (R-100).
         /// </summary>
         [HttpPost("{id}/sign")]
@@ -200,7 +200,7 @@ namespace api.Controllers
         }
 
         /// <summary>
-        /// A doctor of the care team, or a nurse of the visit's department for vital signs and notes, adds an addendum to a
+        /// A doctor of the care team, or a nurse of the visit's or stay's department for vital signs and notes, adds an addendum to a
         /// signed record (Q-163). The signed content never changes (R-146); a draft gets 409.
         /// </summary>
         [HttpPost("{id}/addenda")]

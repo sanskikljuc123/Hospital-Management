@@ -1,15 +1,19 @@
 {
   "id": "B-0155",
-  "control": "A new record needs an appointment, also when the service is called directly (Q-131)",
+  "control": "A new record needs a source, also when the service is called directly (Q-131, Q-179)",
   "risks": [
     "R-053"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "if (dto.AppointmentId is not { } appointmentId)",
-  "replace": "var appointmentId = dto.AppointmentId ?? 0;\n            if (appointmentId < 0)",
+  "find": "if (dto.AppointmentId.HasValue == dto.AdmissionId.HasValue)\n                return ServiceResult<MedicalRecordDto>.Invalid(OneSourceRequired);",
+  "replace": "if (dto.AppointmentId.HasValue && dto.AdmissionId.HasValue)\n                return ServiceResult<MedicalRecordDto>.Invalid(OneSourceRequired);\n            if (!dto.AppointmentId.HasValue && !dto.AdmissionId.HasValue) dto.AppointmentId = 0;",
   "level": "unit",
   "tests": [
-    "MedicalRecordServiceTests.Create_WithoutAppointment_IsInvalid_AndStoresNothing"
+    "MedicalRecordServiceTests.Create_WithoutAppointment_IsInvalid_AndStoresNothing",
+    {
+      "test": "StayRecordServiceTests.Create_BothSourcesOrNone_IsInvalid",
+      "row": "False"
+    }
   ],
-  "expect_message": "An appointment is required"
+  "expect_message": "A medical record needs exactly one source"
 }

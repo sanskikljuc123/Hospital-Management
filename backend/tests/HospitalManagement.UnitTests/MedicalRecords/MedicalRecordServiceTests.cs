@@ -718,7 +718,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
     {
         var refused = await _service.CreateAsync(new MedicalRecordCreateDto { PatientId = _patientId, Diagnosis = "Flu" }, _doctorA);
 
-        Assert.Equal((ResultStatus.Invalid, "An appointment is required for a new medical record"), (refused.Status, refused.Error));
+        Assert.Equal((ResultStatus.Invalid, "A medical record needs exactly one source: an appointment or an admission"), (refused.Status, refused.Error));
         Assert.Empty(_db.MedicalRecords);
         Assert.Empty(_audit.Entries);
     }

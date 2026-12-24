@@ -86,6 +86,24 @@ public class DbUpdateExceptionHandlerTests
     }
 
     [Theory]
+    [InlineData("IX_MedicalRecords_AdmissionId_DoctorId_LiveDraft", "The doctor already has a draft medical record for this admission")]
+    // Positive control: another unique index gets the generic text.
+    [InlineData("IX_MedicalRecordRevisions_MedicalRecordId_Revision", "The record is referenced by other data or violates a uniqueness rule.")]
+    [Trait("Risk", "R-161")]
+    [Trait("Risk", "R-117")]
+    [Trait("Scenario", "F-22.8")]
+    public async Task LiveStayDraftIndexRefusal_Is409_WithTheServicesText(string index, string expected)
+    {
+        // Two drafts of one doctor on one stay that both passed the service's check (Q-179).
+        var error = new DbUpdateException("Simulated", new PostgresException("duplicate key value violates unique constraint",
+            "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation, constraintName: index));
+
+        var (handled, status, detail) = await HandleAsync(error);
+
+        Assert.Equal((true, 409, expected), (handled, status, detail));
+    }
+
+    [Theory]
     [InlineData("IX_Admissions_PatientId_Open", "The patient already has an open admission")]
     // Positive control: another unique index gets the generic text.
     [InlineData("IX_CorrectionRequests_AddendumId", "The record is referenced by other data or violates a uniqueness rule.")]

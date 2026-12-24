@@ -1,0 +1,18 @@
+{
+  "id": "B-0922",
+  "control": "The database refuses a record with two sources (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Data/Migrations/20261224120000_RecordFromStay.cs",
+  "find": "\"\\\"AppointmentId\\\" IS NULL OR \\\"AdmissionId\\\" IS NULL\"",
+  "replace": "\"TRUE\"",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayRecordTests.SourceConstraints_ImpossibleRecordInsertedDirectly_IsRefused",
+      "row": "two sources"
+    }
+  ],
+  "expect_message": "No exception was thrown"
+}

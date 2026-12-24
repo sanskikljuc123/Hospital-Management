@@ -1,0 +1,15 @@
+{
+  "id": "B-0925",
+  "control": "The database refuses a second open draft of a doctor on a stay (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Data/Migrations/20261224120000_RecordFromStay.cs",
+  "find": "unique: true,",
+  "replace": "unique: false,",
+  "level": "api",
+  "tests": [
+    "StayRecordTests.LiveStayDraftIndex_SecondOpenDraftOfTheDoctorInsertedDirectly_IsRefused"
+  ],
+  "expect_message": "No exception was thrown"
+}

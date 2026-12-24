@@ -1,0 +1,15 @@
+{
+  "id": "B-0924",
+  "control": "The migration accepts the oldest records without a source (Q-131, Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Data/Migrations/20261224120000_RecordFromStay.cs",
+  "find": "\"\\\"AppointmentId\\\" IS NULL OR \\\"AdmissionId\\\" IS NULL\"",
+  "replace": "\"(\\\"AppointmentId\\\" IS NULL) <> (\\\"AdmissionId\\\" IS NULL)\"",
+  "level": "api",
+  "tests": [
+    "AdmissionSourceMigrationTests.Migration_ExistingRecords_KeepTheirVisitOrNone_AndGetNoStay"
+  ],
+  "expect_message": "CK_MedicalRecords_OneSource"
+}

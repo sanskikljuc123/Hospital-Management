@@ -132,7 +132,7 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    | `AdminOnly` | Admin | Master data writes, user management, audit log, hard deletes |
    | `Staff` | Admin, Doctor, Nurse | Reading patients, appointment updates |
    | `PatientRegistration` | Admin, Nurse | Registering and editing patients (BUSINESS_FLOWS F-02; a doctor may not, RISK_REGISTER Q-017) |
-   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history, writing and deleting drafts (each only in their care team, below; a nurse writes only vital signs and notes of visits of her departments, Q-158, Q-159); opening emergency access; admitting patients and cancelling an admission (each only in their own department, Q-177) |
+   | `ClinicalStaff` | Doctor, Nurse | Reading medical records and their history, writing and deleting drafts (each only in their care team, below; a nurse writes only vital signs and notes of visits and stays of her departments, Q-158, Q-159, Q-179); opening emergency access; admitting patients and cancelling an admission (each only in their own department, Q-177) |
    | `DoctorOnly` | Doctor | Signing medical records; discharging a patient of their own department (Q-177) |
 
 3. **Ownership: `IPatientAccessPolicy`** (`api/Auth/PatientAccessPolicy.cs`). The only place that decides
@@ -177,8 +177,11 @@ Design decisions worth knowing:
   patient for 24 hours, read only, with a reason, every read audited (Q-170 … Q-174).
 - **Staff admit and discharge only in their own department** (Q-177), decided in `AdmissionService` from the
   departments `ICareTeamService` gives. A stay holds no clinical content, so all staff read every stay. Until
-  it is cancelled, the department's staff and the responsible doctor are in the patient's care team, also after the
-  discharge and after that doctor moves to another department (Q-186).
+  it is cancelled, the department's staff, the responsible doctor and every doctor with a draft or signed record on it that is not deleted (Q-194) are in the patient's
+  care team, also after the discharge and after that doctor moves to another department (Q-186).
+- **A record documents a visit or a stay, never both** (Q-179). On a stay every doctor of the patient's current department
+  writes and signs their own record; a nurse's draft belongs to the doctor responsible when she starts it. The record keeps
+  that doctor and the department, so a later change of the stay changes neither who signs nor which nurse writes.
 - **Deactivation is local.** `PUT /api/User/{id}/status` blocks a user in this API within the same
   instance immediately. Other API instances honour it within 5 minutes (per-instance cache). The Keycloak
   account stays usable for other applications; disable it in Keycloak to block sign-in entirely.
@@ -317,6 +320,7 @@ erDiagram
     Doctors ||--o{ MedicalRecords : "author"
     Doctors |o--o{ MedicalRecords : "last edited by"
     Appointments |o--o{ MedicalRecords : ""
+    Admissions |o--o{ MedicalRecords : "written on"
     MedicalRecords ||--|{ MedicalRecordRevisions : "versions"
     Doctors ||--o{ MedicalRecordRevisions : "edited by"
     MedicalRecords ||--o{ MedicalRecordAddenda : "addenda"
@@ -339,7 +343,7 @@ erDiagram
 | `Departments` | Organisational unit grouping doctors and services | Unique name |
 | `Users` | Local mirror of a Keycloak identity | Unique `KeycloakId`; `IsActive`; last login and session |
 | `Appointments` | Patient–doctor booking | Status stored as text; index on (`DoctorId`, `ScheduledAt`) |
-| `MedicalRecords` | Current diagnosis, treatment, notes | Link to the appointment it came from (same patient and doctor), required for new records (Q-131); `LastEditedByDoctorId` |
+| `MedicalRecords` | Current diagnosis, treatment, notes | Exactly one source for a new record: the appointment it came from (same patient and doctor, Q-131) or the stay it was written on, with the department at that moment (`StayDepartmentId`, no foreign key, Q-179). The database refuses two sources (`CK_MedicalRecords_OneSource`) and allows none, for the oldest records. At most one open draft per appointment, and per stay and doctor (partial unique indexes); `LastEditedByDoctorId` |
 | `MedicalRecordRevisions` | Every version of a record: content, changed fields, editing doctor, time | Unique (`MedicalRecordId`, `Revision`); revision 1 is the record as created; never updated or deleted |
 | `EmergencyAccessGrants` | A doctor's or nurse's read access to one patient outside their care team (Q-170) | Holder's user and exactly one of doctor or nurse (`CK_EmergencyAccessGrants_OneProfile`); reason as text, a description only with `Other` (`CK_EmergencyAccessGrants_TextOnlyWithOther`); active while `StartsAt <= now < EndsAt`; an early end sets `EndsAt`, `EndedEarlyAt` and `EndedBy`; indexes on (`HolderUserId`, `EndsAt`) and (`PatientId`, `EndsAt`) |
 | `Admissions` | A patient's stay in a department (Q-177) | Type and status stored as text; one open stay per patient (`IX_Admissions_PatientId_Open`); a discharge time exactly when discharged and after the admission, exactly one admitting doctor or nurse (check constraints); never deleted. `DepartmentId` has no foreign key, as for appointments (Q-140 3); while the stay is open the API refuses to delete the department |
@@ -375,7 +379,7 @@ Rules enforced by the schema:
   ```
 
 **Migrations.** `Data/Migrations` holds `InitialPostgres` (the earlier SQL Server migration was replaced)
-and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `Admissions` (stays, Q-177). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
+and `MedicalRecordRevisions` (record history; gives existing records revision 1), followed by one migration per change, the latest `RecordFromStay` (records written on a stay, Q-179). With `Database:MigrateOnStartup=true` the API applies pending migrations when it
 starts, retrying while the database comes up. That is convenient for a single instance. With several
 instances, run migrations as a separate deployment step instead.
 
@@ -541,7 +545,7 @@ blocks the gap named next to it.
 | D-5 | Synthetic data only, but everything built and tested as in production (`docs/testing/BUSINESS_FLOWS.md`) | Taken (Q-007) |
 | D-6 | One API instance or several | Taken: **one instance**, because the system runs locally only (Q-008, 2026-11-20); revisited with D-7 |
 | D-7 | Deployment target and reference topology (compose vs. Aspire publish vs. Kubernetes) | Taken: **local docker compose only**, tests in GitHub Actions (Q-006, 2026-11-20); the deployment risks are accepted for local use (RISK_REGISTER §5) |
-| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); a patient link and a change of that patient's email by a row lock on the patient (`PatientLocking`, Q-085); a stay's admission, end and reopening by row locks on the stay, its department and its patient (`AdmissionLocking`, R-160); the first requests of one sign-in by a row lock on the user (`UserLocking`, R-164); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
+| D-8 | Atomic with the change: the audit entry, the record revision and the outbox messages (one transaction per write request; audit fails closed). Delivered afterwards, at least once: notifications. Rules that span two requests on one appointment (a record vs. its status) are serialized by a row lock on the appointment (`AppointmentLocking`, A-006); a patient link and a change of that patient's email by a row lock on the patient (`PatientLocking`, Q-085); a stay's admission, end and reopening by row locks on the stay, its department and its patient (`AdmissionLocking`, R-160), and a new record against the stay's cancellation by the same lock on the stay (R-161); the first requests of one sign-in by a row lock on the user (`UserLocking`, R-164); overlapping bookings by a database constraint (R-048) | Taken (architecture review C-4) |
 | D-9 | Where authorization decisions live: role attributes and policies for *which endpoints*, `IPatientAccessPolicy` for *which patient's data*, services for business invariants (§3); enforced by an architecture test | Taken (architecture review C-3) |
 | D-10 | Error contract: ProblemDetails only | Taken: every error with a reason is ProblemDetails (`HospitalControllerBase`), an ownership or role 403 is empty; pinned by `ErrorContractTests` and described in `contracts/openapi.json` (R-061) |
 | D-11 | API contracts: where DTOs live, versioning, how the front end gets its types | **Open** |

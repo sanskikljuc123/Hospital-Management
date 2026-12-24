@@ -1,7 +1,8 @@
 namespace Domain.Entities
 {
     /// <summary>
-    /// A record is written as a draft and signed by the doctor of its appointment. A signed record never changes
+    /// A record is written as a draft and signed by the doctor of its appointment, or by the doctor named on a record of a
+    /// stay (Q-179). A signed record never changes
     /// and is never deleted (RISK_REGISTER R-100, Q-131).
     /// </summary>
     public enum MedicalRecordStatus
@@ -18,9 +19,21 @@ namespace Domain.Entities
         public Patient? Patient { get; set; }
         public int DoctorId { get; set; }
         public Doctor? Doctor { get; set; }
-        /// <summary>Required for every new record (Q-131); null only on records written before that rule.</summary>
+        /// <summary>
+        /// The visit the record documents. A new record has exactly one source, a visit or a stay (Q-131, Q-179); only records
+        /// written before that rule have neither.
+        /// </summary>
         public int? AppointmentId { get; set; }
         public Appointment? Appointment { get; set; }
+        /// <summary>The stay the record was written on; null for a visit's record.</summary>
+        public int? AdmissionId { get; set; }
+        public Admission? Admission { get; set; }
+        /// <summary>
+        /// The patient's department when a stay's record was started: a nurse writes on it by this department, also after the
+        /// patient moves (Q-179, R-159). Null for a visit's record, whose appointment names the department. Without a foreign
+        /// key, like the stay's own (Q-140 3).
+        /// </summary>
+        public int? StayDepartmentId { get; set; }
         /// <summary>Required to sign; a draft may have none yet.</summary>
         public string? Diagnosis { get; set; }
         public string? Treatment { get; set; }

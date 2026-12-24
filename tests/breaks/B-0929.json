@@ -1,0 +1,22 @@
+{
+  "id": "B-0929",
+  "control": "Only a doctor of the patient's current department writes on the stay, seen through the API (Q-179)",
+  "risks": [
+    "R-159"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "d.Id == editor.DoctorId && d.DepartmentId == admission.DepartmentId",
+  "replace": "d.Id == editor.DoctorId",
+  "level": "api",
+  "tests": [
+    {
+      "test": "StayRecordTests.CreateRecord_ByStaffOfAnotherDepartment_Returns403WithReason_AndCreatesNothing",
+      "row": "\"doctor\""
+    },
+    {
+      "test": "StayRecordTests.CreateRecord_ByStaffOfAnotherDepartment_Returns403WithReason_AndCreatesNothing",
+      "row": "emergency"
+    }
+  ],
+  "expect_message": "Forbidden"
+}

@@ -5,8 +5,8 @@
     "R-142"
   ],
   "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
-  "find": "DoctorId = appointment.DoctorId,\n                AppointmentId = appointmentId,",
-  "replace": "DoctorId = _context.Doctors.Max(d => d.Id),\n                AppointmentId = appointmentId,",
+  "find": "DoctorId = source!.DoctorId,",
+  "replace": "DoctorId = source!.DoctorId > 0 ? _context.Doctors.Max(d => d.Id) : 0,",
   "level": "unit",
   "tests": [
     "NurseDraftServiceTests.Create_ByNurseOfTheVisitsDepartment_RecordDoctorIsTheAppointmentsDoctor_RevisionOneNamesTheNurse"

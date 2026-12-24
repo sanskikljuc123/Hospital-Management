@@ -1,0 +1,15 @@
+{
+  "id": "B-0931",
+  "control": "The index of open drafts counts each doctor apart (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Data/Migrations/20261224120000_RecordFromStay.cs",
+  "find": "columns: new[] { \"AdmissionId\", \"DoctorId\" }",
+  "replace": "columns: new[] { \"AdmissionId\" }",
+  "level": "api",
+  "tests": [
+    "StayRecordTests.LiveStayDraftIndex_SecondOpenDraftOfTheDoctorInsertedDirectly_IsRefused"
+  ],
+  "expect_message": "the draft must be created"
+}

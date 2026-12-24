@@ -1,0 +1,26 @@
+{
+  "id": "B-0899",
+  "control": "Only a doctor of the patient's current department writes on the stay (Q-179)",
+  "risks": [
+    "R-159"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "d.Id == editor.DoctorId && d.DepartmentId == admission.DepartmentId",
+  "replace": "d.Id == editor.DoctorId",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "StayRecordServiceTests.Create_ByStaffOfAnotherDepartment_IsForbidden",
+      "row": "outsideDoctor"
+    },
+    {
+      "test": "StayRecordServiceTests.Create_ByStaffOfAnotherDepartment_IsForbidden",
+      "row": "doctorWithoutDepartment"
+    },
+    {
+      "test": "StayRecordServiceTests.Create_ByStaffOfAnotherDepartment_IsForbidden",
+      "row": "responsible"
+    }
+  ],
+  "expect_message": "current department"
+}

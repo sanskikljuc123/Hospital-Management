@@ -1,0 +1,19 @@
+{
+  "id": "B-0913",
+  "control": "A deleted draft keeps nobody in the care team (Q-194)",
+  "risks": [
+    "R-158",
+    "R-159"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "|| a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)",
+  "replace": "|| a.Records.Any(r => r.DoctorId == doctorId)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_KeepsTheDoctorOfARecordOnItInTheTeam_AfterTheyMoved",
+      "row": "their deleted draft"
+    }
+  ],
+  "expect_message": "(True, False)"
+}

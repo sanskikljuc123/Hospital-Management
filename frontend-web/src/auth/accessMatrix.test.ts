@@ -61,7 +61,7 @@ const ROLE_COLUMNS = ["Admin", "Doctor", "Nurse", "Patient"];
 // Exactly these cell texts are read (RISK_REGISTER Q-098, Q-102 4); any other text fails the test. "Linked" allows the
 // role; whether the account is linked to a doctor profile is checked at run time from /User/me (Q-108). "Team" allows
 // the role too: the API decides per record whether the patient is in the caller's care team (Q-139, Q-140), and for a
-// nurse's write whether the visit is in her department and the draft hers (Q-158). "Team or emergency", "Linked, outside
+// nurse's write whether the visit or the stay is in her department and the draft hers (Q-158, R-159). "Team or emergency", "Linked, outside
 // the team" and "Holder" allow the role; the API decides per patient and per grant (Q-170, Q-173).
 const ALLOWED = [
   "Yes",
@@ -70,8 +70,9 @@ const ALLOWED = [
   "Team",
   "Team (filtered list)",
   "Linked, Team",
-  "Linked, visit's department",
-  "Linked, Team, visit's department",
+  "Linked, own visit or stay's department",
+  "Linked, visit's or stay's department",
+  "Linked, Team, the record's department (visit's or stay's)",
   "Linked, Team, own draft",
   "Team or emergency",
   "Team or emergency (filtered list)",

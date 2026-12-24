@@ -37,25 +37,27 @@ namespace Services.MedicalRecordService
         /// </summary>
         Task<ServiceResult<RecordEditor>> GetCurrentEditorAsync(CareTeam? team, CancellationToken cancellationToken = default);
         /// <summary>
-        /// A new draft for a visit (Q-131). A doctor writes only for their own visits; a nurse for visits of her
+        /// A new draft for a visit or on a stay, exactly one of them (Q-131, Q-179). A doctor writes only for their own visits; a nurse for visits of her
         /// departments, and the record's doctor is then the visit's doctor (Q-158). A visit has at most one live draft (R-122).
+        /// On a stay every doctor of its department writes their own record, and a nurse of it starts one for the doctor responsible
+        /// now; each doctor has at most one live draft there (R-159, R-161).
         /// </summary>
         Task<ServiceResult<MedicalRecordDto>> CreateAsync(MedicalRecordCreateDto dto, RecordEditor editor, CancellationToken cancellationToken = default);
         /// <summary>A doctor's draft; the same as <see cref="CreateAsync(MedicalRecordCreateDto, RecordEditor, CancellationToken)"/>.</summary>
         Task<ServiceResult<MedicalRecordDto>> CreateAsync(MedicalRecordCreateDto dto, int doctorId, CancellationToken cancellationToken = default);
         /// <summary>
         /// Saves a draft at the revision the editor saw (R-056). A nurse changes only the vital signs and the notes, and
-        /// only on drafts of visits of her departments (Q-159, R-140, R-144).
+        /// only on drafts of visits and stays of her departments (Q-159, R-140, R-144, R-159).
         /// </summary>
         Task<ServiceResult<MedicalRecordDto>> UpdateAsync(int id, MedicalRecordUpdateDto dto, RecordEditor editor, CancellationToken cancellationToken = default);
         /// <summary>A doctor's save; the same as <see cref="UpdateAsync(int, MedicalRecordUpdateDto, RecordEditor, CancellationToken)"/>.</summary>
         Task<ServiceResult<MedicalRecordDto>> UpdateAsync(int id, MedicalRecordUpdateDto dto, int doctorId, CancellationToken cancellationToken = default);
         /// <summary>Signs a draft at the revision the doctor saw; a signed record never changes (R-100, Q-136).</summary>
-        /// <param name="doctorId">The signer: the doctor linked to the caller; must be the doctor of the record's appointment.</param>
+        /// <param name="doctorId">The signer: the doctor linked to the caller; must be the doctor of the record's appointment, or the one named on a stay's record.</param>
         Task<ServiceResult<MedicalRecordDto>> SignAsync(int id, MedicalRecordSignDto dto, int doctorId, CancellationToken cancellationToken = default);
         /// <summary>
         /// Hides a draft; its history is kept (Q-135). The record's doctor deletes it, and so does the nurse who started it
-        /// while the visit is in her departments.
+        /// while the visit or the stay's record is in her departments.
         /// </summary>
         Task<ServiceResult<bool>> DeleteDraftAsync(int id, RecordEditor editor, CancellationToken cancellationToken = default);
         /// <summary>A doctor's delete; the same as <see cref="DeleteDraftAsync(int, RecordEditor, CancellationToken)"/>.</summary>

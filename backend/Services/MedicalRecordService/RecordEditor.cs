@@ -2,7 +2,7 @@ namespace Services.MedicalRecordService
 {
     /// <summary>
     /// Who writes a medical record: the doctor or the nurse linked to the caller's account, never a value from the
-    /// request. A nurse writes only drafts of visits in <see cref="DepartmentIds"/>, her department and the department of
+    /// request. A nurse writes only drafts of visits and stays in <see cref="DepartmentIds"/>, her department and the department of
     /// her active assignment (Q-158, R-144).
     /// </summary>
     public sealed record RecordEditor

@@ -1,0 +1,15 @@
+{
+  "id": "B-0898",
+  "control": "No record is written on a cancelled stay (Q-179)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "backend/Services/MedicalRecordService/MedicalRecordService.cs",
+  "find": "if (admission.Status == AdmissionStatus.Cancelled)",
+  "replace": "if (admission.Status == (AdmissionStatus)99)",
+  "level": "unit",
+  "tests": [
+    "StayRecordServiceTests.Create_OnACancelledStay_IsConflict"
+  ],
+  "expect_message": "written on a cancelled"
+}
