@@ -1,0 +1,15 @@
+{
+  "id": "B-0993",
+  "control": "After a correction only the former department acts on the stay (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.DepartmentId = transfer.FromDepartmentId;",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AfterACorrection_OnlyTheFormerDepartmentActs"
+  ],
+  "expect_message": "Only a doctor of"
+}

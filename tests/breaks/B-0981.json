@@ -1,0 +1,18 @@
+{
+  "id": "B-0981",
+  "control": "A transfer is corrected also after the discharge (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (admission.Status == AdmissionStatus.Cancelled) return",
+  "replace": "if (admission.Status != AdmissionStatus.Admitted) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_ADischargedStay_IsCorrected_AndStaysDischarged",
+      "row": "nothing else"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

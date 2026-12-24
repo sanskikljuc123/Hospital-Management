@@ -367,6 +367,71 @@ public class AdmissionTests : IAsyncLifetime
             JsonDocument.Parse(entry.GetProperty("details").GetString()!).RootElement.GetProperty("Reason").GetString()));
     }
 
+    [Theory]
+    [InlineData(false, 20, ' ', "DepartmentId", "The DepartmentId field is required.")]
+    [InlineData(true, 0, ' ', "Reason", "The Reason field is required.")]
+    [InlineData(true, 10, ' ', "Reason", "The Reason field is required.")]
+    [InlineData(true, 9, 'r', "Reason", "The field Reason must be a string or array type with a minimum length of '10'.")]
+    [InlineData(true, 501, 'r', "Reason", "The field Reason must be a string or array type with a maximum length of '500'.")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_MissingDepartmentOrReasonOutsideTheLimits_Returns400_NothingChanges(bool withDepartment, int length,
+        char letter, string field, string message)
+    {
+        var (id, wrong) = await TransferredStayAsync();
+        var before = await GetAsync(_nurse, $"/api/Admission/{id}");
+        var body = new Dictionary<string, object> { ["reason"] = withDepartment ? new string(letter, length) : "Moved to the wrong department" };
+        if (withDepartment) body["departmentId"] = wrong;
+
+        using var refused = await PostAsync(_data.AdminUser, $"/api/Admission/{id}/correct-transfer", body);
+
+        var problem = ErrorBody.AssertRevealsNothing(refused, await refused.Content.ReadAsStringAsync(), HttpStatusCode.BadRequest, []);
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateObject());
+        Assert.Equal(field, error.Name);
+        Assert.Contains(message, error.Value.EnumerateArray().Select(m => m.GetString()));
+        // Control (rule 4): CorrectTransfer_ReasonAtTheLimits_* corrects the same transfer with 10 and with 500 characters.
+        Assert.Equal(before, await GetAsync(_nurse, $"/api/Admission/{id}"));
+        Assert.Equal(new[] { "Admission.Transferred", "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+    }
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(500)]
+    [Trait("Risk", "R-162")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_ReasonAtTheLimits_NobodyOnTheStaySeesItOrTheMove(int length)
+    {
+        var (id, wrong) = await TransferredStayAsync();
+        Assert.Single(Transfers((await GetAsync(_patient, $"/api/Admission/{id}")).Body)); // shown until it is corrected (rule 4)
+        var reason = new string('r', length);
+
+        using var corrected = await PostAsync(_data.AdminUser, $"/api/Admission/{id}/correct-transfer", new { departmentId = wrong, reason });
+
+        var body = await corrected.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, corrected.StatusCode);
+        Assert.DoesNotContain(reason, body, StringComparison.Ordinal); // control: the audit entry below holds it
+        Assert.Equal(_department, JsonDocument.Parse(body).RootElement.GetProperty("departmentId").GetInt32());
+        Assert.Empty(Transfers(body));
+        Assert.Equal((HttpStatusCode.OK, body), await GetAsync(_patient, $"/api/Admission/{id}"));
+        Assert.Equal((HttpStatusCode.OK, body), await GetAsync(_nurse, $"/api/Admission/{id}"));
+        Assert.Equal((HttpStatusCode.OK, body), await GetAsync(_data.AdminUser, $"/api/Admission/{id}"));
+        var entry = (await _data.AuditEntriesAsync("Admission", id))[0];
+        Assert.Equal(("Admission.TransferCorrected", reason), (entry.GetProperty("action").GetString(),
+            JsonDocument.Parse(entry.GetProperty("details").GetString()!).RootElement.GetProperty("Reason").GetString()));
+    }
+
+    private static JsonElement[] Transfers(string stay) => JsonDocument.Parse(stay).RootElement.GetProperty("transfers").EnumerateArray().ToArray();
+
+    /// <summary>A stay transferred to another department, the wrong one.</summary>
+    private async Task<(int Id, int WrongDepartment)> TransferredStayAsync()
+    {
+        var wrong = await _data.CreateDepartmentAsync();
+        var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId);
+        await _data.TransferAsync(_doctor, id, wrong, (await _data.LinkedDoctorAsync(wrong)).DoctorId);
+        return (id, wrong);
+    }
+
     // ---------- The database's own rules ----------
 
     [Fact]

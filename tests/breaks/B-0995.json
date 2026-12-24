@@ -1,0 +1,18 @@
+{
+  "id": "B-0995",
+  "control": "A corrected transfer gives the wrong department no access (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/CareTeamService/CareTeam.cs",
+  "find": "c.CorrectedAt == null && (c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId))",
+  "replace": "((c.CorrectedAt == null && c.FromDoctorId == doctorId) || departmentIds.Contains(c.FromDepartmentId))",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "CareTeamServiceTests.Stay_AChangeUndoneByACorrection_PutsNobodyInTheTeam",
+      "row": "\"the former department\", corrected: True"
+    }
+  ],
+  "expect_message": "Expected: False"
+}

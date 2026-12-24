@@ -1,0 +1,18 @@
+{
+  "id": "B-0992",
+  "control": "A record of the wrong department still limits the time of a transfer (Q-196, Q-197)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "m.DeletedAt == null && m.CreatedAt >= transferredAt",
+  "replace": "m.DeletedAt == null && m.StayDepartmentId == admission.DepartmentId && m.CreatedAt >= transferredAt",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.AfterACorrection_TheEarlierTransferAndTheRecordsStillLimit",
+      "row": "record of the wrong department"
+    }
+  ],
+  "expect_message": "The transfer must be"
+}

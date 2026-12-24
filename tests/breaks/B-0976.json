@@ -1,0 +1,15 @@
+{
+  "id": "B-0976",
+  "control": "A correction touches no other stay (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == admission.Id && c.CorrectedAt == null && c.Id >= transfer.Id",
+  "replace": "c.CorrectedAt == null && c.Id >= transfer.Id",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_UndoesTheTransferAndEverythingAfterIt_NothingBefore_NoOtherStay"
+  ],
+  "expect_message": "Collections differ"
+}

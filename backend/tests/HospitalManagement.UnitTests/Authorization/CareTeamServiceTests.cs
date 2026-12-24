@@ -338,6 +338,32 @@ public sealed class CareTeamServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("the former department", false, true)]
+    [InlineData("the former department", true, false)]
+    [InlineData("the former responsible doctor", false, true)]
+    [InlineData("the former responsible doctor", true, false)]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task Stay_AChangeUndoneByACorrection_PutsNobodyInTheTeam(string team, bool corrected, bool includes)
+    {
+        // Now in a third department under another doctor; before that in Cardiology under _doctor.
+        var department = _surgery.Id + 1000;
+        AddStay(_patientId, AdmissionStatus.Admitted, department, _db.AddDoctor("New").Id);
+        _db.AdmissionChanges.Add(new AdmissionChange
+        {
+            AdmissionId = _db.Admissions.Single().Id, FromDepartmentId = _cardiology.Id, ToDepartmentId = department,
+            FromDoctorId = _doctor.Id, ChangedAt = Now.UtcDateTime.AddDays(-1), CorrectedAt = corrected ? Now.UtcDateTime : null
+        });
+        _db.SaveChanges();
+
+        var asked = team == "the former department"
+            ? new CareTeam(null, new[] { _cardiology.Id })
+            : new CareTeam(_doctor.Id, new[] { _surgery.Id });
+
+        Assert.Equal(includes, await Service.IncludesPatientAsync(asked, _patientId));
+    }
+
+    [Theory]
     [InlineData("their draft", true)]
     [InlineData("their signed record", true)]
     [InlineData("their deleted draft", false)]

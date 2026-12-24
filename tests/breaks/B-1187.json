@@ -1,0 +1,18 @@
+{
+  "id": "B-1187",
+  "control": "A correction names the wrong department (Q-196)",
+  "risks": [
+    "R-165"
+  ],
+  "file": "backend/Domain/Dtos/AdmissionDtos.cs",
+  "find": "/// <summary>The wrong department, where the patient is now.</summary> [Required]",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    {
+      "test": "AdmissionTests.CorrectTransfer_MissingDepartmentOrReasonOutsideTheLimits_Returns400_NothingChanges",
+      "row": "field: \"DepartmentId\""
+    }
+  ],
+  "expect_message": "BadRequest"
+}

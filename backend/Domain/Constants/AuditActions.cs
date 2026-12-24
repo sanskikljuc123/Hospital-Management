@@ -23,6 +23,8 @@ namespace Domain.Constants
         public const string AdmissionResponsibleDoctorChanged = "Admission.ResponsibleDoctorChanged";
         /// <summary>An administrator reopened a mistaken discharge, with the previous time and the reason (Q-185).</summary>
         public const string AdmissionDischargeCorrected = "Admission.DischargeCorrected";
+        /// <summary>An administrator undid a transfer, with both departments and doctors, its time and the reason (Q-196).</summary>
+        public const string AdmissionTransferCorrected = "Admission.TransferCorrected";
         public const string MedicalRecordCreated = "MedicalRecord.Created";
         public const string MedicalRecordUpdated = "MedicalRecord.Updated";
         /// <summary>The doctor of the record's appointment signed it; from then on it never changes (R-100).</summary>

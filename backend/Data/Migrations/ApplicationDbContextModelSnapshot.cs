@@ -104,6 +104,9 @@ namespace Data.Migrations
                     b.Property<DateTime>("ChangedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("CorrectedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("FromDepartmentId")
                         .HasColumnType("integer");
 

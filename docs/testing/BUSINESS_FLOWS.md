@@ -238,7 +238,7 @@ Steps: the administrator reads the audit trail. API ✅ · UI ❌
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content; emergency access adds `EmergencyAccess.Granted`, `EmergencyAccess.Read` and `EmergencyAccess.Ended` on the patient (F-21.10), an admission its own six (F-22) | R-013, R-041, R-152 |
+| F-14.1 | Every flow above leaves the expected audit entries | Who, what, when; no clinical content; emergency access adds `EmergencyAccess.Granted`, `EmergencyAccess.Read` and `EmergencyAccess.Ended` on the patient (F-21.10), an admission its own seven (F-22) | R-013, R-041, R-152 |
 | F-14.2 | Non-admin reads the audit log | 403 | R-005 |
 
 ### F-15 Catalogue administration
@@ -411,9 +411,9 @@ administrator may end it early (Q-132, Q-170 … Q-174). API ✅ · UI ✅ (Medi
 
 Steps: a doctor or nurse admits a patient to their own department under a responsible doctor of that department; a
 doctor of the department discharges the patient, transfers them to another department or hands them to another doctor
-(Q-178, Q-187, Q-188). A mistaken admission is cancelled, a mistaken discharge is reopened by
-an administrator (Q-177, Q-180 … Q-185). Until it is cancelled, a stay puts the patient in the care team
-of its department, of its responsible doctor, of its former ones (Q-178) and of every doctor with a draft or signed record on it that is not deleted (Q-177, Q-186, Q-194). A medical record may be written on
+(Q-178, Q-187, Q-188). A mistaken admission is cancelled, a mistaken discharge is reopened and a
+transfer to the wrong department undone by an administrator (Q-177, Q-180 … Q-185, Q-196). Until it is cancelled, a stay puts the patient in the care team
+of its department, of its responsible doctor, of its former ones (Q-178), except through a corrected transfer (Q-196), and of every doctor with a draft or signed record on it that is not deleted (Q-177, Q-186, Q-194). A medical record may be written on
 the stay instead of a visit (Q-179). API ✅ · UI not
 yet. The numbers left out belong to the later parts of the phase (Q-177).
 
@@ -434,6 +434,7 @@ yet. The numbers left out belong to the later parts of the phase (Q-177).
 | F-22.13 | Staff read all stays; a patient reads their own; another patient's, a cancelled or an unknown one | Type, department, dates and responsible doctor, latest first; only their own, without cancelled ones; the same empty 403 for each, and none is listed | R-004, R-162 |
 | F-22.14 | A doctor holding an emergency access admits the patient to their own department; the admission is cancelled before, or after, the 24 hours end | They read and write as the care team, no read audited as an emergency one; the access still counts toward the three; after the cancellation they only read, each read audited, until the 24 hours end; afterwards the empty 403 | R-151, R-155, R-157, R-158 |
 | F-22.15 | Archiving a patient, deleting a department or a doctor with a stay; admitting or reopening for an archived patient; the same at the same moment | 409 while the stay is open, for a doctor named on it, also a former responsible one, always; 409 "The patient is archived."; the first of two requests wins, never both | R-019, R-044, R-160 |
+| F-22.16 | An administrator corrects the last transfer, from X to the wrong department Y, naming Y, with a reason of 10 to 500 characters, on an open or a discharged stay; sends it twice, also at the same moment or together with another transfer; names a department where the patient is not; the stay never moved, is cancelled, or is open and X was deleted, also at the same moment; anyone else tries | 200, `Admission.TransferCorrected` with both departments and doctors, the time and the reason; the stay is back in X under its former responsible doctor with its status, and the move, with the changes of doctor made in Y, is no longer shown and limits no time. Staff of Y are outside at once unless another link keeps them (a visit, another stay, this stay earlier); a doctor of Y with a draft or signed record on the stay finishes it, and is outside once the only draft is deleted. The second request is 409 "The patient is not in this department"; 409 with the reason; 400 naming the field; empty 403; a refusal changes nothing. No record changes (Q-196, Q-198) | R-158, R-159, R-160, R-162, R-163, R-165 |
 | F-22.17 | The sample data | Lucy Fletcher has an open stay in Cardiology, Henry Walsh a closed one in General Medicine | R-098 |
 
 ## 4. Synthetic data rules

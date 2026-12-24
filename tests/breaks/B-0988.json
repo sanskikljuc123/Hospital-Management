@@ -1,0 +1,15 @@
+{
+  "id": "B-0988",
+  "control": "An open stay does not return to a deleted department (Q-196)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "return ServiceResult<AdmissionDto>.Conflict(DepartmentGone); // The changes of doctor",
+  "replace": "{ } // The changes of doctor",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_TheFormerDepartmentIsGone_IsConflict_UntilTheDischarge"
+  ],
+  "expect_message": "The department of this"
+}

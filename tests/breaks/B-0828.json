@@ -5,8 +5,8 @@
     "R-163"
   ],
   "file": "backend/Domain/Dtos/AdmissionDtos.cs",
-  "find": "[Required, MinLength(10), MaxLength(500)]",
-  "replace": "[Required, MinLength(9), MaxLength(500)]",
+  "find": "the discharge was wrong, without clinical content; stored in the audit log only (Q-185).</summary>\n        [Required, MinLength(10), MaxLength(500)]",
+  "replace": "the discharge was wrong, without clinical content; stored in the audit log only (Q-185).</summary>\n        [Required, MinLength(9), MaxLength(500)]",
   "level": "api",
   "tests": [
     {
