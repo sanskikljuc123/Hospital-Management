@@ -169,10 +169,10 @@ public sealed class StayRecordServiceTests : IDisposable
 
         var created = Accepted(await CreateAsync(who, OnStay(diagnosis: "Synthetic diagnosis")));
 
-        Assert.Equal((_staff[who], (int?)_stay.Id, (int?)null, MedicalRecordStatus.Draft),
+        Assert.Equal((_staff[who], (int?)_stay.Id, null, MedicalRecordStatus.Draft),
             (created.DoctorId, created.AdmissionId, created.AppointmentId, created.Status));
         var stored = Assert.Single(_db.MedicalRecords.AsNoTracking());
-        Assert.Equal((_staff[who], (int?)_stay.Id, (int?)null, (int?)_x, "Synthetic diagnosis", (int?)72),
+        Assert.Equal((_staff[who], (int?)_stay.Id, null, (int?)_x, "Synthetic diagnosis", (int?)72),
             (stored.DoctorId, stored.AdmissionId, stored.AppointmentId, stored.StayDepartmentId, stored.Diagnosis, stored.PulseBpm));
         Assert.Equal(new[] { "MedicalRecord.Created" }, _audit.Actions.ToArray());
     }
@@ -192,7 +192,7 @@ public sealed class StayRecordServiceTests : IDisposable
         var record = (await _service.GetByIdAsync(id))!;
         Assert.Equal((_staff["colleague"], (int?)_stay.Id, (int?)72), (record.DoctorId, record.AdmissionId, record.PulseBpm));
         var revision = Assert.Single(_db.MedicalRecordRevisions.AsNoTracking());
-        Assert.Equal(((int?)null, (int?)_staff["nurse"]), (revision.EditedByDoctorId, revision.EditedByNurseId));
+        Assert.Equal((null, (int?)_staff["nurse"]), (revision.EditedByDoctorId, revision.EditedByNurseId));
     }
 
     [Theory]
@@ -204,7 +204,8 @@ public sealed class StayRecordServiceTests : IDisposable
     {
         var visit = AddVisit("colleague");
         var dto = OnStay();
-        (dto.AppointmentId, dto.AdmissionId) = both ? (visit, _stay.Id) : ((int?)null, (int?)null);
+        dto.AppointmentId = both ? visit : null;
+        dto.AdmissionId = both ? _stay.Id : null;
         var before = Stored();
 
         AssertRefused(await CreateAsync("colleague", dto), ResultStatus.Invalid, OneSource, before);
