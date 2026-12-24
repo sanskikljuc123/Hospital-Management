@@ -150,6 +150,48 @@ public sealed class UserServiceTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-007")]
+    [Trait("Scenario", "F-12.1")]
+    public async Task Sync_AccountDeactivatedDuringTheLinkAtSignIn_IsRefusedAndNotTrustedAfterwards()
+    {
+        _db.AddPatient(_db.AddService().Id, email: AutoEmail);
+        SignInAsVerifiedPatient();
+        var deactivated = false;
+        _audit.AfterLog = action =>
+        {
+            if (action == AuditActions.UserAutoLinked)
+            {
+                _db.Users.Single().IsActive = false;
+                _db.SaveChanges();
+                deactivated = true;
+            }
+        };
+
+        var first = await Service.SyncCurrentUserAsync();
+        Assert.True(deactivated, "the account must have been deactivated while its first request was checked"); // rule 18
+
+        Assert.False(first, "a request still being checked when its account is deactivated must be refused");
+        Assert.False(await Service.SyncCurrentUserAsync(), "the next request must not be let in from the cache");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-007")]
+    [Trait("Risk", "R-091")]
+    [Trait("Scenario", "F-12.1")]
+    public async Task Sync_DeactivatedPatientInANewSession_IsRefusedAndNotLinked()
+    {
+        // Positive control (rule 4): Sync_SameSessionThenNewSession_LinksOnlyAtNewSession links the same patient when active.
+        var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail);
+        SignInAsVerifiedPatient();
+        _db.AddUser(_caller.Subject!, _caller.UserName!, isActive: false, email: AutoEmail);
+
+        Assert.False(await Service.SyncCurrentUserAsync(), "a deactivated user must be refused");
+
+        Assert.Null((await _db.Patients.AsNoTracking().SingleAsync(p => p.Id == patient.Id)).UserId);
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-007")]
     [Trait("Risk", "R-013")]
     [Trait("Scenario", "F-12.1")]
     public async Task Deactivate_TakesEffectAtOnceOnThisInstance_AndIsAudited()

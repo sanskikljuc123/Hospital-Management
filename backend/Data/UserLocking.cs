@@ -12,7 +12,8 @@ namespace Data
     public static class UserLocking
     {
         /// <summary>
-        /// Call it before the context tracks this user: a user it already tracks keeps the values read before the lock.
+        /// Call it before the context tracks this user: a user it already tracks keeps the values read before the lock,
+        /// so a later caller must read what it needs again.
         /// </summary>
         public static async Task<User?> FindUserForUpdateAsync(this ApplicationDbContext context, int id,
             CancellationToken cancellationToken)

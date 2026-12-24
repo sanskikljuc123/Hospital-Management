@@ -238,10 +238,11 @@ It only detects: nothing is re-run to green, and it is not a required check. A t
 The three runs use the same order, so they do not find a test that depends on the order of the tests. A job of its
 own does: it runs the unit and API tests three times each in a seeded shuffled order (TEST_STRATEGY §8, *Test
 independence*; R-072, Q-044, Q-048), and the component tests run three more times in a shuffled order (R-071, Q-042),
-each seed and result in the job summary. The job `property-seeds` runs the property tests once with a new `HM_PROPERTY_SEED` (TEST_STRATEGY §4, *Property tests*; Q-141); its failure repeats with that seed, so it is **not** flaky: it is filled in with the incident template, and the shrunk world from the log becomes an example test. A failed scheduled run of the flaky, E2E, mutation, red-evidence or CodeQL
+each seed and result in the job summary. The job `property-seeds` runs the property tests once with a new `HM_PROPERTY_SEED` (TEST_STRATEGY §4, *Property tests*; Q-141); its failure repeats with that seed, so it is **not** flaky: it is filled in with the incident template, and the shrunk world from the log becomes an example test. A failed or cancelled scheduled run of the flaky, E2E, mutation, red-evidence or CodeQL
 workflow opens a GitHub issue labelled `nightly-failure`, or comments on the open one
 (`.github/workflows/nightly-failure.yml`, `scripts/nightly_triage.py`, no AI): that issue is the ticket the flaky-test or
-incident template is filled in on, with its owner.
+incident template is filled in on, with its owner. Cancelled counts because GitHub gives that conclusion to a job over
+its time limit: its checks did not finish, so they are not verified (R-121).
 
 **Triage of a nightly failure (R-123, Q-145).** Within 1 working day (24 hours of Monday to Friday, UTC) of the issue
 being opened, a person classifies it with one label, `triage: product`, `triage: test`, `triage: environment` or
@@ -266,8 +267,8 @@ deleting the test.
 
 ## 4. Failures on `master`
 
-1. The person who merged last looks first; they may ask `qe-reviewer` to triage the failure output. A failed scheduled
-   run has an issue already (`nightly-failure`, §3); the classification and the template go there, within 1 working day
+1. The person who merged last looks first; they may ask `qe-reviewer` to triage the failure output. A failed or
+   cancelled scheduled run has an issue already (`nightly-failure`, §3); the classification and the template go there, within 1 working day
    (§3, *Triage of a nightly failure*).
 2. Classify: **product defect**, **test defect**, **environment**, or **unknown**. On a `nightly-failure` issue the
    classification is its `triage:` label (§3).

@@ -1,0 +1,15 @@
+{
+  "id": "B-0872",
+  "control": "The request itself is refused when its account was deactivated while it was checked",
+  "risks": [
+    "R-007"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "return active;",
+  "replace": "return true;",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_AccountDeactivatedDuringTheLinkAtSignIn_IsRefusedAndNotTrustedAfterwards"
+  ],
+  "expect_message": "still being checked when its account is deactivated must be refused"
+}

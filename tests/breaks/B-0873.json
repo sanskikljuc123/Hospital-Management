@@ -1,0 +1,16 @@
+{
+  "id": "B-0873",
+  "control": "A deactivated account is not linked to a patient at sign-in",
+  "risks": [
+    "R-007",
+    "R-091"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "                if (!user.IsActive) return false;\n",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "UserServiceTests.Sync_DeactivatedPatientInANewSession_IsRefusedAndNotLinked"
+  ],
+  "expect_message": "Assert.Null() Failure"
+}
