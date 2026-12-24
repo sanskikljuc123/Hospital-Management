@@ -523,7 +523,13 @@ some unit test fails. A change that no test notices is a test that is missing.
 
 ### Mutation testing of changed code (G9)
 
-On every pull request the job mutates only what the pull request changed, in eight areas: the files changed in
+The change is compared with the `master` its merge commit was made from (the first parent), not with the base commit the
+event names, which can be older and then adds what other pull requests merged since (Q-198). Each changed area runs in a job
+of its own, side by side; the attribute scripts share the mutants of the changed files between three jobs (`[Authorize]`) and
+five (DTOs) with `--part k/n`, every mutant in exactly one, and a part without a mutant runs no test. The last job,
+`Mutation testing of changed code`, passes only when every one of them passed.
+
+On every pull request the jobs mutate only what the pull request changed, in eight areas: the files changed in
 `backend/Services/` (`--since`), `PatientAccessPolicy.cs` when it changed
 (`--since`, unit tests), the other files of `backend/api/Auth/` when they changed (`--since`, API tests, with
 `stryker-config.auth.json`; minutes per file, because a mutant of start-up code is covered by every API test), and the
@@ -533,7 +539,7 @@ controllers in `backend/api/Controllers/` (`scripts/authz_mutants.py`, API tests
 must be killed or accepted; see *Authorization attributes* above), the changed files of `backend/api/Infrastructure/` and
 the changed row locks of `backend/Data/` (`--since`, API and unit tests, Q-143 2 and 3) and the validation attributes
 of the changed DTOs in `backend/Domain/Dtos/` (`scripts/validation_mutants.py`, see *Validation attributes* above). StrykerJS runs in place, not in a sandbox copy,
-because the component tests read `contracts/openapi.json` outside `frontend-web`. `scripts/mutation_summary.py` then fails the job when a
+because the component tests read `contracts/openapi.json` outside `frontend-web`. `scripts/mutation_summary.py` then fails the area's job when a
 mutant on a line the pull request changed went undetected, and lists every undetected mutant in the job summary,
 changed lines first. The rule is about the change, not the file: a file's score includes old survivors (some
 reviewed as equivalent, see below), so a score threshold would block changes for code they never touched.

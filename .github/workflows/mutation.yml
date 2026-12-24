@@ -16,7 +16,9 @@
 #   and the row locks of backend/Data (Stryker.NET, API and unit tests) and the validation attributes of the changed
 #   DTOs in backend/Domain/Dtos (scripts/validation_mutants.py, API tests). Fails when a mutant on a line the pull
 #   request changed goes undetected (scripts/mutation_summary.py), so new code arrives with tests that would notice
-#   it break, while old survivors elsewhere in a file never block.
+#   it break, while old survivors elsewhere in a file never block. Each changed area runs in a job of its own, the
+#   attribute scripts in several; the check is the last job, `Mutation testing of changed code`, which passes only when
+#   every one of them passed (Q-198).
 name: Mutation
 
 on:
@@ -54,14 +56,38 @@ jobs:
       infrastructure: ${{ steps.diff.outputs.infrastructure }}
       data: ${{ steps.diff.outputs.data }}
       dtos: ${{ steps.diff.outputs.dtos }}
+      base: ${{ steps.base.outputs.sha }}
+      parts: ${{ steps.diff.outputs.parts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
+      # What this change is compared with. The checkout of a pull request is its merge commit; the first parent is the
+      # master it was merged into. The event's base.sha can be older: then the difference also holds what other pull
+      # requests merged since (it did on 2026-12-24, and that run took almost three hours).
+      - id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            read -r _ base head others <<< "$(git rev-list --no-walk --parents HEAD)"
+            if [ -z "$head" ] || [ "$head" != "$HEAD_SHA" ] || [ -n "$others" ]; then
+              echo "HEAD is not the merge commit of this pull request ($HEAD_SHA). G9 cannot tell what it changes."
+              exit 1
+            fi
+          else
+            base="$BEFORE_SHA"
+          fi
+          if ! git cat-file -e "$base^{commit}"; then echo "No base commit '$base'. G9 cannot tell what changed."; exit 1; fi
+          echo "Compared with $base"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+
       - id: diff
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
         run: |
           # Deleted files have nothing left to mutate.
           changed="$(git diff --name-only --diff-filter=d "$BASE_SHA"...HEAD)"
@@ -114,50 +140,59 @@ jobs:
           fi
           echo "dtos=$dtos" >> "$GITHUB_OUTPUT"
           echo "DTOs whose validation attributes are mutated: ${dtos:-none}"
+          # The jobs that run (changed-code-parts), read from the outputs above, so an area cannot change without its job.
+          parts=""
+          add() { parts="${parts:+$parts,}\"$1\""; }
+          for area in services api auth infrastructure data; do
+            if grep -qx "$area=true" "$GITHUB_OUTPUT"; then add "$area"; fi
+          done
+          if [ -n "$frontend" ]; then add frontend; fi
+          if [ -n "$controllers" ]; then for k in 1 2 3; do add "controllers $k/3"; done; fi
+          if [ -n "$dtos" ]; then for k in 1 2 3 4 5; do add "dtos $k/5"; done; fi
+          echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
+          echo "Jobs: [$parts]"
 
-  # Runs on every pull request, so the required check never hangs on a skipped job. Each area's steps run only
-  # when that area changed; a pull request that changes none of them passes after the first step.
-  changed-code:
-    name: Mutation testing of changed code
+  # One job per changed area, side by side; the attribute scripts, which run the API tests for every mutant, share the
+  # mutants of their files between several (`--part`, every mutant in exactly one). Each job gets the variable of its own
+  # area only, so just that area's steps run.
+  changed-code-parts:
+    name: Mutation of changed code, ${{ matrix.part }}
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    if: needs.changes.outputs.parts != '[]' && needs.changes.outputs.parts != ''
     runs-on: ubuntu-24.04
-    # A changed DTO runs the API tests for every mutant (measured with the property tests in every run, the slower way:
-    # AppointmentDtos.cs, 23 mutants, about an hour; MedicalRecordDtos.cs, 47, about 1 h 45 min), on top of the Stryker areas (Q-143). 300 minutes since phase D
-    # (product owner, 2026-12-21), when 180 stopped the job before the last DTO mutants and the frontend run.
-    timeout-minutes: 300
+    # A DTO mutant took about 2.5 minutes in CI and an [Authorize] mutant about one (2026-12-24), after about 8 minutes
+    # of build and baselines; the Stryker areas took 4 to 18 minutes each.
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false  # a failed part must not hide what the others find
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.parts) }}
     env:
-      BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      SERVICES: ${{ needs.changes.outputs.services }}
-      API: ${{ needs.changes.outputs.api }}
-      AUTH: ${{ needs.changes.outputs.auth }}
-      FRONTEND: ${{ needs.changes.outputs.frontend }}
-      CONTROLLERS: ${{ needs.changes.outputs.controllers }}
-      INFRASTRUCTURE: ${{ needs.changes.outputs.infrastructure }}
-      DATA: ${{ needs.changes.outputs.data }}
-      DTOS: ${{ needs.changes.outputs.dtos }}
+      PART: ${{ matrix.part }}
+      BASE_SHA: ${{ needs.changes.outputs.base }}
+      SERVICES: ${{ matrix.part == 'services' && needs.changes.outputs.services || '' }}
+      API: ${{ matrix.part == 'api' && needs.changes.outputs.api || '' }}
+      AUTH: ${{ matrix.part == 'auth' && needs.changes.outputs.auth || '' }}
+      FRONTEND: ${{ matrix.part == 'frontend' && needs.changes.outputs.frontend || '' }}
+      CONTROLLERS: ${{ startsWith(matrix.part, 'controllers ') && needs.changes.outputs.controllers || '' }}
+      INFRASTRUCTURE: ${{ matrix.part == 'infrastructure' && needs.changes.outputs.infrastructure || '' }}
+      DATA: ${{ matrix.part == 'data' && needs.changes.outputs.data || '' }}
+      DTOS: ${{ startsWith(matrix.part, 'dtos ') && needs.changes.outputs.dtos || '' }}
       # Stryker.NET starts several vstest hosts; on a busy runner the default 90 s connection timeout is too short.
       VSTEST_CONNECTION_TIMEOUT: "300"
     steps:
-      # Fail closed: without a working change detection the gate cannot know what to mutate, so it fails rather
-      # than passing a change it never checked.
-      - name: Change detection succeeded
-        env:
-          RESULT: ${{ needs.changes.result }}
+      # Fail closed: a part that gets no area would skip every step and be green, and without a base commit no line
+      # counts as changed.
+      - name: This part has one area and a base commit
         run: |
-          if [ "$RESULT" != success ]; then echo "Change detection: $RESULT. G9 cannot decide."; exit 1; fi
-          echo "services=${SERVICES:-false} access-policy=${API:-false} auth=${AUTH:-false} frontend=${FRONTEND:-none} controllers=${CONTROLLERS:-none}"
-          echo "infrastructure=${INFRASTRUCTURE:-false} data=${DATA:-false} dtos=${DTOS:-none}"
-          # The check turns green without a mutant run; the summary says so (QUALITY_GATES §1, What a summary says).
-          if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ] && [ -z "$CONTROLLERS" ] \
-              && [ "$INFRASTRUCTURE" != true ] && [ "$DATA" != true ] && [ -z "$DTOS" ]; then
-            echo "Mutation testing of changed code: not applicable: no mutation-tested code changed." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          areas=0
+          for value in "$SERVICES" "$API" "$AUTH" "$FRONTEND" "$CONTROLLERS" "$INFRASTRUCTURE" "$DATA" "$DTOS"; do
+            if [ -n "$value" ]; then areas=$((areas + 1)); fi
+          done
+          echo "Part '$PART' has $areas area(s); base commit: ${BASE_SHA:-none}"
+          [ "$areas" = 1 ] && [ -n "$BASE_SHA" ]
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: >-
-          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != '' || env.CONTROLLERS != ''
-          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.DTOS != ''
         with:
           fetch-depth: 0 # --since and the changed-line check compare with the base commit
 
@@ -213,7 +248,7 @@ jobs:
         env:
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.CONTROLLERS != ''
-        run: python3 -I scripts/authz_mutants.py $CONTROLLERS
+        run: python3 -I scripts/authz_mutants.py $CONTROLLERS --part "${PART#* }"
 
       # Request transactions, database errors as 409, error responses and the outbox loop, against the API tests and the
       # unit tests (the outbox loop is switched off in the API host, so only the unit tests run it). Minutes per file,
@@ -245,7 +280,7 @@ jobs:
         env:
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         if: env.DTOS != ''
-        run: python3 -I scripts/validation_mutants.py $DTOS
+        run: python3 -I scripts/validation_mutants.py $DTOS --part "${PART#* }"
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.FRONTEND != ''
@@ -288,10 +323,10 @@ jobs:
           exit "$status"
 
       - name: Upload the mutation reports
-        if: always()
+        if: always() && env.CONTROLLERS == '' && env.DTOS == ''  # the attribute scripts write no report file
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-report-changed
+          name: mutation-report-changed-${{ matrix.part }}
           path: |
             ${{ runner.temp }}/stryker-services/reports
             ${{ runner.temp }}/stryker-api/reports
@@ -301,6 +336,56 @@ jobs:
             frontend-web/reports/mutation
           if-no-files-found: ignore
           retention-days: 14
+
+  # The required check (QUALITY_GATES, Enforcement on GitHub). It runs on every pull request, so it never hangs, and with
+  # always(), because GitHub counts a skipped check as passed. It passes only when every part passed, or when no
+  # mutation-tested code changed.
+  changed-code:
+    name: Mutation testing of changed code
+    needs: [changes, changed-code-parts]
+    if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      SERVICES: ${{ needs.changes.outputs.services }}
+      API: ${{ needs.changes.outputs.api }}
+      AUTH: ${{ needs.changes.outputs.auth }}
+      FRONTEND: ${{ needs.changes.outputs.frontend }}
+      CONTROLLERS: ${{ needs.changes.outputs.controllers }}
+      INFRASTRUCTURE: ${{ needs.changes.outputs.infrastructure }}
+      DATA: ${{ needs.changes.outputs.data }}
+      DTOS: ${{ needs.changes.outputs.dtos }}
+    steps:
+      - name: Change detection succeeded
+        env:
+          RESULT: ${{ needs.changes.result }}
+        run: |
+          if [ "$RESULT" != success ]; then echo "Change detection: $RESULT. G9 cannot decide."; exit 1; fi
+          echo "services=${SERVICES:-false} access-policy=${API:-false} auth=${AUTH:-false} frontend=${FRONTEND:-none} controllers=${CONTROLLERS:-none}"
+          echo "infrastructure=${INFRASTRUCTURE:-false} data=${DATA:-false} dtos=${DTOS:-none}"
+          # The check turns green without a mutant run; the summary says so (QUALITY_GATES §1, What a summary says).
+          if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ] && [ -z "$CONTROLLERS" ] \
+              && [ "$INFRASTRUCTURE" != true ] && [ "$DATA" != true ] && [ -z "$DTOS" ]; then
+            echo "Mutation testing of changed code: not applicable: no mutation-tested code changed." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Every part passed
+        env:
+          PARTS: ${{ needs.changes.outputs.parts }}
+          RESULT: ${{ needs.changed-code-parts.result }}
+        run: |
+          changed="$SERVICES$API$AUTH$FRONTEND$CONTROLLERS$INFRASTRUCTURE$DATA$DTOS"
+          if [ "$PARTS" = '[]' ] && [ -z "$changed" ] && [ "$RESULT" = skipped ]; then
+            echo "No part had to run."
+            exit 0
+          fi
+          echo "Parts ${PARTS:-unknown}, all together: $RESULT. The mutants are in the summary of each part." \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$RESULT" = cancelled ]; then
+            echo "A part did not finish (its time limit, a person, or a newer run), so its mutants are not verified." \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          [ -n "$changed" ] && [ -n "$PARTS" ] && [ "$PARTS" != '[]' ] && [ "$RESULT" = success ]
 
   # Every [Authorize] with a policy or roles in every controller: removed, one refused role let in, or one role
   # taken away, one mutant at a time against the authorization matrix, then the whole API suite when the matrix passes
