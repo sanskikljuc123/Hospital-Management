@@ -46,6 +46,9 @@ needs the break updated.
                               above it, which the code owner approves in review (Q-099)
   (no option)                 nightly: every break
   B-0001 B-0002 ...           only these breaks (to try a new break locally)
+  --part <k>/<n>              with any of the above: only part k of n of the breaks to run, so n jobs share them
+                              (red-evidence.yml). Every break is in exactly one part; the checks that run no test
+                              (the catalog, a changed test that no break names) are made in every part
 
 The expected message is looked for in the failure itself (the assertion's message), never in the test's name, so a
 test cannot hold by its name; validate refuses an expected message that is part of the test's name. xUnit shortens
@@ -528,6 +531,23 @@ def judge(entry, found):
 
 # ---------------------------------------------------------------- main
 
+def part_argument(args):
+    """(k, n) of `--part k/n`, (1, 1) without it. Anything else stops the run, so no part is silently left out."""
+    if "--part" not in args:
+        return 1, 1
+    value = "".join(args[args.index("--part") + 1:][:1])
+    match = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", value)
+    if not match or int(match.group(1)) > int(match.group(2)):
+        raise SystemExit(f"--part needs <k>/<n> with 1 <= k <= n, not '{value}'")
+    return int(match.group(1)), int(match.group(2))
+
+
+def part_of(runnable, part, parts):
+    """The breaks of one part: every n-th break, level by level, so each part gets as many slow ones as the others."""
+    ordered = [item for level in LEVELS for item in runnable if item[1]["level"] == level]
+    return ordered[part - 1::parts]
+
+
 def _terminated(signum, frame):
     raise KeyboardInterrupt  # so the finally below restores the broken file when the job is cancelled
 
@@ -536,6 +556,7 @@ def main(argv):
     signal.signal(signal.SIGTERM, _terminated)
     args = list(argv)
     check_only = "--check" in args
+    part, parts = part_argument(args)
     base = args[args.index("--changed-since") + 1] if "--changed-since" in args else None
     only = {a for a in args if re.fullmatch(r"B-\d+", a)}
     catalog = [(path, entry) for path, entry in load_breaks() if not only or path.stem in only]
@@ -588,7 +609,17 @@ def main(argv):
         summary.append(f"{len(catalog)} break(s) checked; nothing run (--check).")
         return finish(summary, failed)
 
-    runnable = [(path, entry) for path, entry in selected if not invalid.get(path)]
+    valid = [(path, entry) for path, entry in selected if not invalid.get(path)]
+    runnable = part_of(valid, part, parts)
+    if parts > 1:
+        summary += [f"Part {part} of {parts}: {len(runnable)} of the {len(valid)} valid break(s) to run; the other "
+                    "parts run the rest.", ""]
+        if not runnable:
+            summary += ["This part has no break to run, so it verified none.", ""]
+    if base is None and not valid:
+        summary += ["No valid break found, so nothing was verified.", ""]
+        print("no valid break found")
+        failed = True
     dirty = subprocess.run(["git", "status", "--porcelain", "--", *sorted({e["file"] for _, e in runnable})], cwd=ROOT,
                            capture_output=True, text=True).stdout.strip() if runnable else ""
     if dirty:
