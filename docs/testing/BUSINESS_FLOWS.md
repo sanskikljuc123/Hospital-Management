@@ -86,6 +86,7 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.16 | Staff open the Patients page or a patient's View panel | The "Service" column and "Service:" line show the service name from the patient's own data, never the id; "Unknown service" when the name is missing; the panel shows only that patient's service (Q-153 … Q-155) | R-065, R-063 |
 | F-02.17 | A Nurse archives a patient: the Patients page offers no Delete, and a forced `DELETE /api/Patient/{id}` sent with her own token | 403 with an empty body; the patient stays active (UI_TEST_DESIGN Q-m) | R-067, R-005 |
 | F-02.18 | Staff open the Patients page, or an Admin its Archived view, and the list cannot be loaded (no connection, a refusal or a server error) | The reason stays in the page with "Try again" instead of an empty table and "Total Patients number : 0"; Try again loads the list of the same view; a late failure of an older request never covers a newer list (UI_TEST_DESIGN D-23) | R-064, R-085 |
+| F-02.19 | A patient's first or last name holds HTML or script (`<img src=x onerror=…>`, `<script>`) and staff open the Patients page and the patient's View panel | Shown exactly as typed; nothing runs, no message box opens, no image loads | R-023 |
 
 ### F-03 Booking an appointment
 
@@ -232,6 +233,7 @@ Steps: sign in, work, token refresh, sign out. API ✅ · UI ✅
 | F-13.2 | Refresh token expired or revoked | Back to the login page, no data shown | R-006 |
 | F-13.3 | Sign out | Keycloak session ended; back button shows no data | R-006 |
 | F-13.4 | Password grant attempted against the token endpoint | 400 `unauthorized_client` | R-027 |
+| F-13.5 | Signed in, a script on the page reads `localStorage`, `sessionStorage` and `document.cookie` | No access, refresh or ID token and nothing shaped like a token in any of them; keycloak-js keeps them in memory | R-023 |
 
 ### F-14 Audit review
 
@@ -263,6 +265,8 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.12 | A Doctor, Nurse or Patient creates, changes or deletes a doctor or a service: the page offers no such action, and a forced request is sent with their own token | 403 with an empty body; nothing added or changed (UI_TEST_DESIGN Q-m) | R-067, R-005 |
 | F-15.13 | Admin deletes a service a patient or doctor still uses | 409 "The service is still used by patients or doctors" shown on the page; the row stays, and the service is unchanged | R-019, R-062 |
 | F-15.14 | Any role opens the Doctors or Services page and the list cannot be loaded (no connection, a refusal or a server error) | The reason stays in the page with "Try again" instead of an empty table and "Total … : 0"; Try again loads the list; a refused save while the list is down does not replace the list's reason (UI_TEST_DESIGN D-23) | R-064 |
+| F-15.15 | A service's name or description, or a doctor's first or last name or address, holds HTML or script, and staff open the Doctors and Services pages and their View panels | Shown exactly as typed; nothing runs, no message box opens, no image loads, no site is called but the app, the API, Keycloak and the app's font stylesheet | R-023 |
+| F-15.16 | 500 services exist and staff open the Services page | All 500 in one table, without pages; scrolling the table reaches the last one. No time limit is set yet (UI_TEST_DESIGN UI-BND-09) | R-037 |
 
 ### F-16 Signing a medical record
 

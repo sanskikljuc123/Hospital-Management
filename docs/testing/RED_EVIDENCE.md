@@ -795,3 +795,36 @@ Added after G11 and G9 on the pull request (2026-12-25): two changed tests had n
 | B-1524 | The Doctors table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Doctors'") |
 | B-1525 | The Patients table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Patients'") |
 | B-1526 | The Services table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Services'") |
+
+## 2026-12-25: stored HTML and script, tokens in the page's storage and 500 services, end to end (R-023, R-037), local; G7 in CI pending
+
+Evidence for `StoredMarkupShownAsText.feature` (UI-SEC-01), `TokenNotInBrowserStorage.feature` (UI-SEC-02) and
+`LongServiceList.feature` (UI-BND-09); nothing here changes a status or a rating. G11 does not run E2E breaks, so each
+break below was applied alone to the local stack described in the 2026-12-24 E2E section (same two differences), the
+frontend production build rebuilt, the scenario of its feature run, and the file restored before the next; the breaks
+and the controls were run on the committed step code. Controls on the unchanged code: all 35 scenarios passed, among
+them the 3 new ones. Each new scenario also has positive controls inside it: the test loads an image itself, calls a
+site on no list (`e2e-control.invalid`) and opens a message box (UI-SEC-01), and writes a refresh token to each store
+(UI-SEC-02), and the same checks must find exactly those. The first run found that every page calls Google Fonts
+(`headings.css`); that origin is listed by name (RISK_REGISTER Q-200). UI-BND-09 wrote 1613 ms from typing the address
+to the table on the page, and 64 of the 200 allowed wheel moves to reach service 500 (local machine); no time limit is
+asserted (Q-199).
+
+| Break (production code) | Scenario | How it failed |
+|---|---|---|
+| `Services.tsx`: the service name rendered as HTML (`dangerouslySetInnerHTML`) | UI-SEC-01 | `Expected ["/e2e-control-….png"]`, `Actual ["/x", "/e2e-control-….png"]`: the name's image loaded |
+| same, with `onerror` stripped first | UI-SEC-01 | the same image check: the name's `<img>` is in the page even without its handler |
+| same, with the image pointed at `data:,x` (no request, the handler still runs) | UI-SEC-01 | `Expected ["alert: e2e control"]`, `Actual ["alert: 1", "alert: e2e control"]`: only the message-box check sees it |
+| `Services.tsx`: tags stripped from the name instead of escaped | UI-SEC-01 | `Not shown as typed: Services table: XSS … <img src=x onerror=alert(1)>`, `shown: … Services table: XSS …` |
+| `ServiceDetails.tsx`: the description rendered as HTML | UI-SEC-01 | `Not shown as typed: Services View: Description: XSS … <script>alert(2)</script>`, `shown: … Description: XSS …` (an inserted `<script>` never runs, so only the text check sees it) |
+| `Doctors.tsx`: the first-name column rendered as HTML | UI-SEC-01 | the image check: `Actual ["/x", "/e2e-control-….png"]` |
+| `Patients.tsx`: the last-name column rendered as HTML | UI-SEC-01 | `Not shown as typed: Patients table: XSS … <script>alert(7)</script>`, `shown: … Patients table: XSS …` |
+| `keycloak.ts`: the refresh token written to `sessionStorage` after sign-in | UI-SEC-02 | `Assert.Empty()`: `["sessionStorage hm-refresh: the refresh_token", "sessionStorage hm-refresh: a JWT"]` (store and key only, no token value) |
+| `Services.tsx`: `pagination={{ pageSize: 10 }}` | UI-BND-09 | the no-pager check: `Expected: 0`, `Actual: 1` list on the page |
+| `Services.tsx`: no `scroll={{ y: 380 }}`, and the table's box clipped to 380 px (`maxHeight: 380, overflow: "hidden"`) | UI-BND-09 | `Service 500 not on screen after 200 wheel moves of 600 px over the table` |
+
+The clip alone, with `scroll.y` kept, failed once and passed once: the last row then sits at the edge of the box, so it
+is not used as evidence. Not broken here: the doctor's address and View panel and the patient's View panel (read by the
+same checks, no break of their own), and a token refresh (F-13.1), which happens only after about 14.5 minutes. The
+refresh token the UI-SEC-02 control writes is an argument of a page script, so a failed scenario's Playwright trace
+holds it; the same trace already holds Keycloak's token answers in its network log, so it adds no new exposure.
