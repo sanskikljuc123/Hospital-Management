@@ -93,9 +93,10 @@ public sealed class LongServiceListSteps
     public async Task DeleteCreatedDataAsync()
     {
         // Assertion rule 18 exception: clean-up of synthetic data; a failure here would hide the scenario's own result.
-        var left = 0;
+        var statuses = new List<HttpStatusCode>();
         foreach (var id in _ids)
-            if (await _background.Admin.DeleteAsync($"/api/Service/{id}") != HttpStatusCode.NoContent) left++;
+            statuses.Add(await _background.Admin.DeleteAsync($"/api/Service/{id}"));
+        var left = statuses.Count(status => status != HttpStatusCode.NoContent);
         // Written, not asserted: services left behind would fill the service pickers of later scenarios.
         if (left > 0) _output.WriteLine($"UI-BND-09 clean-up: {left} of {_ids.Count} services not deleted");
     }
