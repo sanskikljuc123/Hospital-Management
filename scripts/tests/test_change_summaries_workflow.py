@@ -75,15 +75,8 @@ class ChangeSummaryTests(unittest.TestCase):
                       "        || contains(github.event.pull_request.labels.*.name, 'e2e')\n"
                       "        || needs.changes.outputs.journeys == 'true'\n"
                       "        || needs.changes.result != 'success')\n", E2E)
-        self.assertIn("    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'push') }}\n",
-                      MUTATION)
-        # The checkout runs for every area; the summary of undetected mutants for every Stryker area (not the attribute
-        # scripts, which write their own summary).
-        self.assertEqual(MUTATION.count(
-            "        if: >-\n"
-            "          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != '' || env.CONTROLLERS != ''\n"
-            "          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.DTOS != ''\n"
-            "        with:\n          fetch-depth: 0"), 1)
+        # The jobs of the mutation check are in test_mutation_parts_workflow.py. The summary of undetected mutants runs for
+        # every Stryker area (not the attribute scripts, which write their own summary).
         self.assertEqual(MUTATION.count(
             "        if: >-\n"
             "          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''\n"

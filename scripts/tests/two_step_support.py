@@ -1,6 +1,6 @@
 """The tests that scripts/authz_mutants.py and scripts/validation_mutants.py share: how the two steps of a mutant's run
 decide it (TEST_STRATEGY §11). Each script's own test file subclasses TwoStepCases with its module, its first-step
-filter as a literal, and a source file with exactly three mutants. `dotnet` never runs: `run_tests` is replaced by
+filter as a literal, and a source file with exactly three mutants, and PartCases for `--part`. `dotnet` never runs: `run_tests` is replaced by
 scripted results, or subprocess.run by a scripted output.
 """
 import contextlib
@@ -136,3 +136,84 @@ class TwoStepCases:
         empty = subprocess.CompletedProcess([], 0, "No test matches the given testcase filter `X` in A.dll", "")
         with mock.patch.object(self.script.subprocess, "run", return_value=empty):
             self.assertEqual("error", self.script.run_tests(self.first_step)[0])
+
+    def test_a_part_judges_its_own_mutants_and_the_parts_together_judge_them_all(self):
+        judged = []
+        for part, expected in ((1, [self.mutant_ids[0], self.mutant_ids[2]]), (2, [self.mutant_ids[1]])):
+            with self.subTest(part=part):
+                code, calls, original, final, output = self.run_main(GREEN + ["killed"] * len(expected),
+                                                                     "--part", f"{part}/2")
+                ids = [line.split(" ")[1].removesuffix(":") for line in output.splitlines()
+                       if line.startswith("Sample.cs:")]
+                self.assertEqual((0, expected, len(GREEN) + len(expected)), (code, ids, len(calls)))
+                self.assertEqual(original, final)
+                self.assertIn(f"Part {part} of 2: {len(expected)} of the 3 mutant(s); the other parts judge the rest.",
+                              output)
+                judged += ids
+        self.assertEqual(sorted(self.mutant_ids), sorted(judged))
+
+    def test_a_survivor_fails_the_part_that_judges_it(self):
+        self.assertEqual(1, self.run_main([*GREEN, "survived", "survived"], "--part", "2/2")[0])
+        self.assertEqual(0, self.run_main([*GREEN, "killed"], "--part", "2/2")[0], "positive control")
+
+    def test_a_part_without_a_mutant_runs_no_test_and_says_so(self):
+        # Positive control: test_a_part_judges_its_own_mutants_and_the_parts_together_judge_them_all runs both baselines.
+        code, calls, _, _, output = self.run_main([], "--part", "4/4")
+        self.assertEqual((0, []), (code, calls))
+        self.assertIn("Part 4 of 4: 0 of the 3 mutant(s); the other parts judge the rest.", output)
+
+
+class PartCases:
+    """`--part k/n` of both scripts: no mutant is lost or judged twice, and no part hides a failure."""
+    script = None  # the module under test
+    folder = ""  # the name of its constant for the folder of the source files
+    stale_source = ""  # a file with fewer than nine mutants, and an acceptance that names none of them
+    stale_id = ""
+    nothing_found = ""  # what the script prints when a run of every file finds no mutant
+
+    def mutants_of(self, path):
+        raise NotImplementedError
+
+    def listed(self, *args):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            self.assertEqual(0, self.script.main(["--list", *args]))
+        return output.getvalue().splitlines()
+
+    def test_the_parts_of_the_real_files_hold_every_mutant_exactly_once(self):
+        # From mutants() directly, not from main()'s list, so a mutant that no part gets shows. That mutants() finds
+        # every attribute is checked in Repository of each test file.
+        every = [f"{path.relative_to(self.script.ROOT).as_posix()}:{index + 1} {mutant_id}"
+                 for path in getattr(self.script, self.folder).glob("*.cs")
+                 for index, mutant_id, _ in self.mutants_of(path)]
+        self.assertGreater(len(every), 100, "the real files were read")
+        for parts in (1, 3, 4, 5, 7):
+            with self.subTest(parts=parts):
+                found = [line.split(" (accepted: ")[0] for part in range(1, parts + 1)
+                         for line in self.listed("--part", f"{part}/{parts}")]
+                self.assertEqual(sorted(every), sorted(found))
+
+    def test_a_stale_acceptance_fails_every_part(self):
+        # Part 9 has nothing to judge and still fails, also in a real run (without --list).
+        for args in (["--part", "1/9", "--list"], ["--part", "9/9", "--list"], ["--part", "9/9"]):
+            with self.subTest(args), tempfile.TemporaryDirectory() as folder, \
+                    mock.patch.object(self.script, "ROOT", pathlib.Path(folder)), \
+                    mock.patch.object(self.script, "run_tests", side_effect=AssertionError("no test may run")), \
+                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), \
+                    contextlib.redirect_stdout(io.StringIO()) as output:
+                path = pathlib.Path(folder) / "Sample.cs"
+                path.write_text(self.stale_source, encoding="utf-8")
+                self.assertEqual(1, self.script.main([str(path), *args]))
+                self.assertIn(f"accepted mutant {self.stale_id} does not exist", output.getvalue())
+
+    def test_anything_but_a_part_of_the_whole_stops_the_run(self):
+        for value in (["0/4"], ["5/4"], ["1/0"], ["x"], ["1"], ["/4"], ["1/4/4"], []):
+            with self.subTest(value), self.assertRaisesRegex(SystemExit, "--part needs <k>/<n>"):
+                self.script.main(["--list", "--part", *value])
+
+    def test_a_run_of_every_file_that_finds_no_mutant_fails(self):
+        output = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(output), \
+                mock.patch.object(self.script, self.folder, pathlib.Path(folder)):
+            self.assertEqual(1, self.script.main(["--part", "1/4"]))
+        self.assertIn(self.nothing_found, output.getvalue())
