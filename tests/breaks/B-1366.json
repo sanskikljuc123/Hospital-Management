@@ -1,0 +1,20 @@
+{
+  "id": "B-1366",
+  "control": "A birthday is sent as its local calendar day, not as a UTC date (R-060)",
+  "risks": [
+    "R-059",
+    "R-060",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "values.birthday.format(\"YYYY-MM-DD\")",
+  "replace": "values.birthday.toISOString().slice(0, 10)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > shows and sends the stored birthday as the same day in %s",
+      "row": "Europe/Sarajevo"
+    }
+  ],
+  "expect_message": "1980-01-02"
+}

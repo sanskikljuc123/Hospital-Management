@@ -1,0 +1,16 @@
+{
+  "id": "B-1427",
+  "control": "A refused doctor delete shows the API's reason (D-6, R-062)",
+  "risks": [
+    "R-061",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Doctor/Doctor.tsx",
+  "find": ".then(() => message.success(\"Doctor deleted\"))\n            .catch((error: string) => message.error(error));",
+  "replace": ".then(() => message.success(\"Doctor deleted\"))\n            .catch(() => message.error(\"Delete failed\"));",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > shows why a doctor cannot be deleted and keeps the row (409)"
+  ],
+  "expect_message": "Unable to find an element with the text: The record is referenced by other data"
+}

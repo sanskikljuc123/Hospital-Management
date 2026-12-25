@@ -1,0 +1,15 @@
+{
+  "id": "B-1435",
+  "control": "A patient's archive asks before it sends (Q-094)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "title='Archive this patient? Their appointments and records stay.'\n                onConfirm={() => handleDeletePatient(record.id)}",
+  "replace": "title='Archive this patient? Their appointments and records stay.'\n                onOpenChange={(open) => open && handleDeletePatient(record.id)}\n                onConfirm={() => handleDeletePatient(record.id)}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > asks to archive the patient before Delete sends the request"
+  ],
+  "expect_message": "to not be called at all"
+}

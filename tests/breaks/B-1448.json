@@ -1,0 +1,15 @@
+{
+  "id": "B-1448",
+  "control": "A single-value query parameter sent twice is reported (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "if (count === 2 && !isList)",
+  "replace": "if (count === 3 && !isList)",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports a single-value query parameter sent twice"
+  ],
+  "expect_message": "to deeply equal"
+}

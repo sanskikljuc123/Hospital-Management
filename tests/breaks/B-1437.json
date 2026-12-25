@@ -1,0 +1,18 @@
+{
+  "id": "B-1437",
+  "control": "A restore refused with 404 reloads the archived list (Q-098)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Patient/Patient.tsx",
+  "find": "if (refusal.status === 409 || refusal.status === 404) loadList(\"archived\");",
+  "replace": "if (refusal.status === 409) loadList(\"archived\");",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/patientArchive.test.tsx > RestorePatient_Refused_ShowsTheReasonAndReloadsTheArchivedList ($status)",
+      "row": "(404)"
+    }
+  ],
+  "expect_message": "not to contain element"
+}

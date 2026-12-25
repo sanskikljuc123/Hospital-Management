@@ -1,0 +1,18 @@
+{
+  "id": "B-1325",
+  "control": "A final appointment's fields are locked (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "const locked = editing !== undefined && isFinal(editing.status);",
+  "replace": "const locked = false;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/appointments.test.tsx > EditAppointment_LocksEverythingButNotesOnlyWhenFinal ($name)",
+      "row": "Completed"
+    }
+  ],
+  "expect_message": "to deeply equal [ true, true, true ]"
+}

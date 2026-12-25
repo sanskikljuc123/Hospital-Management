@@ -1,0 +1,16 @@
+{
+  "id": "B-1421",
+  "control": "A patient needs a phone (Q-016)",
+  "risks": [
+    "R-044",
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "          { required: true, message: \"Please enter the patient phone\" },\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > refuses to save without a phone @R-044"
+  ],
+  "expect_message": "Unable to find an element with the text: Please enter the patient phone"
+}

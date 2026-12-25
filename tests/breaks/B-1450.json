@@ -1,0 +1,15 @@
+{
+  "id": "B-1450",
+  "control": "A method the API does not offer on a path is reported (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "const operation = route.item[method.toLowerCase()];",
+  "replace": "const operation = route.item[method.toLowerCase()] ?? route.item.get;",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports a method the API does not offer on a path"
+  ],
+  "expect_message": "to deeply equal"
+}

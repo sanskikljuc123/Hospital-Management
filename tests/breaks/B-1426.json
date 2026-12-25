@@ -1,0 +1,17 @@
+{
+  "id": "B-1426",
+  "control": "A refused service save keeps the form open (D-6, R-062)",
+  "risks": [
+    "R-061",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "} catch (error) {\n                  message.error(error as string);",
+  "replace": "} catch (error) {\n                  setIsDrawerOpen(false);\n                  message.error(error as string);",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > keeps the edit form open with the API's reason when a changed service is refused (400)",
+    "src/pages/catalogueErrors.test.tsx > keeps the new-service form open when the save is refused with an empty 403"
+  ],
+  "expect_message": "Unable to find an accessible element with the role \"button\""
+}

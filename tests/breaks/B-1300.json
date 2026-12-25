@@ -1,0 +1,15 @@
+{
+  "id": "B-1300",
+  "control": "The first view lists from the start of today (Q-102 6)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "useState<Filters>({ fromDay: today() });",
+  "replace": "useState<Filters>({});",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_FirstView_AsksFromTheStartOfTodayInTheUsersZone"
+  ],
+  "expect_message": "to deeply equal"
+}

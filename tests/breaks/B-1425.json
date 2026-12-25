@@ -1,0 +1,16 @@
+{
+  "id": "B-1425",
+  "control": "A refused service delete shows the API's reason (D-6, R-062)",
+  "risks": [
+    "R-061",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": ".then(() => message.success(\"Service deleted\"))\n            .catch((error: string) => message.error(error));",
+  "replace": ".then(() => message.success(\"Service deleted\"))\n            .catch(() => message.error(\"Delete failed\"));",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > shows why a service cannot be deleted and keeps its row (409)"
+  ],
+  "expect_message": "Unable to find an element with the text: The service is still used by patients or doctors"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-1302",
+  "control": "A booking sends the chosen service (R-059)",
+  "risks": [
+    "R-060",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "serviceId: values.serviceId ?? null,\n          scheduledAt: withOffset(values.date, values.time),",
+  "replace": "serviceId: null,\n          scheduledAt: withOffset(values.date, values.time),",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_Staff_SendsEveryFieldAndShowsTheScheduledRowAfterSuccess"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1306",
+  "control": "A refused cancel shows the API's reason (R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": ".then(() => message.success(\"Appointment cancelled\"))\n      .catch((reason: string) => message.error(reason));",
+  "replace": ".then(() => message.success(\"Appointment cancelled\"))\n      .catch(() => message.error(\"Cancel failed\"));",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CancelAppointment_Refused409_ShowsReasonAndKeepsTheStatus"
+  ],
+  "expect_message": "Unable to find an element with the text"
+}

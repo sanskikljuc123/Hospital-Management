@@ -1,0 +1,16 @@
+{
+  "id": "B-1430",
+  "control": "A saved doctor closes the form (R-062)",
+  "risks": [
+    "R-061",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Doctor/Doctor.tsx",
+  "find": "message.success(drawerContent === \"create\" ? \"Doctor created\" : \"Doctor saved\");\n                setIsDrawerOpen(false);",
+  "replace": "message.success(drawerContent === \"create\" ? \"Doctor created\" : \"Doctor saved\");",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > confirms a saved doctor and closes the form (201)"
+  ],
+  "expect_message": "not to contain element"
+}

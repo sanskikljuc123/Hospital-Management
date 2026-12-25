@@ -1,0 +1,16 @@
+{
+  "id": "B-1401",
+  "control": "An email of only spaces is no email (Q-053)",
+  "risks": [
+    "R-049",
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "<Input type='email' readOnly={emailReadOnly} />",
+  "replace": "<Input type='text' readOnly={emailReadOnly} />",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > refuses an email of spaces only @R-049"
+  ],
+  "expect_message": "Unable to find an element with the text: Please enter the patient email"
+}

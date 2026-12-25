@@ -1,0 +1,16 @@
+{
+  "id": "B-1433",
+  "control": "A doctor list that cannot reach the server says so (D-6, R-064)",
+  "risks": [
+    "R-061",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Doctor/Doctor.tsx",
+  "find": "      .dispatch(fetchDoctors())\n      .unwrap()\n      .catch((error: string) => message.error(error));",
+  "replace": "      .dispatch(fetchDoctors())\n      .unwrap()\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > says the server cannot be reached when the request fails on the network @R-064"
+  ],
+  "expect_message": "Unable to find an element with the text: The server could not be reached"
+}

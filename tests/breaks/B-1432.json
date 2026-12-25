@@ -1,0 +1,16 @@
+{
+  "id": "B-1432",
+  "control": "A refused service list says why (D-6, R-064)",
+  "risks": [
+    "R-061",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "      .dispatch(fetchServices())\n      .unwrap()\n      .catch((error: string) => message.error(error));",
+  "replace": "      .dispatch(fetchServices())\n      .unwrap()\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > says the user is not allowed when the service list is refused with an empty 403 @R-064"
+  ],
+  "expect_message": "Unable to find an element with the text: You are not allowed to do this."
+}
