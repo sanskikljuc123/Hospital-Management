@@ -8,6 +8,10 @@ interface DoctorsState {
   doctors: Doctor[];
   status: "idle" | "loading" | "failed";
   error?: string;
+  /** Why the list could not be loaded, set only by the list request (R-064); saves and deletes leave it. */
+  listError?: string;
+  /** The newest list request: a late failure of an older one never covers its answer (R-064). */
+  listRequestId?: string;
   count: number;
 }
 
@@ -82,16 +86,21 @@ const doctorSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchDoctors.pending, (state) => {
+      .addCase(fetchDoctors.pending, (state, action) => {
         state.status = "loading";
+        state.listError = undefined;
+        state.listRequestId = action.meta.requestId;
       })
       .addCase(fetchDoctors.fulfilled, (state, action) => {
         state.doctors = action.payload.doctors;
         state.status = "idle";
       })
       .addCase(fetchDoctors.rejected, (state, action) => {
+        // The Appointments page loads the doctors too, into the same store (Q-043).
+        if (action.meta.requestId !== state.listRequestId) return;
         state.status = "failed";
         state.error = action.payload ?? action.error.message;
+        state.listError = action.payload ?? action.error.message;
       })
       .addCase(addDoctor.pending, (state) => {
         state.status = "loading";
@@ -151,5 +160,7 @@ export const selectStatus = (state: RootState) => state.doctor.status;
 export const selectDoctors = (state: RootState) => state.doctor.doctors;
 
 export const selectError = (state: RootState) => state.doctor.error;
+
+export const selectDoctorsListError = (state: RootState) => state.doctor.listError;
 
 export default doctorSlice.reducer;

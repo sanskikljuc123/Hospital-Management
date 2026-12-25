@@ -1,0 +1,18 @@
+{
+  "id": "B-1458",
+  "control": "Try again asks for the doctors list again (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "action={<Button onClick={handleReload}>Try again</Button>}",
+  "replace": "action={<Button onClick={() => undefined}>Try again</Button>}",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Doctors'"
+    }
+  ],
+  "expect_message": "to have a length of 2 but got 1"
+}

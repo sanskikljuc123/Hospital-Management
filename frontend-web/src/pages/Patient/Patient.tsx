@@ -13,9 +13,11 @@ import {
   fetchPatient,
   fetchPatients,
   restorePatient,
+  selectArchivedError,
   selectArchivedPatients,
   selectArchivedStatus,
   selectPatients,
+  selectPatientsListError,
   selectStatus,
   updatePatient,
   type RestoreRefusal,
@@ -37,12 +39,15 @@ const PatientC: React.FC = () => {
   const activeStatus = useSelector(selectStatus);
   const archivedPatients = useSelector(selectArchivedPatients);
   const archivedStatus = useSelector(selectArchivedStatus);
+  const activeListError = useSelector(selectPatientsListError);
+  const archivedError = useSelector(selectArchivedError);
   // Only an Admin may list and restore archived patients; others get no switch (R-067, Q-098).
   const archive = patientArchiveActions(getHospitalRoles());
   const [view, setView] = useState<PatientView>("active");
   // Each view shows only its own list, so a late answer for the other view never lands here (R-085).
   const patients = view === "archived" ? archivedPatients : activePatients;
   const status = view === "archived" ? archivedStatus : activeStatus;
+  const listError = view === "archived" ? archivedError : activeListError;
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [patientDetails, setPatientDetails] = useState<Patient>();
   const [patientToUpdate, setPatientToUpdate] = useState<Patient>();
@@ -58,6 +63,8 @@ const PatientC: React.FC = () => {
       <Patients
         patients={patients}
         status={status}
+        listError={listError}
+        handleReload={() => loadList(view)}
         view={view}
         handleViewChange={
           archive.list

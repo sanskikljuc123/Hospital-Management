@@ -1,0 +1,18 @@
+{
+  "id": "B-1459",
+  "control": "A new doctors list request clears the old failure (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/doctor/doctorSlice.ts",
+  "find": "state.status = \"loading\";\n        state.listError = undefined;",
+  "replace": "state.status = \"loading\";",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Doctors'"
+    }
+  ],
+  "expect_message": "to be null"
+}

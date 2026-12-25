@@ -18,6 +18,8 @@ interface serviceState {
   /** The latest list request: an answer to an older one is dropped, so a late answer never wins (R-138). */
   listRequestId?: string;
   error?: string;
+  /** Why the list could not be loaded, set only by the list request (R-064); saves and deletes leave it. */
+  listError?: string;
   count: number;
 }
 
@@ -99,6 +101,7 @@ const serviceSlice = createSlice({
         state.status = "loading";
         state.listStatus = "loading";
         state.listRequestId = action.meta.requestId;
+        state.listError = undefined;
       })
       .addCase(fetchServices.fulfilled, (state, action) => {
         if (action.meta.requestId !== state.listRequestId) return;
@@ -111,6 +114,7 @@ const serviceSlice = createSlice({
         state.status = "failed";
         state.listStatus = "failed";
         state.error = action.payload ?? action.error.message;
+        state.listError = action.payload ?? action.error.message;
       })
       .addCase(addService.pending, (state) => {
         state.status = "loading";
@@ -188,3 +192,5 @@ export const selectService = (state: RootState) => state.service.service;
 export const selectError = (state: RootState) => state.service.error;
 
 export default serviceSlice.reducer;
+
+export const selectServicesListError = (state: RootState) => state.service.listError;

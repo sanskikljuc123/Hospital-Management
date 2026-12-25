@@ -1,0 +1,15 @@
+{
+  "id": "B-1519",
+  "control": "View hands over the clicked patient (R-063)",
+  "risks": [
+    "R-063"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "onClick={() => handleViewPatient(record)}",
+  "replace": "onClick={() => handleViewPatient(patients[0])}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > catalogue tables open the clicked row in View @R-063 passes the clicked patient to View"
+  ],
+  "expect_message": "to be called with arguments"
+}

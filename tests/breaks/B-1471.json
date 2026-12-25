@@ -1,0 +1,18 @@
+{
+  "id": "B-1471",
+  "control": "A new active patient list request clears the old failure (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "state.activeRequestId = action.meta.requestId;\n        state.listError = undefined;",
+  "replace": "state.activeRequestId = action.meta.requestId;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Patients'"
+    }
+  ],
+  "expect_message": "to be null"
+}

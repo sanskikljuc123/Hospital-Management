@@ -11,7 +11,10 @@
   "replace": "      .dispatch(fetchServices())\n      .unwrap()\n      .catch(() => undefined);",
   "level": "component",
   "tests": [
-    "src/pages/catalogueErrors.test.tsx > says the user is not allowed when the service list is refused with an empty 403 @R-064"
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Services', 'empty 403'"
+    }
   ],
-  "expect_message": "Unable to find an element with the text: You are not allowed to do this."
+  "expect_message": "to have a length of 2 but got 1"
 }

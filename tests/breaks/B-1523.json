@@ -1,0 +1,18 @@
+{
+  "id": "B-1523",
+  "control": "The Services table shows every row, not a first page (R-037)",
+  "risks": [
+    "R-037"
+  ],
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "pagination={false}",
+  "replace": "pagination={true}",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)",
+      "row": "'Services'"
+    }
+  ],
+  "expect_message": "to have a length of 12 but got 11"
+}
