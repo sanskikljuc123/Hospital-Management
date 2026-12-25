@@ -56,7 +56,7 @@ public sealed class PatientBookingLimitTests : IDisposable
         var result = await _bed.Service.CreateAsync(new AppointmentCreateDto
         { PatientId = _bed.PatientId, DoctorId = _bed.DoctorId, ScheduledAt = At(1, 9) });
 
-        Assert.Equal((ResultStatus.Ok, (string?)null, 30), (result.Status, result.Error, result.Value?.DurationMinutes));
+        Assert.Equal((ResultStatus.Ok, null, 30), (result.Status, result.Error, result.Value?.DurationMinutes));
         Assert.Equal(30, _bed.Db.Appointments.Single(x => x.Id == result.Value!.Id).DurationMinutes);
         Assert.Equal(new[] { AuditActions.AppointmentCreated }, _bed.Audit.Entries.Select(e => e.Action));
         Assert.Equal(new[] { ("Scheduled", result.Value!.Id, AppointmentStatus.Scheduled) }, _bed.Notifications.Sent);
@@ -74,7 +74,7 @@ public sealed class PatientBookingLimitTests : IDisposable
 
         var result = await _bed.Service.CreateAsync(Booking(At(2, 9)));
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
         Assert.Equal(3, _bed.Db.Appointments.Count());
     }
 
@@ -110,7 +110,7 @@ public sealed class PatientBookingLimitTests : IDisposable
 
         var result = await _bed.Service.CreateAsync(Booking(At(2, 9)));
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public sealed class PatientBookingLimitTests : IDisposable
 
         var result = await _bed.Service.CreateAsync(Booking(At(2, 9)));
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
     }
 
     [Fact]
@@ -162,7 +162,7 @@ public sealed class PatientBookingLimitTests : IDisposable
 
         var result = await _bed.Service.CreateAsync(Booking(At(2, 9)));
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
     }
 
     [Theory]
@@ -179,7 +179,7 @@ public sealed class PatientBookingLimitTests : IDisposable
 
         var result = await _bed.Service.CreateAsync(Booking(At(2, 9), 45));
 
-        Assert.Equal((ResultStatus.Ok, (string?)null, 45), (result.Status, result.Error, result.Value?.DurationMinutes));
+        Assert.Equal((ResultStatus.Ok, null, 45), (result.Status, result.Error, result.Value?.DurationMinutes));
     }
 
     [Theory]
@@ -196,7 +196,7 @@ public sealed class PatientBookingLimitTests : IDisposable
 
         var result = await _bed.Service.CreateAsync(Booking(At(2, 9), 45));
 
-        Assert.Equal((ResultStatus.Ok, (string?)null, 45), (result.Status, result.Error, result.Value?.DurationMinutes));
+        Assert.Equal((ResultStatus.Ok, null, 45), (result.Status, result.Error, result.Value?.DurationMinutes));
     }
 
     // ---------- Order of the checks ----------

@@ -68,7 +68,7 @@ public sealed class AppointmentVersionTests : IDisposable
 
         Assert.Equal((ResultStatus.Conflict, Stale), (result.Status, result.Error));
         var stored = _bed.Db.Appointments.Single(x => x.Id == a.Id);
-        Assert.Equal((AppointmentStatus.Confirmed, (string?)null, 2), (stored.Status, stored.Notes, stored.Version));
+        Assert.Equal((AppointmentStatus.Confirmed, null, 2), (stored.Status, stored.Notes, stored.Version));
         Assert.Equal(before, (_bed.Audit.Entries.Count, _bed.Notifications.Sent.Count));
     }
 
@@ -124,7 +124,7 @@ public sealed class AppointmentVersionTests : IDisposable
         Assert.Equal((ResultStatus.Conflict, Stale), (result.Status, result.Error));
         Assert.Equal(writes, Writes()); // rule 5: the refusal wrote nothing
         var stored = _bed.Db.Appointments.Single(x => x.Id == completed.Id);
-        Assert.Equal(((string?)null, 2), (stored.Notes, stored.Version));
+        Assert.Equal((null, 2), (stored.Notes, stored.Version));
     }
 
     [Fact]

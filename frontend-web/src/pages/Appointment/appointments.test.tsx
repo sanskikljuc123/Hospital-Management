@@ -499,6 +499,27 @@ describe("an edit sends the version it opened with, and a stale save says so @R-
     expect(screen.getByLabelText("Notes")).toHaveValue("Synthetic note, seen");
   });
 
+  it("EditAppointment_SaveUnreachable_ShowsTheNetworkReasonAndDoesNotReloadTheList", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    const stored = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", { version: 2 });
+    answer({ list: [stored] });
+    const bodies = answerEdit(stored, () => HttpResponse.error());
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 51);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    // A failure without an answer has no status: it says why and does not reload (only a 409 reloads, R-088).
+    expect(await screen.findByText(UNREACHABLE)).toBeInTheDocument();
+    await settled();
+    expect(bodies).toHaveLength(1); // precondition: the save was sent
+    expect(listQueries(requests)).toHaveLength(1);
+    expect(screen.getByLabelText("Notes")).toHaveValue("Synthetic note");
+  });
+
   it("EditAppointment_Refused400_ShowsTheReasonAndDoesNotReloadTheList", async () => {
     fixClock();
     signedInAs(["Nurse"]);

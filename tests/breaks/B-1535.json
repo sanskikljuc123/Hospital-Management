@@ -1,0 +1,16 @@
+{
+  "id": "B-1535",
+  "control": "A refused edit without an answer still reports its reason (R-088, R-062)",
+  "risks": [
+    "R-088",
+    "R-062"
+  ],
+  "file": "frontend-web/src/features/appointment/appointmentSlice.ts",
+  "find": "status: axios.isAxiosError(error) ? error.response?.status : undefined,",
+  "replace": "status: axios.isAxiosError(error) ? error.response!.status : undefined,",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_SaveUnreachable_ShowsTheNetworkReasonAndDoesNotReloadTheList"
+  ],
+  "expect_message": "Unable to find an element with the text: The server could not be reached"
+}
