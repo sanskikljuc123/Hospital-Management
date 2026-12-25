@@ -324,7 +324,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | R-015 | UI-NEG-08 (`SignIn.feature`) | E2E | passes |
 | R-019 | UI-NEG-02, UI-NEG-03 | E2E | API passes; the UI shows the API's message, E2E passes locally (`CatalogueRefusals.feature`, 2026-12-24) |
 | R-023 | UI-SEC-01, UI-SEC-02 | E2E | not tested |
-| R-037 | UI-BND-09 | E2E | not tested |
+| R-037 | UI-BND-09 | Comp, E2E | E2E not tested; the component test `CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls` shows that each catalogue table keeps every row in one scrolling table (`catalogueTables.test.tsx`) |
 | R-044 | UI-BND-04 | Comp, E2E | passes (`PatientForm.test.tsx`; the API and database rule in `PatientModelTests`, `PatientModelMigrationTests`) |
 | R-049 | UI-CON-01 | Comp, E2E | component test passes for the patient form since 2026-12-01 (`patientRegistration.test.tsx`, requests counted); `PatientRegistration.feature` written, not run yet (G7) |
 | R-052 | UI-ST-09 | E2E | not tested |
