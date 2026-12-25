@@ -11,7 +11,7 @@
   "tests": [
     {
       "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
-      "row": "_: \"wrong audience\""
+      "row": "row: \"wrong audience\""
     }
   ],
   "expect_message": "Expected: Unauthorized"
