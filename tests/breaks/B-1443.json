@@ -1,0 +1,15 @@
+{
+  "id": "B-1443",
+  "control": "A date-time query parameter may be a date alone, as the API binds it (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})?)?$/;",
+  "replace": "T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})?$/;",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > accepts the query parameters an endpoint declares, with values of their types"
+  ],
+  "expect_message": "to deeply equal []"
+}

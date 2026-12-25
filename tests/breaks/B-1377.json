@@ -1,0 +1,15 @@
+{
+  "id": "B-1377",
+  "control": "A service's edit sends the stored department back (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "const initialValues = service ? { ...service } : {};",
+  "replace": "const initialValues = service ? { ...service, departmentId: undefined } : {};",
+  "level": "component",
+  "tests": [
+    "src/pages/Service/content/Form/ServiceForm.test.tsx > keeps the department when only the description is changed"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1301",
+  "control": "The To filter includes the whole chosen day (Q-103 2)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "to: filters.toDay ? endOfDay(filters.toDay) : undefined,",
+  "replace": "to: filters.toDay ? startOfDay(filters.toDay) : undefined,",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_StaffFilters_SendPatientDoctorAndTheChosenDaysWithTheirOffset"
+  ],
+  "expect_message": "to deeply equal"
+}

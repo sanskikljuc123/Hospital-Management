@@ -1,0 +1,15 @@
+{
+  "id": "B-1454",
+  "control": "Close shuts the booking drawer (R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "handleClose={() => setDrawer(undefined)}",
+  "replace": "handleClose={() => undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_Closed_ShowsNoFormAndSendsNothing"
+  ],
+  "expect_message": "to be null"
+}

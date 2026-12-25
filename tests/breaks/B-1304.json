@@ -1,0 +1,15 @@
+{
+  "id": "B-1304",
+  "control": "An edit whose load fails shows the API's reason (Q-103 4)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "setDrawer({ mode: \"edit\", appointment: current }))\n      .catch((reason: string) => message.error(reason));",
+  "replace": "setDrawer({ mode: \"edit\", appointment: current }))\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_LoadFails_ShowsReasonAndOpensNoForm"
+  ],
+  "expect_message": "Unable to find an element with the text: Appointment with ID 51 not found"
+}

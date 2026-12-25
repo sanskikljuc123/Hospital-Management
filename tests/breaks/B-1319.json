@@ -1,0 +1,15 @@
+{
+  "id": "B-1319",
+  "control": "A correction needs a reason (Q-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/CorrectStatusForm.tsx",
+  "find": "{ required: true, message: \"Please give the reason\" },\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CorrectStatus_NoReason_ShowsTheRequiredMessageAndSendsNothing"
+  ],
+  "expect_message": "Unable to find an element with the text: Please give the reason"
+}

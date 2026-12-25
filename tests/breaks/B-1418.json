@@ -1,0 +1,19 @@
+{
+  "id": "B-1418",
+  "control": "A first name has at most 100 characters (PatientRules.MaxNameLength)",
+  "risks": [
+    "R-044",
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "{ max: 100, message: \"The first name can have at most 100 characters\" }",
+  "replace": "{ max: 101, message: \"The first name can have at most 100 characters\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > a $label of $length characters is sent only up to 100 @R-044",
+      "row": "a 'First name' of 101 characters"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

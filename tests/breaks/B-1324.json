@@ -1,0 +1,15 @@
+{
+  "id": "B-1324",
+  "control": "A moved date is a move, even at the same time (R-087)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "const timeUnchanged = values.date === loadedTime!.date && values.time === loadedTime!.time;",
+  "replace": "const timeUnchanged = values.time === loadedTime!.time;",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_DateMoved_SendsTheNewDay"
+  ],
+  "expect_message": "'2027-03-08T08:00:00Z'"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-1326",
+  "control": "An appointment that is not final can be changed (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "const locked = editing !== undefined && isFinal(editing.status);",
+  "replace": "const locked = editing !== undefined;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/appointments.test.tsx > EditAppointment_LocksEverythingButNotesOnlyWhenFinal ($name)",
+      "row": "Scheduled"
+    }
+  ],
+  "expect_message": "to deeply equal [ false, false, false ]"
+}

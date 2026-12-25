@@ -1,0 +1,18 @@
+{
+  "id": "B-1314",
+  "control": "A booking's reason has at most 500 characters (R-061)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "{ max: 500, message: \"The reason can have at most 500 characters\" }",
+  "replace": "{ max: 501, message: \"The reason can have at most 500 characters\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/appointments.test.tsx > BookAppointment_OverTheLimit_ShowsTheRuleAndSendsNothing ($field, $typed.length)",
+      "row": "Reason', 501"
+    }
+  ],
+  "expect_message": "Unable to find an element with the text: The reason can have at most 500 characters"
+}

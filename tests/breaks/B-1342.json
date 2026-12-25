@@ -1,0 +1,18 @@
+{
+  "id": "B-1342",
+  "control": "A zero offset is written +00:00 (RFC 3339)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/localTime.ts",
+  "find": "const sign = minutes < 0 ? \"-\" : \"+\";",
+  "replace": "const sign = minutes <= 0 ? \"-\" : \"+\";",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/localTime.test.ts > WithOffset_$timeZone $date $time",
+      "row": "Europe/London' '2027-01-10' '09:00"
+    }
+  ],
+  "expect_message": "to be '2027-01-10T09:00:00+00:00'"
+}

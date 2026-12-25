@@ -615,3 +615,123 @@ control (rule 19), and were changed so that they fail on their own assertion:
 **Finding.** A break of the UTC conversion in `AppointmentService` alone leaves
 `AppointmentBoundaryTests.Book_UtcTime_IsStoredUnchanged` green, because `ApplicationDbContext.UtcDateTimeConverter`
 turns any time back into UTC on save; B-1182 therefore breaks the converter, which is the control the test proves.
+
+## 2026-12-25: breaks for the component tests that none named (Q-099 (4)), local, then G11 in CI
+
+Not a status change. The component-test step of the back-fill of 2026-12-08: on master at `3695ac8`, 70 component
+tests (an `it.each` counted once) were named by no break and had no `Break exception`. 69 of them now have one: 89 new
+breaks, B-1300 … B-1326, B-1342 … B-1345, B-1365, B-1366, B-1377 and B-1400 … B-1454. Each break was run through
+`scripts/red_evidence.py` locally: every named test passed on the unchanged code and failed on its break with the
+message the break expects (90 of 90 test results; B-1426 names two tests). It took four runs: between them the rows of
+B-1312 … B-1314 and B-1342 … B-1344 got the quotes Vitest puts around a string argument, B-1325 and B-1326 were written
+after the rename below, the double-click test was taken out of B-1404, B-1446 got a replace that lets a value that is not an
+integer through, B-1454 was added for the Close control of B-1317's test, and the messages of B-1305, B-1306, B-1310,
+B-1321, B-1324, B-1426, B-1434 and B-1435 were made to name what fails. The risks of each break are those of the tests
+it names.
+
+| Break | Control broken | Level | Tests that fail on it |
+|---|---|---|---|
+| B-1300 | The first view lists from the start of today (Q-102 6) | component | `appointments.test.tsx > AppointmentsPage_FirstView_AsksFromTheStartOfTodayInTheUsersZone` |
+| B-1301 | The To filter includes the whole chosen day (Q-103 2) | component | `appointments.test.tsx > AppointmentsPage_StaffFilters_SendPatientDoctorAndTheChosenDaysWithTheirOffset` |
+| B-1302 | A booking sends the chosen service (R-059) | component | `appointments.test.tsx > BookAppointment_Staff_SendsEveryFieldAndShowsTheScheduledRowAfterSuccess` |
+| B-1303 | An edit that keeps the date and time sends back the stored scheduledAt (R-087) | component | `appointments.test.tsx > EditAppointment_StatusOrNotesOnly_SendsTheLoadedScheduledAtUnchanged ($name, $timeZone)` |
+| B-1304 | An edit whose load fails shows the API's reason (Q-103 4) | component | `appointments.test.tsx > EditAppointment_LoadFails_ShowsReasonAndOpensNoForm` |
+| B-1305 | A refused edit shows the API's reason (R-062) | component | `appointments.test.tsx > EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow` |
+| B-1306 | A refused cancel shows the API's reason (R-062) | component | `appointments.test.tsx > CancelAppointment_Refused409_ShowsReasonAndKeepsTheStatus` |
+| B-1307 | A cancelled appointment's row takes the API's answer (R-059) | component | `appointments.test.tsx > CancelAppointment_Scheduled_ShowsCancelledAndNoCancelAction` |
+| B-1308 | Keep in the cancel confirmation sends nothing (R-062) | component | `appointments.test.tsx > CancelAppointment_Dismissed_SendsNothing` |
+| B-1309 | A correction reason needs at least 10 characters (Q-062) | component | `appointments.test.tsx > CorrectStatus_Reason9Characters_SendsNothing` |
+| B-1310 | A correction reason of exactly 10 characters is sent (Q-062) | component | `appointments.test.tsx > CorrectStatus_Reason10Characters_SendsTheStatusAndTheReason` |
+| B-1311 | A booking needs a patient (R-061) | component | `appointments.test.tsx > BookAppointment_EmptyForm_ShowsEveryRequiredMessageAndSendsNothing` |
+| B-1312 | A booking lasts at least 5 minutes (R-061) | component | `appointments.test.tsx > BookAppointment_OverTheLimit_ShowsTheRuleAndSendsNothing ($field, $typed.length)` (row "Duration (minutes)', 1") |
+| B-1313 | A booking lasts at most 480 minutes (R-061) | component | `appointments.test.tsx > BookAppointment_OverTheLimit_ShowsTheRuleAndSendsNothing ($field, $typed.length)` (row "Duration (minutes)', 3") |
+| B-1314 | A booking's reason has at most 500 characters (R-061) | component | `appointments.test.tsx > BookAppointment_OverTheLimit_ShowsTheRuleAndSendsNothing ($field, $typed.length)` (row "Reason', 501") |
+| B-1315 | An appointment's notes have at most 2000 characters (R-061) | component | `appointments.test.tsx > EditAppointment_Notes2001Characters_ShowsTheRuleAndSendsNothing` |
+| B-1316 | A correction reason has at most 500 characters (R-061) | component | `appointments.test.tsx > CorrectStatus_Reason501Characters_ShowsTheRuleAndSendsNothing` |
+| B-1317 | The booking form has no notes (they belong to an edit, R-059) | component | `appointments.test.tsx > BookAppointment_Closed_ShowsNoFormAndSendsNothing` |
+| B-1318 | Closing the correction dialog closes it (R-062) | component | `appointments.test.tsx > CorrectStatus_Closed_ShowsNoDialogAndSendsNothing` |
+| B-1319 | A correction needs a reason (Q-062) | component | `appointments.test.tsx > CorrectStatus_NoReason_ShowsTheRequiredMessageAndSendsNothing` |
+| B-1320 | A booking's reason is sent trimmed (R-059) | component | `appointments.test.tsx > BookAppointment_UntouchedDurationAndPaddedReason_Sends30AndTheTrimmedReason` |
+| B-1321 | A new booking starts with 30 minutes (Q-102 2) | component | `appointments.test.tsx > BookAppointment_UntouchedDurationAndPaddedReason_Sends30AndTheTrimmedReason` |
+| B-1322 | An empty reason is sent as null (R-059) | component | `appointments.test.tsx > BookAppointment_NoReason_SendsNull` |
+| B-1323 | Cleared notes are sent as null (R-059) | component | `appointments.test.tsx > EditAppointment_NotesCleared_SendsNull` |
+| B-1324 | A moved date is a move, even at the same time (R-087) | component | `appointments.test.tsx > EditAppointment_DateMoved_SendsTheNewDay` |
+| B-1325 | A final appointment's fields are locked (R-059) | component | `appointments.test.tsx > EditAppointment_LocksEverythingButNotesOnlyWhenFinal ($name)` (row "Completed") |
+| B-1326 | An appointment that is not final can be changed (R-059) | component | `appointments.test.tsx > EditAppointment_LocksEverythingButNotesOnlyWhenFinal ($name)` (row "Scheduled") |
+| B-1342 | A zero offset is written +00:00 (RFC 3339) | component | `localTime.test.ts > WithOffset_$timeZone $date $time` (row "Europe/London' '2027-01-10' '09:00") |
+| B-1343 | The offset is the one of the chosen moment, checked a second time (R-060) | component | `localTime.test.ts > WithOffset_$timeZone $date $time` (row "Europe/Sarajevo' '2027-03-28' '01:30") |
+| B-1344 | The offset is the one of the chosen day, not of another (R-060) | component | `localTime.test.ts > WithOffset_$timeZone $date $time` (row "Europe/Sarajevo' '2027-03-28' '03:30") |
+| B-1345 | The To filter ends at the last millisecond of the day (Q-103 2) | component | `localTime.test.ts > EndOfDay_IsTheLastMillisecondOfTheLocalDay` |
+| B-1365 | The stored birthday is shown as its calendar day, west of UTC too (R-060) | component | `DoctorForm.test.tsx > shows and sends the stored birthday as the same day in %s` (row "America/New_York") |
+| B-1366 | A birthday is sent as its local calendar day, not as a UTC date (R-060) | component | `DoctorForm.test.tsx > shows and sends the stored birthday as the same day in %s` (row "Europe/Sarajevo") |
+| B-1377 | A service's edit sends the stored department back (R-059) | component | `ServiceForm.test.tsx > keeps the department when only the description is changed` |
+| B-1400 | A patient's edit keeps the stored email (R-059) | component | `PatientForm.test.tsx > keeps the email when only the name is changed` |
+| B-1401 | An email of only spaces is no email (Q-053) | component | `PatientForm.test.tsx > refuses an email of spaces only @R-049` |
+| B-1402 | An email of 254 characters is sent (PatientCreationDto) | component | `PatientForm.test.tsx > sends an email of 254 characters @R-049` |
+| B-1403 | An email has at most 254 characters (PatientCreationDto) | component | `PatientForm.test.tsx > refuses an email of 255 characters @R-049` |
+| B-1404 | A second submit while the save runs is no second save (UI-CON-01) | component | `PatientForm.test.tsx > saves once when the form is submitted again while the save runs, showing the save as running @R-049` |
+| B-1405 | The phone is E.164: +12345678 is accepted (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '+12345678' is") |
+| B-1406 | The phone is E.164: +123456789012345 is accepted (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '+123456789012345' is") |
+| B-1407 | The phone is E.164: +1234567 is refused (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '+1234567' is") |
+| B-1408 | The phone is E.164: +1234567890123456 is refused (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '+1234567890123456' is") |
+| B-1409 | The phone is E.164: +0123456789 is refused (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '+0123456789' is") |
+| B-1410 | The phone is E.164: 38761123456 is refused (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '38761123456' is") |
+| B-1411 | The phone is E.164: 0+447700900123 is refused (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '0+447700900123' is") |
+| B-1412 | The phone is E.164: +387 61123456 is refused (Q-016) | component | `PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044` (row "phone '+387 61123456' is") |
+| B-1413 | A first name of only spaces is no name (Q-095 G) | component | `PatientForm.test.tsx > refuses a %s of spaces only @R-044` (row "First name") |
+| B-1414 | A last name of only spaces is no name (Q-095 G) | component | `PatientForm.test.tsx > refuses a %s of spaces only @R-044` (row "Last name") |
+| B-1415 | A patient needs a first name (Q-095 G) | component | `PatientForm.test.tsx > refuses to save without a %s @R-044` (row "First name") |
+| B-1416 | A patient needs a last name (Q-095 G) | component | `PatientForm.test.tsx > refuses to save without a %s @R-044` (row "Last name") |
+| B-1417 | A first name of 100 characters is sent (PatientRules.MaxNameLength) | component | `PatientForm.test.tsx > a $label of $length characters is sent only up to 100 @R-044` (row "a 'First name' of 100 characters") |
+| B-1418 | A first name has at most 100 characters (PatientRules.MaxNameLength) | component | `PatientForm.test.tsx > a $label of $length characters is sent only up to 100 @R-044` (row "a 'First name' of 101 characters") |
+| B-1419 | A last name of 100 characters is sent (PatientRules.MaxNameLength) | component | `PatientForm.test.tsx > a $label of $length characters is sent only up to 100 @R-044` (row "a 'Last name' of 100 characters") |
+| B-1420 | A last name has at most 100 characters (PatientRules.MaxNameLength) | component | `PatientForm.test.tsx > a $label of $length characters is sent only up to 100 @R-044` (row "a 'Last name' of 101 characters") |
+| B-1421 | A patient needs a phone (Q-016) | component | `PatientForm.test.tsx > refuses to save without a phone @R-044` |
+| B-1422 | An email must be a valid address (PatientCreationDto) | component | `PatientForm.test.tsx > refuses an email address that is not valid` |
+| B-1423 | After a refused save the form saves again (UI-CON-01, Q-054) | component | `patientRegistration.test.tsx > lets the user correct the email and save again after a refusal` |
+| B-1424 | A patient's PUT keeps the email (Q-058, R-059) | component | `patientRegistration.test.tsx > sends the patient's fields with the phone as text, the date of birth as a date and the email kept @R-044` |
+| B-1425 | A refused service delete shows the API's reason (D-6, R-062) | component | `catalogueErrors.test.tsx > shows why a service cannot be deleted and keeps its row (409)` |
+| B-1426 | A refused service save keeps the form open (D-6, R-062) | component | `catalogueErrors.test.tsx > keeps the edit form open with the API's reason when a changed service is refused (400)`; `catalogueErrors.test.tsx > keeps the new-service form open when the save is refused with an empty 403` |
+| B-1427 | A refused doctor delete shows the API's reason (D-6, R-062) | component | `catalogueErrors.test.tsx > shows why a doctor cannot be deleted and keeps the row (409)` |
+| B-1428 | A refused archive shows the API's reason (Q-094, R-062) | component | `catalogueErrors.test.tsx > shows why a patient cannot be archived and keeps the row (409) @R-044` |
+| B-1429 | A refused doctor save shows the API's reason in the form (D-6, R-062) | component | `catalogueErrors.test.tsx > keeps the form open with the API's reason when a new doctor is refused (400)` |
+| B-1430 | A saved doctor closes the form (R-062) | component | `catalogueErrors.test.tsx > confirms a saved doctor and closes the form (201)` |
+| B-1431 | A refused patient list says why (D-6, R-064) | component | `catalogueErrors.test.tsx > says the user is not allowed when the list is refused with an empty 403 @R-064` |
+| B-1432 | A refused service list says why (D-6, R-064) | component | `catalogueErrors.test.tsx > says the user is not allowed when the service list is refused with an empty 403 @R-064` |
+| B-1433 | A doctor list that cannot reach the server says so (D-6, R-064) | component | `catalogueErrors.test.tsx > says the server cannot be reached when the request fails on the network @R-064` |
+| B-1434 | Edit passes the whole patient record, the email included (R-059) | component | `catalogueTables.test.tsx > passes the whole patient record to Edit, including the email` |
+| B-1435 | A patient's archive asks before it sends (Q-094) | component | `catalogueTables.test.tsx > asks to archive the patient before Delete sends the request` |
+| B-1436 | Cancel in the restore confirmation sends nothing (Q-098) | component | `patientArchive.test.tsx > RestorePatient_Cancelled_SendsNothingAndKeepsTheRow` |
+| B-1437 | A restore refused with 404 reloads the archived list (Q-098) | component | `patientArchive.test.tsx > RestorePatient_Refused_ShowsTheReasonAndReloadsTheArchivedList ($status)` (row "(404)") |
+| B-1438 | A restore refused with 409 reloads the archived list (Q-098) | component | `patientArchive.test.tsx > RestorePatient_Refused_ShowsTheReasonAndReloadsTheArchivedList ($status)` (row "(409)") |
+| B-1439 | A restore refused with 403 keeps the list as it is (Q-098) | component | `patientArchive.test.tsx > RestorePatient_RefusedWith403_SaysNotAllowedAndKeepsTheRow` |
+| B-1440 | A restore that reached no server keeps the list as it is (Q-098) | component | `patientArchive.test.tsx > RestorePatient_NetworkDown_SaysTheServerCouldNotBeReachedAndKeepsTheRow` |
+| B-1441 | A restored patient leaves the archived list (Q-098) | component | `patientArchive.test.tsx > RestorePatient_Confirmed_RemovesTheRowAndTheActiveListShowsThePatient` |
+| B-1442 | An archived patient leaves the active list (Q-094) | component | `patientArchive.test.tsx > ArchivePatient_Confirmed_SaysPatientArchivedAndTheArchivedViewShowsThePatient` |
+| B-1443 | A date-time query parameter may be a date alone, as the API binds it (R-061) | component | `contract.test.ts > accepts the query parameters an endpoint declares, with values of their types` |
+| B-1444 | Query parameter names are compared without case (R-061) | component | `contract.test.ts > compares query parameter names without case, as the API binds them` |
+| B-1445 | A query parameter on an endpoint that takes none is reported (R-061) | component | `contract.test.ts > reports a query parameter on an endpoint that takes none` |
+| B-1446 | A query value that is not an integer is reported (contract check) | component | `contract.test.ts > reports a value of the wrong type` |
+| B-1447 | An int32 parameter must be within the 32-bit range (R-061) | component | `contract.test.ts > reports an integer outside the 32-bit range the API binds` |
+| B-1448 | A single-value query parameter sent twice is reported (R-061) | component | `contract.test.ts > reports a single-value query parameter sent twice` |
+| B-1449 | A path parameter's type is checked (R-061) | component | `contract.test.ts > checks the type of a path parameter` |
+| B-1450 | A method the API does not offer on a path is reported (R-061) | component | `contract.test.ts > reports a method the API does not offer on a path` |
+| B-1451 | A body field of the wrong type is reported (R-061) | component | `contract.test.ts > reports a request body field of the wrong type` |
+| B-1452 | A ProblemDetails response is read whatever its JSON media type (R-061) | component | `contract.test.ts > accepts a mocked ProblemDetails error where the API sends one` |
+| B-1453 | A mocked error body the API never sends is reported (R-061) | component | `contract.test.ts > reports a mocked error with a body where the API sends none (ownership 403)` |
+| B-1454 | Close shuts the booking drawer (R-062) | component | `appointments.test.tsx > BookAppointment_Closed_ShowsNoFormAndSendsNothing` |
+
+**Finding, fixed here.** `appointments.test.tsx > EditAppointment_$name_LocksEverythingButNotesOnlyWhenFinal` was shown
+as `EditAppointment_undefined` for both rows, because Vitest read `$name_LocksEverythingButNotesOnlyWhenFinal` as one
+property name. Its title is now `EditAppointment_LocksEverythingButNotesOnlyWhenFinal ($name)`, so a failure names its
+row and B-1325 and B-1326 can name the `Completed` and the `Scheduled` row.
+
+**Finding, not fixed.** `patientRegistration.test.tsx > sends one POST when Create Patient is double-clicked (UI-CON-01)`
+is the one test left without a break. Two controls in `PatientForm.tsx` each stop the second save on their own: the
+`saving` ref and the busy (`loading`) Create button; B-1404 removes the ref and the test stays green. A break that
+removes both (the three lines `if (saving.current) return;`, `saving.current = true;` and `setIsSaving(true);`) makes the
+test fail, but before its check of the requests: the toast "Patient created" never appears (`Unable to find an element
+with the text: Patient created`), so the failure does not name the second POST (rule 19). `PatientForm.test.tsx > saves
+once when the form is submitted again while the save runs, showing the save as running` proves the ref (B-1404). The
+code owner decides whether the double-click test gets a `Break exception` (Q-099 (2)), or the test or a second test is
+changed so that two saves fail on the request check.

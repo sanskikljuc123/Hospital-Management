@@ -1,0 +1,16 @@
+{
+  "id": "B-1303",
+  "control": "An edit that keeps the date and time sends back the stored scheduledAt (R-087)",
+  "risks": [
+    "R-059",
+    "R-087"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "scheduledAt: timeUnchanged ? stored.scheduledAt : withOffset(values.date, values.time),",
+  "replace": "scheduledAt: withOffset(values.date, values.time),",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_StatusOrNotesOnly_SendsTheLoadedScheduledAtUnchanged ($name, $timeZone)"
+  ],
+  "expect_message": "to deeply equal"
+}

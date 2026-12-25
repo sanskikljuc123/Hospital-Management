@@ -1275,7 +1275,7 @@ describe("the booking and edit bodies carry what the user left or cleared @R-059
     { name: "Completed", stored: appointment(66, "2027-02-22T08:00:00Z", "Completed"), locked: true },
     { name: "Scheduled", stored: appointment(61, "2027-03-01T08:01:00Z", "Scheduled"), locked: false },
   ];
-  it.each(lockRows)("EditAppointment_$name_LocksEverythingButNotesOnlyWhenFinal", async ({ stored, locked }) => {
+  it.each(lockRows)("EditAppointment_LocksEverythingButNotesOnlyWhenFinal ($name)", async ({ stored, locked }) => {
     fixClock();
     signedInAs(["Nurse"]);
     answer({ list: [stored] });

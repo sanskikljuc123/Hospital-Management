@@ -1,0 +1,15 @@
+{
+  "id": "B-1442",
+  "control": "An archived patient leaves the active list (Q-094)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "state.patients.splice(index, 1);",
+  "replace": "state.patients.slice(index, 1);",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > ArchivePatient_Confirmed_SaysPatientArchivedAndTheArchivedViewShowsThePatient"
+  ],
+  "expect_message": "not to contain element"
+}

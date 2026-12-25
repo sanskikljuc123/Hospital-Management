@@ -1,0 +1,15 @@
+{
+  "id": "B-1436",
+  "control": "Cancel in the restore confirmation sends nothing (Q-098)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "title='Restore this patient? They will be listed and bookable again.'\n                onConfirm",
+  "replace": "title='Restore this patient? They will be listed and bookable again.'\n                onCancel={() => handleRestorePatient(record.id)}\n                onConfirm",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > RestorePatient_Cancelled_SendsNothingAndKeepsTheRow"
+  ],
+  "expect_message": "to deeply equal"
+}

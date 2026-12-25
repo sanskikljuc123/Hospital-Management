@@ -1,0 +1,15 @@
+{
+  "id": "B-1310",
+  "control": "A correction reason of exactly 10 characters is sent (Q-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/CorrectStatusForm.tsx",
+  "find": "{ min: CORRECTION_REASON_MIN, message:",
+  "replace": "{ min: CORRECTION_REASON_MIN + 1, message:",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CorrectStatus_Reason10Characters_SendsTheStatusAndTheReason"
+  ],
+  "expect_message": "Unable to find an element with the text: Status corrected"
+}

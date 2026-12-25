@@ -1,0 +1,17 @@
+{
+  "id": "B-1424",
+  "control": "A patient's PUT keeps the email (Q-058, R-059)",
+  "risks": [
+    "R-044",
+    "R-049",
+    "R-061"
+  ],
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "  phone,\n  email,\n  serviceId,\n});",
+  "replace": "  phone,\n  serviceId,\n});",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/patientRegistration.test.tsx > sends the patient's fields with the phone as text, the date of birth as a date and the email kept @R-044"
+  ],
+  "expect_message": "to deeply equal"
+}

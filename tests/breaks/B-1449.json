@@ -1,0 +1,15 @@
+{
+  "id": "B-1449",
+  "control": "A path parameter's type is checked (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "parameters.find((p) => p.in === \"path\" && p.name === name)",
+  "replace": "parameters.find((p) => p.in === \"query\" && p.name === name)",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > checks the type of a path parameter"
+  ],
+  "expect_message": "to deeply equal"
+}
