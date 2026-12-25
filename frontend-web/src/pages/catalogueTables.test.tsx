@@ -288,3 +288,83 @@ describe("the patients table @R-044", () => {
     expect(handleDeletePatient).toHaveBeenCalledWith(7);
   });
 });
+
+describe("a catalogue table shows every row the API returned in one scrolling table @R-037", () => {
+  // The API returns every row (no paging, R-037); a table that paged by 10 would hide the rest (UI-BND-09).
+  const eleven = Array.from({ length: 11 }, (_, i) => i + 1);
+  const pages = [
+    {
+      page: "Doctors",
+      row: "Doctor 11",
+      table: () => (
+        <Doctors
+          doctors={eleven.map((id) => ({ id, firstName: "Test", lastName: `Doctor ${id}`, serviceIds: [] }))}
+          status='idle'
+          departments={[]}
+          departmentsStatus='idle'
+          services={[]}
+          servicesStatus='idle'
+          handleEditDoctor={noop}
+          handleFilterChange={noop}
+          handleDeleteDoctor={noop}
+          handleViewDoctor={noop}
+          handleCreateDoctor={noop}
+          handleReload={noop}
+        />
+      ),
+    },
+    {
+      page: "Patients",
+      row: "Patient 11",
+      table: () => (
+        <Patients
+          patients={eleven.map((id) => ({
+            id,
+            firstName: "Test",
+            lastName: `Patient ${id}`,
+            dateOfBirth: "1985-05-20",
+            phone: "+447700900100",
+            email: `patient.${id}@hospital.test`,
+            serviceId: 1,
+            serviceName: "Test Service A",
+          }))}
+          status='idle'
+          handleEditPatient={noop}
+          handleFilterChange={noop}
+          handleDeletePatient={noop}
+          handleViewPatient={noop}
+          handleCreatePatient={noop}
+          handleReload={noop}
+        />
+      ),
+    },
+    {
+      page: "Services",
+      row: "Service 11",
+      table: () => (
+        <Services
+          services={eleven.map((id) => ({ id, name: `Service ${id}`, description: "Synthetic", departmentId: 1 }))}
+          status='idle'
+          departments={[]}
+          departmentsStatus='idle'
+          handleEditService={noop}
+          handleFilterChange={noop}
+          handleDeleteService={noop}
+          handleViewService={noop}
+          handleCreateService={noop}
+          handleReload={noop}
+        />
+      ),
+    },
+  ];
+
+  it.each(pages)("CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)", ({ row, table }) => {
+    const { container } = render(table());
+
+    expect(screen.getAllByRole("row")).toHaveLength(12); // the header and all 11, not a first page of 10
+    expect(screen.getByRole("row", { name: new RegExp(`${row}\\b`) })).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull(); // no pager
+    // The body scrolls under a fixed header instead of growing the page (UI-RSP-03 names the fixed height).
+    expect((container.querySelector(".ant-table-body") as HTMLElement | null)?.style.maxHeight).toBe("380px");
+  });
+});
