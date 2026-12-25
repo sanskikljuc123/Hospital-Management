@@ -62,7 +62,7 @@ be updated in the same pull request, or every later pull request waits for a che
 **G9 in the ruleset** (since 2026-11-23). A pull request cannot merge while a mutant on one of its changed lines
 goes undetected. Since 2026-11-24 the check runs on every pull request and covers its eight areas (row G9 above),
 each only when the pull request changes it and each in jobs of its own; the required check is the last job, which passes
-only when every one of them passed (Q-198). A pull request that changes none of the areas passes at once; if the change
+only when every one of them passed (Q-203). A pull request that changes none of the areas passes at once; if the change
 detection itself fails, the check fails rather than pass unchecked.
 
 **G7 on pull requests.** API tests sign tokens with a test key, so only the E2E journeys exercise the real

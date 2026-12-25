@@ -1,5 +1,5 @@
 """The mutation check of a pull request (G9) mutates what that pull request changes, in one job per area, and its last
-job, the required check, is green only when every one of them passed (Q-198). Run:
+job, the required check, is green only when every one of them passed (Q-203). Run:
 python3 -I -m unittest discover -s scripts/tests
 
 Risk: R-074, R-079

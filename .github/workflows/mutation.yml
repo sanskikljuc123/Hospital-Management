@@ -18,7 +18,7 @@
 #   request changed goes undetected (scripts/mutation_summary.py), so new code arrives with tests that would notice
 #   it break, while old survivors elsewhere in a file never block. Each changed area runs in a job of its own, the
 #   attribute scripts in several; the check is the last job, `Mutation testing of changed code`, which passes only when
-#   every one of them passed (Q-198).
+#   every one of them passed (Q-203).
 name: Mutation
 
 on:
