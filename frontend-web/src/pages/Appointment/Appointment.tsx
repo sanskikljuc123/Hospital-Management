@@ -19,6 +19,7 @@ import {
   selectAppointments,
   selectAppointmentStatus,
   updateAppointment,
+  type UpdateRefusal,
 } from "../../features/appointment/appointmentSlice";
 import { fetchDoctors, selectDoctors } from "../../features/doctor/doctorSlice";
 import { fetchPatients, selectPatients } from "../../features/patient/patientSlice";
@@ -262,8 +263,11 @@ const AppointmentPage: React.FC = () => {
                   await store.dispatch(updateAppointment({ id: drawer.appointment.id, body })).unwrap();
                   message.success("Appointment saved");
                   setDrawer(undefined);
-                } catch (reason) {
-                  message.error(reason as string);
+                } catch (failure) {
+                  const refusal = failure as UpdateRefusal;
+                  message.error(refusal.message);
+                  // Changed meanwhile (409, R-088): the list shows what the API holds now; the form keeps the input.
+                  if (refusal.status === 409) loadList();
                 }
               }}
             />

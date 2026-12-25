@@ -63,7 +63,7 @@ public class ErrorContractTests : IAsyncLifetime
 
         var response = await admin.PutAsJsonAsync($"/api/Appointment/{Missing}", new
         {
-            doctorId, serviceId = default(int?), scheduledAt = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-ddT09:00:00Z", CultureInfo.InvariantCulture),
+            version = 1, doctorId, serviceId = default(int?), scheduledAt = DateTime.UtcNow.AddDays(30).ToString("yyyy-MM-ddT09:00:00Z", CultureInfo.InvariantCulture),
             durationMinutes = 30, status = "Confirmed", reason = "Synthetic check-up", notes = default(string)
         }, TestData.Json);
 

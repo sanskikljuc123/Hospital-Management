@@ -4437,6 +4437,10 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -4469,8 +4473,15 @@
         "additionalProperties": false
       },
       "AppointmentUpdateDto": {
+        "required": [
+          "version"
+        ],
         "type": "object",
         "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
           "doctorId": {
             "maximum": 2147483647,
             "minimum": 1,

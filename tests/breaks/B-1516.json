@@ -1,0 +1,15 @@
+{
+  "id": "B-1516",
+  "control": "A 409 on an edit reloads the list",
+  "risks": [
+    "R-088"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "if (refusal.status === 409) loadList();",
+  "replace": "if (refusal.status === 404) loadList();",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList"
+  ],
+  "expect_message": "expected 'Scheduled' to be 'Confirmed'"
+}

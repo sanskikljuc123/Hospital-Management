@@ -1,0 +1,18 @@
+{
+  "id": "B-1480",
+  "control": "Patient: 30 minutes only",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (patientBooking && dto.DurationMinutes != PatientBookingMinutes)",
+  "replace": "if (patientBooking && dto.DurationMinutes > PatientBookingMinutes)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientBookingLimitTests.Book_PatientOtherDurationThan30_IsInvalid_AndWritesNothing",
+      "row": "minutes: 29"
+    }
+  ],
+  "expect_message": "A patient can book only 30-minute"
+}

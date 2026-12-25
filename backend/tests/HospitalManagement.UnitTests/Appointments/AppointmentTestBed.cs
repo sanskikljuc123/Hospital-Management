@@ -64,7 +64,7 @@ public sealed class AppointmentTestBed : IDisposable
 
     public static AppointmentUpdateDto UpdateOf(AppointmentDto a, AppointmentStatus status) => new()
     {
-        DoctorId = a.DoctorId, ServiceId = a.ServiceId, ScheduledAt = a.ScheduledAt,
+        Version = a.Version, DoctorId = a.DoctorId, ServiceId = a.ServiceId, ScheduledAt = a.ScheduledAt,
         DurationMinutes = a.DurationMinutes, Status = status, Reason = a.Reason, Notes = a.Notes
     };
 

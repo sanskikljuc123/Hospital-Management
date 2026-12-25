@@ -438,7 +438,7 @@ public static class CareTeamWorldBuilder
         var current = (await world.Appointments.GetByIdAsync(appointmentId))!;
         var dto = new AppointmentUpdateDto
         {
-            DoctorId = current.DoctorId, ServiceId = current.ServiceId,
+            Version = current.Version, DoctorId = current.DoctorId, ServiceId = current.ServiceId,
             ScheduledAt = DateTime.SpecifyKind(current.ScheduledAt, DateTimeKind.Utc),
             DurationMinutes = current.DurationMinutes, Status = current.Status, Reason = current.Reason, Notes = current.Notes
         };

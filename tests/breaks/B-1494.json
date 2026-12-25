@@ -1,0 +1,15 @@
+{
+  "id": "B-1494",
+  "control": "Cancelled and started visits do not count (SQL)",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a.PatientId == patientId && a.ScheduledAt > now && (a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed), cancellationToken)",
+  "replace": "a.PatientId == patientId, cancellationToken)",
+  "level": "api",
+  "tests": [
+    "PatientBookingContractTests.PostAppointment_PatientWithTwoUpcomingOneCancelledOneStarted_Returns201"
+  ],
+  "expect_message": "Expected: Created"
+}

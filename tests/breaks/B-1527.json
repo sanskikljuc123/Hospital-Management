@@ -1,0 +1,16 @@
+{
+  "id": "B-1527",
+  "control": "A cancellation after the start is refused, and keeps the version",
+  "risks": [
+    "R-088",
+    "R-014"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (appointment.ScheduledAt <= UtcNow) return ServiceResult<AppointmentDto>.Conflict( \"An appointment that has started cannot be cancelled; set it to Completed or NoShow\");",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AppointmentVersionTests.Cancel_AfterStart_IsRefused_AndKeepsTheVersion"
+  ],
+  "expect_message": "Expected: Tuple (Conflict"
+}

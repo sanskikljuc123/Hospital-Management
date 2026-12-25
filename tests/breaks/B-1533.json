@@ -1,0 +1,15 @@
+{
+  "id": "B-1533",
+  "control": "A third visit is allowed (HTTP)",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit",
+  "replace": "UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit - 1",
+  "level": "api",
+  "tests": [
+    "PatientBookingContractTests.PostAppointment_PatientWithTwoUpcoming_Returns201_AndStoresIt"
+  ],
+  "expect_message": "Expected: Created"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-1492",
+  "control": "Confirmed visits count",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "(a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed), cancellationToken)",
+  "replace": "a.Status == AppointmentStatus.Scheduled, cancellationToken)",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientBookingLimitTests.Book_PatientWithThreeUpcomingScheduledOrConfirmed_IsConflict_AndWritesNothing",
+      "row": "third: Confirmed"
+    }
+  ],
+  "expect_message": "You already have 3 upcoming"
+}

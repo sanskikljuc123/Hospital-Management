@@ -1,0 +1,15 @@
+{
+  "id": "B-1517",
+  "control": "Other refusals do not reload the list",
+  "risks": [
+    "R-088"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "if (refusal.status === 409) loadList();",
+  "replace": "if (refusal.status !== undefined) loadList();",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_Refused400_ShowsTheReasonAndDoesNotReloadTheList"
+  ],
+  "expect_message": "to have a length of 1 but got 2"
+}
