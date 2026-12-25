@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > BookAppointment_UntouchedDurationAndPaddedReason_Sends30AndTheTrimmedReason"
   ],
-  "expect_message": "Unable to find an element with the text"
+  "expect_message": "Unable to find an element with the text: Appointment booked"
 }

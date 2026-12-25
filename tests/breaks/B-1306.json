@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > CancelAppointment_Refused409_ShowsReasonAndKeepsTheStatus"
   ],
-  "expect_message": "Unable to find an element with the text"
+  "expect_message": "Unable to find an element with the text: An appointment that has started cannot be cancelled"
 }

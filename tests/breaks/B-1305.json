@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow"
   ],
-  "expect_message": "Unable to find an element with the text"
+  "expect_message": "Unable to find an element with the text: The doctor already has an appointment in that time slot"
 }

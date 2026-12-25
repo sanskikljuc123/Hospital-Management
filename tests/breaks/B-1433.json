@@ -3,7 +3,8 @@
   "control": "A doctor list that cannot reach the server says so (D-6, R-064)",
   "risks": [
     "R-061",
-    "R-062"
+    "R-062",
+    "R-064"
   ],
   "file": "frontend-web/src/pages/Doctor/Doctor.tsx",
   "find": "      .dispatch(fetchDoctors())\n      .unwrap()\n      .catch((error: string) => message.error(error));",

@@ -619,11 +619,15 @@ turns any time back into UTC on save; B-1182 therefore breaks the converter, whi
 ## 2026-12-25: breaks for the component tests that none named (Q-099 (4)), local, then G11 in CI
 
 Not a status change. The component-test step of the back-fill of 2026-12-08: on master at `3695ac8`, 70 component
-tests (rows of an `it.each` counted once per row a break can name) were named by no break and had no `Break exception`.
-69 of them now have one: 88 new breaks, B-1300 … B-1326, B-1342 … B-1345, B-1365, B-1366, B-1377 and B-1400 … B-1453.
-Each break was run through `scripts/red_evidence.py` locally: every named test passed on the unchanged code and failed
-on its break with the message the break expects (89 of 89 test results; B-1426 names two tests). The
-risks of each break are those of the tests it names.
+tests (an `it.each` counted once) were named by no break and had no `Break exception`. 69 of them now have one: 89 new
+breaks, B-1300 … B-1326, B-1342 … B-1345, B-1365, B-1366, B-1377 and B-1400 … B-1454. Each break was run through
+`scripts/red_evidence.py` locally: every named test passed on the unchanged code and failed on its break with the
+message the break expects (90 of 90 test results; B-1426 names two tests). It took four runs: between them the rows of
+B-1312 … B-1314 and B-1342 … B-1344 got the quotes Vitest puts around a string argument, B-1325 and B-1326 were written
+after the rename below, the double-click test was taken out of B-1404, B-1446 got a replace that lets a value that is not an
+integer through, B-1454 was added for the Close control of B-1317's test, and the messages of B-1305, B-1306, B-1310,
+B-1321, B-1324, B-1426, B-1434 and B-1435 were made to name what fails. The risks of each break are those of the tests
+it names.
 
 | Break | Control broken | Level | Tests that fail on it |
 |---|---|---|---|
@@ -715,6 +719,7 @@ risks of each break are those of the tests it names.
 | B-1451 | A body field of the wrong type is reported (R-061) | component | `contract.test.ts > reports a request body field of the wrong type` |
 | B-1452 | A ProblemDetails response is read whatever its JSON media type (R-061) | component | `contract.test.ts > accepts a mocked ProblemDetails error where the API sends one` |
 | B-1453 | A mocked error body the API never sends is reported (R-061) | component | `contract.test.ts > reports a mocked error with a body where the API sends none (ownership 403)` |
+| B-1454 | Close shuts the booking drawer (R-062) | component | `appointments.test.tsx > BookAppointment_Closed_ShowsNoFormAndSendsNothing` |
 
 **Finding, fixed here.** `appointments.test.tsx > EditAppointment_$name_LocksEverythingButNotesOnlyWhenFinal` was shown
 as `EditAppointment_undefined` for both rows, because Vitest read `$name_LocksEverythingButNotesOnlyWhenFinal` as one
@@ -723,7 +728,10 @@ row and B-1325 and B-1326 can name the `Completed` and the `Scheduled` row.
 
 **Finding, not fixed.** `patientRegistration.test.tsx > sends one POST when Create Patient is double-clicked (UI-CON-01)`
 is the one test left without a break. Two controls in `PatientForm.tsx` each stop the second save on their own: the
-`saving` ref and the busy (`loading`) Create button. B-1404 removes the ref and the test stays green; a break can change
-only one place, so no break can make this test fail. `PatientForm.test.tsx > saves once when the form is submitted again
-while the save runs, showing the save as running` proves the ref (B-1404); the test owner decides whether the
-double-click test gets a `Break exception` or a second test for the busy button.
+`saving` ref and the busy (`loading`) Create button; B-1404 removes the ref and the test stays green. A break that
+removes both (the three lines `if (saving.current) return;`, `saving.current = true;` and `setIsSaving(true);`) makes the
+test fail, but before its check of the requests: the toast "Patient created" never appears (`Unable to find an element
+with the text: Patient created`), so the failure does not name the second POST (rule 19). `PatientForm.test.tsx > saves
+once when the form is submitted again while the save runs, showing the save as running` proves the ref (B-1404). The
+code owner decides whether the double-click test gets a `Break exception` (Q-099 (2)), or the test or a second test is
+changed so that two saves fail on the request check.

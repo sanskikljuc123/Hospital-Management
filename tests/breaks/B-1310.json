@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > CorrectStatus_Reason10Characters_SendsTheStatusAndTheReason"
   ],
-  "expect_message": "Unable to find an element with the text"
+  "expect_message": "Unable to find an element with the text: Status corrected"
 }

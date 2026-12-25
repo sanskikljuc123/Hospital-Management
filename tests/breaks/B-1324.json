@@ -11,5 +11,5 @@
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > EditAppointment_DateMoved_SendsTheNewDay"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "'2027-03-08T08:00:00Z'"
 }
