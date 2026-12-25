@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import axios from "axios";
 import { RootState } from "../../store/store";
 import api from "../../api/AxiosConfig";
 import { apiErrorMessage } from "../../api/apiError";
@@ -57,15 +58,21 @@ export const addAppointment = createAsyncThunk<Appointment, AppointmentCreate, {
   },
 );
 
+/** A refused edit: the message, and the status that decides whether the list is reloaded (R-088). */
+export type UpdateRefusal = { message: string; status?: number };
+
 export const updateAppointment = createAsyncThunk<
   Appointment,
   { id: number; body: AppointmentUpdate },
-  { rejectValue: string }
+  { rejectValue: UpdateRefusal }
 >("appointments/updateAppointment", async ({ id, body }, { rejectWithValue }) => {
   try {
     return (await api.put(`/Appointment/${id}`, body)).data as Appointment;
   } catch (error) {
-    return reject(rejectWithValue, error);
+    return rejectWithValue({
+      message: apiErrorMessage(error),
+      status: axios.isAxiosError(error) ? error.response?.status : undefined,
+    });
   }
 });
 

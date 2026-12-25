@@ -782,3 +782,56 @@ check that the failure belonged to the newest request (the doctor list is also l
 same store, Q-043). Once the reason is shown in the page, a late failure of an older request would have put the error
 over a newer list; B-1476, B-1477 and B-1479 show the three checks are needed. The design had the checks for the
 patient lists only (missed by analysis for the doctor list; found in review).
+
+## 2026-12-25: an appointment save names its version, and a patient books 30 minutes and at most 3 upcoming visits (R-088, R-089), local, then G11 in CI
+
+Not a status change (R-088 and R-089 stay `Proposed`; their ratings and statuses are the test owner's, and ARCHITECTURE
+D-12 stays Open until the repository owner decides). Each break below was run through `scripts/red_evidence.py` locally:
+every named test passed on the changed code and failed on its break with the message the break expects (48 of 48 test
+results in 40 breaks). Six messages were first written as `Expected: (…)`; xUnit prints a tuple as `Expected: Tuple (…)`,
+so those six were corrected and run again. B-1305 now finds the new catch of the edit form, which reads the refusal's
+message and status, and also names the stale-save test. B-1499 moves the limit after the slot check instead of removing
+the slot check, because without the slot check the limit test still passes.
+
+| Break | Control broken | Level | Tests that fail on it |
+|---|---|---|---|
+| B-1480 | Patient: 30 minutes only (R-089) | unit | `PatientBookingLimitTests.Book_PatientOtherDurationThan30_IsInvalid_AndWritesNothing` (row "minutes: 29") |
+| B-1481 | Patient: 30 minutes only (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientOtherThan30Minutes_Returns400WithTheRule_AndBooksNothing` (row "minutes: 29") |
+| B-1482 | Only a patient is limited (R-089) | unit | `PatientBookingLimitTests.Book_NonPatientCaller_FourthOf45Minutes_IsScheduled` |
+| B-1483 | Staff are not limited (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_StaffForAPatientWithThreeUpcoming_Returns201For45Minutes` |
+| B-1484 | Only the Patient role is limited (R-089) | unit | `PatientBookingLimitTests.Book_NonPatientCaller_FourthOf45Minutes_IsScheduled` (row "role: "offline_access"") |
+| B-1485 | A patient who is an admin is not limited (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled` (row "staffRole: "Admin"") |
+| B-1486 | A patient who is a doctor is not limited (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled` (row "staffRole: "Doctor"") |
+| B-1487 | A patient who is a nurse is not limited (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled` (row "staffRole: "Nurse"") |
+| B-1488 | A fourth upcoming visit is refused (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingScheduledOrConfirmed_IsConflict_AndWritesNothing` |
+| B-1489 | A fourth upcoming visit is refused (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithThreeUpcoming_Returns409WithTheLimit_AndBooksNothing` |
+| B-1490 | A third visit is allowed (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithTwoUpcoming_IsScheduled` |
+| B-1491 | A visit starting now is not upcoming (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeWhereOneStartsNowOrHasStarted_IsScheduled` (row "minutesAfterFirstStart: 0") |
+| B-1492 | Confirmed visits count (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingScheduledOrConfirmed_IsConflict_AndWritesNothing` (row "third: Confirmed") |
+| B-1493 | A cancelled visit frees a place (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingOneCancelled_IsScheduled` |
+| B-1494 | Cancelled and started visits do not count (SQL) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithTwoUpcomingOneCancelledOneStarted_Returns201` |
+| B-1495 | Only the patient's own visits count (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhileAnotherPatientHasThreeUpcoming_IsScheduled` |
+| B-1496 | Counted under the patient row lock (R-089) | api | `ConcurrentBookingTests.PatientBookingsInParallel_AtTwoUpcoming_ExactlyOneIsBooked_TheOtherGets409` |
+| B-1497 | Archived before the limit (R-089) | unit | `PatientBookingLimitTests.Book_PatientArchivedWithThreeUpcoming_IsRefusedAsArchived` |
+| B-1498 | Duration before archived (R-089) | unit | `PatientBookingLimitTests.Book_PatientArchivedAndNot30_IsRefusedForTheDuration` |
+| B-1499 | Limit before doctor busy (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingOnABusySlot_IsRefusedForTheLimit` |
+| B-1500 | Duration rule after past and time zone (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithoutTimeZoneAndNot30_IsRefusedForTheTimeZone`; `PatientBookingLimitTests.Book_PatientInThePastAndNot30_IsRefusedAsPast` |
+| B-1501 | Ownership is checked before any booking rule (R-089, R-002) | api | `PatientBookingContractTests.PostAppointment_PatientForAnotherPatientWithWrongDuration_Returns403Empty_AndBooksNothing` |
+| B-1502 | A PUT with another version is refused (R-088) | unit | `AppointmentVersionTests.Update_StaleVersion_IsConflict_AndChangesNothing`; `AppointmentVersionTests.Update_NotesOfCompletedVisitWithStaleVersion_IsConflict_AndKeepsTheNotes` |
+| B-1503 | A PUT with another version is refused (HTTP) (R-088) | api | `AppointmentVersionContractTests.PutAppointment_StaleVersion_Returns409WithTheReason_AndChangesNothing`; `AppointmentWriteAccessTests.PutAppointment_PatientWithStaleVersion_Returns403Empty_NotTheStaleReason`; `ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409` |
+| B-1504 | A version ahead of the stored one is refused too (R-088) | unit | `AppointmentVersionTests.Update_StaleVersion_IsConflict_AndChangesNothing` (row "sent: 3") |
+| B-1505 | Update and cancel raise the version (R-088) | unit | `AppointmentVersionTests.Update_CurrentVersion_IsSaved_AndRaisesTheVersionByOne`; `AppointmentVersionTests.Cancel_BeforeStart_RaisesTheVersionByOne`; `AppointmentVersionTests.Update_NotesOfCompletedVisitWithCurrentVersion_IsSaved_AndRaisesIt` |
+| B-1506 | Update raises the version (HTTP, parallel) (R-088) | api | `AppointmentVersionContractTests.PutAppointment_CurrentVersion_Returns200_AndRaisesTheVersion`; `ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409` |
+| B-1507 | Correct-status raises the version (R-088) | unit | `AppointmentVersionTests.CorrectStatus_ReopenCancelled_RaisesTheVersionByOne` |
+| B-1508 | The DTO carries the version (R-088) | unit | `AppointmentVersionTests.Book_NewAppointment_HasVersion1` |
+| B-1509 | The DTO carries the version (HTTP) (R-088) | api | `AppointmentVersionContractTests.PostAndGetAppointment_New_CarryVersion1` |
+| B-1510 | A new appointment starts at version 1 (R-088) | unit | `AppointmentVersionTests.Book_NewAppointment_HasVersion1` |
+| B-1511 | A PUT must name a version (R-088) | api | `AppointmentVersionContractTests.PutAppointment_WithoutVersion_Returns400NamingVersion_AndChangesNothing` |
+| B-1512 | Existing appointments get version 1 (R-088) | api | `AppointmentVersionMigrationTests.Migration_ExistingAppointment_GetsVersion1` |
+| B-1513 | The version is compared under the appointment row lock (R-088) | api | `ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409` |
+| B-1514 | The edit form sends the version it opened with (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Opened_UsesTheReloadedAppointmentNotTheListRow` |
+| B-1515 | The notes-only form sends the version it opened with (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_FinalNotesOnly_SendsTheVersionItOpenedWith` |
+| B-1516 | A 409 on an edit reloads the list (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |
+| B-1517 | Other refusals do not reload the list (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Refused400_ShowsTheReasonAndDoesNotReloadTheList` |
+| B-1518 | The refused edit carries its status (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |
+| B-1305 | A refused edit shows the API's reason (R-062) (R-062, R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow`; `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |

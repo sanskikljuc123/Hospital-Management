@@ -552,7 +552,7 @@ blocks the gap named next to it.
 | D-9 | Where authorization decisions live: role attributes and policies for *which endpoints*, `IPatientAccessPolicy` for *which patient's data*, services for business invariants (§3); enforced by an architecture test | Taken (architecture review C-3) |
 | D-10 | Error contract: ProblemDetails only | Taken: every error with a reason is ProblemDetails (`HospitalControllerBase`), an ownership or role 403 is empty; pinned by `ErrorContractTests` and described in `contracts/openapi.json` (R-061) |
 | D-11 | API contracts: where DTOs live, versioning, how the front end gets its types | **Open** |
-| D-12 | Concurrency control mechanism | **Open** |
+| D-12 | Concurrency control mechanism | **Open**. Proposed for appointments: an integer `Version`, raised by every stored change and compared under the row lock, 409 on another version (R-088); the decision is the repository owner's |
 | D-13 | Time-zone contract of the API (offsets required?) | Taken: **an offset is required**; a time without one is refused with 400, `Z` and offsets are stored as the same instant in UTC (R-051, PR #14; `TimeZoneTests`) |
 | D-14 | Data lifecycle: soft or hard delete of patients, retention of audit log and revisions | Patients: taken, **archive** (soft delete: `ArchivedAt`, restore by an Admin; RISK_REGISTER Q-094, Q-095). Retention of the audit log and revisions: **Open** |
 | D-15 | Reference runtime: .NET 10 for the API, container, AppHost and tests | Taken |

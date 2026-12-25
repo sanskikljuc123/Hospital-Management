@@ -1,0 +1,70 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using HospitalManagement.ApiTests.Infrastructure;
+
+namespace HospitalManagement.ApiTests.Reliability;
+
+/// <summary>
+/// R-088: two saves of the same appointment, both based on the same version, at the same moment. The version is
+/// compared under the appointment's row lock, so the second save sees the first one's version and is refused
+/// (BUSINESS_FLOWS F-04.6). Runs against real PostgreSQL.
+/// </summary>
+[Collection(ApiCollection.Name)]
+[Trait("Category", "Reliability")]
+public class ConcurrentAppointmentEditTests : IAsyncLifetime
+{
+    private readonly ApiFixture _fixture;
+    private readonly ApiFactory _factory;
+    private readonly TestData _data;
+
+    public ConcurrentAppointmentEditTests(ApiFixture fixture)
+    {
+        _fixture = fixture;
+        _factory = fixture.Factory;
+        _data = new TestData(_factory);
+    }
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    // TEST_STRATEGY §8, rule 4: removes the outbox notifications of the patients this test created.
+    public Task DisposeAsync() => _data.RemoveOwnNotificationsAsync();
+
+    [Fact]
+    [Trait("Risk", "R-088")]
+    [Trait("Scenario", "F-04.6")]
+    public async Task PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409()
+    {
+        var patientId = await _data.CreatePatientAsync();
+        var id = await _data.CreateAppointmentAsync(patientId, await _data.CreateDoctorAsync(), daysAhead: 9);
+        using var a = _factory.ClientFor(TestUser.Nurse());
+        using var b = _factory.ClientFor(TestUser.Nurse());
+        var loaded = await a.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json);
+        Assert.Equal(HttpStatusCode.OK, (await b.GetAsync($"/api/Appointment/{id}")).StatusCode); // both signed in
+        Assert.Equal(1, loaded.GetProperty("version").GetInt32()); // rule 18
+
+        HttpResponseMessage[] responses;
+        await using (var locked = await RowLockHolder.LockAppointmentAsync(_fixture.ConnectionString, id))
+        {
+            var sending = new[]
+            {
+                a.PutAsJsonAsync($"/api/Appointment/{id}", TestData.UpdateBody(loaded, "Confirmed"), TestData.Json),
+                b.PutAsJsonAsync($"/api/Appointment/{id}", TestData.UpdateBody(loaded, "Scheduled"), TestData.Json),
+            };
+            await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, locked.ProcessId, 2, TimeSpan.FromSeconds(30),
+                "both saves to wait on the appointment row, so the second reads the first one's version");
+            await locked.ReleaseAsync();
+            responses = await Task.WhenAll(sending);
+        }
+
+        Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, responses.Select(r => r.StatusCode).Order().ToArray());
+        await ErrorBody.AssertRefusedAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict,
+            "Someone else changed this appointment in the meantime. Reload it and try again.");
+        var winner = new[] { "Confirmed", "Scheduled" }.Where((_, i) => responses[i].StatusCode == HttpStatusCode.OK).Single();
+        var stored = await a.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json);
+        Assert.Equal((winner, 2), (stored.GetProperty("status").GetString(), stored.GetProperty("version").GetInt32())); // rule 20
+        Assert.Equal(new[] { "Appointment.Updated", "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", id));
+        Assert.Equal(2, await _data.NotificationCountAsync(patientId));
+        foreach (var r in responses) r.Dispose();
+    }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1511",
+  "control": "A PUT must name a version",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Domain/Dtos/AppointmentDtos.cs",
+  "find": "[Required] public int? Version { get; set; }",
+  "replace": "public int? Version { get; set; }",
+  "level": "api",
+  "tests": [
+    "AppointmentVersionContractTests.PutAppointment_WithoutVersion_Returns400NamingVersion_AndChangesNothing"
+  ],
+  "expect_message": "Expected: BadRequest"
+}

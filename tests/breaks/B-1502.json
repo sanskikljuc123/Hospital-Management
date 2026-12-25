@@ -1,0 +1,16 @@
+{
+  "id": "B-1502",
+  "control": "A PUT with another version is refused",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (dto.Version != appointment.Version) return ServiceResult<AppointmentDto>.Conflict(StaleVersion);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AppointmentVersionTests.Update_StaleVersion_IsConflict_AndChangesNothing",
+    "AppointmentVersionTests.Update_NotesOfCompletedVisitWithStaleVersion_IsConflict_AndKeepsTheNotes"
+  ],
+  "expect_message": "Someone else changed this appointment"
+}

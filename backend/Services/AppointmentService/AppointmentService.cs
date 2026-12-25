@@ -12,6 +12,13 @@ namespace Services.AppointmentService
     public class AppointmentService : IAppointmentService
     {
         private const int MaxDurationMinutes = 480;
+        private const int PatientBookingMinutes = 30;
+        private const int PatientUpcomingLimit = 3;
+        public const string PatientDurationOnly = "A patient can book only 30-minute appointments";
+        public const string PatientLimitReached =
+            "You already have 3 upcoming appointments. Cancel one before booking another.";
+        public const string StaleVersion =
+            "Someone else changed this appointment in the meantime. Reload it and try again.";
 
         private readonly ApplicationDbContext _context;
         private readonly ICurrentUserContext _currentUser;
@@ -53,11 +60,18 @@ namespace Services.AppointmentService
             var scheduledAt = dto.ScheduledAt.ToUniversalTime();
             if (scheduledAt <= UtcNow)
                 return ServiceResult<AppointmentDto>.Invalid("An appointment must be scheduled in the future");
+            // A patient booking for themselves gets the standard visit only; staff book any length (R-089).
+            var patientBooking = IsPatientBookingForThemselves();
+            if (patientBooking && dto.DurationMinutes != PatientBookingMinutes)
+                return ServiceResult<AppointmentDto>.Invalid(PatientDurationOnly);
             // Locked, so an archive of this patient at the same moment waits and then sees the booking (Q-096, R-084).
             var patient = await _context.FindPatientForUpdateAsync(dto.PatientId, cancellationToken);
             if (patient == null)
                 return ServiceResult<AppointmentDto>.Invalid($"Patient with ID {dto.PatientId} not found");
             if (patient.ArchivedAt != null) return ServiceResult<AppointmentDto>.Conflict(PatientRules.Archived);
+            // Counted under the patient's lock, so two bookings at once cannot both pass (R-089).
+            if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit)
+                return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached);
 
             var error = await ValidateSlotAsync(null, dto.DoctorId, dto.ServiceId, scheduledAt, dto.DurationMinutes, cancellationToken);
             if (error != null) return error;
@@ -91,6 +105,8 @@ namespace Services.AppointmentService
         {
             var appointment = await _context.FindAppointmentForUpdateAsync(id, cancellationToken);
             if (appointment == null) return ServiceResult<AppointmentDto>.NotFound($"Appointment with ID {id} not found");
+            // Compared under the row lock: a save based on an older (or invented) version never overwrites (R-088).
+            if (dto.Version != appointment.Version) return ServiceResult<AppointmentDto>.Conflict(StaleVersion);
 
             if (dto.ScheduledAt.Kind == DateTimeKind.Unspecified) return MissingTimeZone();
             var scheduledAt = dto.ScheduledAt.ToUniversalTime();
@@ -222,6 +238,7 @@ namespace Services.AppointmentService
 
             appointment.Status = dto.Status;
             appointment.UpdatedAt = UtcNow;
+            appointment.Version += 1;
             await _context.SaveChangesAsync(cancellationToken);
 
             await _audit.LogAsync(AuditActions.AppointmentStatusCorrected, nameof(Appointment), appointment.Id,
@@ -272,6 +289,7 @@ namespace Services.AppointmentService
         private async Task<ServiceResult<AppointmentDto>> SaveUpdateAsync(Appointment appointment, object before, CancellationToken cancellationToken)
         {
             appointment.UpdatedAt = UtcNow;
+            appointment.Version += 1;
             await _context.SaveChangesAsync(cancellationToken);
 
             await _audit.LogAsync(AuditActions.AppointmentUpdated, nameof(Appointment), appointment.Id,
@@ -283,6 +301,20 @@ namespace Services.AppointmentService
             await _notifications.NotifyAppointmentUpdatedAsync(appointment, cancellationToken);
 
             return ServiceResult<AppointmentDto>.Ok((await GetByIdAsync(appointment.Id, cancellationToken))!);
+        }
+
+        /// <summary>Only a Patient and no staff role (R-089); the controller lets them book only their own record.</summary>
+        private bool IsPatientBookingForThemselves() => _currentUser.IsInRole(Roles.Patient)
+            && !_currentUser.IsInRole(Roles.Admin)
+            && !_currentUser.IsInRole(Roles.Doctor)
+            && !_currentUser.IsInRole(Roles.Nurse);
+
+        /// <summary>Scheduled or Confirmed and not started: the rule of PatientServiceImp.ArchiveAsync.</summary>
+        private async Task<int> UpcomingCountAsync(int patientId, CancellationToken cancellationToken)
+        {
+            var now = UtcNow;
+            return await _context.Appointments.CountAsync(a => a.PatientId == patientId && a.ScheduledAt > now
+                && (a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed), cancellationToken);
         }
 
         /// <summary>The doctor's department now; null when the doctor has none.</summary>
@@ -339,7 +371,8 @@ namespace Services.AppointmentService
                 Reason = a.Reason,
                 Notes = a.Notes,
                 CreatedAt = a.CreatedAt,
-                UpdatedAt = a.UpdatedAt
+                UpdatedAt = a.UpdatedAt,
+                Version = a.Version
             });
     }
 }

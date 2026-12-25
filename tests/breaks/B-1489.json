@@ -1,0 +1,15 @@
+{
+  "id": "B-1489",
+  "control": "A fourth upcoming visit is refused (HTTP)",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit",
+  "replace": "UpcomingCountAsync(dto.PatientId, cancellationToken) > PatientUpcomingLimit",
+  "level": "api",
+  "tests": [
+    "PatientBookingContractTests.PostAppointment_PatientWithThreeUpcoming_Returns409WithTheLimit_AndBooksNothing"
+  ],
+  "expect_message": "Expected: Conflict"
+}
