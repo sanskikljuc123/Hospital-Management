@@ -787,8 +787,8 @@ patient lists only (missed by analysis for the doctor list; found in review).
 
 Not a status change (R-088 and R-089 stay `Proposed`; their ratings and statuses are the test owner's, and ARCHITECTURE
 D-12 stays Open until the repository owner decides). Each break below was run through `scripts/red_evidence.py` locally:
-every named test passed on the changed code and failed on its break with the message the break expects (48 of 48 test
-results in 40 breaks). Six messages were first written as `Expected: (…)`; xUnit prints a tuple as `Expected: Tuple (…)`,
+every named test passed on the changed code and failed on its break with the message the break expects (56 of 56 test
+results in 48 breaks). Six messages were first written as `Expected: (…)`; xUnit prints a tuple as `Expected: Tuple (…)`,
 so those six were corrected and run again. B-1305 now finds the new catch of the edit form, which reads the refusal's
 message and status, and also names the stale-save test. B-1499 moves the limit after the slot check instead of removing
 the slot check, because without the slot check the limit test still passes.
@@ -835,3 +835,14 @@ the slot check, because without the slot check the limit test still passes.
 | B-1517 | Other refusals do not reload the list (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Refused400_ShowsTheReasonAndDoesNotReloadTheList` |
 | B-1518 | The refused edit carries its status (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |
 | B-1305 | A refused edit shows the API's reason (R-062) (R-062, R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow`; `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |
+| B-1527 | A cancellation after the start is refused, and keeps the version (R-088, R-014) | unit | `AppointmentVersionTests.Cancel_AfterStart_IsRefused_AndKeepsTheVersion` |
+| B-1528 | A started cancelled appointment is not reopened, and keeps the version (R-088, R-014) | unit | `AppointmentVersionTests.CorrectStatus_ReopenAfterStart_IsRefused_AndKeepsTheVersion` |
+| B-1529 | Only a doctor completes a visit; the refusal keeps the version (R-088, R-014) | unit | `AppointmentVersionTests.Update_RefusedByAnotherRule_KeepsTheVersion` |
+| B-1530 | An unknown id is not found before the version is compared (R-088) | unit | `AppointmentVersionTests.Update_UnknownId_IsNotFound_WhateverTheVersion` |
+| B-1531 | A booking without a length is 30 minutes (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithoutDuration_IsScheduledFor30Minutes` |
+| B-1532 | A booking without a length is 30 minutes (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithoutDuration_Returns201_For30Minutes` |
+| B-1533 | A third visit is allowed (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithTwoUpcoming_Returns201_AndStoresIt` |
+| B-1534 | A visit a minute away still counts as upcoming (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeWhereOneStartsInAMinute_IsConflict` |
+
+B-1527 … B-1534 were added after G11 on the pull request named eight new tests that no break named; each failed on its
+break as expected.
