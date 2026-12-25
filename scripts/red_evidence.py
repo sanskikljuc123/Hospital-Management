@@ -349,9 +349,10 @@ def cs_tests(text):
         if method_line is None:
             index += 1
             continue
-        # A comment that says "the class data" is not a declaration: only code lines name the class.
+        # A comment that says "the class data" is not a declaration: only code, before any trailing comment, names
+        # the class.
         class_name = next((m.group(1) for line in reversed(lines[:index]) if not line.lstrip().startswith("//")
-                           for m in [CS_CLASS.search(line)] if m), "?")
+                           for m in [CS_CLASS.search(line.split("//", 1)[0])] if m), "?")
         body = next((i for i in range(method_line, len(lines)) if "{" in lines[i] or "=>" in lines[i]), method_line)
         last = block_end(lines, body) if "{" in lines[body] else next(
             (i for i in range(body, len(lines)) if lines[i].rstrip().endswith(";")), body)
