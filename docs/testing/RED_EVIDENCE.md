@@ -783,6 +783,19 @@ same store, Q-043). Once the reason is shown in the page, a late failure of an o
 over a newer list; B-1476, B-1477 and B-1479 show the three checks are needed. The design had the checks for the
 patient lists only (missed by analysis for the doctor list; found in review).
 
+Added after G11 and G9 on the pull request (2026-12-25): two changed tests had no break (`catalogueTables.test.tsx > passes the clicked patient to View`, changed only by the new `handleReload` prop, and `roleVisibility.test.tsx > PatientsPage_StaffListRefusedWith403_ShowsTheApiRefusal`), and mutation testing found that nothing failed when `pagination={false}` or `scroll={{ y: 380 }}` of the three tables changed (lines this change moved into the error branch). The new test `CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls` (R-037, UI-BND-09) and the breaks below close both; each was run through `scripts/red_evidence.py` locally: 10 of 10 test results failed as expected.
+
+| Break | Control broken | Tests that fail on it |
+|---|---|---|
+| B-1519 | View hands over the clicked patient (R-063) | `src/pages/catalogueTables.test.tsx > catalogue tables open the clicked row in View @R-063 passes the clicked patient to View` |
+| B-1520 | A refused patient list shows the API's reason in the page (R-064, R-067) | `src/pages/roleVisibility.test.tsx > catalogue actions follow the role matrix @R-067 PatientsPage_StaffListRefusedWith403_ShowsTheApiRefusal` |
+| B-1521 | The Doctors table shows every row, not a first page (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Doctors'") |
+| B-1522 | The Patients table shows every row, not a first page (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Patients'") |
+| B-1523 | The Services table shows every row, not a first page (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Services'") |
+| B-1524 | The Doctors table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Doctors'") |
+| B-1525 | The Patients table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Patients'") |
+| B-1526 | The Services table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Services'") |
+
 ## 2026-12-25: an appointment save names its version, and a patient books 30 minutes and at most 3 upcoming visits (R-088, R-089), local, then G11 in CI
 
 Not a status change (R-088 and R-089 stay `Proposed`; their ratings and statuses are the test owner's, and ARCHITECTURE
