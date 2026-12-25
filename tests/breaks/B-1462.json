@@ -1,0 +1,26 @@
+{
+  "id": "B-1462",
+  "control": "The Services heading shows no count while the list failed (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "{listError !== undefined ? \"Services\" :",
+  "replace": "{false ? \"Services\" :",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Services', 'network failure'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Services', 'empty 403'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Services', '500'"
+    }
+  ],
+  "expect_message": "Total Services number"
+}

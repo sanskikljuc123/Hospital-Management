@@ -1,0 +1,15 @@
+{
+  "id": "B-1470",
+  "control": "A failed archived list says the archived patients could not be loaded (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "message={archivedView ? \"The archived patients could not be loaded.\" : \"The patients could not be loaded.\"}",
+  "replace": "message=\"The patients could not be loaded.\"",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064"
+  ],
+  "expect_message": "expected 'The patients could not be loaded.You …'"
+}

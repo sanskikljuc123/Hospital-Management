@@ -1,0 +1,18 @@
+{
+  "id": "B-1464",
+  "control": "A new services list request clears the old failure (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "state.listRequestId = action.meta.requestId;\n        state.listError = undefined;",
+  "replace": "state.listRequestId = action.meta.requestId;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Services'"
+    }
+  ],
+  "expect_message": "to be null"
+}

@@ -14,4 +14,8 @@ export interface ServicesProps {
   handleDeleteService: (id: number) => void;
   handleViewService: (service: service) => void;
   handleCreateService: () => void;
+  /** Why the list could not be loaded; undefined while it loads or once it has (R-064, UI_TEST_DESIGN D-23). */
+  listError?: string;
+  /** Asks for the list again ("Try again"). */
+  handleReload: () => void;
 }

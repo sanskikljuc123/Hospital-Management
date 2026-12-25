@@ -18,12 +18,21 @@ import {
   fetchDoctor,
   fetchDoctors,
   selectDoctors,
+  selectDoctorsListError,
   selectStatus,
   updateDoctor,
 } from "../../features/doctor/doctorSlice";
 import Doctors from "./template/Doctors";
 
+/** Loads the list; a list that cannot be loaded says so, in a toast and in the page (UI_TEST_DESIGN D-6, D-23). */
+const loadDoctors = () =>
+  store
+    .dispatch(fetchDoctors())
+    .unwrap()
+    .catch((error: string) => message.error(error));
+
 const Doctorc: React.FC = () => {
+  const listError = useSelector(selectDoctorsListError);
   const doctors = useSelector(selectDoctors);
   const status = useSelector(selectStatus);
   const departments = useSelector(selectDepartments);
@@ -36,11 +45,7 @@ const Doctorc: React.FC = () => {
   const [drawerContent, setDrawerContent] = useState<"create" | "update" | "details">();
   const [drawerTitle, setDrawerTitle] = useState<string>("");
   useEffect(() => {
-    // A list that cannot be loaded says so, instead of looking empty (UI_TEST_DESIGN D-6).
-    store
-      .dispatch(fetchDoctors())
-      .unwrap()
-      .catch((error: string) => message.error(error));
+    loadDoctors();
     // A failed department list is shown in the column and the form (Q-118), not as a second error toast.
     store.dispatch(fetchDepartments());
     // The services by name (Q-150); a failed list is shown in the column and the View panel, not as a toast (Q-155).
@@ -52,6 +57,8 @@ const Doctorc: React.FC = () => {
       <Doctors
         doctors={doctors}
         status={status}
+        listError={listError}
+        handleReload={loadDoctors}
         departments={departments}
         departmentsStatus={departmentsStatus}
         services={services}

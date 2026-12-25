@@ -1,0 +1,16 @@
+{
+  "id": "B-1477",
+  "control": "A late failure of an older archived list request is ignored (R-064)",
+  "risks": [
+    "R-064",
+    "R-085"
+  ],
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "      .addCase(fetchArchivedPatients.rejected, (state, action) => {\n        if (action.meta.requestId !== state.archivedRequestId) return;",
+  "replace": "      .addCase(fetchArchivedPatients.rejected, (state, action) => {",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > PatientsPage_OlderArchivedFailureArrivesLast_KeepsTheNewerArchivedList @R-064"
+  ],
+  "expect_message": "to have a length of 1 but got 2"
+}

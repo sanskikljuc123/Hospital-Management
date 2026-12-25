@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { message } from "antd";
 import { http, HttpResponse } from "msw";
 import { API, server, services } from "../test/server";
 import { renderWithStore } from "../test/render";
+import { store } from "../store/store";
+import { fetchDoctors } from "../features/doctor/doctorSlice";
+import { heldAnswer, tableIsLoading } from "../test/nurseTestKit";
 import Doctor from "./Doctor/Doctor";
 import Patient from "./Patient/Patient";
 import Service from "./Service/Service";
@@ -180,32 +184,6 @@ describe("catalogue pages show the API's errors @R-061 @R-062", () => {
     expect(await screen.findByText("Doctor created")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Create Doctor" })).not.toBeInTheDocument());
   });
-
-  it("says the user is not allowed when the list is refused with an empty 403 @R-064", async () => {
-    server.use(http.get(`${API}/Patient`, () => new HttpResponse(null, { status: 403 })));
-
-    renderWithStore(<Patient />);
-
-    expect(await screen.findByText("You are not allowed to do this.")).toBeInTheDocument();
-  });
-
-  it("says the user is not allowed when the service list is refused with an empty 403 @R-064", async () => {
-    server.use(http.get(`${API}/Service`, () => new HttpResponse(null, { status: 403 })));
-
-    renderWithStore(<Service />);
-
-    expect(await screen.findByText("You are not allowed to do this.")).toBeInTheDocument();
-  });
-
-  it("says the server cannot be reached when the request fails on the network @R-064", async () => {
-    server.use(http.get(`${API}/doctor`, () => HttpResponse.error()));
-
-    renderWithStore(<Doctor />);
-
-    expect(
-      await screen.findByText("The server could not be reached. Check your connection and try again."),
-    ).toBeInTheDocument();
-  });
 });
 
 async function fillNewDoctor(user: ReturnType<typeof renderWithStore>["user"]) {
@@ -220,3 +198,143 @@ async function fillNewDoctor(user: ReturnType<typeof renderWithStore>["user"]) {
   await user.click(screen.getByLabelText("Select Service"));
   await user.click(await screen.findByTitle(services[0].name));
 }
+
+// The accepted R-064 behaviour (product owner, 2026-12-24; texts as on the Appointments page): a list that cannot be
+// loaded says so in the page, with the reason and "Try again", until it loads. Literals, not read from the code: the
+// apiError.ts texts and the page texts.
+const UNREACHABLE = "The server could not be reached. Check your connection and try again.";
+const NOT_ALLOWED = "You are not allowed to do this.";
+const SYNTHETIC = "Synthetic failure";
+const failures = [
+  { name: "network failure", reply: () => HttpResponse.error(), shown: UNREACHABLE }, // UI-NEG-09
+  { name: "empty 403", reply: () => new HttpResponse(null, { status: 403 }), shown: NOT_ALLOWED },
+  { name: "500", reply: () => problem(500, "Internal Server Error", SYNTHETIC), shown: SYNTHETIC }, // UI-REL-01
+];
+const pages = [
+  {
+    page: "Doctors",
+    ui: () => <Doctor />,
+    url: `${API}/doctor`,
+    title: "The doctors could not be loaded.",
+    dto: keptDoctor,
+    row: /Doctor Kept/,
+    count: "Total Doctors number : 1",
+  },
+  {
+    page: "Services",
+    ui: () => <Service />,
+    url: `${API}/Service`,
+    title: "The services could not be loaded.",
+    dto: services[0],
+    row: /Test Service A/,
+    count: "Total Services number: 1",
+  },
+  {
+    page: "Patients",
+    ui: () => <Patient />,
+    url: `${API}/Patient`,
+    title: "The patients could not be loaded.",
+    dto: keptPatient,
+    row: /Patient Kept/,
+    count: "Total Patients number : 1",
+  },
+];
+/** Every page with every failure. */
+const listFailures = pages.flatMap((page) => failures.map((failure) => ({ ...page, ...failure })));
+const headings = () => screen.queryAllByRole("heading", { level: 4 }).map((heading) => heading.textContent?.trim());
+
+/** The page's list GET answers `replies` in order, the last one repeating; returns how many list requests were sent. */
+function answerList(url: string, replies: (() => Response | Promise<Response>)[]) {
+  const sent: string[] = [];
+  server.use(
+    http.get(url, () => {
+      sent.push("GET");
+      return replies[Math.min(sent.length - 1, replies.length - 1)]();
+    }),
+  );
+  return sent;
+}
+
+// Flow scenarios F-15.14 (Doctors, Services) and F-02.18 (Patients).
+describe("a catalogue list that fails to load says so until it loads @R-064", () => {
+  it.each(listFailures)(
+    "CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+    async ({ page, ui, url, title, reply, shown }) => {
+      const sent = answerList(url, [reply]);
+      renderWithStore(ui());
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      // The toast says it too (B-1431 … B-1433); the message in the page is what stays.
+      await waitFor(() => expect(screen.getAllByText(shown)).toHaveLength(2));
+
+      await act(async () => message.destroy());
+
+      expect(screen.getByRole("alert").textContent).toBe(`${title}${shown}Try again`);
+      // Allowlist: the plain title and no "Total … : 0". Positive control for the count and the table: the
+      // TryAgain test below finds both with the same queries (rule 4).
+      expect(headings()).toEqual([page]);
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(sent).toEqual(["GET"]);
+    },
+  );
+
+  it.each(pages)(
+    "CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+    async ({ ui, url, dto, row, count }) => {
+      const second = heldAnswer(() => HttpResponse.json([dto]));
+      const sent = answerList(url, [() => HttpResponse.error(), second.held]);
+      const { user } = renderWithStore(ui());
+      const alert = await screen.findByRole("alert");
+
+      await user.click(within(alert).getByRole("button", { name: "Try again" }));
+
+      await waitFor(() => expect(sent).toHaveLength(2)); // the held answer has started, so release() reaches it
+      // The new request clears the old reason (positive control: the alert was found above, before the click).
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+      expect(tableIsLoading()).toBe(true);
+      await act(async () => second.release());
+      expect(await screen.findByRole("row", { name: row })).toBeInTheDocument();
+      expect(headings()).toEqual([count]);
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(sent).toEqual(["GET", "GET"]);
+    },
+  );
+
+  it("ServicesPage_ListFailedThenASaveIsRefused_KeepsTheListsReason", async () => {
+    answerList(`${API}/Service`, [() => HttpResponse.error()]);
+    server.use(http.post(`${API}/service`, () => new HttpResponse(null, { status: 403 })));
+    const { user } = renderWithStore(<Service />);
+    await screen.findByRole("alert");
+    await act(async () => message.destroy()); // the list's toast goes, so the next toast is the save's
+    await user.click(screen.getByRole("button", { name: "Add a new service" }));
+    await user.type(screen.getByLabelText("Name"), "Test Service New");
+    await user.type(screen.getByLabelText("Description"), "Synthetic");
+
+    await user.click(screen.getByRole("button", { name: "Create Service" }));
+
+    // Precondition (rule 18): the save was refused, in the toast, and the form stayed open.
+    await waitFor(() => expect(document.querySelector(".ant-message")?.textContent).toBe(NOT_ALLOWED));
+    expect(screen.getByRole("button", { name: "Create Service" })).toBeVisible();
+    expect(screen.getByRole("alert").textContent).toBe(`The services could not be loaded.${UNREACHABLE}Try again`);
+  });
+
+  it("DoctorsPage_OlderFailureArrivesAfterANewerList_KeepsTheListWithoutAnError", async () => {
+    // The Appointments page loads the doctors into the same store (Q-043): its newer list answers first.
+    const first = heldAnswer(() => HttpResponse.error());
+    const sent = answerList(`${API}/doctor`, [first.held, () => HttpResponse.json([keptDoctor])]);
+    renderWithStore(<Doctor />);
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await act(async () => {
+      await store.dispatch(fetchDoctors());
+    });
+    expect(await screen.findByRole("row", { name: /Doctor Kept/ })).toBeInTheDocument();
+
+    await act(async () => first.release());
+
+    // Once, in the toast: the older request did fail (rule 18); the page does not say so.
+    expect(await screen.findAllByText(UNREACHABLE)).toHaveLength(1);
+    // Positive control: CataloguePage_ListFails_… (Doctors rows) finds the alert with this query (rule 4).
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("row", { name: /Doctor Kept/ })).toBeInTheDocument();
+    expect(headings()).toEqual(["Total Doctors number : 1"]);
+  });
+});

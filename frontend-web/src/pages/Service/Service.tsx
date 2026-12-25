@@ -5,6 +5,7 @@ import {
   deleteService,
   fetchServices,
   selectServices,
+  selectServicesListError,
   selectStatus,
   updateService,
 } from "../../features/service/serviceSlice";
@@ -21,7 +22,15 @@ import { service } from "../../types/Service";
 import ServiceForm from "./content/Form/ServiceForm";
 import DrawerComponent from "../../components/atoms/drawer/DrawerComponent";
 
+/** Loads the list; a list that cannot be loaded says so, in a toast and in the page (UI_TEST_DESIGN D-6, D-23). */
+const loadServices = () =>
+  store
+    .dispatch(fetchServices())
+    .unwrap()
+    .catch((error: string) => message.error(error));
+
 const Service: React.FC = () => {
+  const listError = useSelector(selectServicesListError);
   const services = useSelector(selectServices);
   const status = useSelector(selectStatus);
   const departments = useSelector(selectDepartments);
@@ -32,11 +41,7 @@ const Service: React.FC = () => {
   const [drawerContent, setDrawerContent] = useState<"create" | "update" | "details">();
   const [drawerTitle, setDrawerTitle] = useState<string>("");
   useEffect(() => {
-    // A list that cannot be loaded says so, instead of looking empty (UI_TEST_DESIGN D-6).
-    store
-      .dispatch(fetchServices())
-      .unwrap()
-      .catch((error: string) => message.error(error));
+    loadServices();
     // A failed department list is shown in the column and the form (Q-118), not as a second error toast.
     store.dispatch(fetchDepartments());
   }, []);
@@ -46,6 +51,8 @@ const Service: React.FC = () => {
       <Services
         services={services}
         status={status}
+        listError={listError}
+        handleReload={loadServices}
         departments={departments}
         departmentsStatus={departmentsStatus}
         handleFilterChange={(_filter) => {

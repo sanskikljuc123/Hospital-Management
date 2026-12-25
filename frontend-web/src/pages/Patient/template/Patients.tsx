@@ -1,4 +1,4 @@
-import { Button, Popconfirm, Radio, Space, Table, TableProps, Tooltip } from "antd";
+import { Alert, Button, Popconfirm, Radio, Space, Table, TableProps, Tooltip } from "antd";
 import Input, { SearchProps } from "antd/es/input";
 import { useEffect, useState } from "react";
 import { PatientsProps } from "./PatientsProps";
@@ -20,6 +20,8 @@ const Patients: React.FC<PatientsProps> = ({
   view = "active",
   handleViewChange,
   handleRestorePatient,
+  listError,
+  handleReload,
 }: PatientsProps) => {
   const archivedView = view === "archived";
   // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
@@ -139,7 +141,7 @@ const Patients: React.FC<PatientsProps> = ({
   return (
     <div className='service-container'>
       <div className='service-container--header'>
-        <Title level={4}> Total Patients number : {countPatients}</Title>
+        <Title level={4}>{listError !== undefined ? "Patients" : <> Total Patients number : {countPatients}</>}</Title>
         <div className='service-container--header-actions'>
           <Search
             className='service-container--header-actions-search'
@@ -174,14 +176,24 @@ const Patients: React.FC<PatientsProps> = ({
         </div>
       </div>
       <div className='service-container--table'>
-        <Table
-          loading={status == "loading"}
-          columns={columns}
-          dataSource={tableContent}
-          rowKey='id'
-          pagination={false}
-          scroll={{ y: 380 }}
-        />
+        {listError !== undefined ? (
+          <Alert
+            type='error'
+            showIcon
+            message={archivedView ? "The archived patients could not be loaded." : "The patients could not be loaded."}
+            description={listError}
+            action={<Button onClick={handleReload}>Try again</Button>}
+          />
+        ) : (
+          <Table
+            loading={status == "loading"}
+            columns={columns}
+            dataSource={tableContent}
+            rowKey='id'
+            pagination={false}
+            scroll={{ y: 380 }}
+          />
+        )}
       </div>
     </div>
   );

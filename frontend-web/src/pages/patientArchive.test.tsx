@@ -1,6 +1,7 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
+import { message } from "antd";
 import { API, server } from "../test/server";
 import { inBrowserTimeZone, renderWithStore } from "../test/render";
 import { getHospitalRoles, type HospitalRole } from "../auth/keycloak";
@@ -15,6 +16,7 @@ const ARCHIVED_TOAST = "Patient archived";
 const NOT_ARCHIVED = "The patient is not archived.";
 const NOT_FOUND_41 = "Patient with ID 41 not found";
 const NOT_ALLOWED = "You are not allowed to do this.";
+const UNREACHABLE = "The server could not be reached. Check your connection and try again.";
 
 // PatientDto shapes (contracts/openapi.json); synthetic values (BUSINESS_FLOWS §4).
 const base = { firstName: "Test", dateOfBirth: "1985-05-20", serviceId: 1, serviceName: "Test Service A" };
@@ -55,6 +57,7 @@ const rowActions = (row: HTMLElement) =>
     .map((button) => button.getAttribute("aria-label"));
 const headerActions = () =>
   screen.queryAllByRole("button", { name: /^Add a new / }).map((button) => button.textContent?.trim());
+const headings = () => screen.queryAllByRole("heading", { level: 4 }).map((heading) => heading.textContent?.trim());
 const isArchived = (request: Request) => new URL(request.url).searchParams.get("archived") === "true";
 const problem = (status: number, title: string, detail: string) =>
   HttpResponse.json(
@@ -336,24 +339,26 @@ describe("archive and restore move the patient between the views @R-044", () => 
 describe("the rows always belong to the selected view @R-085", () => {
   type Kind = "active" | "archived";
   type Gate = { arrived: Promise<void>; open: () => void };
+  /** The rows a held list answers, or a failure (R-064). */
+  type Body = Dto[] | (() => Response);
   /**
    * Every list call waits for its own gate, taken in call order per kind, and answers that gate's list (by default
    * the view's usual patient); the test opens the gates in any order.
    */
   function holdLists() {
     const calls = {
-      active: [] as { arrive: () => void; released: Promise<void>; body: Dto[] }[],
-      archived: [] as { arrive: () => void; released: Promise<void>; body: Dto[] }[],
+      active: [] as { arrive: () => void; released: Promise<void>; body: Body }[],
+      archived: [] as { arrive: () => void; released: Promise<void>; body: Body }[],
     };
     server.use(
       http.get(`${API}/Patient`, async ({ request }) => {
         const call = calls[isArchived(request) ? "archived" : "active"].shift()!;
         call.arrive();
         await call.released;
-        return HttpResponse.json(call.body);
+        return typeof call.body === "function" ? call.body() : HttpResponse.json(call.body);
       }),
     );
-    return (kind: Kind, body: Dto[] = kind === "archived" ? [archivedA] : [active]): Gate => {
+    return (kind: Kind, body: Body = kind === "archived" ? [archivedA] : [active]): Gate => {
       let open!: () => void;
       let arrive!: () => void;
       const released = new Promise<void>((resolve) => (open = resolve));
@@ -419,21 +424,51 @@ describe("the rows always belong to the selected view @R-085", () => {
     expect(screen.queryAllByRole("button", { name: "Restore" })).toEqual([]);
   });
 
-  it("PatientsPage_ArchivedListRefused_ShowsTheErrorAndNoActivePatients @R-064", async () => {
+  // Flow scenario F-02.18: a failed list of either view says so until it loads.
+  it("PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064", async () => {
     server.use(
       http.get(`${API}/Patient`, ({ request }) =>
         isArchived(request) ? new HttpResponse(null, { status: 403 }) : HttpResponse.json([active]),
       ),
     );
     const { user } = renderWithStore(<Patient />);
-
     await openArchived(user); // shows the active row first: the positive control for its absence below
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(NOT_ALLOWED)).toHaveLength(2)); // the toast and the page
 
-    expect(await screen.findByText(NOT_ALLOWED)).toBeInTheDocument();
+    await act(async () => message.destroy());
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      `The archived patients could not be loaded.${NOT_ALLOWED}Try again`,
+    );
+    expect(headings()).toEqual(["Patients"]);
     expect(screen.queryByRole("row", { name: /Patient Active/ })).not.toBeInTheDocument();
     // Positive control: PatientsPage_ArchivedView_ListsArchivedWithViewAndRestoreOnly finds Restore (rule 4).
     expect(screen.queryAllByRole("button", { name: "Restore" })).toEqual([]);
-    expect(tableIsLoading()).toBe(false); // positive control: the first race test sees it loading
+    // Positive control: PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList finds the table.
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList @R-064", async () => {
+    const requests = recordRequests();
+    let archivedCalls = 0;
+    server.use(
+      http.get(`${API}/Patient`, ({ request }) => {
+        if (!isArchived(request)) return HttpResponse.json([active]);
+        return archivedCalls++ === 0 ? HttpResponse.error() : HttpResponse.json([archivedA]);
+      }),
+    );
+    const { user } = renderWithStore(<Patient />);
+    await openArchived(user);
+    const alert = await screen.findByRole("alert");
+
+    await user.click(within(alert).getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByRole("row", { name: /Patient Archived A/ })).toBeInTheDocument();
+    expect(viewSwitch("Archived")).toBeChecked();
+    expect(screen.queryByRole("alert")).toBeNull(); // positive control: found above
+    expect(headings()).toEqual(["Total Patients number : 1"]);
+    expect(requests).toEqual(["GET /api/Patient", "GET /api/Patient?archived=true", "GET /api/Patient?archived=true"]);
   });
 
   it("PatientsPage_OlderArchivedAnswerArrivesLast_ShowsTheNewerList", async () => {
@@ -488,5 +523,59 @@ describe("the rows always belong to the selected view @R-085", () => {
     expect(screen.getByRole("row", { name: /Patient Active/ })).toBeInTheDocument();
     // restoredA carries the last name "Patient Archived A": the late, older list would show it.
     expect(screen.queryByRole("row", { name: /Patient Archived A/ })).not.toBeInTheDocument();
+  });
+
+  it("PatientsPage_OlderActiveFailureArrivesLast_KeepsTheNewerListWithoutAnError @R-064", async () => {
+    const gate = holdLists();
+    const failedActive = gate("active", () => HttpResponse.error());
+    const archived = gate("archived");
+    const newerActive = gate("active");
+    const settle = trackDispatches();
+    const { user } = renderWithStore(<Patient />);
+    await act(() => failedActive.arrived);
+    await chooseView(user, "Archived");
+    await act(async () => archived.open());
+    await screen.findByRole("row", { name: /Patient Archived A/ });
+    await chooseView(user, "Active");
+    await act(async () => newerActive.open());
+    await screen.findByRole("row", { name: /Patient Active/ });
+
+    await act(async () => failedActive.open());
+    await settle();
+
+    // Once, in the toast: the older request did fail (rule 18); the page does not say so.
+    expect(await screen.findAllByText(UNREACHABLE)).toHaveLength(1);
+    // Positive control: PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients finds the alert.
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("row", { name: /Patient Active/ })).toBeInTheDocument();
+    expect(headings()).toEqual(["Total Patients number : 1"]);
+  });
+
+  it("PatientsPage_OlderArchivedFailureArrivesLast_KeepsTheNewerArchivedList @R-064", async () => {
+    // Archived, Active, Archived again: the first archived request fails late and must not cover the second.
+    const gate = holdLists();
+    const firstActive = gate("active");
+    const olderArchived = gate("archived", () => HttpResponse.error());
+    const secondActive = gate("active");
+    const newerArchived = gate("archived", [archivedB]);
+    const settle = trackDispatches();
+    const { user } = renderWithStore(<Patient />);
+    await act(async () => firstActive.open());
+    await screen.findByRole("row", { name: /Patient Active/ });
+    await chooseView(user, "Archived");
+    await act(() => olderArchived.arrived);
+    await chooseView(user, "Active");
+    await act(async () => secondActive.open());
+    await chooseView(user, "Archived");
+    await act(() => newerArchived.arrived);
+    await act(async () => newerArchived.open());
+    await screen.findByRole("row", { name: /Patient Archived B/ });
+
+    await act(async () => olderArchived.open());
+    await settle();
+
+    expect(await screen.findAllByText(UNREACHABLE)).toHaveLength(1);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("row", { name: /Patient Archived B/ })).toBeInTheDocument();
   });
 });

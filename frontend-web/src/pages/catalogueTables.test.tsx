@@ -41,6 +41,7 @@ describe("catalogue tables @R-059", () => {
         handleDeleteDoctor={noop}
         handleViewDoctor={noop}
         handleCreateDoctor={noop}
+        handleReload={noop}
       />,
     );
 
@@ -70,6 +71,7 @@ describe("catalogue tables @R-059", () => {
         handleDeletePatient={noop}
         handleViewPatient={noop}
         handleCreatePatient={noop}
+        handleReload={noop}
       />,
     );
 
@@ -92,6 +94,7 @@ describe("catalogue tables @R-059", () => {
         handleDeleteService={noop}
         handleViewService={noop}
         handleCreateService={noop}
+        handleReload={noop}
       />,
     );
 
@@ -137,6 +140,7 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
         handleDeleteDoctor={noop}
         handleViewDoctor={handleViewDoctor}
         handleCreateDoctor={noop}
+        handleReload={noop}
       />,
     );
 
@@ -177,6 +181,7 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
         handleDeletePatient={noop}
         handleViewPatient={handleViewPatient}
         handleCreatePatient={noop}
+        handleReload={noop}
       />,
     );
 
@@ -201,6 +206,7 @@ describe("catalogue tables open the clicked row in View @R-063", () => {
         handleDeleteService={noop}
         handleViewService={handleViewService}
         handleCreateService={noop}
+        handleReload={noop}
       />,
     );
 
@@ -235,6 +241,7 @@ describe("the patients table @R-044", () => {
         handleDeletePatient={noop}
         handleViewPatient={noop}
         handleCreatePatient={noop}
+        handleReload={noop}
       />,
     );
 
@@ -267,6 +274,7 @@ describe("the patients table @R-044", () => {
         handleDeletePatient={handleDeletePatient}
         handleViewPatient={noop}
         handleCreatePatient={noop}
+        handleReload={noop}
       />,
     );
     const user = userEvent.setup();
