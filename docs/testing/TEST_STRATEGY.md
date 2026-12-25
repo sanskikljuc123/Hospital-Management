@@ -456,6 +456,9 @@ Still known:
 | `CatalogueRoleActions.feature` | each role sees exactly the Add, View, Edit and Delete it may use on the Doctors, Services and Patients pages (R-067); a doctor, nurse or patient who sends POST, PUT or DELETE for doctors and services with their own browser token, and a nurse who archives a patient that way, gets 403 with an empty body and nothing changes; the administrator's same requests are accepted (R-005) |
 | `CatalogueRefusals.feature` | deleting a service a patient uses, and archiving a patient with a future appointment, show the API's 409 reason on the page and keep the row and the record (R-019, R-062) |
 | `ClinicalJourney.feature` | a patient books and sees only own appointments; cannot book for another patient; the doctor's diagnosis reaches the patient with the linked doctor as author, another patient's and a missing record give 403; an amendment shows in the history for clinical staff and is refused to the patient |
+| `StoredMarkupShownAsText.feature` | a service, a doctor and a patient whose names, description and address hold HTML and script are shown as typed on the three pages and their View panels; no message box opens, no image loads, no other site is called (R-023) |
+| `TokenNotInBrowserStorage.feature` | after sign-in no access, refresh or ID token is in `localStorage`, `sessionStorage` or `document.cookie`; a token the test writes there is found by the same check (R-023) |
+| `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the time is written, not limited (R-037) |
 
 How they run:
 

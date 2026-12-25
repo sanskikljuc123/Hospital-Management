@@ -152,7 +152,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-BND-06 | Medium | Whitespace-only text `"   "` — written (`DoctorForm.test.tsx`, `ServiceForm.test.tsx`, Q-137) | Doctor and service forms | A spaces-only name is refused in the form (`whitespace: true`); a spaces-only address or description is sent as `null`; other text is sent as typed | antd `required` passes spaces | Comp | P2 |
 | UI-BND-07 | High | Birthday in UTC+1, UTC−5 and on a DST change — fixed (D-5), tested in `CatalogueEditing.feature` (UTC+1, UTC−5, and a DST change: America/Sao_Paulo, 2018-11-04, a day without a local midnight, Q-m) | Playwright context with `TimezoneId` → pick 2 Jan 1980 (4 Nov 2018 in São Paulo) | API and form show the picked day in every zone | Off-by-one day | E2E | P1 |
 | UI-BND-08 | Low | Empty lists | No services exist (fresh stack) | Empty-state text and working "Add" | Broken layout, wrong count | Comp | P3 |
-| UI-BND-09 | Medium | 500 rows (R-037) | 500 services created via API → open page | Renders in < 2 s on CI hardware; scroll reaches the last row | Freeze; table with `pagination={false}` (`Doctors.tsx:121`) | E2E | P3 |
+| UI-BND-09 | Medium | 500 rows (R-037) | 500 services created via API → open page | Renders in < 2 s on CI hardware (time unconfirmed: the test writes it to its output and asserts no limit until the product owner sets one, RISK_REGISTER Q-199); scroll reaches the last row | Freeze; table with `pagination={false}` (`Doctors.tsx:121`) | E2E (`LongServiceList.feature`) | P3 |
 | UI-BND-10 | Low | Doctor with no service — written (`DoctorEdit_AllServicesRemoved_SendsAnEmptyList`, Q-137) | Doctor form | Saved with no services (Q-d) | Form and API disagree | Comp | P3 |
 
 ### 6.4 State transitions — reload, navigation, session
@@ -237,12 +237,12 @@ All use Playwright route interception on API requests; the stack itself stays re
 
 | ID | Sev | Test | Preconditions → Steps | Expected | Failure modes detected | Lvl | Auto |
 |---|---|---|---|---|---|---|---|
-| UI-SEC-01 | Medium | Stored XSS (R-023) | Create service, doctor, patient with `<img src=x onerror=alert(1)>` and `<script>` in every text field → view list and details | Shown as text; no dialog, no extra request | Script execution, token theft | E2E | P1 |
-| UI-SEC-02 | Medium | Token not reachable from storage (R-023) | Signed in → read `localStorage`, `sessionStorage`, `document.cookie` | No access or refresh token | Token persisted where XSS can read it | E2E | P2 |
+| UI-SEC-01 | Medium | Stored XSS (R-023) | Create service, doctor, patient with `<img src=x onerror=alert(1)>` and `<script>` in every text field → view list and details | Shown as text; no dialog, no extra request (the app's own Google Fonts stylesheet is the one other site, `headings.css`; see UI-SEC-06). Written for the service's name and description, the doctor's first and last name and address, and the patient's first and last name; email, phone and employee number are validated or not shown | Script execution, token theft | E2E (`StoredMarkupShownAsText.feature`) | P1 |
+| UI-SEC-02 | Medium | Token not reachable from storage (R-023) | Signed in → read `localStorage`, `sessionStorage`, `document.cookie` | No access or refresh token | Token persisted where XSS can read it | E2E (`TokenNotInBrowserStorage.feature`) | P2 |
 | UI-SEC-03 | High | Visible actions match the role matrix (D-7) | Each of the four roles → each page | Only actions in SECURITY_TESTING §2 are shown; the others are not in the page at all (Q-015). Fixed (D-7): `roleVisibility.test.tsx` for the actions, `accessMatrix.test.ts` for the role table against §2; E2E for the Doctors, Services and Patients pages in `CatalogueRoleActions.feature` (each role, with the administrator as control, Q-m) | Wrong role mapping | Comp + E2E | P1 |
 | UI-SEC-04 | Critical | A patient's browser never receives another patient's data (R-001–R-003) | Linked patient → every page | No foreign patient id or name in any response body | Leak through a list endpoint | E2E | P1 |
 | UI-SEC-05 | Medium | Sign-in redirect cannot be bent to another site | Auth URL with `redirect_uri=https://example.org/` | Keycloak refuses ("Invalid redirect uri") | Open redirect via realm config | E2E | P3 |
-| UI-SEC-06 | Low | No request leaves the known origins | Record all requests during a full journey | Only frontend, API, Keycloak | Third-party calls (the unused users slice that called a public placeholder API was removed on 2026-11-24) | E2E | P3 |
+| UI-SEC-06 | Low | No request leaves the known origins | Record all requests during a full journey | Only frontend, API, Keycloak | Third-party calls (the unused users slice that called a public placeholder API was removed on 2026-11-24). Finding 2026-12-25 (UI-SEC-01 run): `styles/typography/headings.css` imports Google Fonts, so every page calls `fonts.googleapis.com` and `fonts.gstatic.com`; open for the product owner (RISK_REGISTER Q-200) | E2E | P3 |
 | UI-SEC-07 | Low | Nothing sensitive in the console | Full journey | No token, patient data or config in console output (`App.tsx:4` logs config today) | Leaks via logs | E2E | P3 |
 | UI-SEC-08 | Low | CSRF does not apply | Request with cookies but no `Authorization` | 401 | Cookie-based auth added by mistake | E2E | P3 |
 
@@ -323,8 +323,8 @@ All use Playwright route interception on API requests; the stack itself stays re
 | R-001, R-002, R-003 | UI-NEG-05, UI-SEC-04 | E2E | UI-NEG-05 passes locally (`PatientRegistry.feature`, with a nurse as positive control, 2026-12-01; no Doctor scenario, see the UI-NEG-05 row); UI-SEC-04 not written |
 | R-015 | UI-NEG-08 (`SignIn.feature`) | E2E | passes |
 | R-019 | UI-NEG-02, UI-NEG-03 | E2E | API passes; the UI shows the API's message, E2E passes locally (`CatalogueRefusals.feature`, 2026-12-24) |
-| R-023 | UI-SEC-01, UI-SEC-02 | E2E | not tested |
-| R-037 | UI-BND-09 | Comp, E2E | E2E not tested; the component test `CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls` shows that each catalogue table keeps every row in one scrolling table (`catalogueTables.test.tsx`) |
+| R-023 | UI-SEC-01, UI-SEC-02 | E2E | passes locally (`StoredMarkupShownAsText.feature`, `TokenNotInBrowserStorage.feature`, 2026-12-25); token refresh, the edit forms and the other pages that show names are not covered |
+| R-037 | UI-BND-09 | Comp, E2E | E2E passes locally with 500 services (`LongServiceList.feature`, 2026-12-25; time written, no limit set); the component test `CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls` shows that each catalogue table keeps every row in one scrolling table (`catalogueTables.test.tsx`) |
 | R-044 | UI-BND-04 | Comp, E2E | passes (`PatientForm.test.tsx`; the API and database rule in `PatientModelTests`, `PatientModelMigrationTests`) |
 | R-049 | UI-CON-01 | Comp, E2E | component test passes for the patient form since 2026-12-01 (`patientRegistration.test.tsx`, requests counted); `PatientRegistration.feature` written, not run yet (G7) |
 | R-052 | UI-ST-09 | E2E | not tested |
