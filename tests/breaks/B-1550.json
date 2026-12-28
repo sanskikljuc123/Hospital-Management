@@ -5,8 +5,8 @@
     "R-166"
   ],
   "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "if (isOutdated(failure)) loadList();",
-  "replace": "",
+  "find": "if (isOutdated(failure)) {\n        loadList();",
+  "replace": "if (isOutdated(failure)) {",
   "level": "component",
   "tests": [
     "src/pages/Admission/admissions.test.tsx > $action _Refused($status)_CanBeRepeated"

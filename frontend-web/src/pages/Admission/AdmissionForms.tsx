@@ -19,6 +19,7 @@ import { patientOption, TYPE_LABELS } from "./admissionRules";
 export const HISTORY_NOTICE = "The staff of the department will be able to read this patient's whole medical history.";
 export const REASON_WARNING = "Do not enter clinical information";
 export const NO_DOCTORS = "No doctors in this department";
+export const DRAFTS_CHECKING = "Checking for unsigned medical records…";
 export const DRAFTS_UNKNOWN = "Could not check for unsigned drafts. You can still discharge the patient.";
 export const draftsWarning = (count: number): string =>
   `${count === 1 ? "1 medical record on this stay is" : `${count} medical records on this stay are`} not signed yet. You can still discharge the patient.`;
@@ -197,7 +198,7 @@ export const DischargeForm: React.FC<{ stay: Admission; onSubmit: (body: Admissi
   stay,
   onSubmit,
 }) => {
-  const [drafts, setDrafts] = useState<number | "unknown">(0);
+  const [drafts, setDrafts] = useState<number | "checking" | "unknown">("checking");
   useEffect(() => {
     api
       .get<MedicalRecord[]>("/MedicalRecord", { params: { patientId: stay.patientId } })
@@ -209,7 +210,8 @@ export const DischargeForm: React.FC<{ stay: Admission; onSubmit: (body: Admissi
   const { run, isSaving } = useSingleSave<Moment>((moment) => onSubmit({ dischargedAt: momentOf(moment) }));
   return (
     <Form name='discharge' layout='vertical' onFinish={run}>
-      {drafts !== 0 && (
+      {drafts === "checking" && <Alert type='info' showIcon message={DRAFTS_CHECKING} />}
+      {drafts !== 0 && drafts !== "checking" && (
         <Alert type='warning' showIcon message={drafts === "unknown" ? DRAFTS_UNKNOWN : draftsWarning(drafts)} />
       )}
       <MomentFields />

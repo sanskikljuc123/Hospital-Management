@@ -1,0 +1,16 @@
+{
+  "id": "B-1594",
+  "control": "An action asks the caller's departments again before its dialog opens (Q-204)",
+  "risks": [
+    "R-157",
+    "R-163"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "actionsOf(stay, stays, caller).includes(kind) ?",
+  "replace": "true ?",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Action_AfterTheAssignmentEnded_OpensNoDialogAndIsGone"
+  ],
+  "expect_message": "Unable to find"
+}

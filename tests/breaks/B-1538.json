@@ -5,8 +5,8 @@
     "R-166"
   ],
   "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "if (kind !== \"reopen\" && kind !== \"correctTransfer\") return",
-  "replace": "if (kind === \"cancel\") return act(kind, stay, \"cancel\")({});\n    if (kind !== \"reopen\" && kind !== \"correctTransfer\") return",
+  "find": "if (kind !== \"reopen\" && kind !== \"correctTransfer\")",
+  "replace": "if (kind === \"cancel\") return act(kind, stay, \"cancel\")({});\n    if (kind !== \"reopen\" && kind !== \"correctTransfer\")",
   "level": "component",
   "tests": [
     "src/pages/Admission/admissions.test.tsx > CancelAdmission_IsSentOnlyAfterTheConfirmation"

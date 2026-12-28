@@ -24,7 +24,9 @@ Feature: A stay from admission to discharge
     And the Medical Records page shows the patient no record
     Given "the doctor" has signed in to the web application through the Keycloak login page
     When the doctor adds the diagnosis "Seasonal influenza" to that record and signs it on the Medical Records page
-    And the doctor discharges the patient on the Admissions page
+    And the doctor opens the discharge of the patient with the keyboard on the Admissions page and closes it with Escape
+    Then the focus is back on the button that opened it, and the stay is still "Open"
+    When the doctor discharges the patient on the Admissions page
     Given "the patient" has signed in to the web application through the Keycloak login page
     Then the Medical Records page shows the patient "Seasonal influenza" and "72 bpm", signed by that doctor and documented on the stay
     And nothing the Medical Records page received names the nurse who measured

@@ -1,0 +1,16 @@
+{
+  "id": "B-1593",
+  "control": "A refusal asks the caller's departments again, so an ended assignment ends the action (Q-204)",
+  "risks": [
+    "R-157",
+    "R-163"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "if (needsMe) loadMe().catch(() => setMeFailed(true));",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Action_RefusedBecauseTheAssignmentEnded_IsGoneFromTheRow"
+  ],
+  "expect_message": "to deeply equal"
+}

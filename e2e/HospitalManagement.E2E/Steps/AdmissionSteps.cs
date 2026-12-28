@@ -67,11 +67,32 @@ public sealed class AdmissionSteps
         await Assertions.Expect(_page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
     }
 
+    [When("the doctor opens the discharge of the patient with the keyboard on the Admissions page and closes it with Escape")]
+    public async Task OpenAndCloseWithTheKeyboard()
+    {
+        await OpenAsync("Admissions", "/api/Admission");
+        await DischargeButton.FocusAsync();
+        await _page.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(Dialog).ToContainTextAsync(_people.PatientName);
+        // The focus moves into the dialog once it has opened; only then does Escape reach it.
+        await Assertions.Expect(DischargeButton).Not.ToBeFocusedAsync();
+        await _page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(Dialog).ToBeHiddenAsync();
+    }
+
+    // antd's focus handling runs only with its animations, which the component tests turn off (render.tsx).
+    [Then("the focus is back on the button that opened it, and the stay is still {string}")]
+    public async Task FocusIsBack(string status)
+    {
+        await Assertions.Expect(DischargeButton).ToBeFocusedAsync();
+        await StayListed(status);
+    }
+
     [When("the doctor discharges the patient on the Admissions page")]
     public async Task Discharge()
     {
         await OpenAsync("Admissions", "/api/Admission");
-        await PatientsRow.GetByRole(AriaRole.Button, new() { Name = $"Discharge: {_people.PatientName} (" }).ClickAsync();
+        await DischargeButton.ClickAsync();
         await Assertions.Expect(Dialog).ToContainTextAsync(_people.PatientName); // rule 18: the dialog of this patient
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Discharge", Exact = true }).ClickAsync();
         await ShownAsync("Patient discharged.");
@@ -149,6 +170,8 @@ public sealed class AdmissionSteps
 
     private ILocator Dialog => _page.GetByRole(AriaRole.Dialog);
     private ILocator PatientsRow => _page.GetByRole(AriaRole.Row).Filter(new() { HasText = _people.PatientName });
+    private ILocator DischargeButton =>
+        PatientsRow.GetByRole(AriaRole.Button, new() { Name = $"Discharge: {_people.PatientName} (" });
     /// <summary>The scenario's only record: the row of the doctor who is new in this scenario.</summary>
     private ILocator RecordRow => _page.GetByRole(AriaRole.Row).Filter(new() { HasText = _people.DoctorName });
 

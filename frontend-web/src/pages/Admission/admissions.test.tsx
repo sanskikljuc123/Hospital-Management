@@ -450,6 +450,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
     stays?: StayDto;
     path: string;
     lists: number;
+    done: string;
   };
   const time = async (user: User) => {
     await user.type(screen.getByLabelText("Date"), "2027-03-01");
@@ -469,6 +470,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       kept: ["Time", "08:30"],
       path: "transfer",
       lists: 2,
+      done: "Patient transferred.",
     },
     {
       action: "Change doctor",
@@ -478,6 +480,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       kept: null,
       path: "responsible-doctor",
       lists: 2,
+      done: "Responsible doctor changed.",
     },
     // A refused value is not an outdated page: nothing is loaded again.
     {
@@ -488,6 +491,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       kept: ["Time", "08:30"],
       path: "discharge",
       lists: 1,
+      done: "Patient discharged.",
     },
     {
       action: "Cancel admission",
@@ -497,6 +501,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       kept: null,
       path: "cancel",
       lists: 2,
+      done: "Admission cancelled.",
     },
     {
       action: "Correct transfer",
@@ -506,7 +511,8 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       kept: ["Reason for the correction", REASON],
       stays: stay(601, { departmentId: 2, transfers: [moved] }),
       path: "correct-transfer",
-      lists: 3, // the correction loads the list before its dialog opens too
+      lists: 3,
+      done: "Transfer corrected.", // the correction loads the list before its dialog opens too
     },
   ];
 
@@ -525,6 +531,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
 
       expect(await screen.findByText("Synthetic refusal")).toBeInTheDocument();
       await waitFor(() => expect(listRequests(requests)).toBe(refusal.lists));
+      expect(screen.queryByText(refusal.done)).toBeNull();
       expect(await dialog()).toBeInTheDocument();
       expect(refusal.kept && (screen.getByLabelText(refusal.kept[0]) as HTMLInputElement).value).toBe(
         refusal.kept && refusal.kept[1],
@@ -532,6 +539,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
 
       await submit(user, refusal.action);
 
+      expect(await screen.findByText(refusal.done)).toBeInTheDocument(); // positive control of its absence above
       await dialogClosed();
       expect(sent.map(({ path }) => path)).toEqual(Array(2).fill(`/api/Admission/601/${refusal.path}`));
       expect(sent[1].body).toEqual(sent[0].body);
@@ -550,12 +558,89 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
     await choose(user, "Type", "Emergency");
     await submit(user, "Admit");
     expect(await screen.findByText("Synthetic refusal")).toBeInTheDocument();
+    expect(screen.queryByText("Patient admitted.")).toBeNull();
 
     await submit(user, "Admit");
 
+    expect(await screen.findByText("Patient admitted.")).toBeInTheDocument();
     await dialogClosed();
     const body = { patientId: 31, departmentId: 1, responsibleDoctorId: 7, type: "Emergency" };
     expect(sent.map((request) => request.body)).toEqual([body, body]);
+  });
+});
+
+describe("an assignment that ends while the page is open ends its actions @R-157 @R-163", () => {
+  const NOWHERE: Links = { nurseId: 12, departmentIds: [] };
+  const own = stay(601, { admittedByMe: true });
+
+  it("Action_AfterTheAssignmentEnded_OpensNoDialogAndIsGone", async () => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[own]], me: [NURSE, NOWHERE] });
+      const user = openAs("Nurse");
+      await press(user, `Cancel admission: ${FIRST}`);
+
+      expect(
+        await screen.findByText("You no longer work in the department of this stay, or did not admit the patient."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await names();
+    });
+  });
+
+  it("Action_RefusedBecauseTheAssignmentEnded_IsGoneFromTheRow", async () => {
+    await inSarajevo(async () => {
+      // It ended between the opening of the dialog and the click in it.
+      answerAdmissions({ list: [[own]], me: [NURSE, NURSE, NOWHERE] });
+      answerWrites(() => problem(403, "Forbidden", "Synthetic refusal"));
+      const user = openAs("Nurse");
+      await press(user, `Cancel admission: ${FIRST}`);
+      await submit(user, "Cancel admission");
+      expect(await screen.findByText("Synthetic refusal")).toBeInTheDocument();
+
+      await press(user, "Close");
+
+      await dialogClosed();
+      await shows("Test Patient 31 (1985-05-20)");
+      await names();
+    });
+  });
+
+  it("Action_WhenTheDepartmentsCannotBeAsked_OpensNoDialogAndSaysWhy", async () => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[own]], me: [NURSE] });
+      const user = openAs("Nurse");
+      const button = await screen.findByRole("button", { name: `Cancel admission: ${FIRST}` });
+      server.use(http.get(`${API}/User/me`, () => problem(500, "Internal Server Error", "Synthetic failure")));
+      await user.click(button);
+
+      expect(await screen.findByText("Synthetic failure")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+  });
+});
+
+describe("a late answer never closes another dialog @R-166", () => {
+  it("Success_OfAClosedDialog_KeepsTheDialogOpenedSince", async () => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[stay(601), namesakeStay()]], me: [DOCTOR], records: [] });
+      const saved = heldAnswer(() => HttpResponse.json(stay(601, DISCHARGED)));
+      const requests = recordRequests();
+      server.use(http.post(`${API}/Admission/601/discharge`, saved.held));
+      const user = openAs("Doctor");
+      await press(user, `Discharge: ${FIRST}`);
+      await submit(user, "Discharge");
+      await waitFor(() => expect(writes(requests)).toEqual(["POST /api/Admission/601/discharge"]));
+      await press(user, "Close");
+      await dialogClosed();
+      await press(user, `Discharge: ${NAMESAKE}`);
+      await user.type(within(await dialog()).getByLabelText("Time"), "08:30");
+
+      saved.release();
+
+      expect(await screen.findByText(/^Patient discharged\./)).toBeInTheDocument();
+      expect(within(await dialog()).getByText(`${NAMESAKE}, Test Department A`)).toBeInTheDocument();
+      expect(screen.getByLabelText("Time")).toHaveValue("08:30");
+    });
   });
 });
 
@@ -676,7 +761,9 @@ describe("a discharge warns about unsigned drafts on this stay and never blocks 
       const user = openAs("Doctor");
       await press(user, `Discharge: ${FIRST}`);
       await waitFor(() => expect(requests).toContain("GET /api/MedicalRecord?patientId=31"));
+      expect(screen.getByText("Checking for unsigned medical records…")).toBeInTheDocument();
       read.release();
+      await waitFor(() => expect(screen.queryByText("Checking for unsigned medical records…")).toBeNull());
       await submit(user, "Discharge");
       await waitFor(() => expect(writes(requests)).toEqual(["POST /api/Admission/601/discharge"]));
 

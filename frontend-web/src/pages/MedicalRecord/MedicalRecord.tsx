@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import { Alert, Button, Form, Modal, Popconfirm, Select, Space, Table, Tag, Tooltip, message } from "antd";
 import type { TableProps } from "antd";
@@ -188,6 +188,8 @@ const MedicalRecordPage: React.FC = () => {
   // The visits and stays that date each record's source, for the same patient as the list. If one cannot be read, its
   // records say only "Visit" or "Stay" (F-22.22). An answer for an earlier choice is dropped.
   const [sources, setSources] = useState<Sources>(NO_SOURCES);
+  const chosenPatient = useRef(patientId);
+  chosenPatient.current = patientId;
   const listsRecords = ownLinked || (!actions.listOwnOnly && patientId !== undefined && readsPatient);
   useEffect(() => {
     setSources(NO_SOURCES);
@@ -262,7 +264,11 @@ const MedicalRecordPage: React.FC = () => {
       api.get<Admission[]>("/Admission", { params: { patientId } }),
       api.get<Me>("/User/me"),
     ])
-      .then(([visits, stays, caller]) =>
+      .then(([visits, stays, caller]) => {
+        // Another patient was chosen meanwhile: this answer is not theirs (R-167).
+        if (chosenPatient.current !== patientId) return;
+        // Also dates a new record's source that began after the list was loaded.
+        setSources((loaded) => ({ appointments: [...visits.data, ...loaded.appointments], stays: stays.data }));
         setDrawer({
           mode: "create",
           appointments: recordableAppointments(visits.data, Date.now()),
@@ -270,8 +276,8 @@ const MedicalRecordPage: React.FC = () => {
             stay,
             drafted: hasOpenDraft(stay, records, doctorId),
           })),
-        }),
-      )
+        });
+      })
       .catch((failure) => message.error(apiErrorMessage(failure)));
 
   const openEdit = (record: MedicalRecord) =>

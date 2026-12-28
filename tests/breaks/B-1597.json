@@ -1,0 +1,15 @@
+{
+  "id": "B-1597",
+  "control": "A late success closes only the dialog that sent it (R-166)",
+  "risks": [
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "setDialog((open) => (open === sentFrom ? undefined : open));",
+  "replace": "setDialog(undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Success_OfAClosedDialog_KeepsTheDialogOpenedSince"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { API, server } from "../../test/server";
 import { inBrowserTimeZone, renderWithStore } from "../../test/render";
 import type { HospitalRole } from "../../auth/keycloak";
 import MedicalRecord from "./MedicalRecord";
-import { appointment, choose, fixClock, problem, signedInAs, type User } from "../../test/appointmentTestKit";
-import { answerRecords, findRecordRow, NO_VITALS, record, signed, type Links } from "../../test/medicalRecordTestKit";
-import { openOptions, stay } from "../../test/admissionTestKit";
+import { appointment, choose, fixClock, patient, problem, signedInAs, type User } from "../../test/appointmentTestKit";
+import {
+  answerRecords,
+  findRecordRow,
+  NO_VITALS,
+  record,
+  signed,
+  type Links,
+  type RecordDto,
+} from "../../test/medicalRecordTestKit";
+import { openOptions, stay, type StayDto } from "../../test/admissionTestKit";
+import { heldAnswer } from "../../test/nurseTestKit";
 
 // What a record documents: a visit or a stay (BUSINESS_FLOWS F-22.22, RISK_REGISTER R-161, R-167). The visit and the
 // stay have the same id on purpose, so a mix-up of the two kinds cannot pass. Expected values are literals.
@@ -132,6 +141,66 @@ describe("a new record is written on the chosen source @R-167 @R-161", () => {
 
     expect(await screen.findByTitle(/^Stay from 2027-02-26/)).toBeInTheDocument();
     expect(openOptions()).toHaveLength(1);
+  });
+
+  it("CreateRecord_LateStaysOfAnEarlierPatient_AreNeverOffered", async () => {
+    await inSarajevo(async () => {
+      const late = heldAnswer(() => HttpResponse.json([STAY]));
+      const never = heldAnswer(() => HttpResponse.json([]));
+      const others = stay(82, { patientId: 32, admittedAt: "2027-02-24T09:00:00Z" });
+      let next: (() => Response | Promise<Response>) | undefined;
+      const taken = () => waitFor(() => expect(next).toBeUndefined());
+      answerRecords({ list: [], me: DOCTOR });
+      server.use(
+        http.get(`${API}/Patient`, () => HttpResponse.json([patient, { ...patient, id: 32, lastName: "Patient 32" }])),
+        http.get(`${API}/Admission`, ({ request }) => {
+          const own = new URL(request.url).searchParams.get("patientId") === "31" ? STAY : others;
+          const answer = next ?? (() => HttpResponse.json([own]));
+          next = undefined;
+          return answer();
+        }),
+      );
+      const user = await openPage("Doctor");
+      const create = await screen.findByRole("button", { name: "Create a record" });
+      next = late.held;
+      await user.click(create);
+      await taken();
+      await choose(user, "Patient", "Test Patient 32");
+      await openCreate(user);
+
+      late.release();
+      // Another request that is sent only after the late answer has arrived, and is never answered itself.
+      next = never.held;
+      await user.click(screen.getByRole("button", { name: "Create a record" }));
+      await taken();
+
+      await user.click(screen.getByLabelText(SOURCE));
+      expect(await screen.findByTitle("Stay from 2027-02-24 10:00")).toBeInTheDocument();
+      expect(openOptions()).toEqual(["Stay from 2027-02-24 10:00"]);
+    });
+  });
+
+  it("CreateRecord_OnAStayBegunSinceThePageOpened_IsDatedInTheList", async () => {
+    await inSarajevo(async () => {
+      let stays: StayDto[] = [];
+      const list: RecordDto[] = [];
+      answerRecords({ list: () => HttpResponse.json(list), me: DOCTOR, stays: () => HttpResponse.json(stays) });
+      server.use(
+        http.post(`${API}/MedicalRecord`, () => {
+          list.push(record(52, { appointmentId: null, admissionId: 81 }));
+          return HttpResponse.json(list[0], { status: 201 });
+        }),
+      );
+      const user = await openPage("Doctor");
+      await screen.findByRole("button", { name: "Create a record" });
+      stays = [STAY]; // admitted meanwhile
+      await openCreate(user);
+      await choose(user, SOURCE, "Stay from 2027-02-25 10:00");
+      await user.click(screen.getByRole("button", { name: "Create" }));
+      expect(await screen.findByText("Medical record created")).toBeInTheDocument();
+
+      expect(await sourceOf(52)).toBe("Stay from 2027-02-25 10:00");
+    });
   });
 
   it("CreateRecord_StaysCannotBeLoaded_ShowsReasonOpensNoForm", async () => {

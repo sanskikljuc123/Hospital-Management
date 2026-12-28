@@ -41,6 +41,8 @@ import "./Admission.scss";
 
 export const NO_OWN_DEPARTMENT = "You are not assigned to a department. Ask an administrator to assign you.";
 export const OWN_DEPARTMENTS_UNAVAILABLE = "Your departments could not be loaded, so you can only read the stays.";
+/** The caller's department changed while the page was open, e.g. an assignment ended (Q-204). */
+export const NOT_YOURS = "You no longer work in the department of this stay, or did not admit the patient.";
 export const STAY_CHANGED = "This stay has changed meanwhile. The list shows it as it is now.";
 export const NOT_IN_LIST = " The stay does not match the filters, so the list does not show it.";
 /** The states as the user reads them; an open stay is called Admitted by the API. */
@@ -115,8 +117,8 @@ const AdmissionPage: React.FC = () => {
   if (actions.listOwnOnly && me !== undefined && me.patientId === null) return <p>{UNLINKED_PATIENT}</p>;
 
   const departmentName = (id: number) => departmentLabel(id, departments, departmentsStatus);
-  const actionsOf = (stay: Admission, all: Admission[]) =>
-    rowActions(actions, me, stay, all, departmentName(stay.departmentId) === UNKNOWN_DEPARTMENT);
+  const actionsOf = (stay: Admission, all: Admission[], caller = me) =>
+    rowActions(actions, caller, stay, all, departmentName(stay.departmentId) === UNKNOWN_DEPARTMENT);
   const describe = (stay: Admission) => `${patientOfStay(stay, patients)}, admitted ${formatLocal(stay.admittedAt)}`;
 
   /** The departments are asked again, so an assignment that ended meanwhile is not offered (Q-204). */
@@ -125,9 +127,17 @@ const AdmissionPage: React.FC = () => {
       .then(({ departmentIds }) => departmentIds.length > 0 && setDialog({ kind: "admit" }))
       .catch((failure: unknown) => showReason(apiErrorMessage(failure)));
 
-  /** A correction starts from the stay as it is stored now, not from an old row (R-165, R-166). */
+  /**
+   * A correction starts from the stay as it is stored now, not from an old row (R-165, R-166). The other actions ask the
+   * caller's departments again, so an assignment that ended meanwhile offers nothing more (Q-204).
+   */
   const openAction = async (kind: AdmissionAction, stay: Admission) => {
-    if (kind !== "reopen" && kind !== "correctTransfer") return setDialog({ kind, stay });
+    if (kind !== "reopen" && kind !== "correctTransfer")
+      return loadMe()
+        .then((caller) =>
+          actionsOf(stay, stays, caller).includes(kind) ? setDialog({ kind, stay }) : void message.warning(NOT_YOURS),
+        )
+        .catch((failure: unknown) => showReason(apiErrorMessage(failure)));
     try {
       const all = await loadList().unwrap();
       const current = all.find((item) => item.id === stay.id);
@@ -140,15 +150,21 @@ const AdmissionPage: React.FC = () => {
 
   /** Sends an action; the dialog closes only once the API accepted it, a refusal keeps the input (R-062). */
   const send = async (path: string, body: object, done: string) => {
+    const sentFrom = dialog;
     try {
       const { data } = await api.post<Admission>(path, body);
       message.success(done + (matchesFilters(data, filters) ? "" : NOT_IN_LIST));
-      setDialog(undefined);
+      // A dialog closed and another opened while this was saving: that one keeps its input.
+      setDialog((open) => (open === sentFrom ? undefined : open));
       loadList();
     } catch (failure) {
       showReason(apiErrorMessage(failure));
-      // Someone else changed the stay or the caller's place meanwhile: the list shows it as it is now (R-166).
-      if (isOutdated(failure)) loadList();
+      // Someone else changed the stay or the caller's place meanwhile: the list and its actions show both as they are
+      // now (R-166).
+      if (isOutdated(failure)) {
+        loadList();
+        if (needsMe) loadMe().catch(() => setMeFailed(true));
+      }
     }
   };
 
@@ -240,6 +256,7 @@ const AdmissionPage: React.FC = () => {
       case "reopen":
         return (
           <ReasonForm
+            key={stay.id}
             explanation='The discharge is taken back and the stay is open again.'
             submit='Reopen stay'
             onSubmit={(reason) => act(kind, stay, "correct-discharge")({ reason })}
@@ -249,6 +266,7 @@ const AdmissionPage: React.FC = () => {
         const former = stay.transfers[stay.transfers.length - 1].fromDepartmentId;
         return (
           <ReasonForm
+            key={stay.id}
             explanation={`The patient returns from ${departmentName(stay.departmentId)} to ${departmentName(former)}, under the doctor who was responsible before the transfer. ${departmentName(stay.departmentId)} loses the access the transfer gave it.`}
             submit='Correct transfer'
             onSubmit={(reason) => act(kind, stay, "correct-transfer")({ departmentId: stay.departmentId, reason })}

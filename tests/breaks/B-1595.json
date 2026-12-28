@@ -1,0 +1,15 @@
+{
+  "id": "B-1595",
+  "control": "Without the caller's departments no action opens (Q-204)",
+  "risks": [
+    "R-157"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "void message.warning(NOT_YOURS),\n        )\n        .catch((failure: unknown) => showReason(apiErrorMessage(failure)));",
+  "replace": "void message.warning(NOT_YOURS),\n        )\n        .catch(() => setDialog({ kind, stay }));",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Action_WhenTheDepartmentsCannotBeAsked_OpensNoDialogAndSaysWhy"
+  ],
+  "expect_message": "Unable to find"
+}
