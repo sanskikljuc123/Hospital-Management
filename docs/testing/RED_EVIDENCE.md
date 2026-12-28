@@ -799,7 +799,7 @@ Added after G11 and G9 on the pull request (2026-12-25): two changed tests had n
 ## 2026-12-25: an appointment save names its version, and a patient books 30 minutes and at most 3 upcoming visits (R-088, R-089), local, then G11 in CI
 
 Not a status change (R-088 and R-089 stay `Proposed`; their ratings and statuses are the test owner's, and ARCHITECTURE
-D-12 stays Open until the repository owner decides). Each break below was run through `scripts/red_evidence.py` locally:
+D-12 was then Open; the repository owner decided it as proposed on 2026-12-28). Each break below was run through `scripts/red_evidence.py` locally:
 every named test passed on the changed code and failed on its break with the message the break expects (57 of 57 test
 results in 49 breaks). Six messages were first written as `Expected: (…)`; xUnit prints a tuple as `Expected: Tuple (…)`,
 so those six were corrected and run again. B-1305 now finds the new catch of the edit form, which reads the refusal's
