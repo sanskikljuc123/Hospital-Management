@@ -1,0 +1,15 @@
+{
+  "id": "B-1311",
+  "control": "A booking needs a patient (R-061)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "rules={[{ required: true, message: \"Please choose the patient\" }]}",
+  "replace": "rules={[]}",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_EmptyForm_ShowsEveryRequiredMessageAndSendsNothing"
+  ],
+  "expect_message": "Unable to find an element with the text: Please choose the patient"
+}

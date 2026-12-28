@@ -1,0 +1,15 @@
+{
+  "id": "B-1446",
+  "control": "A query value that is not an integer is reported (contract check)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "/^-?\\d+$/.test(raw) && (s.format !== \"int32\"",
+  "replace": "raw !== \"\" || (s.format !== \"int32\"",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports a value of the wrong type"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1452",
+  "control": "A ProblemDetails response is read whatever its JSON media type (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "type.includes(\"json\")",
+  "replace": "type === \"application/json\"",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > accepts a mocked ProblemDetails error where the API sends one"
+  ],
+  "expect_message": "to deeply equal []"
+}

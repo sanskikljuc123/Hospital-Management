@@ -1,0 +1,15 @@
+{
+  "id": "B-1323",
+  "control": "Cleared notes are sent as null (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "notes: orNull(values.notes),\n              },\n        );",
+  "replace": "notes: values.notes ?? null,\n              },\n        );",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_NotesCleared_SendsNull"
+  ],
+  "expect_message": "to deeply equal [ null ]"
+}

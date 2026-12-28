@@ -1,0 +1,15 @@
+{
+  "id": "B-1317",
+  "control": "The booking form has no notes (they belong to an edit, R-059)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "{props.mode === \"edit\" && (\n        <Form.Item\n          label='Notes'",
+  "replace": "{(\n        <Form.Item\n          label='Notes'",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_Closed_ShowsNoFormAndSendsNothing"
+  ],
+  "expect_message": "to deeply equal [ null, null ]"
+}

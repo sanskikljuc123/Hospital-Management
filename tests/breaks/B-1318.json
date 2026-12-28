@@ -1,0 +1,15 @@
+{
+  "id": "B-1318",
+  "control": "Closing the correction dialog closes it (R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "onCancel={() => setCorrecting(undefined)}",
+  "replace": "onCancel={() => undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CorrectStatus_Closed_ShowsNoDialogAndSendsNothing"
+  ],
+  "expect_message": "to be null"
+}

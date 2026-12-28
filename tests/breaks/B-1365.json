@@ -1,0 +1,20 @@
+{
+  "id": "B-1365",
+  "control": "The stored birthday is shown as its calendar day, west of UTC too (R-060)",
+  "risks": [
+    "R-059",
+    "R-060",
+    "R-061"
+  ],
+  "file": "frontend-web/src/pages/Doctor/content/Form/DoctorForm.tsx",
+  "find": "dayjs(doctor.birthday.slice(0, 10))",
+  "replace": "dayjs(doctor.birthday)",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Doctor/content/Form/DoctorForm.test.tsx > shows and sends the stored birthday as the same day in %s",
+      "row": "America/New_York"
+    }
+  ],
+  "expect_message": "1980-01-02"
+}

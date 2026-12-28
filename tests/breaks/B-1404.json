@@ -1,0 +1,16 @@
+{
+  "id": "B-1404",
+  "control": "A second submit while the save runs is no second save (UI-CON-01)",
+  "risks": [
+    "R-049",
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "    if (saving.current) return;\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > saves once when the form is submitted again while the save runs, showing the save as running @R-049"
+  ],
+  "expect_message": "to be called 1 times"
+}

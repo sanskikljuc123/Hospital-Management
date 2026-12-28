@@ -1,0 +1,15 @@
+{
+  "id": "B-1345",
+  "control": "The To filter ends at the last millisecond of the day (Q-103 2)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/localTime.ts",
+  "find": "withOffset(date, \"23:59:59.999\");",
+  "replace": "withOffset(date, \"23:59:59\");",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/localTime.test.ts > EndOfDay_IsTheLastMillisecondOfTheLocalDay"
+  ],
+  "expect_message": "to be '2027-03-01T23:59:59.999-05:00'"
+}

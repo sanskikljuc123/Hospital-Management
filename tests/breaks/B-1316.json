@@ -1,0 +1,15 @@
+{
+  "id": "B-1316",
+  "control": "A correction reason has at most 500 characters (R-061)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/CorrectStatusForm.tsx",
+  "find": "{ max: 500, message: \"The reason can have at most 500 characters\" }",
+  "replace": "{ max: 501, message: \"The reason can have at most 500 characters\" }",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CorrectStatus_Reason501Characters_ShowsTheRuleAndSendsNothing"
+  ],
+  "expect_message": "Unable to find an element with the text: The reason can have at most 500 characters"
+}

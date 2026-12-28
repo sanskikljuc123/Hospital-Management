@@ -1,0 +1,15 @@
+{
+  "id": "B-1441",
+  "control": "A restored patient leaves the archived list (Q-098)",
+  "risks": [
+    "R-044"
+  ],
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "state.archived = state.archived.filter((patient) => patient.id !== action.payload.id);",
+  "replace": "state.archived = [...state.archived];",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > RestorePatient_Confirmed_RemovesTheRowAndTheActiveListShowsThePatient"
+  ],
+  "expect_message": "not to contain element"
+}

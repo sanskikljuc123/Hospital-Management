@@ -1,0 +1,15 @@
+{
+  "id": "B-1320",
+  "control": "A booking's reason is sent trimmed (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "reason: orNull(values.reason?.trim()),",
+  "replace": "reason: orNull(values.reason),",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_UntouchedDurationAndPaddedReason_Sends30AndTheTrimmedReason"
+  ],
+  "expect_message": "to deeply equal"
+}

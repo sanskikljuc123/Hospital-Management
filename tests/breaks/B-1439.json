@@ -1,0 +1,15 @@
+{
+  "id": "B-1439",
+  "control": "A restore refused with 403 keeps the list as it is (Q-098)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Patient/Patient.tsx",
+  "find": "if (refusal.status === 409 || refusal.status === 404) loadList(\"archived\");",
+  "replace": "if (refusal.status === 409 || refusal.status === 404 || refusal.status === 403) loadList(\"archived\");",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > RestorePatient_RefusedWith403_SaysNotAllowedAndKeepsTheRow"
+  ],
+  "expect_message": "to deeply equal"
+}

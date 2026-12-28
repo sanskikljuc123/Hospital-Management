@@ -1,0 +1,15 @@
+{
+  "id": "B-1451",
+  "control": "A body field of the wrong type is reported (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "if (typeof value !== \"string\") return",
+  "replace": "if (typeof value !== \"string\" && typeof value !== \"number\") return",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports a request body field of the wrong type"
+  ],
+  "expect_message": "to deeply equal"
+}

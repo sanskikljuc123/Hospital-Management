@@ -1,0 +1,18 @@
+{
+  "id": "B-1313",
+  "control": "A booking lasts at most 480 minutes (R-061)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "{ type: \"number\", min: 5, max: 480,",
+  "replace": "{ type: \"number\", min: 5, max: 481,",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/appointments.test.tsx > BookAppointment_OverTheLimit_ShowsTheRuleAndSendsNothing ($field, $typed.length)",
+      "row": "Duration (minutes)', 3"
+    }
+  ],
+  "expect_message": "Unable to find an element with the text: The duration is 5 to 480 minutes"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1444",
+  "control": "Query parameter names are compared without case (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "accepted.find((p) => p.name.toLowerCase() === key.toLowerCase())",
+  "replace": "accepted.find((p) => p.name === key)",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > compares query parameter names without case, as the API binds them"
+  ],
+  "expect_message": "to deeply equal []"
+}

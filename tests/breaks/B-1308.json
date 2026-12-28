@@ -1,0 +1,15 @@
+{
+  "id": "B-1308",
+  "control": "Keep in the cancel confirmation sends nothing (R-062)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "cancelText='Keep'\n                  onConfirm={() => cancel(row.id)}",
+  "replace": "cancelText='Keep'\n                  onCancel={() => cancel(row.id)}\n                  onConfirm={() => cancel(row.id)}",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CancelAppointment_Dismissed_SendsNothing"
+  ],
+  "expect_message": "to deeply equal []"
+}

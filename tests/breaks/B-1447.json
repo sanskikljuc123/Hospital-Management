@@ -1,0 +1,15 @@
+{
+  "id": "B-1447",
+  "control": "An int32 parameter must be within the 32-bit range (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "Number(raw) <= INT32.max",
+  "replace": "Number(raw) <= Number.MAX_SAFE_INTEGER",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports an integer outside the 32-bit range the API binds"
+  ],
+  "expect_message": "to deeply equal"
+}

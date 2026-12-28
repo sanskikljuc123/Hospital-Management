@@ -1,0 +1,15 @@
+{
+  "id": "B-1423",
+  "control": "After a refused save the form saves again (UI-CON-01, Q-054)",
+  "risks": [
+    "R-049"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "    } finally {\n      saving.current = false;",
+  "replace": "    } finally {",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/patientRegistration.test.tsx > lets the user correct the email and save again after a refusal"
+  ],
+  "expect_message": "Unable to find an element with the text: Patient created"
+}

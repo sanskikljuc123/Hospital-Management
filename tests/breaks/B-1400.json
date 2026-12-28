@@ -1,0 +1,15 @@
+{
+  "id": "B-1400",
+  "control": "A patient's edit keeps the stored email (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "const initialValues = patient ? { ...patient } : {};",
+  "replace": "const initialValues = patient ? { ...patient, email: undefined } : {};",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > keeps the email when only the name is changed"
+  ],
+  "expect_message": "test.patient@hospital.test"
+}

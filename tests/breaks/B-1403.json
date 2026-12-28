@@ -1,0 +1,16 @@
+{
+  "id": "B-1403",
+  "control": "An email has at most 254 characters (PatientCreationDto)",
+  "risks": [
+    "R-049",
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "{ max: 254, message: \"The email address can have at most 254 characters\" }",
+  "replace": "{ max: 255, message: \"The email address can have at most 254 characters\" }",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > refuses an email of 255 characters @R-049"
+  ],
+  "expect_message": "Unable to find an element with the text: The email address can have at most 254 characters"
+}

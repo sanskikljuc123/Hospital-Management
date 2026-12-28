@@ -1,0 +1,15 @@
+{
+  "id": "B-1322",
+  "control": "An empty reason is sent as null (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "(text === undefined || text === \"\" ? null : text)",
+  "replace": "(text === \"\" ? null : text)",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_NoReason_SendsNull"
+  ],
+  "expect_message": "to deeply equal"
+}

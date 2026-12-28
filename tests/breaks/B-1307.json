@@ -1,0 +1,15 @@
+{
+  "id": "B-1307",
+  "control": "A cancelled appointment's row takes the API's answer (R-059)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/features/appointment/appointmentSlice.ts",
+  "find": ".addCase(cancelAppointment.fulfilled, (state, action) => replace(state, action.payload))",
+  "replace": ".addCase(cancelAppointment.fulfilled, (state) => state)",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > CancelAppointment_Scheduled_ShowsCancelledAndNoCancelAction"
+  ],
+  "expect_message": "to be 'Cancelled'"
+}

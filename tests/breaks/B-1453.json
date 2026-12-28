@@ -1,0 +1,15 @@
+{
+  "id": "B-1453",
+  "control": "A mocked error body the API never sends is reported (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "    if (response.status >= 400)\n      return body === undefined ? [] : [`${label} ${response.status} has no body in the API, the mock sends one`];",
+  "replace": "    if (response.status >= 400) return [];",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports a mocked error with a body where the API sends none (ownership 403)"
+  ],
+  "expect_message": "to deeply equal"
+}

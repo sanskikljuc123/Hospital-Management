@@ -1,0 +1,18 @@
+{
+  "id": "B-1343",
+  "control": "The offset is the one of the chosen moment, checked a second time (R-060)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/localTime.ts",
+  "find": "const offset = offsetMinutes(wallAsUtc - firstGuess * 60_000, timeZone);",
+  "replace": "const offset = firstGuess;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/localTime.test.ts > WithOffset_$timeZone $date $time",
+      "row": "Europe/Sarajevo' '2027-03-28' '01:30"
+    }
+  ],
+  "expect_message": "to be '2027-03-28T01:30:00+01:00'"
+}

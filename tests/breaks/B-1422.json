@@ -1,0 +1,15 @@
+{
+  "id": "B-1422",
+  "control": "An email must be a valid address (PatientCreationDto)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "          { type: \"email\", message: \"Please enter a valid email address\" },\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > refuses an email address that is not valid"
+  ],
+  "expect_message": "Unable to find an element with the text: Please enter a valid email address"
+}

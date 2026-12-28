@@ -1,0 +1,19 @@
+{
+  "id": "B-1414",
+  "control": "A last name of only spaces is no name (Q-095 G)",
+  "risks": [
+    "R-044",
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "{ required: true, whitespace: true, message: \"Please enter the last name\" }",
+  "replace": "{ required: true, whitespace: false, message: \"Please enter the last name\" }",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > refuses a %s of spaces only @R-044",
+      "row": "Last name"
+    }
+  ],
+  "expect_message": "Unable to find an element with the text: Please enter the last name"
+}

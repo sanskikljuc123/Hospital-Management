@@ -1,0 +1,15 @@
+{
+  "id": "B-1434",
+  "control": "Edit passes the whole patient record, the email included (R-059)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "onClick={() => handleEditPatient(record)}",
+  "replace": "onClick={() => handleEditPatient({ ...record, email: \"\" })}",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueTables.test.tsx > passes the whole patient record to Edit, including the email"
+  ],
+  "expect_message": "to be called with arguments"
+}

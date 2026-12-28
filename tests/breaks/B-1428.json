@@ -1,0 +1,17 @@
+{
+  "id": "B-1428",
+  "control": "A refused archive shows the API's reason (Q-094, R-062)",
+  "risks": [
+    "R-044",
+    "R-061",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Patient/Patient.tsx",
+  "find": ".then(() => message.success(\"Patient archived\"))\n            .catch((error: string) => message.error(error));",
+  "replace": ".then(() => message.success(\"Patient archived\"))\n            .catch(() => message.error(\"Archive failed\"));",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > shows why a patient cannot be archived and keeps the row (409) @R-044"
+  ],
+  "expect_message": "Unable to find an element with the text: The patient has future appointments"
+}

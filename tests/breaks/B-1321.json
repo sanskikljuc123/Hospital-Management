@@ -1,0 +1,15 @@
+{
+  "id": "B-1321",
+  "control": "A new booking starts with 30 minutes (Q-102 2)",
+  "risks": [
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": ": { durationMinutes: PATIENT_BOOKING_MINUTES };",
+  "replace": ": {};",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_UntouchedDurationAndPaddedReason_Sends30AndTheTrimmedReason"
+  ],
+  "expect_message": "Unable to find an element with the text: Appointment booked"
+}

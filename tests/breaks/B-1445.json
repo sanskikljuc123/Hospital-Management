@@ -1,0 +1,15 @@
+{
+  "id": "B-1445",
+  "control": "A query parameter on an endpoint that takes none is reported (R-061)",
+  "risks": [
+    "R-061"
+  ],
+  "file": "frontend-web/src/test/contract.ts",
+  "find": "    if (!parameter) {\n",
+  "replace": "    if (!parameter && accepted.length === 0) continue;\n    if (!parameter) {\n",
+  "level": "component",
+  "tests": [
+    "src/test/contract.test.ts > reports a query parameter on an endpoint that takes none"
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "B-1344",
+  "control": "The offset is the one of the chosen day, not of another (R-060)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/localTime.ts",
+  "find": "const offset = offsetMinutes(wallAsUtc - firstGuess * 60_000, timeZone);",
+  "replace": "const offset = offsetMinutes(wallAsUtc - firstGuess * 60_000 - 86_400_000, timeZone);",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/localTime.test.ts > WithOffset_$timeZone $date $time",
+      "row": "Europe/Sarajevo' '2027-03-28' '03:30"
+    }
+  ],
+  "expect_message": "to be '2027-03-28T03:30:00+02:00'"
+}

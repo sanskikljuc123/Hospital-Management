@@ -1,0 +1,15 @@
+{
+  "id": "B-1315",
+  "control": "An appointment's notes have at most 2000 characters (R-061)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "{ max: 2000, message:",
+  "replace": "{ max: 2001, message:",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_Notes2001Characters_ShowsTheRuleAndSendsNothing"
+  ],
+  "expect_message": "Unable to find an element with the text: The notes can have at most 2000 characters"
+}

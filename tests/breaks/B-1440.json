@@ -1,0 +1,15 @@
+{
+  "id": "B-1440",
+  "control": "A restore that reached no server keeps the list as it is (Q-098)",
+  "risks": [
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Patient/Patient.tsx",
+  "find": "if (refusal.status === 409 || refusal.status === 404) loadList(\"archived\");",
+  "replace": "if (refusal.status === 409 || refusal.status === 404 || refusal.status === undefined) loadList(\"archived\");",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > RestorePatient_NetworkDown_SaysTheServerCouldNotBeReachedAndKeepsTheRow"
+  ],
+  "expect_message": "to deeply equal"
+}

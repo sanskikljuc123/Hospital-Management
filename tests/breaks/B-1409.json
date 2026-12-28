@@ -1,0 +1,19 @@
+{
+  "id": "B-1409",
+  "control": "The phone is E.164: +0123456789 is refused (Q-016)",
+  "risks": [
+    "R-044",
+    "R-059"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "const E164 = /^\\+[1-9][0-9]{7,14}$/;",
+  "replace": "const E164 = /^\\+[0-9][0-9]{7,14}$/;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Patient/content/Form/PatientForm.test.tsx > the phone $phone is accepted: $accepted @R-044",
+      "row": "phone '+0123456789' is"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}
