@@ -37,7 +37,8 @@ namespace Services.CareTeamService
         /// <summary>
         /// The stays that put their patient in this team: open or discharged, now or before a transfer in one of the caller's
         /// departments (Q-177, Q-178), or with the caller as the responsible doctor, also a former one, or the doctor of a
-        /// record on it, also after they changed department (Q-186); a deleted draft gives no access (Q-194). A cancelled stay never counts.
+        /// record on it, also after they changed department (Q-186); a deleted draft gives no access (Q-194). A cancelled stay never counts,
+        /// nor a transfer an administrator corrected (Q-196).
         /// </summary>
         public Expression<Func<Admission, bool>> CountingAdmissions()
         {
@@ -46,7 +47,7 @@ namespace Services.CareTeamService
             return a => a.Status != AdmissionStatus.Cancelled
                 && (a.ResponsibleDoctorId == doctorId
                     || a.Records.Any(r => r.DoctorId == doctorId && r.DeletedAt == null)
-                    || a.Changes.Any(c => c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId))
+                    || a.Changes.Any(c => c.CorrectedAt == null && (c.FromDoctorId == doctorId || departmentIds.Contains(c.FromDepartmentId)))
                     || departmentIds.Contains(a.DepartmentId));
         }
     }

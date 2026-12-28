@@ -1,0 +1,18 @@
+{
+  "id": "B-0970",
+  "control": "The former doctor comes back also after leaving the department (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (transfer == null) return",
+  "replace": "if (transfer == null || !await WorksInAsync(transfer.FromDoctorId, transfer.FromDepartmentId, cancellationToken)) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_ReturnsTheStayToItsFormerDepartmentAndDoctor_HidesTheMove_Audited",
+      "row": "True"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

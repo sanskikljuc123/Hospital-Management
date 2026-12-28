@@ -442,8 +442,8 @@ Still known:
     in the feature description, together with how to prepare data the steps create through the API.
 - **The frontend signs in through Keycloak** (`frontend-web/src/auth/`, since `d96bba1`; A-002 closed).
   Browser journeys start at `http://localhost:3000`, are redirected to the real Keycloak login page and
-  sign in as a sample user. Journeys that the frontend does not offer yet (appointments, medical records)
-  call the deployed API with the real Keycloak token the frontend sends, captured from the browser's own
+  sign in as a sample user. Journey steps that the web pages do not offer (booking for another patient, signing,
+  amending a record) call the deployed API with the real Keycloak token the frontend sends, captured from the browser's own
   API request. The realm allows no password grant (R-027), so tokens cannot be requested with a password.
 
 **Implemented (phase 4)** in `e2e/HospitalManagement.E2E` — Reqnroll features with risk and scenario tags
@@ -456,6 +456,7 @@ Still known:
 | `CatalogueRoleActions.feature` | each role sees exactly the Add, View, Edit and Delete it may use on the Doctors, Services and Patients pages (R-067); a doctor, nurse or patient who sends POST, PUT or DELETE for doctors and services with their own browser token, and a nurse who archives a patient that way, gets 403 with an empty body and nothing changes; the administrator's same requests are accepted (R-005) |
 | `CatalogueRefusals.feature` | deleting a service a patient uses, and archiving a patient with a future appointment, show the API's 409 reason on the page and keep the row and the record (R-019, R-062) |
 | `ClinicalJourney.feature` | a patient books and sees only own appointments; cannot book for another patient; the doctor's diagnosis reaches the patient with the linked doctor as author, another patient's and a missing record give 403; an amendment shows in the history for clinical staff and is refused to the patient |
+| `PatientDataIsolation.feature` | a linked patient opens every page they can reach, and no fetch or XHR response names another patient: id, name, email address or diagnosis (UI-SEC-04, R-001, R-002) |
 | `StoredMarkupShownAsText.feature` | a service, a doctor and a patient whose names, description and address hold HTML and script are shown as typed on the three pages and their View panels; no message box opens, no image loads, no other site is called (R-023) |
 | `TokenNotInBrowserStorage.feature` | after sign-in no access, refresh or ID token is in `localStorage`, `sessionStorage` or `document.cookie`; a token the test writes there is found by the same check (R-023) |
 | `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the time is written, not limited (R-037) |
@@ -526,7 +527,13 @@ some unit test fails. A change that no test notices is a test that is missing.
 
 ### Mutation testing of changed code (G9)
 
-On every pull request the job mutates only what the pull request changed, in eight areas: the files changed in
+The change is compared with the `master` its merge commit was made from (the first parent), not with the base commit the
+event names, which can be older and then adds what other pull requests merged since (Q-203). Each changed area runs in a job
+of its own, side by side; the attribute scripts share the mutants of the changed files between three jobs (`[Authorize]`) and
+five (DTOs) with `--part k/n`, every mutant in exactly one, and a part without a mutant runs no test. The last job,
+`Mutation testing of changed code`, passes only when every one of them passed.
+
+On every pull request the jobs mutate only what the pull request changed, in eight areas: the files changed in
 `backend/Services/` (`--since`), `PatientAccessPolicy.cs` when it changed
 (`--since`, unit tests), the other files of `backend/api/Auth/` when they changed (`--since`, API tests, with
 `stryker-config.auth.json`; minutes per file, because a mutant of start-up code is covered by every API test), and the
@@ -536,7 +543,7 @@ controllers in `backend/api/Controllers/` (`scripts/authz_mutants.py`, API tests
 must be killed or accepted; see *Authorization attributes* above), the changed files of `backend/api/Infrastructure/` and
 the changed row locks of `backend/Data/` (`--since`, API and unit tests, Q-143 2 and 3) and the validation attributes
 of the changed DTOs in `backend/Domain/Dtos/` (`scripts/validation_mutants.py`, see *Validation attributes* above). StrykerJS runs in place, not in a sandbox copy,
-because the component tests read `contracts/openapi.json` outside `frontend-web`. `scripts/mutation_summary.py` then fails the job when a
+because the component tests read `contracts/openapi.json` outside `frontend-web`. `scripts/mutation_summary.py` then fails the area's job when a
 mutant on a line the pull request changed went undetected, and lists every undetected mutant in the job summary,
 changed lines first. The rule is about the change, not the file: a file's score includes old survivors (some
 reviewed as equivalent, see below), so a score threshold would block changes for code they never touched.

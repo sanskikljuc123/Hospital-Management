@@ -1,0 +1,18 @@
+{
+  "id": "B-0987",
+  "control": "A change of doctor is no transfer to correct (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.CorrectedAt == null && c.FromDepartmentId != c.ToDepartmentId) .OrderByDescending",
+  "replace": "c.CorrectedAt == null) .OrderByDescending",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_AStayThatNeverMoved_IsConflict",
+      "row": "True"
+    }
+  ],
+  "expect_message": "The admission has no"
+}

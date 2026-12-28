@@ -1,0 +1,15 @@
+{
+  "id": "B-1192",
+  "control": "A corrected transfer is not shown to the patient (Q-196)",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.FromDepartmentId != c.ToDepartmentId && c.CorrectedAt == null) .OrderBy(",
+  "replace": "c.FromDepartmentId != c.ToDepartmentId) .OrderBy(",
+  "level": "api",
+  "tests": [
+    "AdmissionTests.CorrectTransfer_ReasonAtTheLimits_NobodyOnTheStaySeesItOrTheMove"
+  ],
+  "expect_message": "Assert.Empty() Failure"
+}

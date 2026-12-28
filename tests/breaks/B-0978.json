@@ -1,0 +1,15 @@
+{
+  "id": "B-0978",
+  "control": "An earlier correction keeps its time (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == admission.Id && c.CorrectedAt == null && c.Id >= transfer.Id",
+  "replace": "c.AdmissionId == admission.Id && c.Id >= transfer.Id",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_SentTwice_UndoesOnlyTheLastTransfer_TheEarlierOneOnlyWhenNamed"
+  ],
+  "expect_message": "Collections differ"
+}

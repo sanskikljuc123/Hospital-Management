@@ -234,7 +234,8 @@ public class DataExposureTests : IAsyncLifetime
     [Trait("Risk", "R-006")]
     public async Task TokenValidation_EveryRefusedAndAcceptedToken_IsNotWrittenToTheLog()
     {
-        var headers = TokenValidationTests.InvalidAuthorizationHeaders().Select(row => (string?)row[1]).ToList();
+        var headers = TokenValidationTests.InvalidAuthorizationHeaders()
+            .Select(row => TokenValidationTests.AuthorizationFor((string)row[0])).ToList();
         var valid = "Bearer " + TestTokenIssuer.Issue(TestUser.Admin());
         var sent = headers.Append(valid).ToList();
         _secrets.AddRange(sent.Where(h => h != null).Select(h => h!["Bearer ".Length..]));

@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import authz_mutants  # noqa: E402
-from two_step_support import TwoStepCases  # noqa: E402
+from two_step_support import PartCases, TwoStepCases  # noqa: E402
 
 POLICIES = {"AdminOnly": {"Admin"}, "Staff": {"Admin", "Doctor", "Nurse"}, "PatientRegistration": {"Admin", "Nurse"},
             "ClinicalStaff": {"Doctor", "Nurse"}, "DoctorOnly": {"Doctor"}, "PatientOnly": {"Patient"},
@@ -137,6 +137,18 @@ class TwoSteps(TwoStepCases, unittest.TestCase):
                 ).read_text(encoding="utf-8")
         self.assertIn("namespace HospitalManagement.ApiTests.Security;", text)
         self.assertIn("public class AuthorizationMatrixTests\n", text)
+
+
+class Parts(PartCases, unittest.TestCase):
+    script = authz_mutants
+    folder = "CONTROLLERS"
+    stale_source = controller("// Authorization mutant accepted: role+:Doctor : the doctor is already let in here",
+                              "[Authorize(Policy = Policies.Staff)]", "public IActionResult Get() => Ok();")
+    stale_id = "role+:Doctor"
+    nothing_found = "No authorization attribute found, so nothing was verified."
+
+    def mutants_of(self, path):
+        return authz_mutants.mutants(path, path.read_text(encoding="utf-8"), authz_mutants.policy_roles())
 
 
 class PolicyRoles(unittest.TestCase):

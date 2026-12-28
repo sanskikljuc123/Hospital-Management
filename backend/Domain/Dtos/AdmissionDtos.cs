@@ -54,6 +54,17 @@ namespace Domain.Dtos
         public string Reason { get; set; } = string.Empty;
     }
 
+    /// <summary>Admin correction of a transfer to the wrong department (POST /api/Admission/{id}/correct-transfer, Q-196).</summary>
+    public class AdmissionTransferCorrectionDto
+    {
+        /// <summary>The wrong department, where the patient is now.</summary>
+        [Required]
+        public int? DepartmentId { get; set; }
+        /// <summary>Why the transfer was wrong, without clinical content; stored in the audit log only.</summary>
+        [Required, MinLength(10), MaxLength(500)]
+        public string Reason { get; set; } = string.Empty;
+    }
+
     /// <summary>A stay as staff and its patient see it: no clinical content, and no name of who admitted (Q-181).</summary>
     public class AdmissionDto
     {

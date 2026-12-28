@@ -1,0 +1,19 @@
+{
+  "id": "B-0984",
+  "control": "A deleted department does not keep a discharged stay with the wrong one (Q-196)",
+  "risks": [
+    "R-158",
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (admission.Status == AdmissionStatus.Admitted && await _context.FindDepartmentForUpdateAsync(transfer",
+  "replace": "if (await _context.FindDepartmentForUpdateAsync(transfer",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_ADischargedStay_IsCorrected_AndStaysDischarged",
+      "row": "former department deleted"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

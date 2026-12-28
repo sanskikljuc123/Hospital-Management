@@ -52,5 +52,12 @@ namespace Services.AdmissionService
         /// latest stay (Q-182), while its department exists (Q-184) and the patient is not archived.
         /// </summary>
         Task<ServiceResult<AdmissionDto>> CorrectDischargeAsync(int id, AdmissionDischargeCorrectionDto dto, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Undoes the last transfer of an open or discharged stay, for an administrator, with a reason (Q-196): the stay returns
+        /// to the department and doctor it had, and the wrong department loses the access. The request names that department
+        /// (409 when the patient is not there); an open stay does not return to a deleted department (409).
+        /// </summary>
+        Task<ServiceResult<AdmissionDto>> CorrectTransferAsync(int id, AdmissionTransferCorrectionDto dto, CancellationToken cancellationToken = default);
     }
 }

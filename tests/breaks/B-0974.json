@@ -1,0 +1,15 @@
+{
+  "id": "B-0974",
+  "control": "A correction leaves what came before the wrong transfer (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == admission.Id && c.CorrectedAt == null && c.Id >= transfer.Id",
+  "replace": "c.AdmissionId == admission.Id && c.CorrectedAt == null",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_UndoesTheTransferAndEverythingAfterIt_NothingBefore_NoOtherStay"
+  ],
+  "expect_message": "Collections differ"
+}

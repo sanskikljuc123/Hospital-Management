@@ -1,0 +1,15 @@
+{
+  "id": "B-0972",
+  "control": "The reason of a transfer's correction is audited (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "TransferredAt = transfer.ChangedAt, dto.Reason",
+  "replace": "TransferredAt = transfer.ChangedAt",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_ReturnsTheStayToItsFormerDepartmentAndDoctor_HidesTheMove_Audited"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

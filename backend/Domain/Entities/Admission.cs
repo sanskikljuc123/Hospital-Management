@@ -56,7 +56,7 @@ namespace Domain.Entities
     /// <summary>
     /// A transfer to another department (Q-178) or, with the same department on both sides, a change of the responsible doctor
     /// (Q-187): what the stay had before. The former department and doctor keep their access (Q-178, Q-186). Rows are never
-    /// changed or deleted.
+    /// deleted; an administrator's correction only marks them.
     /// </summary>
     public class AdmissionChange
     {
@@ -69,5 +69,7 @@ namespace Domain.Entities
         public Doctor? FromDoctor { get; set; }
         /// <summary>When the patient moved, up to 24 hours before it was entered (Q-188); for a change of doctor, when it was entered.</summary>
         public DateTime ChangedAt { get; set; }
+        /// <summary>When an administrator undid it (Q-196); from then on it gives no access, limits no time and is not shown.</summary>
+        public DateTime? CorrectedAt { get; set; }
     }
 }

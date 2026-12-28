@@ -9,10 +9,10 @@ using Services.AdmissionService;
 namespace api.Controllers
 {
     /// <summary>
-    /// Stays in the hospital (F-22, Q-177 … Q-185). All staff read every stay, which holds no clinical content (Q-181); a
+    /// Stays in the hospital (F-22, Q-177 … Q-196). All staff read every stay, which holds no clinical content (Q-181); a
     /// patient reads their own, without cancelled ones. A doctor or nurse admits to their own department, a doctor of the
     /// current department transfers, changes the responsible doctor and discharges, and an administrator only reopens a
-    /// mistaken discharge. Who reads medical records through a stay is the care team's rule (R-158).
+    /// mistaken discharge and undoes a mistaken transfer. Who reads medical records through a stay is the care team's rule (R-158).
     /// </summary>
     [Route("api/[controller]")]
     [ApiController]
@@ -123,5 +123,16 @@ namespace api.Controllers
         public async Task<IActionResult> CorrectAdmissionDischarge([FromRoute] int id, [FromBody] AdmissionDischargeCorrectionDto dto,
             CancellationToken cancellationToken) =>
             FromResult(await _admissions.CorrectDischargeAsync(id, dto, cancellationToken));
+
+        /// <summary>Admin only: undoes the last transfer, made to the wrong department, with a mandatory reason (Q-196).</summary>
+        [HttpPost("{id}/correct-transfer")]
+        [Authorize(Policy = Policies.AdminOnly)]
+        [ProducesResponseType<AdmissionDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, "application/problem+json")]
+        public async Task<IActionResult> CorrectAdmissionTransfer([FromRoute] int id, [FromBody] AdmissionTransferCorrectionDto dto,
+            CancellationToken cancellationToken) =>
+            FromResult(await _admissions.CorrectTransferAsync(id, dto, cancellationToken));
     }
 }

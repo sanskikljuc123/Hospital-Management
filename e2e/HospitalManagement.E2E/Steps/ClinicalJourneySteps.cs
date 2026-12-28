@@ -15,6 +15,7 @@ public sealed class ClinicalJourneySteps : IDisposable
 {
     private readonly BrowserSession _browser;
     private readonly ScenarioAccounts _accounts;
+    private readonly ScenarioPatients _patients;
     private readonly Dictionary<string, HospitalApi> _apis = new();
     private HospitalApi? _current;
 
@@ -24,10 +25,11 @@ public sealed class ClinicalJourneySteps : IDisposable
 
     private static readonly string[] FirstSignInWithLink = ["User.AutoLinked", "User.Login", "User.Provisioned"];
 
-    public ClinicalJourneySteps(BrowserSession browser, ScenarioAccounts accounts)
+    public ClinicalJourneySteps(BrowserSession browser, ScenarioAccounts accounts, ScenarioPatients patients)
     {
         _browser = browser;
         _accounts = accounts;
+        _patients = patients;
     }
 
     // ---------- Setup through the administrator (BUSINESS_FLOWS F-01, F-02) ----------
@@ -40,7 +42,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     {
         var admin = await ApiFor(Accounts.Admin);
         var email = $"e2e.patient.{Tag()}@hospital.test";
-        _patientId = await CreatePatientAsync(admin, email);
+        _patients.PatientId = _patientId = await CreatePatientAsync(admin, email);
         await _accounts.CreatePatientAccountAsync(email);
         await SignedIn(ScenarioAccounts.Patient); // the first sign-in links the account
         // The web application's first request of the session links the account and answers only after the link is
@@ -91,7 +93,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     public async Task OtherPatientRecord()
     {
         var admin = await ApiFor(Accounts.Admin);
-        _otherPatientId = await CreatePatientAsync(admin);
+        _patients.OtherPatientId = _otherPatientId = await CreatePatientAsync(admin);
         await _accounts.CreateOtherDoctorAccountAsync();
         var otherDoctor = await ApiFor(ScenarioAccounts.OtherDoctor); // the first API call creates the profile that is linked
         var (doctorStatus, profile) = await admin.PostAsync("/api/Doctor",
@@ -210,11 +212,23 @@ public sealed class ClinicalJourneySteps : IDisposable
 
     // A patient sees only signed records (R-101): the doctor of the visit signs the revision they wrote (Q-136).
     [When("the doctor signs the record through POST \\/api\\/MedicalRecord\\/:id\\/sign")]
+    [Given("the doctor has signed the record through POST \\/api\\/MedicalRecord\\/:id\\/sign")]
     public async Task Sign()
     {
         var (status, record) = await _current!.PostAsync($"/api/MedicalRecord/{_recordId}/sign", new { revision = 1 });
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(("Signed", _doctorId), (record.GetProperty("status").GetString(), record.GetProperty("signedByDoctorId").GetInt32()));
+    }
+
+    // A patient lists only signed records (R-101): signed, the other patient's record is one that a list without the
+    // patient filter would send to the patient's browser (UI-SEC-04).
+    [Given("the other doctor has signed the other patient's record")]
+    public async Task OtherRecordSigned()
+    {
+        var (status, record) = await (await ApiFor(ScenarioAccounts.OtherDoctor))
+            .PostAsync($"/api/MedicalRecord/{_otherRecordId}/sign", new { revision = 1 });
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal(("Signed", _otherPatientId), (record.GetProperty("status").GetString(), record.GetProperty("patientId").GetInt32()));
     }
 
     [Then("GET \\/api\\/MedicalRecord\\/:id shows the linked doctor profile as the record's author")]
