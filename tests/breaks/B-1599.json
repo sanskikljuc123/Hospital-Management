@@ -5,8 +5,8 @@
     "R-167"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "          stays: [...stays.data, ...loaded.stays],",
-  "replace": "",
+  "find": "stays: [...stays.data, ...loaded.stays],",
+  "replace": "stays: loaded.stays,",
   "level": "component",
   "tests": [
     "src/pages/MedicalRecord/medicalRecordSource.test.tsx > CreateRecord_OnAStayBegunSinceThePageOpened_IsDatedInTheList"
