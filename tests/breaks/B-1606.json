@@ -1,0 +1,16 @@
+{
+  "id": "B-1606",
+  "control": "No notice about the own departments before they are known (R-064)",
+  "risks": [
+    "R-064",
+    "R-157"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "actions.admit && me !== undefined && !worksSomewhere &&",
+  "replace": "actions.admit && !worksSomewhere &&",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Page_WhileAndAfterTheLinksLoad_ShowsNoNotice ($role)"
+  ],
+  "expect_message": "to deeply equal"
+}

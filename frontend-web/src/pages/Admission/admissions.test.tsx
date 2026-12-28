@@ -27,7 +27,7 @@ import {
   type StayDto,
 } from "../../test/admissionTestKit";
 import { heldAnswer } from "../../test/nurseTestKit";
-import { record, signed, type Links } from "../../test/medicalRecordTestKit";
+import { me, record, signed, type Links } from "../../test/medicalRecordTestKit";
 
 // The Admissions page (BUSINESS_FLOWS F-22.18 … F-22.21, RISK_REGISTER R-166, Q-204 … Q-206). Expected values are
 // literals (assertion rule 2). The clock is fixed at 2027-03-01T08:00:00Z and the browser is in Sarajevo (UTC+1).
@@ -150,6 +150,7 @@ describe("staff admit a patient to their own department @R-157 @R-166", () => {
       await user.click(screen.getByLabelText("Patient"));
       expect(openOptions()).toEqual(["Test Patient 31 (1985-05-20)", "Test Patient 31 (1990-01-02)"]);
       await pick(user, "Test Patient 31 (1990-01-02)");
+      expect(screen.queryByLabelText("Responsible doctor")).toBeNull(); // offered below, once the department is known
       await user.click(screen.getByLabelText("Department"));
       expect(openOptions()).toEqual(["Test Department A", "Test Department B"]);
       await pick(user, "Test Department B");
@@ -297,7 +298,8 @@ describe("an administrator corrects the stay as it is stored now @R-163 @R-165 @
 
   it("ReopenStay_SendsTheReason", async () => {
     await inSarajevo(async () => {
-      answerAdmissions({ list: [[stay(601, DISCHARGED)]] });
+      // Another patient's stay is first in the list.
+      answerAdmissions({ list: [[namesakeStay(), stay(601, DISCHARGED)]] });
       const sent = answerWrites(stay(601));
       const user = openAs("Admin");
       await choose(user, "Filter by status", "Discharged");
@@ -396,6 +398,23 @@ describe("the time of an action is now or a whole local moment @R-060", () => {
 
       expect(await screen.findByText(rule ?? /^Patient discharged\./)).toBeInTheDocument();
       expect(sent.map((request) => request.body)).toEqual(body ? [body] : []);
+    });
+  });
+
+  it("DischargeTime_BothFieldsClearedAgain_RemovesTheMessage", async () => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[stay(601)]], me: [DOCTOR], records: [] });
+      const user = openAs("Doctor");
+      await press(user, `Discharge: ${FIRST}`);
+      await dialog();
+      await user.type(screen.getByLabelText("Date"), "2027-03-01");
+      await user.type(screen.getByLabelText("Time"), "08:30");
+      await user.clear(screen.getByLabelText("Time"));
+      expect(await screen.findByText("Please enter the time too, or leave both empty")).toBeInTheDocument();
+
+      await user.clear(screen.getByLabelText("Date"));
+
+      await waitFor(() => expect(screen.queryByText("Please enter the time too, or leave both empty")).toBeNull());
     });
   });
 
@@ -532,6 +551,8 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       expect(await screen.findByText("Synthetic refusal")).toBeInTheDocument();
       await waitFor(() => expect(listRequests(requests)).toBe(refusal.lists));
       expect(screen.queryByText(refusal.done)).toBeNull();
+      // An administrator has no departments to ask about.
+      expect(requests.includes("GET /api/User/me")).toBe(refusal.role !== "Admin");
       expect(await dialog()).toBeInTheDocument();
       expect(refusal.kept && (screen.getByLabelText(refusal.kept[0]) as HTMLInputElement).value).toBe(
         refusal.kept && refusal.kept[1],
@@ -619,6 +640,40 @@ describe("an assignment that ends while the page is open ends its actions @R-157
   });
 });
 
+describe("the caller's departments are asked again and may not answer @R-157 @R-064", () => {
+  const failing = () =>
+    server.use(http.get(`${API}/User/me`, () => problem(500, "Internal Server Error", "Synthetic failure")));
+
+  it("Admit_WhenTheDepartmentsCannotBeAsked_OpensNoDialogAndSaysWhy", async () => {
+    answerAdmissions({ list: [[]], me: [NURSE] });
+    const user = openAs("Nurse");
+    const button = await screen.findByRole("button", { name: "Admit a patient" });
+    failing();
+
+    await user.click(button);
+
+    expect(await screen.findByText("Synthetic failure")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Action_RefusedAndTheDepartmentsCannotBeAsked_SaysSo", async () => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[stay(601)]], me: [DOCTOR] });
+      answerWrites(() => problem(409, "Conflict", "Synthetic refusal"));
+      const user = openAs("Doctor");
+      await press(user, `Cancel admission: ${FIRST}`);
+      await dialog();
+      failing();
+
+      await submit(user, "Cancel admission");
+
+      expect(
+        await screen.findByText("Your departments could not be loaded, so you can only read the stays."),
+      ).toBeInTheDocument();
+    });
+  });
+});
+
 describe("a late answer never closes another dialog @R-166", () => {
   it("Success_OfAClosedDialog_KeepsTheDialogOpenedSince", async () => {
     await inSarajevo(async () => {
@@ -665,6 +720,7 @@ describe("one action sends one request and a late list never wins @R-122 @R-064"
       const button = within(await dialog()).getByRole("button", { name: "Discharge" });
 
       await clickTwiceBeforeARender(button, firstSaveSent, "The discharge");
+      await waitFor(() => expect(button).toHaveClass("ant-btn-loading"));
       release();
 
       await dialogClosed();
@@ -672,9 +728,13 @@ describe("one action sends one request and a late list never wins @R-122 @R-064"
     });
   });
 
-  it("List_OlderAnswerArrivingLast_IsDropped", async () => {
+  const lateAnswers = [
+    { name: "a list", answer: () => HttpResponse.json([stay(601)]) },
+    { name: "a failure", answer: () => problem(500, "Internal Server Error", "Synthetic failure") },
+  ];
+  it.each(lateAnswers)("List_OlderAnswerArrivingLast_IsDropped ($name)", async ({ answer }) => {
     await inSarajevo(async () => {
-      const older = heldAnswer(() => HttpResponse.json([stay(601)]));
+      const older = heldAnswer(answer);
       answerAdmissions({ list: [[stay(601)], older.held, [namesakeStay()]], me: [DOCTOR], records: [] });
       answerWrites(stay(601, DISCHARGED), stay(603));
       const requests = recordRequests();
@@ -697,6 +757,7 @@ describe("one action sends one request and a late list never wins @R-122 @R-064"
       older.release();
       await settled();
 
+      expect(screen.queryByText("The stays could not be loaded.")).toBeNull();
       expect(listed()).toEqual(["Test Patient 31 (1990-01-02)"]);
     });
   });
@@ -761,7 +822,11 @@ describe("a discharge warns about unsigned drafts on this stay and never blocks 
       const user = openAs("Doctor");
       await press(user, `Discharge: ${FIRST}`);
       await waitFor(() => expect(requests).toContain("GET /api/MedicalRecord?patientId=31"));
-      expect(screen.getByText("Checking for unsigned medical records…")).toBeInTheDocument();
+      expect(
+        within(await dialog())
+          .getAllByRole("alert")
+          .map((alert) => alert.textContent),
+      ).toEqual(["Checking for unsigned medical records…"]);
       read.release();
       await waitFor(() => expect(screen.queryByText("Checking for unsigned medical records…")).toBeNull());
       await submit(user, "Discharge");
@@ -773,6 +838,40 @@ describe("a discharge warns about unsigned drafts on this stay and never blocks 
       expect(screen.queryByText(/not signed yet|unsigned drafts/)).toBeNull();
       save.release();
       await dialogClosed();
+    });
+  });
+
+  it("DischargeDialog_OpenedForTwoStaysQuickly_NeverShowsTheOtherStaysDrafts", async () => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[stay(601), namesakeStay()]], me: [DOCTOR] });
+      const read = heldAnswer(() => HttpResponse.json([]));
+      server.use(
+        http.get(`${API}/MedicalRecord`, ({ request }) =>
+          new URL(request.url).searchParams.get("patientId") === "31" ? HttpResponse.json([DRAFT]) : read.held(),
+        ),
+      );
+      const user = openAs("Doctor");
+      const [first, second] = await Promise.all(
+        [FIRST, NAMESAKE].map((name) => screen.findByRole("button", { name: `Discharge: ${name}` })),
+      );
+      // Both buttons are pressed before the departments are answered, so the second dialog replaces the first.
+      const asked = [DOCTOR, DOCTOR].map((links) => heldAnswer(() => HttpResponse.json(me(links))));
+      const waiting = [...asked];
+      server.use(http.get(`${API}/User/me`, () => waiting.shift()!.held()));
+      await user.click(first);
+      await waitFor(() => expect(waiting).toHaveLength(1));
+      await user.click(second);
+      await waitFor(() => expect(waiting).toHaveLength(0));
+      asked[0].release();
+      expect(await screen.findByText(/^1 medical record on this stay is not signed yet/)).toBeInTheDocument();
+
+      asked[1].release();
+
+      expect(await screen.findByText(`${NAMESAKE}, Test Department A`)).toBeInTheDocument();
+      expect(await screen.findByText("Checking for unsigned medical records…")).toBeInTheDocument();
+      expect(screen.queryByText(/not signed yet/)).toBeNull();
+      read.release();
+      await waitFor(() => expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull());
     });
   });
 });
@@ -827,6 +926,29 @@ describe("the page offers each caller only what the API allows @R-067 @R-157", (
     await shows("Test Patient 31 (1985-05-20)");
     expect(rowActionNames()).toEqual([]);
     expect(screen.queryByRole("button", { name: "Admit a patient" })).toBeNull();
+  });
+
+  const loaded = [
+    { role: "Doctor" as const, links: DOCTOR, before: 1 },
+    { role: "Nurse" as const, links: NURSE, before: 1 },
+    { role: "Admin" as const, links: {}, before: 1 },
+    { role: "Patient" as const, links: { patientId: 31 }, before: 0 },
+  ];
+  it.each(loaded)("Page_WhileAndAfterTheLinksLoad_ShowsNoNotice ($role)", async ({ role, links, before }) => {
+    const asked = heldAnswer(() => HttpResponse.json(me(links)));
+    answerAdmissions({ list: [[stay(601)]] });
+    server.use(http.get(`${API}/User/me`, asked.held));
+    openAs(role);
+    // Positive control (rule 4): the tests around this one find the notices as alerts on the same page.
+    await screen.findByRole("columnheader", { name: "Patient" });
+    await waitFor(() => expect(tableRows()).toHaveLength(before));
+    expect(screen.queryAllByRole("alert")).toEqual([]);
+
+    asked.release();
+
+    await waitFor(() => expect(tableRows()).toHaveLength(1));
+    if (role === "Doctor" || role === "Nurse") await screen.findByRole("button", { name: "Admit a patient" });
+    expect(screen.queryAllByRole("alert")).toEqual([]);
   });
 
   it("Staff_OwnDepartmentsCannotBeLoaded_ReadsTheListOnlyAndSaysSo", async () => {
@@ -889,6 +1011,7 @@ describe("a patient sees only their own stays, without any action @R-067 @R-101"
     expect(await screen.findByText("The stays could not be loaded.")).toBeInTheDocument();
     expect(await screen.findByText("Synthetic failure")).toBeInTheDocument();
     expect(screen.queryByText("No stays")).toBeNull();
+    expect(screen.queryByText("Your departments could not be loaded, so you can only read the stays.")).toBeNull();
   });
 });
 

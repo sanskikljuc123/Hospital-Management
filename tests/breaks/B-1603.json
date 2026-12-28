@@ -1,0 +1,16 @@
+{
+  "id": "B-1603",
+  "control": "Admit says why it cannot open (R-157)",
+  "risks": [
+    "R-157",
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "setDialog({ kind: \"admit\" }))\n      .catch((failure: unknown) => showReason(apiErrorMessage(failure)));",
+  "replace": "setDialog({ kind: \"admit\" }))\n      .catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Admit_WhenTheDepartmentsCannotBeAsked_OpensNoDialogAndSaysWhy"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -72,6 +72,7 @@ const STATUS_UNKNOWN: EmergencyAccessStatus = { access: "CareTeam", grantId: nul
 
 /** The caller's links from /User/me, needed by a patient (own records) and by a doctor or nurse (create and edit). */
 type Links = Pick<Me, "patientId" | "doctorId" | "nurseId">;
+// Stryker disable next-line ArrayDeclaration: equivalent; an entry without an id is never the source of a record.
 const NO_SOURCES: Sources = { appointments: [], stays: [] };
 type Drawer =
   | { mode: "create"; appointments: Appointment[]; stays: StayChoice[] }
@@ -186,26 +187,21 @@ const MedicalRecordPage: React.FC = () => {
   }, [patientId, ownLinked, readsPatient]);
 
   // The visits and stays that date each record's source, for the same patient as the list. If one cannot be read, its
-  // records say only "Visit" or "Stay" (F-22.22). An answer for an earlier choice is dropped.
+  // records say only "Visit" or "Stay" (F-22.22). Answers add up: an id names one visit or stay, whoever it belongs to.
   const [sources, setSources] = useState<Sources>(NO_SOURCES);
   const chosenPatient = useRef(patientId);
   chosenPatient.current = patientId;
-  const listsRecords = ownLinked || (!actions.listOwnOnly && patientId !== undefined && readsPatient);
+  const listsRecords = ownLinked || (patientId !== undefined && readsPatient);
   useEffect(() => {
-    setSources(NO_SOURCES);
     if (!listsRecords) return;
-    let current = true;
     api
       .get<Appointment[]>("/Appointment", { params: { patientId } })
-      .then(({ data }) => current && setSources((loaded) => ({ ...loaded, appointments: data })))
+      .then(({ data }) => setSources((loaded) => ({ ...loaded, appointments: [...data, ...loaded.appointments] })))
       .catch(() => undefined);
     api
       .get<Admission[]>("/Admission", { params: { patientId } })
-      .then(({ data }) => current && setSources((loaded) => ({ ...loaded, stays: data })))
+      .then(({ data }) => setSources((loaded) => ({ ...loaded, stays: [...data, ...loaded.stays] })))
       .catch(() => undefined);
-    return () => {
-      current = false;
-    };
   }, [patientId, listsRecords]);
 
   // A linked patient sees their requests, a linked doctor the open requests of the team; a nurse sees none (Q-167).
@@ -268,7 +264,10 @@ const MedicalRecordPage: React.FC = () => {
         // Another patient was chosen meanwhile: this answer is not theirs (R-167).
         if (chosenPatient.current !== patientId) return;
         // Also dates a new record's source that began after the list was loaded.
-        setSources((loaded) => ({ appointments: [...visits.data, ...loaded.appointments], stays: stays.data }));
+        setSources((loaded) => ({
+          appointments: [...visits.data, ...loaded.appointments],
+          stays: [...stays.data, ...loaded.stays],
+        }));
         setDrawer({
           mode: "create",
           appointments: recordableAppointments(visits.data, Date.now()),

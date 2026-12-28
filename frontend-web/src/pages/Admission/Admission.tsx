@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { Fragment, ReactNode, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Alert, Button, Form, Modal, Select, Space, Table, Tooltip, message } from "antd";
 import type { TableProps } from "antd";
@@ -256,7 +256,6 @@ const AdmissionPage: React.FC = () => {
       case "reopen":
         return (
           <ReasonForm
-            key={stay.id}
             explanation='The discharge is taken back and the stay is open again.'
             submit='Reopen stay'
             onSubmit={(reason) => act(kind, stay, "correct-discharge")({ reason })}
@@ -266,7 +265,6 @@ const AdmissionPage: React.FC = () => {
         const former = stay.transfers[stay.transfers.length - 1].fromDepartmentId;
         return (
           <ReasonForm
-            key={stay.id}
             explanation={`The patient returns from ${departmentName(stay.departmentId)} to ${departmentName(former)}, under the doctor who was responsible before the transfer. ${departmentName(stay.departmentId)} loses the access the transfer gave it.`}
             submit='Correct transfer'
             onSubmit={(reason) => act(kind, stay, "correct-transfer")({ departmentId: stay.departmentId, reason })}
@@ -359,7 +357,8 @@ const AdmissionPage: React.FC = () => {
         {dialog && dialog.kind !== "admit" && (
           <p>{`${describe(dialog.stay)}, ${departmentName(dialog.stay.departmentId)}`}</p>
         )}
-        {renderDialog()}
+        {/* Each stay has its own form: two actions pressed quickly never share input or a draft warning (R-166). */}
+        <Fragment key={dialog && dialog.kind !== "admit" ? dialog.stay.id : "admit"}>{renderDialog()}</Fragment>
       </Modal>
     </div>
   );

@@ -5,7 +5,17 @@ import { API, server } from "../../test/server";
 import { inBrowserTimeZone, renderWithStore } from "../../test/render";
 import type { HospitalRole } from "../../auth/keycloak";
 import MedicalRecord from "./MedicalRecord";
-import { appointment, choose, fixClock, patient, problem, signedInAs, type User } from "../../test/appointmentTestKit";
+import {
+  appointment,
+  choose,
+  fixClock,
+  patient,
+  problem,
+  recordRequests,
+  signedInAs,
+  trackDispatches,
+  type User,
+} from "../../test/appointmentTestKit";
 import {
   answerRecords,
   findRecordRow,
@@ -125,6 +135,21 @@ describe("a new record is written on the chosen source @R-167 @R-161", () => {
     });
   });
 
+  it("SourcePicker_WithoutAnyVisit_HasNoEmptyGroup", async () => {
+    await inSarajevo(async () => {
+      answerRecords({ list: [], me: DOCTOR, stays: [STAY] });
+      const user = await openPage("Doctor");
+      await openCreate(user);
+
+      await user.click(screen.getByLabelText(SOURCE));
+
+      expect(await screen.findByTitle("Stay from 2027-02-25 10:00")).toBeInTheDocument();
+      expect(Array.from(document.querySelectorAll(".ant-select-item-group"), (group) => group.textContent)).toEqual([
+        "Stays",
+      ]);
+    });
+  });
+
   it("SourcePicker_AsksTheDepartmentsAgain_WhenTheFormOpens", async () => {
     // Her assignment to Department A ended after the page was opened (Q-204).
     answerRecords({ list: [], me: NURSE, stays: [STAY] });
@@ -154,8 +179,10 @@ describe("a new record is written on the chosen source @R-167 @R-161", () => {
       server.use(
         http.get(`${API}/Patient`, () => HttpResponse.json([patient, { ...patient, id: 32, lastName: "Patient 32" }])),
         http.get(`${API}/Admission`, ({ request }) => {
-          const own = new URL(request.url).searchParams.get("patientId") === "31" ? STAY : others;
-          const answer = next ?? (() => HttpResponse.json([own]));
+          // As the API: only the asked patient's stays, or everyone's when none is named.
+          const asked = new URL(request.url).searchParams.get("patientId");
+          const found = [STAY, others].filter((item) => asked === null || String(item.patientId) === asked);
+          const answer = next ?? (() => HttpResponse.json(found));
           next = undefined;
           return answer();
         }),
@@ -183,12 +210,23 @@ describe("a new record is written on the chosen source @R-167 @R-161", () => {
   it("CreateRecord_OnAStayBegunSinceThePageOpened_IsDatedInTheList", async () => {
     await inSarajevo(async () => {
       let stays: StayDto[] = [];
-      const list: RecordDto[] = [];
-      answerRecords({ list: () => HttpResponse.json(list), me: DOCTOR, stays: () => HttpResponse.json(stays) });
+      // An older record on a visit with another doctor, which the form's own visits do not hold.
+      const list: RecordDto[] = [record(51, { appointmentId: 82, doctorId: 10 })];
+      const others = appointment(82, "2027-02-19T08:00:00Z", "Completed", { doctorId: 10 });
+      answerRecords({
+        list: () => HttpResponse.json(list),
+        me: DOCTOR,
+        stays: () => HttpResponse.json(stays),
+      });
+      server.use(
+        http.get(`${API}/Appointment`, ({ request }) =>
+          HttpResponse.json(new URL(request.url).searchParams.has("doctorId") ? [] : [others]),
+        ),
+      );
       server.use(
         http.post(`${API}/MedicalRecord`, () => {
           list.push(record(52, { appointmentId: null, admissionId: 81 }));
-          return HttpResponse.json(list[0], { status: 201 });
+          return HttpResponse.json(list[1], { status: 201 });
         }),
       );
       const user = await openPage("Doctor");
@@ -200,6 +238,7 @@ describe("a new record is written on the chosen source @R-167 @R-161", () => {
       expect(await screen.findByText("Medical record created")).toBeInTheDocument();
 
       expect(await sourceOf(52)).toBe("Stay from 2027-02-25 10:00");
+      expect(await sourceOf(51)).toBe("Visit 2027-02-19 09:00");
     });
   });
 
@@ -229,7 +268,12 @@ describe("the list names each record's own source @R-167", () => {
   it("RecordList_ShowsVisitStayOrNotRecorded_NeverTheStaysDepartment", async () => {
     await inSarajevo(async () => {
       // The patient has moved to Department B since the record was written.
-      answerRecords({ list, me: NURSE, appointments: [VISIT], stays: [{ ...STAY, departmentId: 2 }] });
+      answerRecords({
+        list,
+        me: NURSE,
+        appointments: [appointment(80, "2027-02-18T08:00:00Z", "Completed"), VISIT],
+        stays: [stay(80, { admittedAt: "2027-02-17T09:00:00Z" }), { ...STAY, departmentId: 2 }],
+      });
       await openPage("Nurse");
 
       expect(await screen.findByText("Stay from 2027-02-25 10:00")).toBeInTheDocument();
@@ -249,6 +293,36 @@ describe("the list names each record's own source @R-167", () => {
 
     expect([await sourceOf(51), await sourceOf(52), await sourceOf(53)]).toEqual(["Visit", "Stay", "Not recorded"]);
     expect(screen.queryByText("Synthetic failure")).toBeNull();
+  });
+
+  const sourceRequests = (requests: string[]) =>
+    requests.filter((request) => /^GET \/api\/(Appointment|Admission)\b/.test(request)).sort();
+  const FOR_31 = ["GET /api/Admission?patientId=31", "GET /api/Appointment?patientId=31"];
+
+  it("Sources_AreAskedOnlyForAChosenPatient", async () => {
+    answerRecords({ list, me: {}, appointments: [VISIT], stays: [STAY] });
+    const requests = recordRequests();
+    const settled = trackDispatches();
+    signedInAs(["Admin"]);
+    const { user } = renderWithStore(<MedicalRecord />);
+    await settled();
+    expect(await screen.findByText("Choose a patient to see their medical records.")).toBeInTheDocument();
+    expect(sourceRequests(requests)).toEqual([]);
+
+    await choose(user, "Patient", "Test Patient 31");
+
+    await findRecordRow(52);
+    await waitFor(() => expect(sourceRequests(requests)).toEqual(FOR_31));
+  });
+
+  it("Sources_OutsideTheCareTeam_AreNotAskedFor", async () => {
+    answerRecords({ list, me: DOCTOR, emergency: { access: "None", grantId: null, endsAt: null } });
+    const requests = recordRequests();
+    await openPage("Doctor");
+
+    // Positive control (rule 4): the test above finds the same requests for a patient whose records are read.
+    expect(await screen.findByText("You are not in this patient's care team")).toBeInTheDocument();
+    expect(sourceRequests(requests)).toEqual([]);
   });
 
   it("EditRecord_OffersNoChangeOfTheSource", async () => {

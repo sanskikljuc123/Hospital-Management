@@ -54,8 +54,11 @@ const SubmitButton: React.FC<{ isSaving: boolean; children: ReactNode }> = ({ is
 
 type Moment = { date?: string; time?: string };
 
-/** The chosen local moment with its own offset (R-060); undefined when both fields are empty, and the server uses now. */
-const momentOf = ({ date, time }: Moment): string | undefined => (date && time ? withOffset(date, time) : undefined);
+/**
+ * The chosen local moment with its own offset (R-060); undefined when both fields are empty, and the server uses now.
+ * The rules of MomentFields guarantee the time once there is a date.
+ */
+const momentOf = ({ date, time }: Moment): string | undefined => (date ? withOffset(date, time!) : undefined);
 
 /** An optional moment: both fields or none. Whether the time is allowed is the API's decision (Q-180, Q-188). */
 const MomentFields: React.FC = () => (
@@ -206,6 +209,7 @@ export const DischargeForm: React.FC<{ stay: Admission; onSubmit: (body: Admissi
         setDrafts(data.filter((record) => record.admissionId === stay.id && record.status === "Draft").length),
       )
       .catch(() => setDrafts("unknown"));
+    // Stryker disable next-line ArrayDeclaration: equivalent; the page gives each stay a form of its own (the key), so the stay of one form never changes.
   }, [stay]);
   const { run, isSaving } = useSingleSave<Moment>((moment) => onSubmit({ dischargedAt: momentOf(moment) }));
   return (

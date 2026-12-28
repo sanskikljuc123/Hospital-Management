@@ -5,8 +5,8 @@
     "R-163"
   ],
   "file": "frontend-web/src/pages/Admission/admissionRules.ts",
-  "find": "Date.parse(other.dischargedAt) > Date.parse",
-  "replace": "Date.parse(other.dischargedAt) >= Date.parse",
+  "find": "Date.parse(other.dischargedAt ?? \"\") > Date.parse",
+  "replace": "Date.parse(other.dischargedAt ?? \"\") >= Date.parse",
   "level": "component",
   "tests": [
     "src/pages/Admission/admissionRules.test.ts > LatestStay_With_$name"

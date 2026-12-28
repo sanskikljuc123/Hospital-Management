@@ -5,7 +5,7 @@
     "R-167"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "setSources((loaded) => ({ appointments: [...visits.data, ...loaded.appointments], stays: stays.data }));",
+  "find": "          stays: [...stays.data, ...loaded.stays],",
   "replace": "",
   "level": "component",
   "tests": [

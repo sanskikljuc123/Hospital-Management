@@ -1,0 +1,16 @@
+{
+  "id": "B-1604",
+  "control": "The page says when the departments cannot be asked again after a refusal (R-157)",
+  "risks": [
+    "R-157",
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "loadMe().catch(() => setMeFailed(true));",
+  "replace": "loadMe().catch(() => undefined);",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Action_RefusedAndTheDepartmentsCannotBeAsked_SaysSo"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -10,7 +10,7 @@
   "replace": "state.status = \"idle\";",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > List_OlderAnswerArrivingLast_IsDropped"
+    "src/pages/Admission/admissions.test.tsx > List_OlderAnswerArrivingLast_IsDropped ($name)"
   ],
   "expect_message": "to deeply equal"
 }

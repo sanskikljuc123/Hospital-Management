@@ -5,8 +5,8 @@
     "R-060"
   ],
   "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
-  "find": "(date && time ? withOffset(date, time) : undefined)",
-  "replace": "(date && time ? `${date}T${time}:00Z` : undefined)",
+  "find": "(date ? withOffset(date, time!) : undefined)",
+  "replace": "(date ? `${date}T${time}:00Z` : undefined)",
   "level": "component",
   "tests": [
     "src/pages/Admission/admissions.test.tsx > DischargeTime_With_$name",

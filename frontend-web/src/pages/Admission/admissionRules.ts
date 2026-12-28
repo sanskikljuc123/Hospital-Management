@@ -22,7 +22,8 @@ export const isLatestStay = (stay: Admission, stays: Admission[]): boolean =>
       other.id !== stay.id &&
       other.patientId === stay.patientId &&
       (other.status === "Admitted" ||
-        (other.dischargedAt != null && Date.parse(other.dischargedAt) > Date.parse(stay.admittedAt))),
+        // A stay without a discharge gives NaN, which is never later.
+        Date.parse(other.dischargedAt ?? "") > Date.parse(stay.admittedAt)),
   );
 
 /**
