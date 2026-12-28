@@ -40,7 +40,8 @@ Usage:
   python3 -I scripts/validation_mutants.py --list [files...]      the mutants, nothing run
   python3 -I scripts/validation_mutants.py [files...]             every DTO file when no file is named
   ... --part <k>/<n>            with either: only part k of n of the mutants, so n jobs share them (mutation.yml); every
-                                mutant is in exactly one part, and a stale acceptance fails every part
+                                mutant is in exactly one part, and a stale acceptance fails every part. A part
+                                without a mutant runs no test, not even the baselines
 Writes a Markdown summary to $GITHUB_STEP_SUMMARY when it is set. Changes the DTO files while it runs and restores
 them; run it in a clean checkout.
 """
@@ -249,7 +250,7 @@ def main(argv):
     if not every and not named:
         print("No validation attribute found, so nothing was verified.")
         return 1
-    if not listing:
+    if chosen and not listing:  # without a mutant there is nothing a baseline could vouch for
         status, tail, _ = run_tests()
         print(f"Baseline (unchanged code): {status}", flush=True)
         if status != "survived":
