@@ -57,6 +57,7 @@ export const meDto = (patientId: number | null) => ({
   lastLoginAt: null,
   doctorId: null,
   patientId,
+  departmentIds: [] as number[],
 });
 
 export type Dto = {

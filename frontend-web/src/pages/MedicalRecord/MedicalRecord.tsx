@@ -31,6 +31,7 @@ import {
 } from "../../features/medicalRecord/medicalRecordSlice";
 import { fetchPatients, selectPatients } from "../../features/patient/patientSlice";
 import { store } from "../../store/store";
+import type { Admission, Me } from "../../types/Admission";
 import type { Appointment } from "../../types/Appointment";
 import type { EmergencyAccessCreate, EmergencyAccessGrant, EmergencyAccessStatus } from "../../types/EmergencyAccess";
 import type {
@@ -41,11 +42,13 @@ import type {
 } from "../../types/MedicalRecord";
 import { UNLINKED_PATIENT } from "../Appointment/Appointment";
 import { formatLocal } from "../Appointment/localTime";
+import { hasOpenDraft, offeredStays } from "../Admission/admissionRules";
 import MedicalRecordForm from "./MedicalRecordForm";
-import type { Editor } from "./MedicalRecordForm";
+import type { Editor, StayChoice } from "./MedicalRecordForm";
 import RecordHistory from "./RecordHistory";
 import { AddendaList, AddendumForm, CorrectionRequestList, RefuseForm, RequestCorrectionForm } from "./Corrections";
-import { formatVitals, recordableAppointments } from "./medicalRecordRules";
+import { formatVitals, recordableAppointments, sourceLabel } from "./medicalRecordRules";
+import type { Sources } from "./medicalRecordRules";
 import { EmergencyAccessForm } from "./EmergencyAccessForm";
 import "./MedicalRecord.scss";
 
@@ -68,8 +71,12 @@ const NO_ACCESS: EmergencyAccessStatus = { access: "None", grantId: null, endsAt
 const STATUS_UNKNOWN: EmergencyAccessStatus = { access: "CareTeam", grantId: null, endsAt: null };
 
 /** The caller's links from /User/me, needed by a patient (own records) and by a doctor or nurse (create and edit). */
-type Me = { patientId: number | null; doctorId: number | null; nurseId: number | null };
-type Drawer = { mode: "create"; appointments: Appointment[] } | { mode: "edit"; record: MedicalRecord } | undefined;
+type Links = Pick<Me, "patientId" | "doctorId" | "nurseId">;
+const NO_SOURCES: Sources = { appointments: [], stays: [] };
+type Drawer =
+  | { mode: "create"; appointments: Appointment[]; stays: StayChoice[] }
+  | { mode: "edit"; record: MedicalRecord }
+  | undefined;
 /** The open correction dialog (Q-163, Q-164). */
 type Correction =
   | { kind: "addendum"; record: MedicalRecord }
@@ -93,7 +100,7 @@ const MedicalRecordPage: React.FC = () => {
   const patients = useSelector(selectPatients);
 
   // Undefined until /User/me has answered.
-  const [me, setMe] = useState<Me>();
+  const [me, setMe] = useState<Links>();
   // Staff choose a patient first; the page never asks for every patient's records (Q-107, R-095). The choice lives
   // in this component only, never in the URL or storage (R-090).
   const [patientId, setPatientId] = useState<number>();
@@ -178,6 +185,27 @@ const MedicalRecordPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the request follows these three values only
   }, [patientId, ownLinked, readsPatient]);
 
+  // The visits and stays that date each record's source, for the same patient as the list. If one cannot be read, its
+  // records say only "Visit" or "Stay" (F-22.22). An answer for an earlier choice is dropped.
+  const [sources, setSources] = useState<Sources>(NO_SOURCES);
+  const listsRecords = ownLinked || (!actions.listOwnOnly && patientId !== undefined && readsPatient);
+  useEffect(() => {
+    setSources(NO_SOURCES);
+    if (!listsRecords) return;
+    let current = true;
+    api
+      .get<Appointment[]>("/Appointment", { params: { patientId } })
+      .then(({ data }) => current && setSources((loaded) => ({ ...loaded, appointments: data })))
+      .catch(() => undefined);
+    api
+      .get<Admission[]>("/Admission", { params: { patientId } })
+      .then(({ data }) => current && setSources((loaded) => ({ ...loaded, stays: data })))
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [patientId, listsRecords]);
+
   // A linked patient sees their requests, a linked doctor the open requests of the team; a nurse sees none (Q-167).
   const seesRequests = actions.listCorrections && (me?.patientId != null || me?.doctorId != null);
   const loadRequests = () =>
@@ -227,11 +255,23 @@ const MedicalRecordPage: React.FC = () => {
   const openCreate = () =>
     // Only this doctor's started appointments with this patient that were not cancelled or missed (Q-111, Q-114 1). A
     // nurse gets the patient's visits with every doctor; the API refuses one outside her department, with the reason
-    // (Q-158).
-    api
+    // (Q-158). The stays are those in the caller's departments now, which are asked again (Q-204).
+    Promise.all([
       // A nurse's doctorId is null, and axios leaves a null parameter out.
-      .get("/Appointment", { params: { patientId, doctorId } })
-      .then(({ data }) => setDrawer({ mode: "create", appointments: recordableAppointments(data, Date.now()) }))
+      api.get<Appointment[]>("/Appointment", { params: { patientId, doctorId } }),
+      api.get<Admission[]>("/Admission", { params: { patientId } }),
+      api.get<Me>("/User/me"),
+    ])
+      .then(([visits, stays, caller]) =>
+        setDrawer({
+          mode: "create",
+          appointments: recordableAppointments(visits.data, Date.now()),
+          stays: offeredStays(stays.data, caller.data.departmentIds).map((stay) => ({
+            stay,
+            drafted: hasOpenDraft(stay, records, doctorId),
+          })),
+        }),
+      )
       .catch((failure) => message.error(apiErrorMessage(failure)));
 
   const openEdit = (record: MedicalRecord) =>
@@ -310,6 +350,7 @@ const MedicalRecordPage: React.FC = () => {
 
   const columns: TableProps<MedicalRecord>["columns"] = [
     { title: "Created", key: "createdAt", render: (_, row) => formatLocal(row.createdAt) },
+    { title: "Visit or stay", key: "source", render: (_, row) => sourceLabel(row, sources) },
     { title: "Doctor", dataIndex: "doctorName", key: "doctorName" },
     {
       title: "Status",
@@ -514,6 +555,7 @@ const MedicalRecordPage: React.FC = () => {
               editor={editor!}
               patientId={patientId!}
               appointments={drawer.appointments}
+              stays={drawer.stays}
               onSubmit={async (body) => {
                 // The drawer closes only once the API saved it; a refusal keeps the input (R-062).
                 try {

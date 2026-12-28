@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import { screen, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { API, server } from "../../test/server";
+import { inBrowserTimeZone, renderWithStore } from "../../test/render";
+import type { HospitalRole } from "../../auth/keycloak";
+import MedicalRecord from "./MedicalRecord";
+import { appointment, choose, fixClock, problem, signedInAs, type User } from "../../test/appointmentTestKit";
+import { answerRecords, findRecordRow, NO_VITALS, record, signed, type Links } from "../../test/medicalRecordTestKit";
+import { openOptions, stay } from "../../test/admissionTestKit";
+
+// What a record documents: a visit or a stay (BUSINESS_FLOWS F-22.22, RISK_REGISTER R-161, R-167). The visit and the
+// stay have the same id on purpose, so a mix-up of the two kinds cannot pass. Expected values are literals.
+const SOURCE = "Visit or stay";
+const VISIT = appointment(81, "2027-02-20T08:00:00Z", "Completed");
+const STAY = stay(81, { admittedAt: "2027-02-25T09:00:00Z" });
+const DOCTOR = { doctorId: 7, departmentIds: [1] };
+const NURSE = { nurseId: 12, departmentIds: [1] };
+
+const openPage = async (role: HospitalRole) => {
+  signedInAs([role]);
+  const { user } = renderWithStore(<MedicalRecord />);
+  await choose(user, "Patient", "Test Patient 31");
+  return user;
+};
+const openCreate = async (user: User) => {
+  await user.click(await screen.findByRole("button", { name: "Create a record" }));
+  await screen.findByLabelText(SOURCE);
+};
+const sourceOf = async (id: number) => within(await findRecordRow(id)).getAllByRole("cell")[1].textContent;
+const inSarajevo = (body: () => Promise<void>) =>
+  inBrowserTimeZone("Europe/Sarajevo", async () => {
+    fixClock();
+    await body();
+  });
+
+describe("a new record is written on the chosen source @R-167 @R-161", () => {
+  it.each([
+    { kind: "stay", option: "Stay from 2027-02-25 10:00", source: { admissionId: 81 } },
+    { kind: "visit", option: "Visit 2027-02-20 09:00 Completed", source: { appointmentId: 81 } },
+  ])("CreateRecord_VisitAndStayWithTheSameId_SendsOnlyTheChosenSource ($kind)", async ({ option, source }) => {
+    await inSarajevo(async () => {
+      answerRecords({ list: [], me: DOCTOR, appointments: [VISIT], stays: [STAY] });
+      const bodies: unknown[] = [];
+      server.use(
+        http.post(`${API}/MedicalRecord`, async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(record(52, { appointmentId: null, ...source }), { status: 201 });
+        }),
+      );
+      const user = await openPage("Doctor");
+      await openCreate(user);
+      await choose(user, SOURCE, option);
+
+      await user.click(screen.getByRole("button", { name: "Create" }));
+
+      expect(await screen.findByText("Medical record created")).toBeInTheDocument();
+      expect(bodies).toEqual([
+        { patientId: 31, ...source, diagnosis: null, treatment: null, notes: null, ...NO_VITALS },
+      ]);
+    });
+  });
+
+  it.each<{ role: HospitalRole; me: Links; drafted: string }>([
+    { role: "Doctor", me: DOCTOR, drafted: "Stay from 2027-02-25 10:00" },
+    // A nurse's draft would belong to the responsible doctor of the stay (Q-179).
+    { role: "Nurse", me: NURSE, drafted: "Stay from 2027-02-23 10:00" },
+  ])("SourcePicker_OffersVisitsAndOwnStays_TheDraftedOneDisabled ($role)", async ({ role, me, drafted }) => {
+    await inSarajevo(async () => {
+      answerRecords({
+        // Doctor 7 has a draft on stay 81, doctor 10 one on stay 82, for which doctor 10 is responsible.
+        list: [
+          record(51, { appointmentId: null, admissionId: 81 }),
+          record(52, { appointmentId: null, admissionId: 82, doctorId: 10 }),
+        ],
+        me,
+        appointments: [VISIT],
+        stays: [
+          { ...STAY, responsibleDoctorId: 8 },
+          stay(82, {
+            responsibleDoctorId: 10,
+            admittedAt: "2027-02-23T09:00:00Z",
+            status: "Discharged",
+            dischargedAt: "2027-02-24T09:00:00Z",
+          }),
+          stay(83, { admittedAt: "2027-02-22T09:00:00Z", status: "Cancelled" }),
+          stay(84, { admittedAt: "2027-02-21T09:00:00Z", departmentId: 2 }),
+        ],
+      });
+      const user = await openPage(role);
+      await findRecordRow(52);
+      await openCreate(user);
+      await user.click(screen.getByLabelText(SOURCE));
+      await screen.findByTitle("Visit 2027-02-20 09:00 Completed");
+
+      const reason = " (its doctor already has a draft on this stay)";
+      expect(openOptions()).toEqual([
+        "Visit 2027-02-20 09:00 Completed",
+        ...["Stay from 2027-02-25 10:00", "Stay from 2027-02-23 10:00"].map((title) =>
+          title === drafted ? title + reason : title,
+        ),
+      ]);
+      expect(
+        Array.from(document.querySelectorAll(".ant-select-item-option-disabled"), (option) =>
+          option.getAttribute("title"),
+        ),
+      ).toEqual([drafted + reason]);
+      expect(Array.from(document.querySelectorAll(".ant-select-item-group"), (group) => group.textContent)).toEqual([
+        "Visits",
+        "Stays",
+      ]);
+    });
+  });
+
+  it("SourcePicker_AsksTheDepartmentsAgain_WhenTheFormOpens", async () => {
+    // Her assignment to Department A ended after the page was opened (Q-204).
+    answerRecords({ list: [], me: NURSE, stays: [STAY] });
+    const user = await openPage("Nurse");
+    await screen.findByRole("button", { name: "Create a record" });
+    answerRecords({
+      list: [],
+      me: { nurseId: 12, departmentIds: [2] },
+      stays: [STAY, stay(82, { departmentId: 2, patientId: 31, admittedAt: "2027-02-26T09:00:00Z" })],
+    });
+    await openCreate(user);
+
+    await user.click(screen.getByLabelText(SOURCE));
+
+    expect(await screen.findByTitle(/^Stay from 2027-02-26/)).toBeInTheDocument();
+    expect(openOptions()).toHaveLength(1);
+  });
+
+  it("CreateRecord_StaysCannotBeLoaded_ShowsReasonOpensNoForm", async () => {
+    answerRecords({
+      list: [],
+      me: DOCTOR,
+      appointments: [VISIT],
+      stays: () => problem(500, "Internal Server Error", "Synthetic failure"),
+    });
+    const user = await openPage("Doctor");
+
+    await user.click(await screen.findByRole("button", { name: "Create a record" }));
+
+    expect(await screen.findByText("Synthetic failure")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Diagnosis")).toBeNull();
+  });
+});
+
+describe("the list names each record's own source @R-167", () => {
+  const list = [
+    signed(51, { appointmentId: 81 }),
+    signed(52, { appointmentId: null, admissionId: 81 }),
+    signed(53, { appointmentId: null }),
+  ];
+
+  it("RecordList_ShowsVisitStayOrNotRecorded_NeverTheStaysDepartment", async () => {
+    await inSarajevo(async () => {
+      // The patient has moved to Department B since the record was written.
+      answerRecords({ list, me: NURSE, appointments: [VISIT], stays: [{ ...STAY, departmentId: 2 }] });
+      await openPage("Nurse");
+
+      expect(await screen.findByText("Stay from 2027-02-25 10:00")).toBeInTheDocument();
+      expect([await sourceOf(51), await sourceOf(52), await sourceOf(53)]).toEqual([
+        "Visit 2027-02-20 09:00",
+        "Stay from 2027-02-25 10:00",
+        "Not recorded",
+      ]);
+      expect((await findRecordRow(52)).textContent).not.toContain("Department");
+    });
+  });
+
+  it("RecordList_SourcesCannotBeLoaded_ShowsTheKindWithoutADate", async () => {
+    const failed = () => problem(500, "Internal Server Error", "Synthetic failure");
+    answerRecords({ list, me: NURSE, appointments: failed, stays: failed });
+    await openPage("Nurse");
+
+    expect([await sourceOf(51), await sourceOf(52), await sourceOf(53)]).toEqual(["Visit", "Stay", "Not recorded"]);
+    expect(screen.queryByText("Synthetic failure")).toBeNull();
+  });
+
+  it("EditRecord_OffersNoChangeOfTheSource", async () => {
+    const stored = record(51, { appointmentId: null, admissionId: 81 });
+    answerRecords({ list: [stored], me: DOCTOR, byId: () => HttpResponse.json(stored), stays: [STAY] });
+    const user = await openPage("Doctor");
+    await user.click(within(await findRecordRow(51)).getByRole("button", { name: "Edit" }));
+
+    expect(await screen.findByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Diagnosis")).toBeEnabled();
+    // Positive control: the create form above has the field under this label (rule 4).
+    expect(screen.queryByLabelText(SOURCE)).toBeNull();
+  });
+});

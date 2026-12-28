@@ -6,6 +6,7 @@ import { ENDPOINT_ROLES, OWN_ONLY, type Operation } from "./access";
 // Q-022).
 // Add = POST, Edit = PUT, Delete = DELETE, View = the list GET (View opens the loaded row, no by-id call).
 // The Appointments page uses every appointment operation except DELETE, which it never offers (RISK_REGISTER Q-102).
+// The Admissions page uses every admission operation except the read by id: it reloads the list instead (F-22.19).
 // The Medical records page uses every medical record operation (Q-106 … Q-111) and the emergency access ones
 // (Q-170 … Q-173).
 // The doctor and service pages read the department list for their column and picker (Q-126).
@@ -33,6 +34,14 @@ const OPERATIONS = [
   "PUT /api/Appointment/{id} status: Completed",
   "POST /api/Appointment/{id}/cancel",
   "POST /api/Appointment/{id}/correct-status",
+  "GET /api/Admission",
+  "POST /api/Admission",
+  "POST /api/Admission/{id}/transfer",
+  "POST /api/Admission/{id}/responsible-doctor",
+  "POST /api/Admission/{id}/discharge",
+  "POST /api/Admission/{id}/cancel",
+  "POST /api/Admission/{id}/correct-discharge",
+  "POST /api/Admission/{id}/correct-transfer",
   "GET /api/MedicalRecord",
   "GET /api/MedicalRecord/{id}",
   "POST /api/MedicalRecord",
@@ -78,6 +87,8 @@ const ALLOWED = [
   "Team or emergency (filtered list)",
   "Linked, outside the team",
   "Holder",
+  "Own department",
+  "Own department, own admission only",
 ];
 const OWN = [
   "Own",
@@ -85,6 +96,7 @@ const OWN = [
   "Own (`patientId` must be theirs)",
   "Own, signed only (filtered list)",
   "Own, signed only",
+  "Own, not cancelled (filtered list)",
 ];
 const REFUSED = ["403", "403 (empty)"];
 // A refinement read as a rule of its own: "`PUT /api/Appointment/{id}` with `status: Completed`" (Q-102 4).
@@ -137,7 +149,7 @@ describe("the frontend's role table follows SECURITY_TESTING §2 @R-067", () => 
   it("SecurityMatrix_CatalogueAppointmentAndMedicalRecordOperations_AreEachFoundExactlyOnce", () => {
     expect(OPERATIONS.map((op) => operations.filter(([key]) => key === op).length)).toEqual([
       1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-      1, 1, 1, 1, 1, 1,
+      1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ]);
   });
 

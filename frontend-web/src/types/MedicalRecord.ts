@@ -18,7 +18,9 @@ export type MedicalRecord = {
   patientName?: string | null;
   doctorId: number;
   doctorName?: string | null;
+  /** The record's source: a visit, a stay, or neither on an old record (Q-131, Q-179). */
   appointmentId?: number | null;
+  admissionId?: number | null;
   diagnosis?: string | null;
   treatment?: string | null;
   notes?: string | null;
@@ -96,16 +98,18 @@ export type CorrectionRequest = {
   addendumText?: string | null;
 };
 
+/** Exactly one source of a new record: a visit or a stay (F-22.7, R-161, R-167). */
+export type RecordSource = { appointmentId: number } | { admissionId: number };
+
 /** The body of POST /api/MedicalRecord (MedicalRecordCreateDto). The author is the caller, so it has no doctorId. */
 export type MedicalRecordCreate = {
   patientId: number;
-  /** Every new record documents a visit (Q-131). */
-  appointmentId: number;
   /** Optional on a draft; required to sign it. A nurse sends null (Q-159). */
   diagnosis: string | null;
   treatment: string | null;
   notes: string | null;
-} & Vitals;
+} & RecordSource &
+  Vitals;
 
 /**
  * The body of PUT /api/MedicalRecord/{id} (MedicalRecordUpdateDto): it replaces all three texts and the vital signs

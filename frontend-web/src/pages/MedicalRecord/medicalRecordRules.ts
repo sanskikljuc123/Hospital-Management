@@ -1,5 +1,7 @@
 import type { MedicalRecord, Vitals } from "../../types/MedicalRecord";
+import type { Admission } from "../../types/Admission";
 import type { Appointment } from "../../types/Appointment";
+import { formatLocal } from "../Appointment/localTime";
 
 /**
  * The appointments a new record may refer to (RISK_REGISTER Q-111): ones that have started, and that were neither
@@ -12,6 +14,29 @@ export const recordableAppointments = (appointments: Appointment[], now: number)
       appointment.status !== "Cancelled" &&
       appointment.status !== "NoShow",
   );
+
+/** The visits and stays the page has read, to name the sources of the listed records. */
+export type Sources = { appointments: Appointment[]; stays: Admission[] };
+
+export const visitLabel = (visit: Appointment): string => `Visit ${formatLocal(visit.scheduledAt)}`;
+export const stayLabel = (stay: Admission): string => `Stay from ${formatLocal(stay.admittedAt)}`;
+export const NO_SOURCE = "Not recorded";
+
+/**
+ * What a record documents: its own visit or stay with the date, without one when that was not loaded, and "Not
+ * recorded" on an old record. Never the stay's department: the patient may have moved since the record (R-167).
+ */
+export const sourceLabel = (record: MedicalRecord, sources: Sources): string => {
+  if (record.appointmentId != null) {
+    const visit = sources.appointments.find((item) => item.id === record.appointmentId);
+    return visit ? visitLabel(visit) : "Visit";
+  }
+  if (record.admissionId != null) {
+    const stay = sources.stays.find((item) => item.id === record.admissionId);
+    return stay ? stayLabel(stay) : "Stay";
+  }
+  return NO_SOURCE;
+};
 
 /** An empty text is sent as null, never "" (RISK_REGISTER Q-112): "" and null are different values to the API. */
 export const orNull = (text: string | null | undefined): string | null =>

@@ -1,5 +1,9 @@
 import axios from "axios";
 
+/** Whether a refusal says that the page shows an old state: not allowed (any more), gone, or changed meanwhile. */
+export const isOutdated = (error: unknown): boolean =>
+  axios.isAxiosError(error) && [403, 404, 409].includes(error.response?.status ?? 0);
+
 /**
  * The message to show the user for a failed API call. The API answers errors as ProblemDetails with the reason in
  * `detail` (docs/API_ENDPOINTS.md, Common responses); model validation adds `errors` per field. A 403 from an

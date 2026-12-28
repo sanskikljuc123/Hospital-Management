@@ -44,10 +44,12 @@ const SAVED = "Medical record saved";
 const SIGNED = "Medical record signed";
 const STALE = "Someone else saved this medical record in the meantime. Reload it and try again.";
 
+/** The field that names what the new record documents (F-22.22). */
+const SOURCE = "Visit or stay";
 /** A completed visit in the past of every run, so the picker offers it (Q-111); every new record needs one (Q-131). */
 const VISIT = appointment(81, "2026-01-05T08:00:00Z", "Completed");
 // Only to find the option; the offered labels are asserted with literals in the R-053 test.
-const pickVisit = (user: User) => choose(user, "Appointment", `${formatLocal(VISIT.scheduledAt)} Completed`);
+const pickVisit = (user: User) => choose(user, SOURCE, `Visit ${formatLocal(VISIT.scheduledAt)} Completed`);
 
 /** Answers POST and PUT, keeping each body the page sent. */
 function recordWrites(saved: RecordDto) {
@@ -83,7 +85,10 @@ describe("staff choose a patient before any record is loaded @R-095", () => {
       me: { doctorId: 7 },
       // A linked doctor also loads the open correction requests of the team, which name no chosen patient (Q-167). The
       // chosen patient's access is asked first (Q-170).
+      // The patient's visits and stays name the records' sources (F-22.22).
       after: [
+        "GET /api/Admission?patientId=31",
+        "GET /api/Appointment?patientId=31",
         "GET /api/EmergencyAccess/patient/31",
         "GET /api/MedicalRecord/correction-requests",
         "GET /api/MedicalRecord?patientId=31",
@@ -96,6 +101,8 @@ describe("staff choose a patient before any record is loaded @R-095", () => {
       role: "Nurse",
       me: { nurseId: 12 },
       after: [
+        "GET /api/Admission?patientId=31",
+        "GET /api/Appointment?patientId=31",
         "GET /api/EmergencyAccess/patient/31",
         "GET /api/MedicalRecord?patientId=31",
         "GET /api/Patient",
@@ -228,6 +235,8 @@ describe("a patient sees only their own records @R-067", () => {
     expect(recordListQueries(requests)).toEqual([{}]);
     // No patient list: GET /api/Patient is staff only (SECURITY_TESTING §2).
     expect(requests.filter((request) => !request.startsWith("GET /api/MedicalRecord")).sort()).toEqual([
+      "GET /api/Admission",
+      "GET /api/Appointment",
       "GET /api/User/me",
     ]);
     // Positive control: the staff test above chooses the patient by this label (rule 4).
@@ -274,9 +283,10 @@ describe("a patient reads the whole record @R-065", () => {
         within(row)
           .getAllByRole("cell")
           .map((cell) => cell.textContent)
-          .slice(0, 6),
+          .slice(0, 7),
       ).toEqual([
         "2027-02-20 10:00",
+        "Visit", // no visit is mocked, so none dates it; dates are in medicalRecordSource.test.tsx
         "Test Doctor",
         "Signed by Test Doctor 2027-02-20 11:00",
         "Synthetic diagnosis 51",
@@ -404,7 +414,7 @@ describe("a new record carries the patient, the appointment and the texts @R-061
       await choosePatient(user);
       await user.click(await screen.findByRole("button", { name: "Create a record" }));
       expect(await screen.findByText("Create a medical record")).toBeInTheDocument();
-      await choose(user, "Appointment", "2027-03-01 08:30 Confirmed");
+      await choose(user, SOURCE, "Visit 2027-03-01 08:30 Confirmed");
       await user.type(screen.getByLabelText("Diagnosis"), "Synthetic diagnosis new");
       await user.type(screen.getByLabelText("Treatment"), "Synthetic rest");
       await user.type(screen.getByLabelText("Notes"), "Synthetic follow-up");
@@ -531,8 +541,8 @@ describe("a new record refers only to an appointment that took place @R-053", ()
       const { user } = await openAs(["Doctor"]);
       await choosePatient(user);
       await user.click(await screen.findByRole("button", { name: "Create a record" }));
-      await user.click(await screen.findByLabelText("Appointment"));
-      await screen.findByTitle("2027-03-01 09:00 Confirmed");
+      await user.click(await screen.findByLabelText(SOURCE));
+      await screen.findByTitle("Visit 2027-03-01 09:00 Confirmed");
 
       // Started one minute ago, starting exactly now, and completed: offered. One minute ahead, Cancelled and
       // NoShow: not offered (Q-111, Q1 of the test design).
@@ -540,13 +550,15 @@ describe("a new record refers only to an appointment that took place @R-053", ()
       const offered = Array.from(
         document.querySelectorAll(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option"),
       ).map((option) => option.getAttribute("title"));
-      expect(offered).not.toContain("2027-02-26 09:00 NoShow");
+      expect(offered).not.toContain("Visit 2027-02-26 09:00 NoShow");
       expect(offered.sort()).toEqual([
-        "2027-02-20 09:00 Completed",
-        "2027-03-01 08:59 Scheduled",
-        "2027-03-01 09:00 Confirmed",
+        "Visit 2027-02-20 09:00 Completed",
+        "Visit 2027-03-01 08:59 Scheduled",
+        "Visit 2027-03-01 09:00 Confirmed",
       ]);
+      // The first names the sources of the listed records (F-22.22), the second fills the picker.
       expect(requests.filter((request) => request.startsWith("GET /api/Appointment"))).toEqual([
+        "GET /api/Appointment?patientId=31",
         "GET /api/Appointment?patientId=31&doctorId=7",
       ]);
     });
@@ -800,7 +812,7 @@ describe("a refused or failed action shows the API's reason and keeps the input 
     expect(screen.queryByRole("list", { name: "Versions" })).toBeNull();
   });
 
-  // Every new record documents a visit (Q-131): without one, nothing is sent.
+  // Every new record documents a visit or a stay (Q-131, Q-179): without one, nothing is sent.
   it("CreateRecord_WithoutAppointment_ShowsRuleSendsNothing", async () => {
     const requests = recordRequests();
     answerRecords({ list: [], me: { doctorId: 7 }, appointments: [VISIT] });
@@ -811,7 +823,7 @@ describe("a refused or failed action shows the API's reason and keeps the input 
 
     await user.click(await screen.findByRole("button", { name: "Create" }));
 
-    expect(await screen.findByText("Please choose the appointment the record documents")).toBeInTheDocument();
+    expect(await screen.findByText("Please choose the visit or the stay the record documents")).toBeInTheDocument();
     expect(writes(requests)).toEqual([]);
   });
 });
@@ -1075,7 +1087,9 @@ describe("a nurse writes the vital signs and notes of a draft, never the doctor'
       { patientId: 31, appointmentId: 81, diagnosis: null, treatment: null, notes: "Measured at arrival", ...MEASURED },
     ]);
     // A nurse is offered the patient's visits with every doctor; the API decides by department (Q-158).
+    // Once to name the sources of the listed records (F-22.22), once for the picker.
     expect(requests.filter((request) => request.startsWith("GET /api/Appointment"))).toEqual([
+      "GET /api/Appointment?patientId=31",
       "GET /api/Appointment?patientId=31",
     ]);
   });
@@ -1262,7 +1276,7 @@ describe("a nurse writes the vital signs and notes of a draft, never the doctor'
 
     const rows = [await findRecordRow(51), await findRecordRow(53)];
     // The column after Notes; a record without measurements shows nothing.
-    expect(rows.map((row) => within(row).getAllByRole("cell")[6].textContent)).toEqual([
+    expect(rows.map((row) => within(row).getAllByRole("cell")[7].textContent)).toEqual([
       "120/80 mmHg · 72 bpm · 37.2 °C · SpO2 98 % · 70.5 kg",
       "",
     ]);

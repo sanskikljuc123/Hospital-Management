@@ -2,12 +2,18 @@ import React, { useRef, useState } from "react";
 import { Button, Form, Input, InputNumber, Select, Space } from "antd";
 import type { Rule } from "antd/es/form";
 import type { Appointment } from "../../types/Appointment";
-import type { MedicalRecord, MedicalRecordCreate, MedicalRecordUpdate, Vitals } from "../../types/MedicalRecord";
-import { formatLocal } from "../Appointment/localTime";
-import { VITAL_FIELDS, VITAL_LIMITS, orNull, vitalFits, vitalsOf } from "./medicalRecordRules";
+import type { Admission } from "../../types/Admission";
+import type {
+  MedicalRecord,
+  MedicalRecordCreate,
+  MedicalRecordUpdate,
+  RecordSource,
+  Vitals,
+} from "../../types/MedicalRecord";
+import { VITAL_FIELDS, VITAL_LIMITS, orNull, stayLabel, visitLabel, vitalFits, vitalsOf } from "./medicalRecordRules";
 
 type Values = {
-  appointmentId?: number;
+  source?: string;
   diagnosis?: string | null;
   treatment?: string | null;
   notes?: string | null;
@@ -23,6 +29,8 @@ export const vitalRuleText = (field: keyof Vitals): string => {
     ? `${label} must be a whole number from ${min} to ${max} ${unit}`
     : `${label} must be from ${min.toFixed(1)} to ${max.toFixed(1)} ${unit}, with at most one decimal`;
 };
+/** Why a stay cannot be chosen (F-22.8). */
+export const DRAFTED = " (its doctor already has a draft on this stay)";
 export const BLOOD_PRESSURE_BOTH = "Enter both blood pressure values, or neither";
 export const DIASTOLIC_BELOW_SYSTOLIC = "The diastolic value must be below the systolic value";
 
@@ -35,12 +43,23 @@ const vitalRules = (field: keyof Vitals): Rule[] => [
   },
 ];
 
+/** A stay the record may be written on; `drafted` when its doctor already has an open draft there (F-22.8). */
+export type StayChoice = { stay: Admission; drafted: boolean };
+
+/** A visit and a stay may have the same id, so an option names the kind too (R-167). */
+const sourceOf = (value: string): RecordSource => {
+  const [kind, id] = value.split("-");
+  return kind === "visit" ? { appointmentId: Number(id) } : { admissionId: Number(id) };
+};
+
 type CreateProps = {
   mode: "create";
   editor: Editor;
   patientId: number;
   /** Started, non-cancelled appointments of this patient with this doctor (Q-111). */
   appointments: Appointment[];
+  /** The stays of this patient in the caller's departments (F-22.7). */
+  stays: StayChoice[];
   onSubmit: (body: MedicalRecordCreate) => Promise<void>;
 };
 type EditProps = {
@@ -91,9 +110,9 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
           : { diagnosis: null, treatment: null }
         : { diagnosis: orNull(values.diagnosis), treatment: orNull(values.treatment) };
       const texts = { ...doctorsTexts, notes: orNull(values.notes), ...vitalsOf(values) };
-      // The form's required rule guarantees the appointment before onFinish runs.
+      // The form's required rule guarantees the source before onFinish runs.
       if (props.mode === "create")
-        await props.onSubmit({ patientId: props.patientId, appointmentId: values.appointmentId!, ...texts });
+        await props.onSubmit({ patientId: props.patientId, ...sourceOf(values.source!), ...texts });
       else await props.onSubmit({ revision: props.record.revision, ...texts });
     } finally {
       saving.current = false;
@@ -105,16 +124,31 @@ const MedicalRecordForm: React.FC<CreateProps | EditProps> = (props) => {
     <Form form={form} name='medicalRecord' initialValues={initialValues} onFinish={handleFinish} layout='vertical'>
       {props.mode === "create" && (
         <Form.Item
-          label='Appointment'
-          name='appointmentId'
-          rules={[{ required: true, message: "Please choose the appointment the record documents" }]}
+          label='Visit or stay'
+          name='source'
+          rules={[{ required: true, message: "Please choose the visit or the stay the record documents" }]}
         >
           <Select
             allowClear
-            options={props.appointments.map((appointment) => ({
-              value: appointment.id,
-              label: `${formatLocal(appointment.scheduledAt)} ${appointment.status}`,
-            }))}
+            options={[
+              {
+                label: "Visits",
+                title: "Visits",
+                options: props.appointments.map((visit) => ({
+                  value: `visit-${visit.id}`,
+                  label: `${visitLabel(visit)} ${visit.status}`,
+                })),
+              },
+              {
+                label: "Stays",
+                title: "Stays",
+                options: props.stays.map(({ stay, drafted }) => ({
+                  value: `stay-${stay.id}`,
+                  label: `${stayLabel(stay)}${drafted ? DRAFTED : ""}`,
+                  disabled: drafted,
+                })),
+              },
+            ].filter((group) => group.options.length > 0)}
           />
         </Form.Item>
       )}
