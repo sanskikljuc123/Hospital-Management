@@ -374,6 +374,7 @@ public class AdmissionTests : IAsyncLifetime
     [InlineData(true, 9, 'r', "Reason", "The field Reason must be a string or array type with a minimum length of '10'.")]
     [InlineData(true, 501, 'r', "Reason", "The field Reason must be a string or array type with a maximum length of '500'.")]
     [Trait("Risk", "R-163")]
+    [Trait("Risk", "R-165")]
     [Trait("Scenario", "F-22.16")]
     public async Task CorrectTransfer_MissingDepartmentOrReasonOutsideTheLimits_Returns400_NothingChanges(bool withDepartment, int length,
         char letter, string field, string message)
