@@ -202,6 +202,7 @@ export const DischargeForm: React.FC<{ stay: Admission; onSubmit: (body: Admissi
   onSubmit,
 }) => {
   const [drafts, setDrafts] = useState<number | "checking" | "unknown">("checking");
+  // Stryker disable ArrayDeclaration: equivalent; the page gives each stay a form of its own, so the stay of one form never changes.
   useEffect(() => {
     api
       .get<MedicalRecord[]>("/MedicalRecord", { params: { patientId: stay.patientId } })
@@ -209,8 +210,8 @@ export const DischargeForm: React.FC<{ stay: Admission; onSubmit: (body: Admissi
         setDrafts(data.filter((record) => record.admissionId === stay.id && record.status === "Draft").length),
       )
       .catch(() => setDrafts("unknown"));
-    // Stryker disable next-line ArrayDeclaration: equivalent; the page gives each stay a form of its own (the key), so the stay of one form never changes.
   }, [stay]);
+  // Stryker restore ArrayDeclaration
   const { run, isSaving } = useSingleSave<Moment>((moment) => onSubmit({ dischargedAt: momentOf(moment) }));
   return (
     <Form name='discharge' layout='vertical' onFinish={run}>
