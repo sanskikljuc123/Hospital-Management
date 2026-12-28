@@ -457,6 +457,9 @@ Still known:
 | `ClinicalJourney.feature` | a patient books and sees only own appointments; cannot book for another patient; the doctor's diagnosis reaches the patient with the linked doctor as author, another patient's and a missing record give 403; an amendment shows in the history for clinical staff and is refused to the patient |
 | `PatientDataIsolation.feature` | a linked patient opens every page they can reach, and no fetch or XHR response names another patient: id, name, email address or diagnosis (UI-SEC-04, R-001, R-002, R-162) |
 | `Admission.feature` | on the pages: a nurse admits a patient and records the pulse on the stay, the patient sees the stay but not the draft, the doctor adds the diagnosis, signs and discharges, and the patient reads the signed record, which does not name the nurse (R-157, R-159, R-101, R-166, R-167) |
+| `StoredMarkupShownAsText.feature` | a service, a doctor and a patient whose names, description and address hold HTML and script are shown as typed on the three pages and their View panels; no message box opens, no image loads, no other site is called (R-023) |
+| `TokenNotInBrowserStorage.feature` | after sign-in no access, refresh or ID token is in `localStorage`, `sessionStorage` or `document.cookie`; a token the test writes there is found by the same check (R-023) |
+| `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the time is written, not limited (R-037) |
 
 How they run:
 
