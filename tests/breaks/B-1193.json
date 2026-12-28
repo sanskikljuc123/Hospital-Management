@@ -1,0 +1,19 @@
+{
+  "id": "B-1193",
+  "control": "A correction locks the stay, so it never undoes a transfer entered or corrected at the same moment (Q-196)",
+  "risks": [
+    "R-165"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "AdmissionTransferCorrectionDto dto, CancellationToken cancellationToken = default) { var admission = await _context.FindAdmissionForUpdateAsync(id, cancellationToken);",
+  "replace": "AdmissionTransferCorrectionDto dto, CancellationToken cancellationToken = default) { var admission = await _context.Admissions.FindAsync(new object[] { id }, cancellationToken);",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.CorrectTransfer_TwiceAtOnce_UndoesOneTransfer",
+    {
+      "test": "AdmissionRaceTests.CorrectionAndANewTransfer_AtOnce_TheFirstWins",
+      "row": "transferFirst: True"
+    }
+  ],
+  "expect_message": "Conflict"
+}

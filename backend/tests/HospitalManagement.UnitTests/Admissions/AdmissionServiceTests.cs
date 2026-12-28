@@ -36,6 +36,8 @@ public sealed class AdmissionServiceTests : IDisposable
     private const string OnlyCancel = "Only a doctor of the current department or the nurse who admitted the patient can cancel the admission";
     private const string NotDischarged = "Only a discharged admission can be reopened";
     private const string NotLatest = "The patient has a later stay; only the latest discharge can be reopened";
+    private const string NotInDepartment = "The patient is not in this department";
+    private const string NoTransfer = "The admission has no transfer to correct";
     private const string DepartmentGone = "The department of this admission no longer exists";
     private const string Archived = "The patient is archived.";
     private const string DoctorNotLinked = "This account is not linked to a doctor profile";
@@ -114,6 +116,9 @@ public sealed class AdmissionServiceTests : IDisposable
 
     private static AdmissionDischargeCorrectionDto Reason() => new() { Reason = "Discharged the wrong patient" };
 
+    private static AdmissionTransferCorrectionDto Wrong(int departmentId) =>
+        new() { DepartmentId = departmentId, Reason = "Moved to the wrong department" };
+
     private static AdmissionDischargeDto At(DateTime? dischargedAt) => new() { DischargedAt = dischargedAt };
 
     /// <summary>A setup step: it must succeed (rule 18), or the test would pass for another reason.</summary>
@@ -159,13 +164,21 @@ public sealed class AdmissionServiceTests : IDisposable
     private string Stored() =>
         string.Join(";", _db.Admissions.AsNoTracking().OrderBy(a => a.Id).AsEnumerable()
             .Select(a => string.Create(CultureInfo.InvariantCulture, $"{a.Id} {a.Status} {a.AdmittedAt:O} {a.DischargedAt:O} {a.DepartmentId} {a.ResponsibleDoctorId}")))
-        + "|" + _db.AdmissionChanges.Count()
+        + "|" + string.Join(";", _db.AdmissionChanges.AsNoTracking().OrderBy(c => c.Id).AsEnumerable()
+            .Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Id} {c.CorrectedAt:O}")))
         + "|" + string.Join(",", _audit.Actions);
 
     private void AssertRefused(ServiceResult<AdmissionDto> result, ResultStatus status, string error, string before)
     {
         Assert.Equal((status, error), (result.Status, result.Error));
         Assert.Equal(before, Stored());
+    }
+
+    /// <summary>The administrator's correction is a 409 with this text and changes nothing: what is stored is read before the call.</summary>
+    private async Task AssertCorrectionRefusedAsync(int id, AdmissionTransferCorrectionDto dto, string error)
+    {
+        var before = Stored();
+        AssertRefused(await As("admin").Service.CorrectTransferAsync(id, dto), ResultStatus.Conflict, error, before);
     }
 
     // ---------- Admit ----------
@@ -713,11 +726,11 @@ public sealed class AdmissionServiceTests : IDisposable
         Assert.Equal(Start.AddMinutes(30), Assert.Single(stay.Transfers).TransferredAt);
     }
 
-    private void AddRecord(int? stayId, DateTime createdAt, DateTime? deletedAt = null)
+    private void AddRecord(int? stayId, DateTime createdAt, DateTime? deletedAt = null, int? departmentId = null)
     {
         _db.MedicalRecords.Add(new MedicalRecord
         {
-            PatientId = _patientId, DoctorId = _staff["responsible"], AdmissionId = stayId, StayDepartmentId = stayId == null ? null : _x,
+            PatientId = _patientId, DoctorId = _staff["responsible"], AdmissionId = stayId, StayDepartmentId = stayId == null ? null : departmentId ?? _x,
             CreatedAt = createdAt, DeletedAt = deletedAt
         });
         _db.SaveChanges();
@@ -1020,6 +1033,284 @@ public sealed class AdmissionServiceTests : IDisposable
         AssertRefused(await As("admin").Service.CorrectDischargeAsync(id, Reason()), ResultStatus.Conflict, DepartmentGone, before);
     }
 
+    // ---------- Correction of a transfer (X is right, Y wrong) ----------
+
+    /// <summary>A stay of X under the responsible doctor, transferred to Y at 13:00; the clock then shows 13:00.</summary>
+    private async Task<int> TransferredStayAsync()
+    {
+        var id = await AdmitAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("colleague").Service.TransferAsync(id, ToY()));
+        return id;
+    }
+
+    private DateTime Now => _clock.GetUtcNow().UtcDateTime;
+
+    private DateTime?[] Marks(int stayId) => _db.AdmissionChanges.AsNoTracking().Where(c => c.AdmissionId == stayId).OrderBy(c => c.Id)
+        .Select(c => c.CorrectedAt).ToArray();
+
+    /// <summary>A third department Z with its doctor "thirdDoctor", and the transfer to it.</summary>
+    private AdmissionTransferDto ToZ(DateTime? at = null)
+    {
+        var department = AddDepartment("Z");
+        var doctor = _db.AddDoctor("thirdDoctor");
+        doctor.DepartmentId = department;
+        doctor.UserId = _db.AddUser("sub-thirdDoctor", "thirdDoctor").Id;
+        _db.SaveChanges();
+        _staff["thirdDoctor"] = doctor.Id;
+        return new AdmissionTransferDto { DepartmentId = department, ResponsibleDoctorId = doctor.Id, TransferredAt = at };
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the former doctor works elsewhere now; the doctors of X hand over (Q-187)
+    [Trait("Risk", "R-163")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_ReturnsTheStayToItsFormerDepartmentAndDoctor_HidesTheMove_Audited(bool formerDoctorMoved)
+    {
+        var id = await TransferredStayAsync();
+        if (formerDoctorMoved) MoveDoctor("responsible", _y);
+        _clock.Advance(TimeSpan.FromHours(1));
+
+        var stay = Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)));
+
+        Assert.Equal((id, _x, _staff["responsible"], "Test responsible", AdmissionType.Emergency, AdmissionStatus.Admitted, Start, null),
+            (stay.Id, stay.DepartmentId, stay.ResponsibleDoctorId, stay.ResponsibleDoctorName, stay.Type, stay.Status, stay.AdmittedAt, stay.DischargedAt));
+        Assert.Empty(stay.Transfers); // control (rule 4): Transfer_ByADoctorOfTheCurrentDepartment_* shows the move
+        var kept = Assert.Single(_db.AdmissionChanges.AsNoTracking());
+        Assert.Equal((id, _x, _y, _staff["responsible"], Start.AddHours(1), Start.AddHours(2)),
+            (kept.AdmissionId, kept.FromDepartmentId, kept.ToDepartmentId, kept.FromDoctorId, kept.ChangedAt, kept.CorrectedAt));
+        Assert.Equal(new[] { "Admission.Created", "Admission.Transferred", "Admission.TransferCorrected" }, _audit.Actions.ToArray());
+        Assert.Equal(("Admission", id.ToString(CultureInfo.InvariantCulture),
+                $$"""{"PatientId":{{_patientId}},"FromDepartmentId":{{_y}},"DepartmentId":{{_x}},"FromDoctorId":{{_staff["outsideDoctor"]}},"ResponsibleDoctorId":{{_staff["responsible"]}},"TransferredAt":"2026-03-10T13:00:00Z","Reason":"Moved to the wrong department"}"""),
+            (_audit.Entries[2].EntityType, _audit.Entries[2].EntityId, _audit.Entries[2].Details));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_UndoesTheTransferAndEverythingAfterIt_NothingBefore_NoOtherStay()
+    {
+        var id = await AdmitAsync();
+        var other = Accepted(await Service.AdmitAsync(Request(patientId: _db.AddPatient(_db.AddService().Id).Id))).Id;
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("colleague").Service.ChangeResponsibleDoctorAsync(id, Under("colleague")));
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await Service.TransferAsync(id, ToY()));
+        MoveDoctor("doctorWithoutDepartment", _y);
+        // At the same time as the transfer: only the order of entry tells which came first.
+        Accepted(await As("outsideDoctor").Service.ChangeResponsibleDoctorAsync(id, Under("doctorWithoutDepartment")));
+        Accepted(await As("colleague").Service.TransferAsync(other, ToY()));
+        _clock.Advance(TimeSpan.FromHours(1));
+
+        var stay = Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)));
+
+        Assert.Equal((_x, _staff["colleague"]), (stay.DepartmentId, stay.ResponsibleDoctorId));
+        Assert.Equal(new DateTime?[] { null, Now, Now }, Marks(id));
+        Assert.Equal(new DateTime?[] { null }, Marks(other));
+        Assert.Contains($"\"FromDoctorId\":{_staff["doctorWithoutDepartment"]},", _audit.Entries[^1].Details, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-165")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_SentTwice_UndoesOnlyTheLastTransfer_TheEarlierOneOnlyWhenNamed()
+    {
+        var id = await TransferredStayAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+        var toZ = ToZ();
+        var z = toZ.DepartmentId!.Value;
+        Accepted(await As("outsideDoctor").Service.TransferAsync(id, toZ));
+        As("admin");
+
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), NotInDepartment);
+        var first = Accepted(await Service.CorrectTransferAsync(id, Wrong(z)));
+        await AssertCorrectionRefusedAsync(id, Wrong(z), NotInDepartment);
+        Assert.Equal((_y, 1), (first.DepartmentId, first.Transfers.Count));
+        Assert.Equal(new DateTime?[] { null, Now }, Marks(id));
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        var second = Accepted(await Service.CorrectTransferAsync(id, Wrong(_y)));
+        Assert.Equal((_x, _staff["responsible"], 0), (second.DepartmentId, second.ResponsibleDoctorId, second.Transfers.Count));
+        Assert.Equal(new DateTime?[] { Now, Now.AddHours(-1) }, Marks(id)); // the first correction keeps its time
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), NotInDepartment);
+        await AssertCorrectionRefusedAsync(id, Wrong(_x), NoTransfer);
+    }
+
+    [Theory]
+    [InlineData("nothing else")]
+    [InlineData("patient archived")] // the correction only ends an access
+    [InlineData("newer open stay")]
+    [InlineData("former department deleted")]
+    [InlineData("wrong department deleted")]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_ADischargedStay_IsCorrected_AndStaysDischarged(string since)
+    {
+        var id = await TransferredStayAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("outsideDoctor").Service.DischargeAsync(id, At(null)));
+        if (since == "newer open stay") Accepted(await As("nurse").Service.AdmitAsync(Request()));
+        if (since == "patient archived") _db.Patients.Single().ArchivedAt = Now;
+        if (since == "former department deleted") _db.Departments.Remove(_db.Departments.Single(d => d.Id == _x));
+        if (since == "wrong department deleted") _db.Departments.Remove(_db.Departments.Single(d => d.Id == _y));
+        _db.SaveChanges();
+        var newer = await _db.Admissions.AsNoTracking().Where(a => a.Id != id).Select(a => a.Status).ToListAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+
+        var stay = Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)));
+
+        Assert.Equal((_x, _staff["responsible"], AdmissionStatus.Discharged, Start.AddHours(2)),
+            (stay.DepartmentId, stay.ResponsibleDoctorId, stay.Status, stay.DischargedAt));
+        Assert.Equal(new DateTime?[] { Now }, Marks(id));
+        Assert.Equal(newer, await _db.Admissions.AsNoTracking().Where(a => a.Id != id).Select(a => a.Status).ToListAsync());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_ACancelledStay_IsConflict()
+    {
+        // Positive control (rule 4): CorrectTransfer_ReturnsTheStay_* corrects the same stay while it is open.
+        var id = await TransferredStayAsync();
+        Accepted(await As("outsideDoctor").Service.CancelAsync(id));
+
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), "The transfer of a cancelled admission cannot be corrected");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_AStayThatNeverMoved_IsConflict(bool doctorChanged)
+    {
+        var id = await AdmitAsync();
+        if (doctorChanged) Accepted(await As("colleague").Service.ChangeResponsibleDoctorAsync(id, Under("colleague")));
+
+        await AssertCorrectionRefusedAsync(id, Wrong(_x), NoTransfer);
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("colleague").Service.TransferAsync(id, ToY()));
+        Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y))); // once it moved (rule 4)
+    }
+
+    [Theory]
+    [InlineData("former department")]
+    [InlineData("unknown department")]
+    [Trait("Risk", "R-165")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_ADepartmentWhereThePatientIsNot_IsConflict(string named)
+    {
+        var id = await TransferredStayAsync();
+
+        await AssertCorrectionRefusedAsync(id, Wrong(named == "former department" ? _x : 876543), NotInDepartment);
+        Accepted(await Service.CorrectTransferAsync(id, Wrong(_y))); // rule 4
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_TheFormerDepartmentIsGone_IsConflict_UntilTheDischarge()
+    {
+        var id = await TransferredStayAsync();
+        _db.Departments.Remove(_db.Departments.Single(d => d.Id == _x));
+        _db.SaveChanges();
+
+        await AssertCorrectionRefusedAsync(id, Wrong(_y), DepartmentGone);
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("outsideDoctor").Service.DischargeAsync(id, At(null)));
+        Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y))); // no patient lies there any more (rule 4)
+    }
+
+    [Theory]
+    [InlineData("transfer", 60)] // at the time of the wrong transfer
+    [InlineData("transfer", 90)] // before the change of doctor in the wrong department
+    [InlineData("discharge", 60)]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task AfterACorrection_TheUndoneMovesLimitNoTime(string act, int minutes)
+    {
+        var id = await TransferredStayAsync();
+        MoveDoctor("doctorWithoutDepartment", _y);
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("outsideDoctor").Service.ChangeResponsibleDoctorAsync(id, Under("doctorWithoutDepartment")));
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)));
+        var at = Start.AddMinutes(minutes);
+
+        var stay = Accepted(act == "transfer"
+            ? await As("colleague").Service.TransferAsync(id, ToY(at))
+            : await As("colleague").Service.DischargeAsync(id, At(at)));
+
+        Assert.Equal(act == "transfer" ? new[] { (_x, _y, at) } : [],
+            stay.Transfers.Select(t => (t.FromDepartmentId, t.ToDepartmentId, t.TransferredAt)).ToArray());
+        Assert.Equal(act == "transfer" ? null : at, stay.DischargedAt);
+    }
+
+    [Theory]
+    [InlineData("earlier transfer", TransferTooEarly)]
+    [InlineData("record of the wrong department",
+        "The transfer must be after the last change of the responsible doctor and the last medical record of the stay")]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task AfterACorrection_TheEarlierTransferAndTheRecordsStillLimit(string limit, string reason)
+    {
+        var id = await TransferredStayAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+        var toZ = ToZ();
+        var z = toZ.DepartmentId!.Value;
+        Accepted(await As("outsideDoctor").Service.TransferAsync(id, toZ));
+        _clock.Advance(TimeSpan.FromHours(1));
+        if (limit != "earlier transfer") AddRecord(id, Start.AddMinutes(150), departmentId: z);
+        Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(z)));
+        var last = limit == "earlier transfer" ? Start.AddHours(1) : Start.AddMinutes(150);
+        var before = Stored();
+
+        AssertRefused(await As("outsideDoctor").Service.TransferAsync(id, BackToX(last)), ResultStatus.Invalid, reason, before);
+        Accepted(await Service.TransferAsync(id, BackToX(last.AddTicks(10)))); // one microsecond after it (rule 4)
+    }
+
+    [Fact]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task AfterACorrection_OnlyTheFormerDepartmentActs()
+    {
+        var id = await TransferredStayAsync();
+        _clock.Advance(TimeSpan.FromHours(1));
+        Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)));
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var before = Stored();
+
+        AssertRefused(await As("outsideDoctor").Service.TransferAsync(id, BackToX()), ResultStatus.Forbidden, OnlyTransfer, before);
+        AssertRefused(await Service.ChangeResponsibleDoctorAsync(id, Under("outsideDoctor")), ResultStatus.Forbidden, OnlyChangeDoctor, before);
+        AssertRefused(await Service.DischargeAsync(id, At(null)), ResultStatus.Forbidden, OnlyDepartmentDoctor, before);
+        AssertRefused(await Service.CancelAsync(id), ResultStatus.Forbidden, OnlyCancel, before);
+        Accepted(await As("colleague").Service.ChangeResponsibleDoctorAsync(id, Under("colleague")));
+        Assert.Equal(AdmissionStatus.Cancelled, Accepted(await As("nurse").Service.CancelAsync(id)).Status); // she admitted (Q-183)
+    }
+
+    [Fact]
+    [Trait("Risk", "R-159")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectTransfer_ChangesNoRecord()
+    {
+        var id = await TransferredStayAsync();
+        AddRecord(id, Start.AddHours(1), departmentId: _y);
+        AddRecord(id, Start.AddMinutes(90), Start.AddMinutes(95), _y);
+        string[] Records() => _db.MedicalRecords.AsNoTracking().OrderBy(m => m.Id).AsEnumerable()
+            .Select(m => System.Text.Json.JsonSerializer.Serialize(m)).ToArray();
+        var before = Records();
+        Assert.Equal(2, before.Length);
+        _clock.Advance(TimeSpan.FromHours(1));
+
+        Accepted(await As("admin").Service.CorrectTransferAsync(id, Wrong(_y)));
+
+        Assert.Equal(before, Records());
+    }
+
     // ---------- Unknown ids, reading ----------
 
     [Fact]
@@ -1036,6 +1327,7 @@ public sealed class AdmissionServiceTests : IDisposable
         AssertRefused(await Service.ChangeResponsibleDoctorAsync(765432, Under("colleague")), ResultStatus.NotFound, missing, before);
         AssertRefused(await Service.CancelAsync(765432), ResultStatus.NotFound, missing, before);
         AssertRefused(await As("admin").Service.CorrectDischargeAsync(765432, Reason()), ResultStatus.NotFound, missing, before);
+        AssertRefused(await Service.CorrectTransferAsync(765432, Wrong(_x)), ResultStatus.NotFound, missing, before);
     }
 
     [Fact]

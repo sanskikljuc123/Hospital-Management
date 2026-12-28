@@ -1,0 +1,18 @@
+{
+  "id": "B-0982",
+  "control": "A transfer of an archived patient is corrected (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (transfer == null) return",
+  "replace": "if (transfer == null || await _context.Patients.AnyAsync(p => p.Id == admission.PatientId && p.ArchivedAt != null, cancellationToken)) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_ADischargedStay_IsCorrected_AndStaysDischarged",
+      "row": "patient archived"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

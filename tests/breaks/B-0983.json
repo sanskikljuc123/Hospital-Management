@@ -1,0 +1,18 @@
+{
+  "id": "B-0983",
+  "control": "A transfer of an earlier stay is corrected (Q-196)",
+  "risks": [
+    "R-158"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (transfer == null) return",
+  "replace": "if (transfer == null || await _context.Admissions.AnyAsync(a => a.PatientId == admission.PatientId && a.Id > admission.Id, cancellationToken)) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_ADischargedStay_IsCorrected_AndStaysDischarged",
+      "row": "newer open stay"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

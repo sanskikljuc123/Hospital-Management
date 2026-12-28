@@ -1,0 +1,15 @@
+{
+  "id": "B-1194",
+  "control": "A correction locks the former department, so it is not deleted meanwhile (Q-196)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "_context.FindDepartmentForUpdateAsync(transfer.FromDepartmentId, cancellationToken)",
+  "replace": "_context.Departments.FindAsync(new object[] { transfer.FromDepartmentId }, cancellationToken)",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.CorrectionAndDeletingTheFormerDepartment_AtOnce_TheFirstWins"
+  ],
+  "expect_message": "requests waited"
+}

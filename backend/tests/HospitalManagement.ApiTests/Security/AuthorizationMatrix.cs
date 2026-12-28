@@ -34,6 +34,7 @@ public static class AuthorizationMatrix
         new("GET", "/api/Admission/{id}", "ADN", PatientOwnOnly: true),
         new("POST", "/api/Admission", "DN"),
         new("POST", "/api/Admission/{id}/transfer", "D"),
+        new("POST", "/api/Admission/{id}/correct-transfer", "A"),
         new("POST", "/api/Admission/{id}/responsible-doctor", "D"),
         new("POST", "/api/Admission/{id}/discharge", "D"),
         new("POST", "/api/Admission/{id}/cancel", "DN"),

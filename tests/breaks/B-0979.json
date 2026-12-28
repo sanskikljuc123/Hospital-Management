@@ -1,0 +1,15 @@
+{
+  "id": "B-0979",
+  "control": "A transfer already corrected is not corrected again (Q-196)",
+  "risks": [
+    "R-165"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.AdmissionId == admission.Id && c.CorrectedAt == null && c.FromDepartmentId",
+  "replace": "c.AdmissionId == admission.Id && c.FromDepartmentId",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_SentTwice_UndoesOnlyTheLastTransfer_TheEarlierOneOnlyWhenNamed"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

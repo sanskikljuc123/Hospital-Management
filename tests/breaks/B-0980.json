@@ -1,0 +1,18 @@
+{
+  "id": "B-0980",
+  "control": "The department the patient came from is not the wrong one (Q-196)",
+  "risks": [
+    "R-165"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (dto.DepartmentId != admission.DepartmentId) return",
+  "replace": "if (dto.DepartmentId != admission.DepartmentId && !await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.FromDepartmentId == dto.DepartmentId, cancellationToken)) return",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.CorrectTransfer_ADepartmentWhereThePatientIsNot_IsConflict",
+      "row": "former department"
+    }
+  ],
+  "expect_message": "The patient is not"
+}

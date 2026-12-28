@@ -5,8 +5,8 @@
     "R-160"
   ],
   "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "a.Changes.Where(c => c.FromDepartmentId != c.ToDepartmentId)",
-  "replace": "a.Changes",
+  "find": "a.Changes.Where(c => c.FromDepartmentId != c.ToDepartmentId && c.CorrectedAt == null)",
+  "replace": "a.Changes.Where(c => c.CorrectedAt == null)",
   "level": "unit",
   "tests": [
     "AdmissionServiceTests.ChangeResponsibleDoctor_ByADoctorOfTheDepartment_IsNoTransfer_KeepsTheFormerOne_Audited"

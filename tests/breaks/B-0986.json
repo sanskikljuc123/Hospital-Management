@@ -1,0 +1,15 @@
+{
+  "id": "B-0986",
+  "control": "A cancelled stay's transfer is not corrected (Q-196)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (admission.Status == AdmissionStatus.Cancelled) return ServiceResult<AdmissionDto>.Conflict(TransferOfCancelledStay);",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.CorrectTransfer_ACancelledStay_IsConflict"
+  ],
+  "expect_message": "The transfer of a"
+}

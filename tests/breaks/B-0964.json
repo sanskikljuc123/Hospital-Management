@@ -5,7 +5,7 @@
     "R-160"
   ],
   "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt, cancellationToken) || ",
+  "find": "await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt && c.CorrectedAt == null, cancellationToken) || ",
   "replace": "",
   "level": "unit",
   "tests": [

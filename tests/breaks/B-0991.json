@@ -1,0 +1,18 @@
+{
+  "id": "B-0991",
+  "control": "The transfers before a corrected one still limit the time (Q-196)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.FromDepartmentId != c.ToDepartmentId && c.CorrectedAt == null) .MaxAsync",
+  "replace": "c.FromDepartmentId != c.ToDepartmentId && !_context.AdmissionChanges.Any(o => o.AdmissionId == id && o.CorrectedAt != null)) .MaxAsync",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.AfterACorrection_TheEarlierTransferAndTheRecordsStillLimit",
+      "row": "earlier transfer"
+    }
+  ],
+  "expect_message": "The transfer must be"
+}

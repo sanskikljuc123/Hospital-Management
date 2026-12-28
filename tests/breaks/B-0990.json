@@ -1,0 +1,18 @@
+{
+  "id": "B-0990",
+  "control": "A corrected transfer and the changes of doctor after it limit no transfer time (Q-196)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "c.ChangedAt >= transferredAt && c.CorrectedAt == null",
+  "replace": "c.ChangedAt >= transferredAt",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AdmissionServiceTests.AfterACorrection_TheUndoneMovesLimitNoTime",
+      "row": "minutes: 90"
+    }
+  ],
+  "expect_message": "the request must be accepted"
+}

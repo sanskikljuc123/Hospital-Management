@@ -24,7 +24,7 @@ other ID, existing or not. **Own, signed only** — as Own, and a draft medical 
 patient: their own draft gets the same 403 as any other id (R-101, Q-131). **Linked** — allowed only for a Doctor
 account linked to a doctor profile; 403 otherwise. **Team** — allowed only for a record of a patient in the caller's
 care team (Q-139, Q-140): the doctors of the patient's counting appointments and the doctors and nurses of the
-departments they were booked in, and in the same way of the patient's stays that were not cancelled, with the former departments and responsible doctors (Q-178, Q-187) and every doctor who has a draft or signed record on
+departments they were booked in, and in the same way of the patient's stays that were not cancelled, with the former departments and responsible doctors (Q-178, Q-187), except of a corrected transfer (Q-196), and every doctor who has a draft or signed record on
 the stay that is not deleted (Q-177, Q-186, Q-194); outside it, and for an unknown id, an empty 403, and a list leaves the record out
 (R-107, R-111). Signing also needs the doctor of the record's appointment, or the doctor named on a stay's record (R-159), and
 deleting a draft its author: another linked doctor gets 403 with the reason (R-100, R-105). **Team or emergency** — as
@@ -56,6 +56,7 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `POST /api/Admission/{id}/discharge` | 403 | Own department | 403 | 403 | 403 | R-163 |
 | `POST /api/Admission/{id}/cancel` | 403 | Own department | Own department, own admission only | 403 | 403 | R-163 |
 | `POST /api/Admission/{id}/correct-discharge` | Yes | 403 | 403 | 403 | 403 | R-005, R-163 |
+| `POST /api/Admission/{id}/correct-transfer` | Yes | 403 | 403 | 403 | 403 | R-005, R-163, R-165 |
 | `GET /api/AuditLog` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `GET /api/Department`, `GET /api/Department/{id}` | Yes | Yes | Yes | Yes | 403 | R-015 |
 | `POST/PUT/DELETE /api/Department…` | Yes | 403 | 403 | 403 | 403 | R-005 |
@@ -196,6 +197,8 @@ Y, where P is admitted under D2; doctor DZ and nurse NZ work in Z (`StayAccessTe
 | The admission is cancelled; the same with an earlier discharged stay or a booked visit in Y | D2, D3 and NY are outside again; they keep the access |
 | DZ or NZ lists; reads, saves, deletes or adds an addendum, DZ also signs, on P's draft, signed record or an unknown id | The list leaves them out; the same empty 403 for each; nothing changes |
 | D2 transfers P to Z under DZ; the admission is then cancelled (F-22.6) | DZ and NZ gain the access, D2, D3 and NY keep it; then all are outside (Q-178) |
+| An administrator corrects the transfer to Z, also after a change of doctor there; the same when Z also has a visit, an earlier stay, or had this stay before (F-22.16) | DZ, NZ and the other doctors of Z are outside, D2, D3 and NY keep the access; Z keeps it too (Q-196) |
+| A nurse of Z started a draft for DZ before that correction (`StayRecordTests`) | The nurse gets an empty 403; DZ saves and signs it, starts no other (403 with the reason); after deleting the only draft DZ is outside (Q-198) |
 | D2 hands P to another doctor of Y, then moves to another department (`CareTeamPropertyTests`) | D2 keeps the access (Q-186, Q-187) |
 | P's draft on the stay was started before the transfer to Z: NY saves it; a nurse of Z saves it; the doctor named on it signs; Z's responsible doctor signs (`StayRecordTests`) | 200; 403 with the reason; 200; 403 with the reason (Q-179) |
 | D2 moves to Z; the admission is then cancelled | D2 and Y keep the access, DZ gets none; then D2 has none |

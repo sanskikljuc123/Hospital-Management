@@ -110,6 +110,55 @@ public class StayRecordTests : IAsyncLifetime
 
     [Fact]
     [Trait("Risk", "R-159")]
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectedTransfer_TheDoctorOfADraftFinishesIt_TheNurseWhoStartedItCannot()
+    {
+        var y = await _data.CreateDepartmentAsync();
+        var (wrongDoctor, wrongDoctorId) = await _data.LinkedDoctorAsync(y);
+        var (wrongNurse, _) = await _data.LinkedNurseAsync(y);
+        await _data.TransferAsync(_doctor, _stay, y, wrongDoctorId);
+        var draft = await DraftAsync(wrongNurse);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(wrongNurse, "GET", $"/api/MedicalRecord/{draft}")).Status); // rule 4
+        await _data.CorrectTransferAsync(_stay, y);
+
+        var byNurse = await SendAsync(wrongNurse, "PUT", $"/api/MedicalRecord/{draft}", new { revision = 1, pulseBpm = 80 });
+        var diagnosed = await SendAsync(wrongDoctor, "PUT", $"/api/MedicalRecord/{draft}", new { revision = 1, diagnosis = "Synthetic diagnosis", pulseBpm = 80 });
+        var signedByRight = await SendAsync(_responsible, "POST", $"/api/MedicalRecord/{draft}/sign", new { revision = 2 });
+        var another = await SendAsync(wrongDoctor, "POST", "/api/MedicalRecord", new { patientId = _patientId, admissionId = _stay, pulseBpm = 72 });
+
+        Assert.Equal((HttpStatusCode.Forbidden, ""), byNurse);
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (diagnosed.Status, signedByRight.Status, another.Status));
+        ErrorBody.AssertDetail(JsonDocument.Parse(signedByRight.Body).RootElement, "Only the doctor named on the record can sign it");
+        ErrorBody.AssertDetail(JsonDocument.Parse(another.Body).RootElement, "Only a doctor of the patient's current department can write a record on the admission");
+        Assert.Equal(1, await _data.RecordCountInDbAsync(_patientId)); // the refused record is not stored (rule 5)
+        await _data.SignRecordAsync(wrongDoctor, draft); // asserts 200
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(wrongDoctor, "GET", $"/api/MedicalRecord/{draft}")).Status);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-159")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task CorrectedTransfer_DeletingTheOnlyDraft_EndsTheDoctorsAccess()
+    {
+        var y = await _data.CreateDepartmentAsync();
+        var (wrongDoctor, wrongDoctorId) = await _data.LinkedDoctorAsync(y);
+        var right = await DraftAsync(_responsible);
+        await _data.TransferAsync(_doctor, _stay, y, wrongDoctorId);
+        var own = await DraftAsync(wrongDoctor);
+        await _data.CorrectTransferAsync(_stay, y);
+        Assert.Equal(new[] { right, own }, Ids((await SendAsync(wrongDoctor, "GET", "/api/MedicalRecord")).Body).Order().ToArray()); // rule 4
+
+        var deleted = await SendAsync(wrongDoctor, "DELETE", $"/api/MedicalRecord/{own}");
+
+        Assert.Equal(HttpStatusCode.NoContent, deleted.Status);
+        Assert.Equal((HttpStatusCode.OK, "[]"), await SendAsync(wrongDoctor, "GET", "/api/MedicalRecord"));
+        Assert.Equal((HttpStatusCode.Forbidden, ""), await SendAsync(wrongDoctor, "GET", $"/api/MedicalRecord/{right}"));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-159")]
     [Trait("Risk", "R-144")]
     [Trait("Scenario", "F-22.9")]
     [Trait("Scenario", "F-22.10")]
