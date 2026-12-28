@@ -80,11 +80,11 @@ public sealed class LongServiceListSteps
         Assert.False((await StateAsync(last)).OnScreen, $"Service {number:D3} is on screen before any scroll");
         var moves = 0;
         var state = await StateAsync(last);
-        for (; moves < 200 && !state.OnScreen; moves++)
+        for (; moves < MaxMoves && !state.OnScreen; moves++)
         {
-            await _browser.Page.Mouse.WheelAsync(0, 600);
+            await _browser.Page.Mouse.WheelAsync(0, WheelStep);
             // The wheel only starts a scroll; wait until the box has moved or cannot move further. A wheel that moved
-            // nothing within 2 s is not an error here: the next one tries again, and the limit of 200 still ends it.
+            // nothing within 2 s is not an error here: the next one tries again, and the limit of MaxMoves still ends it.
             await last.EvaluateAsync(
                 "(el, top) => new Promise(done => { const b = " + ScrollBox + "; const end = performance.now() + 2000; " +
                 "const check = () => (!b || b.scrollTop !== top || b.scrollTop >= b.scrollHeight - b.clientHeight - 1 || performance.now() > end) " +
@@ -93,14 +93,23 @@ public sealed class LongServiceListSteps
             state = await StateAsync(last);
         }
         // Written, so a runner that comes near the limit shows in the output before it fails.
-        _output.WriteLine($"UI-BND-09: service {number:D3} on screen after {moves} wheel moves of 600 px");
+        _output.WriteLine($"UI-BND-09: service {number:D3} on screen after {moves} wheel moves of {WheelStep} px");
         Assert.True(state.OnScreen,
-            $"Service {number:D3} not on screen after {moves} wheel moves of 600 px over the table: {state.Detail}");
+            $"Service {number:D3} not on screen after {moves} wheel moves of {WheelStep} px over the table: {state.Detail}");
     }
 
     /// <summary>The nearest box around the row that scrolls (the table body with scroll.y), found from the row itself.</summary>
     private const string ScrollBox =
         "(() => { let b = el.parentElement; while (b && !['auto', 'scroll'].includes(getComputedStyle(b).overflowY)) b = b.parentElement; return b; })()";
+
+    /// <summary>
+    /// Less than the 380 px the table body shows, so no step can carry the row past the view: services listed after it
+    /// (the stack keeps some, Q-094) would otherwise let a 600 px step jump over it.
+    /// </summary>
+    private const int WheelStep = 200;
+
+    /// <summary>Enough for about 1,000 rows of 77 px, the row height on the CI runner, at 200 px a move.</summary>
+    private const int MaxMoves = 400;
 
     private sealed record RowState(bool OnScreen, double ScrollTop, string Detail);
 

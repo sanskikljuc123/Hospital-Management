@@ -892,8 +892,9 @@ them the 3 new ones. Each new scenario also has positive controls inside it: the
 site on no list (`e2e-control.invalid`) and opens a message box (UI-SEC-01), and writes a refresh token to each store
 (UI-SEC-02), and the same checks must find exactly those. The first run found that every page calls Google Fonts
 (`headings.css`); that origin is listed by name (RISK_REGISTER Q-200). UI-BND-09 wrote 1613 ms from typing the address
-to the table on the page, and 64 of the 200 allowed wheel moves to reach service 500 (local machine); no time limit is
-asserted (Q-199).
+to the table on the page, and, with steps of 200 px, 218 of the 400 allowed wheel moves to reach service 500 (local machine); no time limit is
+asserted (Q-199). On the CI runner the first version, with steps of 600 px, failed: services listed after the 500 and taller
+rows there let one step carry row 500 past the 380 px the table body shows; the step is now 200 px, less than that view.
 
 | Break (production code) | Scenario | How it failed |
 |---|---|---|
@@ -906,7 +907,7 @@ asserted (Q-199).
 | `Patients.tsx`: the last-name column rendered as HTML | UI-SEC-01 | `Not shown as typed: Patients table: XSS … <script>alert(7)</script>`, `shown: … Patients table: XSS …` |
 | `keycloak.ts`: the refresh token written to `sessionStorage` after sign-in | UI-SEC-02 | `Assert.Empty()`: `["sessionStorage hm-refresh: the refresh_token", "sessionStorage hm-refresh: a JWT"]` (store and key only, no token value) |
 | `Services.tsx`: `pagination={{ pageSize: 10 }}` | UI-BND-09 | the no-pager check: `Expected: 0`, `Actual: 1` list on the page |
-| `Services.tsx`: no `scroll={{ y: 380 }}`, and the table's box clipped to 380 px (`maxHeight: 380, overflow: "hidden"`) | UI-BND-09 | `Service 500 not on screen after 200 wheel moves of 600 px over the table` |
+| `Services.tsx`: no `scroll={{ y: 380 }}`, and the table's box clipped to 380 px (`maxHeight: 380, overflow: "hidden"`) | UI-BND-09 | `Service 500 not on screen after 400 wheel moves of 200 px over the table: row top 32850 bottom 32915, window height 720, box scrollTop 0 of 0, at the row's middle: nothing` |
 
 The clip alone, with `scroll.y` kept, failed once and passed once: the last row then sits at the edge of the box, so it
 is not used as evidence. Not broken here: the doctor's address and View panel and the patient's View panel (read by the
