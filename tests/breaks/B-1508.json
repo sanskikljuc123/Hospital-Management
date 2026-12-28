@@ -1,0 +1,15 @@
+{
+  "id": "B-1508",
+  "control": "The DTO carries the version",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpdatedAt = a.UpdatedAt, Version = a.Version",
+  "replace": "UpdatedAt = a.UpdatedAt",
+  "level": "unit",
+  "tests": [
+    "AppointmentVersionTests.Book_NewAppointment_HasVersion1"
+  ],
+  "expect_message": "Expected: Tuple (1, 1)"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1509",
+  "control": "The DTO carries the version (HTTP)",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpdatedAt = a.UpdatedAt, Version = a.Version",
+  "replace": "UpdatedAt = a.UpdatedAt",
+  "level": "api",
+  "tests": [
+    "AppointmentVersionContractTests.PostAndGetAppointment_New_CarryVersion1"
+  ],
+  "expect_message": "Expected: [1, 1, 1]"
+}

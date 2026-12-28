@@ -1,0 +1,18 @@
+{
+  "id": "B-1481",
+  "control": "Patient: 30 minutes only (HTTP)",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (patientBooking && dto.DurationMinutes != PatientBookingMinutes)",
+  "replace": "if (patientBooking && dto.DurationMinutes > PatientBookingMinutes)",
+  "level": "api",
+  "tests": [
+    {
+      "test": "PatientBookingContractTests.PostAppointment_PatientOtherThan30Minutes_Returns400WithTheRule_AndBooksNothing",
+      "row": "minutes: 29"
+    }
+  ],
+  "expect_message": "Expected: BadRequest"
+}

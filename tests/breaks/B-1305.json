@@ -2,14 +2,19 @@
   "id": "B-1305",
   "control": "A refused edit shows the API's reason (R-062)",
   "risks": [
-    "R-062"
+    "R-062",
+    "R-088"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "message.success(\"Appointment saved\");\n                  setDrawer(undefined);\n                } catch (reason) {\n                  message.error(reason as string);",
-  "replace": "message.success(\"Appointment saved\");\n                  setDrawer(undefined);\n                } catch {\n                  message.error(\"Save failed\");",
+  "find": "message.success(\"Appointment saved\");\n                  setDrawer(undefined);\n                } catch (failure) {\n                  const refusal = failure as UpdateRefusal;\n                  message.error(refusal.message);",
+  "replace": "message.success(\"Appointment saved\");\n                  setDrawer(undefined);\n                } catch (failure) {\n                  const refusal = failure as UpdateRefusal;\n                  message.error(\"Save failed\");",
   "level": "component",
   "tests": [
-    "src/pages/Appointment/appointments.test.tsx > EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow"
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow",
+    {
+      "test": "src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList",
+      "expect_message": "Unable to find an element with the text: Someone else changed"
+    }
   ],
   "expect_message": "Unable to find an element with the text: The doctor already has an appointment in that time slot"
 }

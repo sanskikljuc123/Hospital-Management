@@ -1,0 +1,15 @@
+{
+  "id": "B-1518",
+  "control": "The refused edit carries its status",
+  "risks": [
+    "R-088"
+  ],
+  "file": "frontend-web/src/features/appointment/appointmentSlice.ts",
+  "find": "status: axios.isAxiosError(error) ? error.response?.status : undefined,",
+  "replace": "status: undefined,",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList"
+  ],
+  "expect_message": "expected 'Scheduled' to be 'Confirmed'"
+}

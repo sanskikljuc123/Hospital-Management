@@ -1,0 +1,20 @@
+{
+  "id": "B-1503",
+  "control": "A PUT with another version is refused (HTTP)",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (dto.Version != appointment.Version) return ServiceResult<AppointmentDto>.Conflict(StaleVersion);",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "AppointmentVersionContractTests.PutAppointment_StaleVersion_Returns409WithTheReason_AndChangesNothing",
+    "AppointmentWriteAccessTests.PutAppointment_PatientWithStaleVersion_Returns403Empty_NotTheStaleReason",
+    {
+      "test": "ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409",
+      "expect_message": "Expected: [OK, Conflict]"
+    }
+  ],
+  "expect_message": "Expected: Conflict"
+}

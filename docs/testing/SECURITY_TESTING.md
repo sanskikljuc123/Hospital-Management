@@ -43,8 +43,8 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 |---|---|---|---|---|---|---|
 | `GET /api/Appointment` | Yes | Yes | Yes | Own (filtered list) | 403 | R-002 |
 | `GET /api/Appointment/{id}` | Yes | Yes | Yes | Own | 403 | R-002, R-004 |
-| `POST /api/Appointment` | Yes | Yes | Yes | Own (`patientId` must be theirs) | 403 | R-002 |
-| `PUT /api/Appointment/{id}` | Yes | Yes | Yes | 403 | 403 | R-014 |
+| `POST /api/Appointment` | Yes | Yes | Yes | Own (`patientId` must be theirs) | 403 | R-002, R-089 |
+| `PUT /api/Appointment/{id}` | Yes | Yes | Yes | 403 | 403 | R-014, R-088 |
 | `PUT /api/Appointment/{id}` with `status: Completed` | 403 | Yes (once started) | 403 | 403 | 403 | R-014 |
 | `POST /api/Appointment/{id}/cancel` | Yes | Yes | Yes | Own | 403 | R-002, R-004 |
 | `POST /api/Appointment/{id}/correct-status` | Yes | 403 | 403 | 403 | 403 | R-005, R-022 |

@@ -79,6 +79,28 @@ public class AppointmentWriteAccessTests : IAsyncLifetime
         Assert.Equal(DateTimeKind.Utc, stored.Kind); // rule 17: DateTime equality ignores Kind
     }
 
+    [Fact]
+    [Trait("Risk", "R-088")]
+    [Trait("Risk", "R-014")]
+    [Trait("Scenario", "F-04.2")]
+    public async Task PutAppointment_PatientWithStaleVersion_Returns403Empty_NotTheStaleReason()
+    {
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        var before = await nurse.GetFromJsonAsync<JsonElement>($"/api/Appointment/{_appointmentId}", TestData.Json);
+        Assert.Equal(1, before.GetProperty("version").GetInt32()); // precondition (rule 18)
+        var body = JsonSerializer.SerializeToNode(TestData.UpdateBody(before, "Confirmed"), TestData.Json)!.AsObject();
+        body["version"] = 0;
+        using var patient = _factory.ClientFor(_patient);
+
+        var response = await patient.PutAsJsonAsync($"/api/Appointment/{_appointmentId}", body, TestData.Json);
+
+        // The patient refusal comes first: a patient never learns about versions.
+        await AssertRefusedAsync(response, nurse, before.GetRawText(), ["Appointment.Created"], notifications: 1);
+        // Positive control (rule 4): the same body from staff reaches the version check.
+        await ErrorBody.AssertRefusedAsync(await nurse.PutAsJsonAsync($"/api/Appointment/{_appointmentId}", body, TestData.Json),
+            HttpStatusCode.Conflict, "Someone else changed this appointment in the meantime. Reload it and try again.");
+    }
+
     [Theory]
     [InlineData("Doctor")]
     [InlineData("Nurse")]

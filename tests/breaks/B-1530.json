@@ -1,0 +1,15 @@
+{
+  "id": "B-1530",
+  "control": "An unknown id is not found before the version is compared",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (appointment == null) return ServiceResult<AppointmentDto>.NotFound($\"Appointment with ID {id} not found\"); // Compared under the row lock",
+  "replace": "if (appointment == null || dto.Version != appointment.Version) return ServiceResult<AppointmentDto>.Conflict(StaleVersion); // Compared under the row lock",
+  "level": "unit",
+  "tests": [
+    "AppointmentVersionTests.Update_UnknownId_IsNotFound_WhateverTheVersion"
+  ],
+  "expect_message": "Expected: Tuple (NotFound"
+}

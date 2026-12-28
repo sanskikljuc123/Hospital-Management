@@ -270,9 +270,10 @@ public sealed class TestData
             """).SingleAsync();
     }
 
-    /// <summary>A PUT body with every field as it is now (so nothing is cleared), the given status, optionally a new time.</summary>
+    /// <summary>A PUT body with every field as it is now (so nothing is cleared), including the version it read (R-088), the given status, optionally a new time.</summary>
     public static object UpdateBody(JsonElement current, string status, DateTime? moveTo = null) => new
     {
+        version = current.GetProperty("version").GetInt32(),
         doctorId = current.GetProperty("doctorId").GetInt32(),
         serviceId = current.GetProperty("serviceId").ValueKind == JsonValueKind.Number
             ? current.GetProperty("serviceId").GetInt32() : (int?)null,

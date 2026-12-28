@@ -1,0 +1,22 @@
+{
+  "id": "B-1500",
+  "control": "Duration rule after past and time zone",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (dto.ScheduledAt.Kind == DateTimeKind.Unspecified) return MissingTimeZone(); var scheduledAt = dto.ScheduledAt.ToUniversalTime(); if (scheduledAt <= UtcNow) return ServiceResult<AppointmentDto>.Invalid(\"An appointment must be scheduled in the future\"); // A patient booking for themselves",
+  "replace": "if (IsPatientBookingForThemselves() && dto.DurationMinutes != PatientBookingMinutes) return ServiceResult<AppointmentDto>.Invalid(PatientDurationOnly); if (dto.ScheduledAt.Kind == DateTimeKind.Unspecified) return MissingTimeZone(); var scheduledAt = dto.ScheduledAt.ToUniversalTime(); if (scheduledAt <= UtcNow) return ServiceResult<AppointmentDto>.Invalid(\"An appointment must be scheduled in the future\"); // A patient booking for themselves",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientBookingLimitTests.Book_PatientWithoutTimeZoneAndNot30_IsRefusedForTheTimeZone",
+      "expect_message": "scheduledAt must include a time zone"
+    },
+    {
+      "test": "PatientBookingLimitTests.Book_PatientInThePastAndNot30_IsRefusedAsPast",
+      "expect_message": "An appointment must be scheduled in"
+    }
+  ],
+  "expect_message": "scheduledAt must include a time zone"
+}

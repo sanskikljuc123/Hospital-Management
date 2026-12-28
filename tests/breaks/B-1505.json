@@ -1,0 +1,23 @@
+{
+  "id": "B-1505",
+  "control": "Update and cancel raise the version",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "appointment.Version += 1; await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentUpdated",
+  "replace": "await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentUpdated",
+  "level": "unit",
+  "tests": [
+    "AppointmentVersionTests.Update_CurrentVersion_IsSaved_AndRaisesTheVersionByOne",
+    {
+      "test": "AppointmentVersionTests.Cancel_BeforeStart_RaisesTheVersionByOne",
+      "expect_message": "Expected: Tuple (Ok, 2, 2)"
+    },
+    {
+      "test": "AppointmentVersionTests.Update_NotesOfCompletedVisitWithCurrentVersion_IsSaved_AndRaisesIt",
+      "expect_message": "Expected: 2"
+    }
+  ],
+  "expect_message": "Expected: Tuple (2, 2)"
+}

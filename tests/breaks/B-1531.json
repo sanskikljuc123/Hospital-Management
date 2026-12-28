@@ -1,0 +1,15 @@
+{
+  "id": "B-1531",
+  "control": "A booking without a length is 30 minutes",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Domain/Dtos/AppointmentDtos.cs",
+  "find": "public int DurationMinutes { get; set; } = 30; [MaxLength(500)] public string? Reason { get; set; } } public class AppointmentUpdateDto",
+  "replace": "public int DurationMinutes { get; set; } = 45; [MaxLength(500)] public string? Reason { get; set; } } public class AppointmentUpdateDto",
+  "level": "unit",
+  "tests": [
+    "PatientBookingLimitTests.Book_PatientWithoutDuration_IsScheduledFor30Minutes"
+  ],
+  "expect_message": "Expected: Tuple (Ok, null, 30)"
+}

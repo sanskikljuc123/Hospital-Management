@@ -106,6 +106,9 @@ API ✅ · UI ✅ (Appointments page, Q-102); a patient picks doctor, service, t
 | F-03.10 | Time sent without a time zone, or with an offset (e.g. across a daylight-saving change) | Without a time zone: 400, nothing booked or changed (also on `PUT`). With `Z` or an offset: stored as the same instant in UTC (`09:00+01:00` → `08:00Z`) | R-051 |
 | F-03.11 | Web page: Book is double-clicked | Exactly one booking request (Q-103 1); component tests, no scenario test (Q-103 5) | R-122, R-062 |
 | F-03.12 | Web page: 09:00 local is picked, on either side of a daylight-saving change | Sent with that day's offset and shown as 09:00 again (Q-102); component tests, no scenario test (Q-103 5) | R-060, R-065 |
+| F-03.13 | A patient books a length other than 30 minutes | 400 "A patient can book only 30-minute appointments", nothing booked; without a length the visit is 30 minutes. Checked after the time zone and "in the past", before "archived"; staff, and a patient who also has a staff role, book any length | R-089 |
+| F-03.14 | A patient with 3 upcoming visits (Scheduled or Confirmed, start still ahead) books another | 409 "You already have 3 upcoming appointments. Cancel one before booking another.", nothing booked. A cancelled visit, or one that starts now or has started, frees a place; only the patient's own visits count; checked after "archived" and before "doctor busy"; staff are not limited | R-089 |
+| F-03.15 | One patient at 2 upcoming visits sends two bookings at the same moment | Exactly one is saved (201), the other gets the 409 of F-03.14; counted under the patient's row lock, so decided by the database, not by timing | R-089 |
 
 ### F-04 Confirmation
 
@@ -117,6 +120,9 @@ Steps: staff confirm a scheduled appointment. API ✅ · UI ✅ (Appointments pa
 | F-04.2 | Patient tries to confirm | 403 (patients cannot `PUT`) | R-014 |
 | F-04.3 | Confirm a final appointment | 409 | R-014 |
 | F-04.4 | Web page: staff change only the status or the notes | The `PUT` sends back every stored field and the exact `scheduledAt` the API returned, so it is not a move; the API keeps the chosen status (Q-102); component tests, no scenario test (Q-103 5) and the API test `AppointmentRoundTripTests` | R-087, R-059 |
+| F-04.5 | `PUT` with the current version, another version, or none | Current: 200 and the version goes up by one (as on every stored change: `PUT`, cancel, status correction). Another version, older or newer: 409 "Someone else changed this appointment in the meantime. Reload it and try again.", nothing stored, audited or sent. None: 400 naming `Version`. An unknown id is still 404; a patient still gets the empty 403. Appointments stored before versions existed have version 1 | R-088 |
+| F-04.6 | Two staff save the same appointment, from the same version, at the same moment | Exactly one is stored (200, version 2); the other gets the 409 of F-04.5. Compared under the appointment's row lock | R-088 |
+| F-04.7 | Web page: the edit form is saved after a colleague changed the appointment | The form sends the version of the appointment as loaded when it opened; on 409 it shows the reason, keeps the input and reloads the list; on any other refusal it does not reload; component tests, no scenario test (Q-103 5) | R-088, R-062 |
 
 ### F-05 Rescheduling
 

@@ -1,0 +1,15 @@
+{
+  "id": "B-1534",
+  "control": "A visit a minute away still counts as upcoming",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a.PatientId == patientId && a.ScheduledAt > now",
+  "replace": "a.PatientId == patientId && a.ScheduledAt > now.AddMinutes(1)",
+  "level": "unit",
+  "tests": [
+    "PatientBookingLimitTests.Book_PatientWithThreeWhereOneStartsInAMinute_IsConflict"
+  ],
+  "expect_message": "Expected: Tuple (Conflict"
+}
