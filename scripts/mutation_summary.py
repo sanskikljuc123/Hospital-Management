@@ -14,7 +14,7 @@ Works on both Stryker.NET (backend) and StrykerJS (frontend-web) reports: both u
 schema. Fails when it cannot map a mutant to the diff, rather than passing a change it could not check.
 
 Reads files and runs `git diff` only.
-Usage: python3 -I scripts/mutation_summary.py <mutation-report.json> [<base commit>] [--fail-on-changed]
+Usage: python3 -I scripts/mutation_summary.py <mutation-report.json> [<base commit> [--fail-on-changed]]
 """
 import json
 import pathlib
@@ -67,6 +67,9 @@ def main():
     fail_on_changed = "--fail-on-changed" in sys.argv[1:]
     report = json.loads(pathlib.Path(args[0]).read_text(encoding="utf-8"))
     base = args[1] if len(args) > 1 else None
+    if fail_on_changed and not base:
+        raise SystemExit("mutation_summary: --fail-on-changed needs the base commit: without it no line counts as "
+                         "changed, so the gate cannot decide.")
     root = pathlib.Path(report.get("projectRoot") or ".").resolve()
 
     rows, survivors = [], []
