@@ -1,0 +1,15 @@
+{
+  "id": "B-1478",
+  "control": "The archived view shows the archived list's reason (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Patient/Patient.tsx",
+  "find": "const listError = view === \"archived\" ? archivedError : activeListError;",
+  "replace": "const listError = activeListError;",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064"
+  ],
+  "expect_message": "Unable to find role=\"alert\""
+}

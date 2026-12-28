@@ -1,0 +1,16 @@
+{
+  "id": "B-1476",
+  "control": "A late failure of an older active list request is ignored (R-064)",
+  "risks": [
+    "R-064",
+    "R-085"
+  ],
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "      .addCase(fetchPatients.rejected, (state, action) => {\n        // A late failure of an older request never covers the newer list (R-064).\n        if (action.meta.requestId !== state.activeRequestId) return;",
+  "replace": "      .addCase(fetchPatients.rejected, (state, action) => {",
+  "level": "component",
+  "tests": [
+    "src/pages/patientArchive.test.tsx > PatientsPage_OlderActiveFailureArrivesLast_KeepsTheNewerListWithoutAnError @R-064"
+  ],
+  "expect_message": "to have a length of 1 but got 2"
+}

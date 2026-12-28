@@ -1,4 +1,4 @@
-import { Button, Popconfirm, Space, Table, TableProps, Tooltip } from "antd";
+import { Alert, Button, Popconfirm, Space, Table, TableProps, Tooltip } from "antd";
 import Input, { SearchProps } from "antd/es/input";
 import { useEffect, useState } from "react";
 import { ServicesProps } from "./ServicesProps";
@@ -18,6 +18,8 @@ const Services: React.FC<ServicesProps> = ({
   handleEditService,
   handleDeleteService,
   handleCreateService,
+  listError,
+  handleReload,
 }: ServicesProps) => {
   // Only the actions the signed-in roles may use are shown; the API refuses the others anyway (R-067, Q-015).
   const actions = useCatalogueActions("Service");
@@ -99,7 +101,7 @@ const Services: React.FC<ServicesProps> = ({
   return (
     <div className='service-container'>
       <div className='service-container--header'>
-        <Title level={4}> Total Services number: {countServices}</Title>
+        <Title level={4}>{listError !== undefined ? "Services" : <> Total Services number: {countServices}</>}</Title>
         <div className='service-container--header-actions'>
           <Search
             className='service-container--header-actions-search'
@@ -122,14 +124,24 @@ const Services: React.FC<ServicesProps> = ({
         </div>
       </div>
       <div className='service-container--table'>
-        <Table
-          loading={status == "loading"}
-          columns={columns}
-          dataSource={tableContent}
-          rowKey='id'
-          pagination={false}
-          scroll={{ y: 380 }}
-        />
+        {listError !== undefined ? (
+          <Alert
+            type='error'
+            showIcon
+            message='The services could not be loaded.'
+            description={listError}
+            action={<Button onClick={handleReload}>Try again</Button>}
+          />
+        ) : (
+          <Table
+            loading={status == "loading"}
+            columns={columns}
+            dataSource={tableContent}
+            rowKey='id'
+            pagination={false}
+            scroll={{ y: 380 }}
+          />
+        )}
       </div>
     </div>
   );

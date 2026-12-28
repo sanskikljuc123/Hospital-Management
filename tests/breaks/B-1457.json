@@ -1,0 +1,26 @@
+{
+  "id": "B-1457",
+  "control": "The Doctors heading shows no count while the list failed (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "{listError !== undefined ? \"Doctors\" :",
+  "replace": "{false ? \"Doctors\" :",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Doctors', 'network failure'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Doctors', 'empty 403'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Doctors', '500'"
+    }
+  ],
+  "expect_message": "Total Doctors number"
+}

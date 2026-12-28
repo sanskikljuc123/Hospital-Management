@@ -1,0 +1,16 @@
+{
+  "id": "B-1520",
+  "control": "A refused patient list shows the API's reason in the page (R-064, R-067)",
+  "risks": [
+    "R-064",
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "description={listError}",
+  "replace": "description={undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/roleVisibility.test.tsx > catalogue actions follow the role matrix @R-067 PatientsPage_StaffListRefusedWith403_ShowsTheApiRefusal"
+  ],
+  "expect_message": "expected 'The patients could not be loaded.Try …' to be 'The patients could not be loaded.You …'"
+}

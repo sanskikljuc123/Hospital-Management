@@ -14,6 +14,10 @@ export interface PatientsProps {
   /** Shows the Active / Archived switch; the page passes it for an Admin only (R-067). */
   handleViewChange?: (view: PatientView) => void;
   handleRestorePatient?: (id: number) => void;
+  /** Why the list could not be loaded; undefined while it loads or once it has (R-064, UI_TEST_DESIGN D-23). */
+  listError?: string;
+  /** Asks for the list again ("Try again"). */
+  handleReload: () => void;
 }
 
 export type PatientView = "active" | "archived";

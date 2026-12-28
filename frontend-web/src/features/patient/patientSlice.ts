@@ -30,6 +30,10 @@ interface PatientState {
   /** The latest list request of each kind: an answer to an older one is dropped, so a late answer never wins. */
   activeRequestId?: string;
   archivedRequestId?: string;
+  /** Why the list could not be loaded, set only by the list request (R-064); saves and deletes leave it. */
+  listError?: string;
+  /** The same for the archived list. */
+  archivedError?: string;
 }
 
 const initialState: PatientState = {
@@ -140,6 +144,7 @@ const patientSlice = createSlice({
       .addCase(fetchPatients.pending, (state, action) => {
         state.status = "loading";
         state.activeRequestId = action.meta.requestId;
+        state.listError = undefined;
       })
       .addCase(fetchPatients.fulfilled, (state, action) => {
         if (action.meta.requestId !== state.activeRequestId) return;
@@ -147,23 +152,29 @@ const patientSlice = createSlice({
         state.status = "idle";
       })
       .addCase(fetchPatients.rejected, (state, action) => {
+        // A late failure of an older request never covers the newer list (R-064).
+        if (action.meta.requestId !== state.activeRequestId) return;
         state.status = "failed";
         state.error = action.payload ?? action.error.message;
+        state.listError = action.payload ?? action.error.message;
       })
       .addCase(fetchArchivedPatients.pending, (state, action) => {
         // The rows of an earlier load go, so a refused load never shows a stale list as current (R-085, R-064).
         state.archived = [];
         state.archivedStatus = "loading";
         state.archivedRequestId = action.meta.requestId;
+        state.archivedError = undefined;
       })
       .addCase(fetchArchivedPatients.fulfilled, (state, action) => {
         if (action.meta.requestId !== state.archivedRequestId) return;
         state.archived = action.payload;
         state.archivedStatus = "idle";
       })
-      .addCase(fetchArchivedPatients.rejected, (state) => {
+      .addCase(fetchArchivedPatients.rejected, (state, action) => {
+        if (action.meta.requestId !== state.archivedRequestId) return;
         // The page shows the reason (Patient.tsx); the table stops loading.
         state.archivedStatus = "failed";
+        state.archivedError = action.payload ?? action.error.message;
       })
       .addCase(restorePatient.fulfilled, (state, action) => {
         state.archived = state.archived.filter((patient) => patient.id !== action.payload.id);
@@ -232,3 +243,7 @@ export const selectArchivedStatus = (state: RootState) => state.patient.archived
 export const selectError = (state: RootState) => state.patient.error;
 
 export default patientSlice.reducer;
+
+export const selectPatientsListError = (state: RootState) => state.patient.listError;
+
+export const selectArchivedError = (state: RootState) => state.patient.archivedError;

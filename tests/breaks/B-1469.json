@@ -1,0 +1,20 @@
+{
+  "id": "B-1469",
+  "control": "Try again asks for the patient list of the view again (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "action={<Button onClick={handleReload}>Try again</Button>}",
+  "replace": "action={<Button onClick={() => undefined}>Try again</Button>}",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Patients'",
+      "expect_message": "to have a length of 2 but got 1"
+    },
+    "src/pages/patientArchive.test.tsx > PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList @R-064"
+  ],
+  "expect_message": "Unable to find role=\"row\""
+}

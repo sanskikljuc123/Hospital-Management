@@ -1,0 +1,26 @@
+{
+  "id": "B-1472",
+  "control": "A failed active patient list keeps its reason (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "state.listError = action.payload ?? action.error.message;",
+  "replace": "state.listError = undefined;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', 'network failure'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', 'empty 403'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', '500'"
+    }
+  ],
+  "expect_message": "Unable to find role=\"alert\""
+}

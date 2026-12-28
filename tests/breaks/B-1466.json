@@ -1,0 +1,15 @@
+{
+  "id": "B-1466",
+  "control": "The Services page shows the list's own reason, not the last save's (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "useSelector(selectServicesListError)",
+  "replace": "useSelector((state: { service: { error?: string } }) => state.service.error)",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > ServicesPage_ListFailedThenASaveIsRefused_KeepsTheListsReason"
+  ],
+  "expect_message": "expected 'The services could not be loaded.You …'"
+}

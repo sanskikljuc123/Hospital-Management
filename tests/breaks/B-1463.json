@@ -1,0 +1,18 @@
+{
+  "id": "B-1463",
+  "control": "Try again asks for the services list again (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "action={<Button onClick={handleReload}>Try again</Button>}",
+  "replace": "action={<Button onClick={() => undefined}>Try again</Button>}",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Services'"
+    }
+  ],
+  "expect_message": "to have a length of 2 but got 1"
+}
