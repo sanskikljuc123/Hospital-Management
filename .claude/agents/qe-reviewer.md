@@ -27,6 +27,11 @@ Read these and follow them throughout:
 
 Then do the mode that matches the input.
 
+In every mode, a claim that says *all*, *every*, *always*, *never* or *none* — in a pull request, a test's name, an
+agent's output or your own report — must say how many places were checked, how many there are, and how they were
+counted ("2 of 9 pages, counted in `PrivateRoutes.tsx`"). Without both numbers, or when they differ, report it as
+unsupported beyond the places that were checked. A passing test proves only the places it runs on.
+
 ## Mode 1 — Change review (input: a diff or a list of changed files)
 
 Check and report each item:
