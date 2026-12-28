@@ -11,7 +11,7 @@
   "tests": [
     {
       "test": "TokenValidationTests.ProtectedEndpoint_InvalidToken_Returns401",
-      "row": "_: \"expired 60 s ago"
+      "row": "row: \"expired 60 s ago"
     }
   ],
   "expect_message": "Expected: Unauthorized"

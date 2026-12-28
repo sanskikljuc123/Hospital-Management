@@ -14,35 +14,47 @@ public class TokenValidationTests
 
     public TokenValidationTests(ApiFixture fixture) => _factory = fixture.Factory;
 
-    public static IEnumerable<object[]> InvalidAuthorizationHeaders()
+    /// <summary>The rows by name only. xUnit builds MemberData rows when it discovers the tests, which can be many
+    /// minutes before a row runs, so each token is issued when its row runs (<see cref="AuthorizationFor"/>).</summary>
+    public static IEnumerable<object[]> InvalidAuthorizationHeaders() =>
+    [
+        ["no header"], ["empty bearer"], ["not a JWT"], ["expired beyond clock skew"],
+        ["expired 60 s ago, past the 30 s clock skew"], ["not yet valid"], ["wrong issuer"], ["wrong audience"],
+        ["untrusted signing key"], ["signature removed"], ["alg none"],
+    ];
+
+    /// <summary>The Authorization header of a row, with its times relative to now.</summary>
+    internal static string? AuthorizationFor(string row)
     {
         var user = TestUser.Admin();
         var now = DateTime.UtcNow;
-        yield return new object[] { "no header", null! };
-        yield return new object[] { "empty bearer", "Bearer " };
-        yield return new object[] { "not a JWT", "Bearer not-a-token" };
-        yield return new object[] { "expired beyond clock skew",
-            "Bearer " + TestTokenIssuer.Issue(user, notBefore: now.AddHours(-2), expires: now.AddMinutes(-5)) };
-        // The API allows 30 s of clock skew (AuthenticationExtensions.cs). 60 s is past it, but inside the
-        // library's default of 5 min, so this row fails if the skew falls back to the default.
-        yield return new object[] { "expired 60 s ago, past the 30 s clock skew",
-            "Bearer " + TestTokenIssuer.Issue(user, notBefore: now.AddHours(-1), expires: now.AddSeconds(-60)) };
-        yield return new object[] { "not yet valid",
-            "Bearer " + TestTokenIssuer.Issue(user, notBefore: now.AddMinutes(10), expires: now.AddMinutes(30)) };
-        yield return new object[] { "wrong issuer",
-            "Bearer " + TestTokenIssuer.Issue(user, issuer: "http://evil.test/realms/HospitalRealm") };
-        yield return new object[] { "wrong audience", "Bearer " + TestTokenIssuer.Issue(user, audience: "other-api") };
-        yield return new object[] { "untrusted signing key",
-            "Bearer " + TestTokenIssuer.Issue(user, signingKey: TestTokenIssuer.UntrustedKey) };
-        yield return new object[] { "signature removed", "Bearer " + RemoveSignature(TestTokenIssuer.Issue(user)) };
-        yield return new object[] { "alg none", "Bearer " + TestTokenIssuer.IssueUnsigned(user) };
+        return row switch
+        {
+            "no header" => null,
+            "empty bearer" => "Bearer ",
+            "not a JWT" => "Bearer not-a-token",
+            "expired beyond clock skew" =>
+                "Bearer " + TestTokenIssuer.Issue(user, notBefore: now.AddHours(-2), expires: now.AddMinutes(-5)),
+            // The API allows 30 s of clock skew (AuthenticationExtensions.cs). 60 s is past it, but inside the
+            // library's default of 5 min, so this row fails if the skew falls back to the default.
+            "expired 60 s ago, past the 30 s clock skew" =>
+                "Bearer " + TestTokenIssuer.Issue(user, notBefore: now.AddHours(-1), expires: now.AddSeconds(-60)),
+            "not yet valid" =>
+                "Bearer " + TestTokenIssuer.Issue(user, notBefore: now.AddMinutes(10), expires: now.AddMinutes(30)),
+            "wrong issuer" => "Bearer " + TestTokenIssuer.Issue(user, issuer: "http://evil.test/realms/HospitalRealm"),
+            "wrong audience" => "Bearer " + TestTokenIssuer.Issue(user, audience: "other-api"),
+            "untrusted signing key" => "Bearer " + TestTokenIssuer.Issue(user, signingKey: TestTokenIssuer.UntrustedKey),
+            "signature removed" => "Bearer " + RemoveSignature(TestTokenIssuer.Issue(user)),
+            "alg none" => "Bearer " + TestTokenIssuer.IssueUnsigned(user),
+            _ => throw new ArgumentOutOfRangeException(nameof(row), row, "no such row"),
+        };
     }
 
     [Theory]
     [MemberData(nameof(InvalidAuthorizationHeaders))]
-    public async Task ProtectedEndpoint_InvalidToken_Returns401(string _, string? authorization)
+    public async Task ProtectedEndpoint_InvalidToken_Returns401(string row)
     {
-        using var client = _factory.ClientWithAuthorization(authorization);
+        using var client = _factory.ClientWithAuthorization(AuthorizationFor(row));
 
         var response = await client.GetAsync(ProtectedPath);
 
