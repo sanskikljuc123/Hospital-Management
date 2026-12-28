@@ -1,0 +1,15 @@
+{
+  "id": "B-1497",
+  "control": "A stay with an open draft of its doctor cannot be chosen (F-22.8)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "disabled: drafted,",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > SourcePicker_OffersVisitsAndOwnStays_TheDraftedOneDisabled ($role)"
+  ],
+  "expect_message": "to deeply equal"
+}

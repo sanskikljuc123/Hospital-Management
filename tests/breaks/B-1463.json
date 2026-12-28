@@ -1,0 +1,16 @@
+{
+  "id": "B-1463",
+  "control": "A correction shows the stay as it is stored now (R-165)",
+  "risks": [
+    "R-165",
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "setDialog({ kind, stay: current })",
+  "replace": "setDialog({ kind, stay })",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > CorrectTransfer_AfterAnotherTransfer_NamesAndSendsTheDepartmentNow"
+  ],
+  "expect_message": "Unable to find"
+}

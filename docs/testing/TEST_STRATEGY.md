@@ -442,8 +442,7 @@ Still known:
     in the feature description, together with how to prepare data the steps create through the API.
 - **The frontend signs in through Keycloak** (`frontend-web/src/auth/`, since `d96bba1`; A-002 closed).
   Browser journeys start at `http://localhost:3000`, are redirected to the real Keycloak login page and
-  sign in as a sample user. Journey steps that the web pages do not offer (booking for another patient, signing,
-  amending a record) call the deployed API with the real Keycloak token the frontend sends, captured from the browser's own
+  sign in as a sample user. Journey steps that check the API itself or prepare data (booking for another patient, amending a record) call the deployed API with the real Keycloak token the frontend sends, captured from the browser's own
   API request. The realm allows no password grant (R-027), so tokens cannot be requested with a password.
 
 **Implemented (phase 4)** in `e2e/HospitalManagement.E2E` — Reqnroll features with risk and scenario tags
@@ -456,7 +455,8 @@ Still known:
 | `CatalogueRoleActions.feature` | each role sees exactly the Add, View, Edit and Delete it may use on the Doctors, Services and Patients pages (R-067); a doctor, nurse or patient who sends POST, PUT or DELETE for doctors and services with their own browser token, and a nurse who archives a patient that way, gets 403 with an empty body and nothing changes; the administrator's same requests are accepted (R-005) |
 | `CatalogueRefusals.feature` | deleting a service a patient uses, and archiving a patient with a future appointment, show the API's 409 reason on the page and keep the row and the record (R-019, R-062) |
 | `ClinicalJourney.feature` | a patient books and sees only own appointments; cannot book for another patient; the doctor's diagnosis reaches the patient with the linked doctor as author, another patient's and a missing record give 403; an amendment shows in the history for clinical staff and is refused to the patient |
-| `PatientDataIsolation.feature` | a linked patient opens every page they can reach, and no fetch or XHR response names another patient: id, name, email address or diagnosis (UI-SEC-04, R-001, R-002) |
+| `PatientDataIsolation.feature` | a linked patient opens every page they can reach, and no fetch or XHR response names another patient: id, name, email address or diagnosis (UI-SEC-04, R-001, R-002, R-162) |
+| `Admission.feature` | on the pages: a nurse admits a patient and records the pulse on the stay, the patient sees the stay but not the draft, the doctor adds the diagnosis, signs and discharges, and the patient reads the signed record, which does not name the nurse (R-157, R-159, R-101, R-166, R-167) |
 
 How they run:
 
@@ -503,7 +503,7 @@ role check by an ownership check, an exact detail by another detail), not only d
 refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
 scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
 #100. The back-fill for the existing unit and API tests of the Critical and High risks is `B-1001` and
-up (Q-099 (4), RED_EVIDENCE.md 2026-12-08); a new break takes the next free number below `B-1001`.
+up (Q-099 (4), RED_EVIDENCE.md 2026-12-08); a new break takes the next free number.
 
 ## 11. Mutation testing
 

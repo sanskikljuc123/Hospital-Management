@@ -1,0 +1,15 @@
+{
+  "id": "B-1489",
+  "control": "Only the nurse who admitted may cancel (Q-183, Q-205)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
+  "find": "me.nurseId !== null && stay.admittedByMe",
+  "replace": "me.nurseId !== null",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissionRules.test.ts > RowActions_$name"
+  ],
+  "expect_message": "to deeply equal"
+}

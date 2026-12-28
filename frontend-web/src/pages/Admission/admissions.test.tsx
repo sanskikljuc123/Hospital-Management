@@ -314,39 +314,44 @@ describe("an administrator corrects the stay as it is stored now @R-163 @R-165 @
     });
   });
 
-  it.each<{ name: string; now: StayDto[] | (() => Response); text: string }>([
+  const changed: { name: string; now: StayDto[] | (() => Response); text: string; shown: number }[] = [
     {
       name: "already corrected",
       now: [stay(601)],
       text: "This stay has changed meanwhile. The list shows it as it is now.",
+      shown: 1,
     },
-    { name: "gone", now: [], text: "This stay has changed meanwhile. The list shows it as it is now." },
+    { name: "gone", now: [], text: "This stay has changed meanwhile. The list shows it as it is now.", shown: 1 },
     {
       name: "not loaded",
       now: () => problem(500, "Internal Server Error", "Synthetic failure"),
       text: "Synthetic failure",
+      shown: 2, // the message, and the reason in place of the list
     },
-  ])("Correction_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy", async ({ now, text }) => {
+  ];
+  it.each(changed)("Correction_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy", async ({ now, text, shown }) => {
     await inSarajevo(async () => {
       answerAdmissions({ list: [[inB], now] });
       const settled = trackDispatches();
       const user = openAs("Admin");
       await press(user, `Correct transfer: ${FIRST}`);
 
-      expect((await screen.findAllByText(text)).length).toBeGreaterThan(0);
+      await screen.findAllByText(text);
       await settled();
+      expect(screen.getAllByText(text)).toHaveLength(shown);
       expect(screen.queryByRole("dialog")).toBeNull();
     });
   });
 
-  it.each([
+  const reasons = [
     { name: "nothing", reason: "", rule: "Please give the reason" },
     { name: "only spaces", reason: " ".repeat(12), rule: "Please give the reason" },
     { name: "9 characters", reason: "a".repeat(9), rule: "The reason needs at least 10 characters" },
     { name: "501 characters", reason: "a".repeat(501), rule: "The reason can have at most 500 characters" },
     { name: "10 characters", reason: "a".repeat(10), rule: null },
     { name: "500 characters", reason: "a".repeat(500), rule: null },
-  ])("CorrectionReason_Of_$name", async ({ reason, rule }) => {
+  ];
+  it.each(reasons)("CorrectionReason_Of_$name", async ({ reason, rule }) => {
     await inSarajevo(async () => {
       answerAdmissions({ list: [[inB]] });
       const sent = answerWrites(stay(601));
@@ -505,30 +510,30 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
     },
   ];
 
-  it.each(cases)("$action _Refused($status)_CanBeRepeated", async (test) => {
+  it.each(cases)("$action _Refused($status)_CanBeRepeated", async (refusal) => {
     await inSarajevo(async () => {
-      const row = test.stays ?? stay(601);
-      answerAdmissions({ list: [[row]], me: test.role === "Admin" ? undefined : [DOCTOR], records: [] });
+      const row = refusal.stays ?? stay(601);
+      answerAdmissions({ list: [[row]], me: refusal.role === "Admin" ? undefined : [DOCTOR], records: [] });
       const requests = recordRequests();
-      const sent = answerWrites(() => problem(test.status, "Refused", "Synthetic refusal"), row);
-      const user = openAs(test.role);
-      await press(user, `${test.action}: ${FIRST}`);
+      const sent = answerWrites(() => problem(refusal.status, "Refused", "Synthetic refusal"), row);
+      const user = openAs(refusal.role);
+      await press(user, `${refusal.action}: ${FIRST}`);
       await dialog();
-      await test.fill(user);
+      await refusal.fill(user);
 
-      await submit(user, test.action);
+      await submit(user, refusal.action);
 
       expect(await screen.findByText("Synthetic refusal")).toBeInTheDocument();
-      await waitFor(() => expect(listRequests(requests)).toBe(test.lists));
+      await waitFor(() => expect(listRequests(requests)).toBe(refusal.lists));
       expect(await dialog()).toBeInTheDocument();
-      expect(test.kept && (screen.getByLabelText(test.kept[0]) as HTMLInputElement).value).toBe(
-        test.kept && test.kept[1],
+      expect(refusal.kept && (screen.getByLabelText(refusal.kept[0]) as HTMLInputElement).value).toBe(
+        refusal.kept && refusal.kept[1],
       );
 
-      await submit(user, test.action);
+      await submit(user, refusal.action);
 
       await dialogClosed();
-      expect(sent.map(({ path }) => path)).toEqual(Array(2).fill(`/api/Admission/601/${test.path}`));
+      expect(sent.map(({ path }) => path)).toEqual(Array(2).fill(`/api/Admission/601/${refusal.path}`));
       expect(sent[1].body).toEqual(sent[0].body);
     });
   });
@@ -616,7 +621,7 @@ describe("a discharge warns about unsigned drafts on this stay and never blocks 
   const onStay = { appointmentId: null, admissionId: 601 };
   const DRAFT = record(1, onStay);
 
-  it.each([
+  const dialogs = [
     {
       name: "one draft",
       records: [
@@ -637,7 +642,8 @@ describe("a discharge warns about unsigned drafts on this stay and never blocks 
       records: () => problem(500, "Internal Server Error", "Synthetic failure"),
       text: "Could not check for unsigned drafts. You can still discharge the patient.",
     },
-  ])("DischargeDialog_With_$name _WarnsAndDischarges", async ({ records, text }) => {
+  ];
+  it.each(dialogs)("DischargeDialog_With_$name _WarnsAndDischarges", async ({ records, text }) => {
     await inSarajevo(async () => {
       answerAdmissions({ list: [[stay(601)]], me: [DOCTOR], records });
       const requests = recordRequests();
@@ -665,16 +671,21 @@ describe("a discharge warns about unsigned drafts on this stay and never blocks 
       answerAdmissions({ list: [[stay(601)]], me: [DOCTOR] });
       const requests = recordRequests();
       server.use(http.get(`${API}/MedicalRecord`, read.held));
-      const sent = answerWrites(stay(601, DISCHARGED));
+      const save = heldAnswer(() => HttpResponse.json(stay(601, DISCHARGED)));
+      server.use(http.post(`${API}/Admission/601/discharge`, save.held));
       const user = openAs("Doctor");
       await press(user, `Discharge: ${FIRST}`);
       await waitFor(() => expect(requests).toContain("GET /api/MedicalRecord?patientId=31"));
       read.release();
       await submit(user, "Discharge");
+      await waitFor(() => expect(writes(requests)).toEqual(["POST /api/Admission/601/discharge"]));
 
-      // Positive control: the rows above find the warning by its role in the same dialog (rule 4).
-      await waitFor(() => expect(sent).toHaveLength(1));
+      // The records were answered before the discharge was sent, and its answer is held, so the dialog is still open.
+      // Positive control: the rows above find these texts in the same dialog (rule 4).
+      expect(await dialog()).toBeInTheDocument();
       expect(screen.queryByText(/not signed yet|unsigned drafts/)).toBeNull();
+      save.release();
+      await dialogClosed();
     });
   });
 });

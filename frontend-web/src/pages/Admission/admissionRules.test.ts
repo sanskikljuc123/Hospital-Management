@@ -126,7 +126,7 @@ describe("a record is offered only the stays the API accepts @R-161 @R-167", () 
   });
 
   const onStay = { appointmentId: null, admissionId: 601 };
-  it.each([
+  const records = [
     { name: "own draft on this stay", row: record(1, onStay), doctorId: 10, drafted: false },
     { name: "own draft on this stay", row: record(1, onStay), doctorId: 7, drafted: true },
     { name: "the responsible doctor's draft", row: record(1, onStay), doctorId: null, drafted: true },
@@ -139,7 +139,8 @@ describe("a record is offered only the stays the API accepts @R-161 @R-167", () 
       doctorId: 7,
       drafted: false,
     },
-  ])("OpenDraft_$name (caller $doctorId) is $drafted", ({ row, doctorId, drafted }) => {
+  ];
+  it.each(records)("OpenDraft_$name (caller $doctorId) is $drafted", ({ row, doctorId, drafted }) => {
     expect(hasOpenDraft(stay(601), [row], doctorId)).toBe(drafted);
   });
 });

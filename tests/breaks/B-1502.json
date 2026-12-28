@@ -1,0 +1,15 @@
+{
+  "id": "B-1502",
+  "control": "The source of a stored record cannot be changed (R-167)",
+  "risks": [
+    "R-167"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "{props.mode === \"create\" && (",
+  "replace": "{props.mode === \"edit\" && (\n        <Form.Item label='Visit or stay' name='source'>\n          <Input />\n        </Form.Item>\n      )}\n      {props.mode === \"create\" && (",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > EditRecord_OffersNoChangeOfTheSource"
+  ],
+  "expect_message": "to be null"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "B-1467",
+  "control": "A chosen moment is sent with the user's own offset (R-060)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "(date && time ? withOffset(date, time) : undefined)",
+  "replace": "(date && time ? `${date}T${time}:00Z` : undefined)",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > DischargeTime_With_$name",
+    "src/pages/Admission/admissions.test.tsx > AdmitAndTransferTimes_AreSentWithTheUsersOffset"
+  ],
+  "expect_message": "to deeply equal"
+}

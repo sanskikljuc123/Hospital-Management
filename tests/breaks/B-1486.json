@@ -1,0 +1,15 @@
+{
+  "id": "B-1486",
+  "control": "A stay of a deleted department cannot be reopened (R-163)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "departmentName(stay.departmentId) === UNKNOWN_DEPARTMENT",
+  "replace": "false",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > List_StayOfADeletedDepartment_OffersNoReopening"
+  ],
+  "expect_message": "to deeply equal"
+}

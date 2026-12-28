@@ -1,0 +1,15 @@
+{
+  "id": "B-1506",
+  "control": "A token without a subject matches nobody (Q-205)",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "var asNurse = subject != null && _caller",
+  "replace": "var asNurse = _caller",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AdmittedByMe_IsFalseForAPatientRoleOrATokenWithoutASubject"
+  ],
+  "expect_message": "nobody must not match nobody"
+}

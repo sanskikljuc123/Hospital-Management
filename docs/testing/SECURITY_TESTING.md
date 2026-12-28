@@ -87,7 +87,7 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 | `GET /api/Patient?archived=true` | Yes | 403 (empty) | 403 (empty) | 403 | 403 | R-085 |
 | `GET /api/Service`, `GET /api/Service/{id}` | Yes | Yes | Yes | Yes | 403 | R-015 |
 | `POST/PUT/DELETE /api/Service…` | Yes | 403 | 403 | 403 | 403 | R-005, R-016 |
-| `GET /api/User/me` | Yes | Yes | Yes | Yes | 403 | R-007, R-015 |
+| `GET /api/User/me` | Yes | Yes | Yes | Yes | 403 | R-007, R-015, R-157, R-162 |
 | `GET /api/User`, `GET /api/User/{id}` | Yes | 403 | 403 | 403 | 403 | R-005 |
 | `PUT /api/User/{id}/status`, `PUT /api/User/{id}/link` | Yes | 403 | 403 | 403 | 403 | R-005, R-008 |
 | `GET /health`, `GET /alive` | anonymous allowed | | | | | – |

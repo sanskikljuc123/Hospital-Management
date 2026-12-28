@@ -35,31 +35,35 @@ const inSarajevo = (body: () => Promise<void>) =>
   });
 
 describe("a new record is written on the chosen source @R-167 @R-161", () => {
-  it.each([
+  const sources = [
     { kind: "stay", option: "Stay from 2027-02-25 10:00", source: { admissionId: 81 } },
     { kind: "visit", option: "Visit 2027-02-20 09:00 Completed", source: { appointmentId: 81 } },
-  ])("CreateRecord_VisitAndStayWithTheSameId_SendsOnlyTheChosenSource ($kind)", async ({ option, source }) => {
-    await inSarajevo(async () => {
-      answerRecords({ list: [], me: DOCTOR, appointments: [VISIT], stays: [STAY] });
-      const bodies: unknown[] = [];
-      server.use(
-        http.post(`${API}/MedicalRecord`, async ({ request }) => {
-          bodies.push(await request.json());
-          return HttpResponse.json(record(52, { appointmentId: null, ...source }), { status: 201 });
-        }),
-      );
-      const user = await openPage("Doctor");
-      await openCreate(user);
-      await choose(user, SOURCE, option);
+  ];
+  it.each(sources)(
+    "CreateRecord_VisitAndStayWithTheSameId_SendsOnlyTheChosenSource ($kind)",
+    async ({ option, source }) => {
+      await inSarajevo(async () => {
+        answerRecords({ list: [], me: DOCTOR, appointments: [VISIT], stays: [STAY] });
+        const bodies: unknown[] = [];
+        server.use(
+          http.post(`${API}/MedicalRecord`, async ({ request }) => {
+            bodies.push(await request.json());
+            return HttpResponse.json(record(52, { appointmentId: null, ...source }), { status: 201 });
+          }),
+        );
+        const user = await openPage("Doctor");
+        await openCreate(user);
+        await choose(user, SOURCE, option);
 
-      await user.click(screen.getByRole("button", { name: "Create" }));
+        await user.click(screen.getByRole("button", { name: "Create" }));
 
-      expect(await screen.findByText("Medical record created")).toBeInTheDocument();
-      expect(bodies).toEqual([
-        { patientId: 31, ...source, diagnosis: null, treatment: null, notes: null, ...NO_VITALS },
-      ]);
-    });
-  });
+        expect(await screen.findByText("Medical record created")).toBeInTheDocument();
+        expect(bodies).toEqual([
+          { patientId: 31, ...source, diagnosis: null, treatment: null, notes: null, ...NO_VITALS },
+        ]);
+      });
+    },
+  );
 
   it.each<{ role: HospitalRole; me: Links; drafted: string }>([
     { role: "Doctor", me: DOCTOR, drafted: "Stay from 2027-02-25 10:00" },

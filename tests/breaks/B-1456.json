@@ -1,0 +1,15 @@
+{
+  "id": "B-1456",
+  "control": "Every row action names its patient and stay (R-166)",
+  "risks": [
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "aria-label={`${ACTIONS[kind].label}: ${describe(row)}`}",
+  "replace": "aria-label={ACTIONS[kind].label}",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > RowActions_HaveUniqueNames_AndAClosedDialogSendsNothing"
+  ],
+  "expect_message": "to deeply equal"
+}

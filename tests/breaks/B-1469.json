@@ -1,0 +1,15 @@
+{
+  "id": "B-1469",
+  "control": "A refusal that shows an outdated page loads the list again (R-166)",
+  "risks": [
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "if (isOutdated(failure)) loadList();",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > $action _Refused($status)_CanBeRepeated"
+  ],
+  "expect_message": "to be 2"
+}

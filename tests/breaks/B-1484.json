@@ -1,0 +1,15 @@
+{
+  "id": "B-1484",
+  "control": "A list that failed says so, never 'No stays' (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "{status === \"failed\" || (",
+  "replace": "{(",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > List_CannotBeLoaded_SaysSoInsteadOfNoStays"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1479",
+  "control": "A patient sees all their stays, not only the open ones (Q-206)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "(actions.listOwnOnly ? {} : { status: \"Admitted\" })",
+  "replace": "({ status: \"Admitted\" })",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Patient_SeesEveryOwnStay_AndAsksOnlyForOwnData"
+  ],
+  "expect_message": "to deeply equal"
+}

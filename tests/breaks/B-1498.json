@@ -1,0 +1,15 @@
+{
+  "id": "B-1498",
+  "control": "The stays offered are those of the departments the caller has now (Q-204)",
+  "risks": [
+    "R-167"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "offeredStays(stays.data, caller.data.departmentIds)",
+  "replace": "offeredStays(stays.data, [1])",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > SourcePicker_AsksTheDepartmentsAgain_WhenTheFormOpens"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1485",
+  "control": "A failed department list does not end the corrections (R-163)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "departmentName(stay.departmentId) === UNKNOWN_DEPARTMENT",
+  "replace": "!departments.some((department) => department.id === stay.departmentId)",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > List_DepartmentsCannotBeLoaded_SaysSoAndStillOffersReopening"
+  ],
+  "expect_message": "to deeply equal"
+}

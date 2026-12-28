@@ -5,8 +5,8 @@
     "R-077"
   ],
   "file": "backend/Services/UserService/UserService.cs",
-  "find": "return await Query().FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);",
-  "replace": "return await Query().FirstOrDefaultAsync(u => u.KeycloakId != subject, cancellationToken);",
+  "find": "var user = await Query<CurrentUserDto>().FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);",
+  "replace": "var user = await Query<CurrentUserDto>().FirstOrDefaultAsync(u => u.KeycloakId != subject, cancellationToken);",
   "level": "unit",
   "tests": [
     "UserServiceTests.CurrentProfileAndUserList"

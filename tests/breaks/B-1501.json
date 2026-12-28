@@ -1,0 +1,15 @@
+{
+  "id": "B-1501",
+  "control": "A record without a source is never shown as a visit (R-167)",
+  "risks": [
+    "R-167"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "return NO_SOURCE;",
+  "replace": "return \"Visit\";",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > RecordList_SourcesCannotBeLoaded_ShowsTheKindWithoutADate"
+  ],
+  "expect_message": "to deeply equal"
+}

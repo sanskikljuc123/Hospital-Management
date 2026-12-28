@@ -1,0 +1,15 @@
+{
+  "id": "B-1477",
+  "control": "An unlinked doctor or nurse reads why there is no action (R-067)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "message={linked ? NO_OWN_DEPARTMENT : actions.transfer ? UNLINKED_DOCTOR : UNLINKED_NURSE}",
+  "replace": "message={NO_OWN_DEPARTMENT}",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Staff_$name _ReadsTheListOnly"
+  ],
+  "expect_message": "Unable to find"
+}

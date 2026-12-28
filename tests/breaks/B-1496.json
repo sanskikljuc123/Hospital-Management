@@ -1,0 +1,15 @@
+{
+  "id": "B-1496",
+  "control": "A record chosen for a stay is never sent for the visit of the same number (R-167)",
+  "risks": [
+    "R-167"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
+  "find": "kind === \"visit\" ? { appointmentId: Number(id) } : { admissionId: Number(id) }",
+  "replace": "{ appointmentId: Number(id) }",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > CreateRecord_VisitAndStayWithTheSameId_SendsOnlyTheChosenSource ($kind)"
+  ],
+  "expect_message": "to deeply equal"
+}

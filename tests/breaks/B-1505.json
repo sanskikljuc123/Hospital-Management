@@ -1,0 +1,15 @@
+{
+  "id": "B-1505",
+  "control": "Admitted by me needs the staff role (Q-205)",
+  "risks": [
+    "R-162"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "var asDoctor = subject != null && _caller.IsInRole(Roles.Doctor);",
+  "replace": "var asDoctor = subject != null;",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AdmittedByMe_IsFalseForAPatientRoleOrATokenWithoutASubject"
+  ],
+  "expect_message": "an old staff link gives a patient no yes"
+}

@@ -381,7 +381,7 @@ Passwords and role assignments are managed in the Keycloak admin console, not he
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link; a Nurse-only account with a verified email and no nurse link to the unlinked nurse profile with the same email, unless an admin removed its nurse link (Q-146); and a Doctor-only account with a verified email and no doctor or nurse link to the unlinked doctor profile with the same email, unless an admin removed its doctor link (Q-147) | Any | – | `UserDto` |
+| GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link; a Nurse-only account with a verified email and no nurse link to the unlinked nurse profile with the same email, unless an admin removed its nurse link (Q-146); and a Doctor-only account with a verified email and no doctor or nurse link to the unlinked doctor profile with the same email, unless an admin removed its doctor link (Q-147). `departmentIds`, only here: where the caller works now, a doctor's department or a nurse's own and her active assignment's; empty for others (Q-204) | Any | – | `CurrentUserDto` (`UserDto` with `departmentIds`) |
 | GET | `/api/User` | List users | Admin | – | `UserDto[]` |
 | GET | `/api/User/{id}` | Get one user | Admin | – | `UserDto` |
 | PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself | Admin | `{ "isActive": false }` | `UserDto` |
@@ -438,7 +438,7 @@ new reason. It reads only while the holder stays linked to the doctor or nurse p
 
 A patient's stay in a department (Q-177 … Q-188; flow F-22). It holds no clinical content. Until it
 is cancelled, it puts the patient in the care team of its department and of its responsible doctor, also of the former
-ones (see Medical records). The web application has no page for it yet.
+ones (see Medical records).
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
@@ -498,10 +498,11 @@ ones (see Medical records). The web application has no page for it yet.
 // AdmissionTransferCorrectionDto — departmentId: the wrong department, where the patient is now
 { "departmentId": 2, "reason": "Moved to the wrong department" }
 
-// AdmissionDto — status: Admitted, Discharged or Cancelled; dischargedAt only when Discharged
+// AdmissionDto — status: Admitted, Discharged or Cancelled; dischargedAt only when Discharged; admittedByMe: whether
+// the caller, as a linked doctor or nurse, admitted the patient (Q-205)
 { "id": 1, "patientId": 1, "patientName": "Lucy Fletcher", "departmentId": 1, "responsibleDoctorId": 1,
   "responsibleDoctorName": "Oliver Bennett", "type": "Emergency", "status": "Admitted",
-  "admittedAt": "2026-12-23T08:00:00Z", "dischargedAt": null,
+  "admittedAt": "2026-12-23T08:00:00Z", "dischargedAt": null, "admittedByMe": false,
   "transfers": [{ "fromDepartmentId": 2, "toDepartmentId": 1, "transferredAt": "2026-12-24T09:00:00Z" }] }
 ```
 

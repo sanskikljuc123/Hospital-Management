@@ -1,0 +1,16 @@
+{
+  "id": "B-1465",
+  "control": "A correction that is no longer possible says why (R-165)",
+  "risks": [
+    "R-165",
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "else message.warning(STAY_CHANGED);",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Correction_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy"
+  ],
+  "expect_message": "Unable to find"
+}

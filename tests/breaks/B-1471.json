@@ -1,0 +1,15 @@
+{
+  "id": "B-1471",
+  "control": "One action at a time (R-122)",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "if (saving.current) return;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Discharge_DoubleClick_SendsOneRequest"
+  ],
+  "expect_message": "to deeply equal"
+}

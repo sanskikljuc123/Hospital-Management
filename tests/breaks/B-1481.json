@@ -1,0 +1,15 @@
+{
+  "id": "B-1481",
+  "control": "A patient whose link cannot be loaded does not read 'No stays' (R-064)",
+  "risks": [
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "status === \"failed\" || (actions.listOwnOnly && meFailed) ?",
+  "replace": "status === \"failed\" ?",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Patient_LinkCannotBeLoaded_SaysTheStaysCouldNotBeLoaded"
+  ],
+  "expect_message": "Unable to find"
+}
