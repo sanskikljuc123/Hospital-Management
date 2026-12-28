@@ -140,6 +140,11 @@ quality engineering.
 A failure in step 7 or 10 starts the loop again at step 2. The reviewer also validates the analyst's and the test
 designer's output, so no agent checks its own work, and no CI gate calls an AI agent.
 
+**A claim the reviewer finds wrong or unsupported goes back to the agent that wrote it.** That agent corrects it, adds
+the evidence or labels it an *Assumption*, and `qe-reviewer` checks that claim again, not the whole output. Until then
+no test design or code relies on it. When the two still disagree, or the answer is a decision about behaviour, risk or
+process, it goes to a person as a Question (step 3).
+
 ### Re-checking earlier decisions
 
 Decided by the test owner on 2026-12-24. Before work starts on a package (a part of the work planned as one unit)
