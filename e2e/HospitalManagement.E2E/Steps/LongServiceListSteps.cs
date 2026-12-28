@@ -85,15 +85,11 @@ public sealed class LongServiceListSteps
             await _browser.Page.Mouse.WheelAsync(0, 600);
             // The wheel only starts a scroll; wait until the box has moved or cannot move further. A wheel that moved
             // nothing within 2 s is not an error here: the next one tries again, and the limit of 200 still ends it.
-            try
-            {
-                await _browser.Page.WaitForFunctionAsync(
-                    "([el, top]) => { const b = " + ScrollBox + "; return !b || b.scrollTop !== top || b.scrollTop >= b.scrollHeight - b.clientHeight - 1; }",
-                    new object[] { await last.ElementHandleAsync(), state.ScrollTop }, new() { Timeout = 2_000 });
-            }
-            catch (TimeoutException)
-            {
-            }
+            await last.EvaluateAsync(
+                "(el, top) => new Promise(done => { const b = " + ScrollBox + "; const end = performance.now() + 2000; " +
+                "const check = () => (!b || b.scrollTop !== top || b.scrollTop >= b.scrollHeight - b.clientHeight - 1 || performance.now() > end) " +
+                "? done() : requestAnimationFrame(check); check(); })",
+                state.ScrollTop);
             state = await StateAsync(last);
         }
         // Written, so a runner that comes near the limit shows in the output before it fails.
