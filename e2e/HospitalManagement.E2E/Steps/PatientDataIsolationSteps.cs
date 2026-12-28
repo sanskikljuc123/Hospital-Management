@@ -8,7 +8,7 @@ using Reqnroll;
 namespace HospitalManagement.E2E.Steps;
 
 /// <summary>
-/// What a linked patient's browser receives on every page it can open (UI_TEST_DESIGN UI-SEC-04; R-001, R-002).
+/// What a linked patient's browser receives on every page it can open (UI_TEST_DESIGN UI-SEC-04; R-001, R-002, R-162).
 /// The API tests prove the list scopes for requests they write themselves (DataExposureTests); this proves them for the
 /// requests the pages really send, with a real Keycloak token, on the deployed stack.
 /// </summary>
@@ -108,11 +108,12 @@ public sealed class PatientDataIsolationSteps
         // Positive control (rules 4, 7, 21): each list that could leak carries the patient's own data, so the search sees it.
         Assert.Contains(named, n => n.Response.Request == "GET /api/User/me" && n.Member == "patientId" && n.Value == ownId);
         Assert.Contains(named, n => n.Response.Request == "GET /api/Appointment" && n.Member == "patientName" && n.Value == _own.Name);
+        Assert.Contains(named, n => n.Response.Request == "GET /api/Admission" && n.Member == "patientName" && n.Value == _own.Name);
         Assert.Contains(named, n => n.Response.Request == "GET /api/MedicalRecord" && n.Member == "patientId" && n.Value == ownId);
         var foreign = named
             .Where(n => n.Value != (n.Member == "patientId" ? ownId : _own.Name))
             .Select(n => $"{n.Response} carries {n.Member} \"{n.Value}\", not the signed-in patient's "
-                       + $"({ownId}, \"{_own.Name}\") (the API's own-patient list scope, R-001, R-002)")
+                       + $"({ownId}, \"{_own.Name}\") (the API's own-patient list scope, R-001, R-002, R-162)")
             .Distinct().ToArray();
         // Assert.True with the whole list: Assert.Empty would cut each entry before the leaked value (rule 19).
         Assert.True(foreign.Length == 0, string.Join("\n", foreign));
@@ -130,7 +131,7 @@ public sealed class PatientDataIsolationSteps
         var leaks = captured.SelectMany(c => foreign
             .Where(f => c.Strings.Any(s => s.Contains(f.Value, StringComparison.Ordinal)))
             .Select(f => $"{c} contains the other patient's {f.What} \"{f.Value}\" (patient {_other.Id}; "
-                       + "the API's own-patient list scope, R-001, R-002)"))
+                       + "the API's own-patient list scope, R-001, R-002, R-162)"))
             .Distinct().ToArray();
         Assert.True(leaks.Length == 0, string.Join("\n", leaks)); // the whole list, as above (rule 19)
     }

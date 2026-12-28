@@ -2,7 +2,8 @@
   margin-bottom: 16px;
 }
 
-.medical-records--patient-select {
+// Three classes: antd gives a select inside a form item the width 100 % with two, which is almost nothing in an inline form.
+.medical-records--picker .ant-select.medical-records--patient-select {
   width: 260px;
 }
 
