@@ -19,6 +19,13 @@ namespace Domain.Dtos
         public int? NurseId { get; set; }
     }
 
+    /// <summary>The caller's own profile (GET /api/User/me only): an administrator's view of a user has no departments (Q-204).</summary>
+    public class CurrentUserDto : UserDto
+    {
+        /// <summary>Where the caller works now: a doctor's department, a nurse's own and her active assignment's; empty for others.</summary>
+        public IReadOnlyList<int> DepartmentIds { get; set; } = Array.Empty<int>();
+    }
+
     /// <summary>Links a login account to a doctor, nurse and/or patient record. Null clears the link.</summary>
     public class UserLinkDto
     {

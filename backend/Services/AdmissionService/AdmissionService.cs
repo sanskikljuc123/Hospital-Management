@@ -379,15 +379,22 @@ namespace Services.AdmissionService
                     .Select(n => (int?)n.Id).FirstOrDefaultAsync(cancellationToken);
                 if (nurseId == null) return ServiceResult<Staff>.Forbidden(MedicalRecordService.MedicalRecordService.NotLinkedToNurse);
             }
-            var team = await _careTeams.GetCurrentAsync(cancellationToken); // never null for a linked profile
-            return ServiceResult<Staff>.Ok(new Staff(doctorId, nurseId, team!.DepartmentIds));
+            // A linked nurse without a department and without an active assignment has no team: she works nowhere (Q-140 4).
+            var team = await _careTeams.GetCurrentAsync(cancellationToken);
+            return ServiceResult<Staff>.Ok(new Staff(doctorId, nurseId, team?.DepartmentIds ?? Array.Empty<int>()));
         }
 
         private IQueryable<Admission> Visible(bool includeCancelled) =>
             _context.Admissions.AsNoTracking().Where(a => includeCancelled || a.Status != AdmissionStatus.Cancelled);
 
-        private static IQueryable<AdmissionDto> Project(IQueryable<Admission> query) =>
-            query.Select(a => new AdmissionDto
+        private IQueryable<AdmissionDto> Project(IQueryable<Admission> query)
+        {
+            // Compared by the linked account in the caller's role, so an account that admitted as staff and is a patient's
+            // now, or an administrator's, gets no (Q-205).
+            var subject = _caller.Subject;
+            var asDoctor = subject != null && _caller.IsInRole(Roles.Doctor);
+            var asNurse = subject != null && _caller.IsInRole(Roles.Nurse);
+            return query.Select(a => new AdmissionDto
             {
                 Id = a.Id,
                 PatientId = a.PatientId,
@@ -399,6 +406,8 @@ namespace Services.AdmissionService
                 Status = a.Status,
                 AdmittedAt = a.AdmittedAt,
                 DischargedAt = a.DischargedAt,
+                AdmittedByMe = (asDoctor && a.AdmittedByDoctor!.User!.KeycloakId == subject)
+                    || (asNurse && a.AdmittedByNurse!.User!.KeycloakId == subject),
                 // A change of doctor within the department is no move, and a corrected one is not shown (Q-196).
                 Transfers = a.Changes.Where(c => c.FromDepartmentId != c.ToDepartmentId && c.CorrectedAt == null).OrderBy(c => c.ChangedAt)
                     .Select(c => new AdmissionTransferredDto
@@ -408,5 +417,6 @@ namespace Services.AdmissionService
                         TransferredAt = c.ChangedAt
                     }).ToList()
             });
+        }
     }
 }

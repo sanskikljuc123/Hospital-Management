@@ -78,6 +78,8 @@ namespace Domain.Dtos
         public AdmissionStatus Status { get; set; }
         public DateTime AdmittedAt { get; set; }
         public DateTime? DischargedAt { get; set; }
+        /// <summary>Whether the caller admitted this patient; says nothing about anyone else, and is false for a patient (Q-205).</summary>
+        public bool AdmittedByMe { get; set; }
         /// <summary>The moves between departments, the earliest first; <see cref="DepartmentId"/> is where the last one led (Q-178).</summary>
         public IReadOnlyList<AdmissionTransferredDto> Transfers { get; set; } = Array.Empty<AdmissionTransferredDto>();
     }

@@ -24,7 +24,7 @@ namespace api.Controllers
 
         /// <summary>The caller's own profile, as mirrored from their token.</summary>
         [HttpGet("me")]
-        [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<CurrentUserDto>(StatusCodes.Status200OK)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
         public async Task<IActionResult> GetCurrentUser(CancellationToken cancellationToken)
         {
