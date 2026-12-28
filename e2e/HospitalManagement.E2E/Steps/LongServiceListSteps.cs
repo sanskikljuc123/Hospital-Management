@@ -74,20 +74,55 @@ public sealed class LongServiceListSteps
     [Then("scrolling the table with the mouse wheel brings the service numbered {int} into view")]
     public async Task ScrollToLast(int number)
     {
+        var last = RowOf(number);
         await RowOf(1).HoverAsync(); // the wheel scrolls the table's own body (scroll.y)
         // Precondition (rule 18): the last service is out of view before the scroll, so the scroll is what shows it.
-        Assert.False(await OnScreenAsync(RowOf(number)), $"Service {number:D3} is on screen before any scroll");
+        Assert.False((await StateAsync(last)).OnScreen, $"Service {number:D3} is on screen before any scroll");
         var moves = 0;
-        for (; moves < 200 && !await OnScreenAsync(RowOf(number)); moves++)
+        var state = await StateAsync(last);
+        for (; moves < 200 && !state.OnScreen; moves++)
+        {
             await _browser.Page.Mouse.WheelAsync(0, 600);
+            // The wheel only starts a scroll; wait until the box has moved or cannot move further. A wheel that moved
+            // nothing within 2 s is not an error here: the next one tries again, and the limit of 200 still ends it.
+            try
+            {
+                await _browser.Page.WaitForFunctionAsync(
+                    "([el, top]) => { const b = " + ScrollBox + "; return !b || b.scrollTop !== top || b.scrollTop >= b.scrollHeight - b.clientHeight - 1; }",
+                    new object[] { await last.ElementHandleAsync(), state.ScrollTop }, new() { Timeout = 2_000 });
+            }
+            catch (TimeoutException)
+            {
+            }
+            state = await StateAsync(last);
+        }
         // Written, so a runner that comes near the limit shows in the output before it fails.
         _output.WriteLine($"UI-BND-09: service {number:D3} on screen after {moves} wheel moves of 600 px");
-        Assert.True(await OnScreenAsync(RowOf(number)), $"Service {number:D3} not on screen after {moves} wheel moves of 600 px over the table");
+        Assert.True(state.OnScreen,
+            $"Service {number:D3} not on screen after {moves} wheel moves of 600 px over the table: {state.Detail}");
     }
 
-    /// <summary>True when the row's middle point is on screen and not hidden by anything, a clipping box included.</summary>
-    private static Task<bool> OnScreenAsync(ILocator row) => row.EvaluateAsync<bool>(
-        "el => { const r = el.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && el.contains(e); }");
+    /// <summary>The nearest box around the row that scrolls (the table body with scroll.y), found from the row itself.</summary>
+    private const string ScrollBox =
+        "(() => { let b = el.parentElement; while (b && !['auto', 'scroll'].includes(getComputedStyle(b).overflowY)) b = b.parentElement; return b; })()";
+
+    private sealed record RowState(bool OnScreen, double ScrollTop, string Detail);
+
+    /// <summary>
+    /// Whether the row's middle point is on screen and not hidden by anything, a clipping box included; with where the
+    /// row and its scrolling box are and what covers the point, for the failure message.
+    /// </summary>
+    private static async Task<RowState> StateAsync(ILocator row)
+    {
+        var s = await row.EvaluateAsync<string[]>("el => { const b = " + ScrollBox + @"; const r = el.getBoundingClientRect();
+            const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            const what = e ? e.tagName.toLowerCase() + ' ""' + (e.textContent || '').trim().slice(0, 40) + '""' : 'nothing';
+            return [String(!!e && el.contains(e)), String(b ? b.scrollTop : -1),
+              `row top ${Math.round(r.top)} bottom ${Math.round(r.bottom)}, window height ${innerHeight}, ` +
+              (b ? `box scrollTop ${Math.round(b.scrollTop)} of ${b.scrollHeight - b.clientHeight}, ` : 'no scrolling box, ') +
+              `at the row's middle: ${what}`]; }");
+        return new RowState(s[0] == "true", double.Parse(s[1], System.Globalization.CultureInfo.InvariantCulture), s[2]);
+    }
 
     [AfterScenario]
     public async Task DeleteCreatedDataAsync()
