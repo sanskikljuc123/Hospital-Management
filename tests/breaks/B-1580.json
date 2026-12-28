@@ -1,0 +1,15 @@
+{
+  "id": "B-1580",
+  "control": "No form opens when the stays could not be loaded (R-161)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "api.get<Admission[]>(\"/Admission\", { params: { patientId } }),",
+  "replace": "api.get<Admission[]>(\"/Admission\", { params: { patientId } }).catch(() => ({ data: [] as Admission[] })),",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > CreateRecord_StaysCannotBeLoaded_ShowsReasonOpensNoForm"
+  ],
+  "expect_message": "Unable to find"
+}

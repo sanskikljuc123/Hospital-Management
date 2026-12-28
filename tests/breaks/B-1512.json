@@ -1,0 +1,15 @@
+{
+  "id": "B-1512",
+  "control": "Existing appointments get version 1",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Data/Migrations/20261225024638_AppointmentVersion.cs",
+  "find": "defaultValue: 1);",
+  "replace": "defaultValue: 0);",
+  "level": "api",
+  "tests": [
+    "AppointmentVersionMigrationTests.Migration_ExistingAppointment_GetsVersion1"
+  ],
+  "expect_message": "Expected: 1"
+}

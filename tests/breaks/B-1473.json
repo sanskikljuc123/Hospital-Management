@@ -1,15 +1,15 @@
 {
   "id": "B-1473",
-  "control": "The discharge warning counts only drafts on this stay (R-161)",
+  "control": "A new archived list request clears the old failure (R-064)",
   "risks": [
-    "R-161"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
-  "find": "record.admissionId === stay.id && record.status === \"Draft\"",
-  "replace": "record.status === \"Draft\"",
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "state.archivedRequestId = action.meta.requestId;\n        state.archivedError = undefined;",
+  "replace": "state.archivedRequestId = action.meta.requestId;",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > DischargeDialog_With_$name _WarnsAndDischarges"
+    "src/pages/patientArchive.test.tsx > PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList @R-064"
   ],
-  "expect_message": "Unable to find"
+  "expect_message": "Unable to find role=\"row\""
 }

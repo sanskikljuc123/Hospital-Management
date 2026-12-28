@@ -1,0 +1,16 @@
+{
+  "id": "B-1584",
+  "control": "A linked nurse without any department is refused, not a server error (R-157)",
+  "risks": [
+    "R-157",
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "team?.DepartmentIds ?? Array.Empty<int>()",
+  "replace": "team!.DepartmentIds",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AdmitOrCancel_ByANurseWithoutAnyDepartment_IsForbidden"
+  ],
+  "expect_message": "Object reference not set"
+}

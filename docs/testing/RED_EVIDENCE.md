@@ -754,3 +754,129 @@ with the text: Patient created`), so the failure does not name the second POST (
 once when the form is submitted again while the save runs, showing the save as running` proves the ref (B-1404). The
 code owner decides whether the double-click test gets a `Break exception` (Q-099 (2)), or the test or a second test is
 changed so that two saves fail on the request check.
+
+## 2026-12-25: a list that fails to load says so until it loads (R-064, D-23), local, then G11 in CI
+
+Not a status change (R-064 stays `Proposed`; its status is the test owner's). The Doctors, Services and Patients pages
+(active and archived) now show a failed list's reason in the page with "Try again", instead of an empty table and
+"Total … : 0" (accepted by the product owner on 2026-12-24; texts as on the Appointments page). Each break below was run
+through `scripts/red_evidence.py` locally: every named test passed on the changed code and failed on its break with the
+message the break expects (50 of 50 test results). B-1431 … B-1433 now name the rows of the new test that replaced the
+three toast-only list tests, and expect the reason twice (toast and page). The other component breaks of the files this
+change touches were run as well: 54 of 54 test results in 43 breaks
+failed as expected
+
+| Break | Control broken | Tests that fail on it |
+|---|---|---|
+| B-1456 | A doctor list that failed shows its reason in the page, not an empty table (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', '500'") |
+| B-1457 | The Doctors heading shows no count while the list failed (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', '500'") |
+| B-1458 | Try again asks for the doctors list again (R-064) | `catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)` (row "'Doctors'") |
+| B-1459 | A new doctors list request clears the old failure (R-064) | `catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)` (row "'Doctors'") |
+| B-1460 | A failed doctors list keeps its reason (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', '500'") |
+| B-1461 | A service list that failed shows its reason in the page, not an empty table (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', '500'") |
+| B-1462 | The Services heading shows no count while the list failed (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', '500'") |
+| B-1463 | Try again asks for the services list again (R-064) | `catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)` (row "'Services'") |
+| B-1464 | A new services list request clears the old failure (R-064) | `catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)` (row "'Services'") |
+| B-1465 | A failed services list keeps its reason (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', '500'") |
+| B-1466 | The Services page shows the list's own reason, not the last save's (R-064) | `catalogueErrors.test.tsx > ServicesPage_ListFailedThenASaveIsRefused_KeepsTheListsReason` |
+| B-1467 | A patient list that failed shows its reason in the page, not an empty table (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', '500'"); `patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064` |
+| B-1468 | The Patients heading shows no count while the list failed (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', '500'"); `patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064` |
+| B-1469 | Try again asks for the patient list of the view again (R-064) | `catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)` (row "'Patients'"); `patientArchive.test.tsx > PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList @R-064` |
+| B-1470 | A failed archived list says the archived patients could not be loaded (R-064) | `patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064` |
+| B-1471 | A new active patient list request clears the old failure (R-064) | `catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)` (row "'Patients'") |
+| B-1472 | A failed active patient list keeps its reason (R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', 'network failure'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', 'empty 403'"); `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', '500'") |
+| B-1473 | A new archived list request clears the old failure (R-064) | `patientArchive.test.tsx > PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList @R-064` |
+| B-1474 | A failed archived list keeps its reason (R-064) | `patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064` |
+| B-1475 | Try again in the archived view reloads the archived list (R-064) | `patientArchive.test.tsx > PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList @R-064` |
+| B-1476 | A late failure of an older active list request is ignored (R-064) | `patientArchive.test.tsx > PatientsPage_OlderActiveFailureArrivesLast_KeepsTheNewerListWithoutAnError @R-064` |
+| B-1477 | A late failure of an older archived list request is ignored (R-064) | `patientArchive.test.tsx > PatientsPage_OlderArchivedFailureArrivesLast_KeepsTheNewerArchivedList @R-064` |
+| B-1478 | The archived view shows the archived list's reason (R-064) | `patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064` |
+| B-1431 | A refused patient list says why (D-6, R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Patients', 'empty 403'") |
+| B-1432 | A refused service list says why (D-6, R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Services', 'empty 403'") |
+| B-1433 | A doctor list that cannot reach the server says so (D-6, R-064) | `catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)` (row "'Doctors', 'network failure'") |
+| B-1479 | A late failure of an older doctor list request is ignored (R-064) | `catalogueErrors.test.tsx > DoctorsPage_OlderFailureArrivesAfterANewerList_KeepsTheListWithoutAnError` |
+
+**Finding, fixed here.** `fetchPatients.rejected`, `fetchArchivedPatients.rejected` and `fetchDoctors.rejected` had no
+check that the failure belonged to the newest request (the doctor list is also loaded by the Appointments page, into the
+same store, Q-043). Once the reason is shown in the page, a late failure of an older request would have put the error
+over a newer list; B-1476, B-1477 and B-1479 show the three checks are needed. The design had the checks for the
+patient lists only (missed by analysis for the doctor list; found in review).
+
+Added after G11 and G9 on the pull request (2026-12-25): two changed tests had no break (`catalogueTables.test.tsx > passes the clicked patient to View`, changed only by the new `handleReload` prop, and `roleVisibility.test.tsx > PatientsPage_StaffListRefusedWith403_ShowsTheApiRefusal`), and mutation testing found that nothing failed when `pagination={false}` or `scroll={{ y: 380 }}` of the three tables changed (lines this change moved into the error branch). The new test `CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls` (R-037, UI-BND-09) and the breaks below close both; each was run through `scripts/red_evidence.py` locally: 10 of 10 test results failed as expected.
+
+| Break | Control broken | Tests that fail on it |
+|---|---|---|
+| B-1519 | View hands over the clicked patient (R-063) | `src/pages/catalogueTables.test.tsx > catalogue tables open the clicked row in View @R-063 passes the clicked patient to View` |
+| B-1520 | A refused patient list shows the API's reason in the page (R-064, R-067) | `src/pages/roleVisibility.test.tsx > catalogue actions follow the role matrix @R-067 PatientsPage_StaffListRefusedWith403_ShowsTheApiRefusal` |
+| B-1521 | The Doctors table shows every row, not a first page (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Doctors'") |
+| B-1522 | The Patients table shows every row, not a first page (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Patients'") |
+| B-1523 | The Services table shows every row, not a first page (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Services'") |
+| B-1524 | The Doctors table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Doctors'") |
+| B-1525 | The Patients table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Patients'") |
+| B-1526 | The Services table body scrolls under a fixed header (R-037) | `src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)` (row "'Services'") |
+
+## 2026-12-25: an appointment save names its version, and a patient books 30 minutes and at most 3 upcoming visits (R-088, R-089), local, then G11 in CI
+
+Not a status change (R-088 and R-089 stay `Proposed`; their ratings and statuses are the test owner's, and ARCHITECTURE
+D-12 was then Open; the repository owner decided it as proposed on 2026-12-28). Each break below was run through `scripts/red_evidence.py` locally:
+every named test passed on the changed code and failed on its break with the message the break expects (57 of 57 test
+results in 49 breaks). Six messages were first written as `Expected: (…)`; xUnit prints a tuple as `Expected: Tuple (…)`,
+so those six were corrected and run again. B-1305 now finds the new catch of the edit form, which reads the refusal's
+message and status, and also names the stale-save test. B-1499 moves the limit after the slot check instead of removing
+the slot check, because without the slot check the limit test still passes.
+
+| Break | Control broken | Level | Tests that fail on it |
+|---|---|---|---|
+| B-1480 | Patient: 30 minutes only (R-089) | unit | `PatientBookingLimitTests.Book_PatientOtherDurationThan30_IsInvalid_AndWritesNothing` (row "minutes: 29") |
+| B-1481 | Patient: 30 minutes only (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientOtherThan30Minutes_Returns400WithTheRule_AndBooksNothing` (row "minutes: 29") |
+| B-1482 | Only a patient is limited (R-089) | unit | `PatientBookingLimitTests.Book_NonPatientCaller_FourthOf45Minutes_IsScheduled` |
+| B-1483 | Staff are not limited (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_StaffForAPatientWithThreeUpcoming_Returns201For45Minutes` |
+| B-1484 | Only the Patient role is limited (R-089) | unit | `PatientBookingLimitTests.Book_NonPatientCaller_FourthOf45Minutes_IsScheduled` (row "role: "offline_access"") |
+| B-1485 | A patient who is an admin is not limited (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled` (row "staffRole: "Admin"") |
+| B-1486 | A patient who is a doctor is not limited (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled` (row "staffRole: "Doctor"") |
+| B-1487 | A patient who is a nurse is not limited (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled` (row "staffRole: "Nurse"") |
+| B-1488 | A fourth upcoming visit is refused (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingScheduledOrConfirmed_IsConflict_AndWritesNothing` |
+| B-1489 | A fourth upcoming visit is refused (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithThreeUpcoming_Returns409WithTheLimit_AndBooksNothing` |
+| B-1490 | A third visit is allowed (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithTwoUpcoming_IsScheduled` |
+| B-1491 | A visit starting now is not upcoming (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeWhereOneStartsNowOrHasStarted_IsScheduled` (row "minutesAfterFirstStart: 0") |
+| B-1492 | Confirmed visits count (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingScheduledOrConfirmed_IsConflict_AndWritesNothing` (row "third: Confirmed") |
+| B-1493 | A cancelled visit frees a place (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingOneCancelled_IsScheduled` |
+| B-1494 | Cancelled and started visits do not count (SQL) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithTwoUpcomingOneCancelledOneStarted_Returns201` |
+| B-1495 | Only the patient's own visits count (R-089) | unit | `PatientBookingLimitTests.Book_PatientWhileAnotherPatientHasThreeUpcoming_IsScheduled` |
+| B-1496 | Counted under the patient row lock (R-089) | api | `ConcurrentBookingTests.PatientBookingsInParallel_AtTwoUpcoming_ExactlyOneIsBooked_TheOtherGets409` |
+| B-1497 | Archived before the limit (R-089) | unit | `PatientBookingLimitTests.Book_PatientArchivedWithThreeUpcoming_IsRefusedAsArchived` |
+| B-1498 | Duration before archived (R-089) | unit | `PatientBookingLimitTests.Book_PatientArchivedAndNot30_IsRefusedForTheDuration` |
+| B-1499 | Limit before doctor busy (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeUpcomingOnABusySlot_IsRefusedForTheLimit` |
+| B-1500 | Duration rule after past and time zone (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithoutTimeZoneAndNot30_IsRefusedForTheTimeZone`; `PatientBookingLimitTests.Book_PatientInThePastAndNot30_IsRefusedAsPast` |
+| B-1501 | Ownership is checked before any booking rule (R-089, R-002) | api | `PatientBookingContractTests.PostAppointment_PatientForAnotherPatientWithWrongDuration_Returns403Empty_AndBooksNothing` |
+| B-1502 | A PUT with another version is refused (R-088) | unit | `AppointmentVersionTests.Update_StaleVersion_IsConflict_AndChangesNothing`; `AppointmentVersionTests.Update_NotesOfCompletedVisitWithStaleVersion_IsConflict_AndKeepsTheNotes` |
+| B-1503 | A PUT with another version is refused (HTTP) (R-088) | api | `AppointmentVersionContractTests.PutAppointment_StaleVersion_Returns409WithTheReason_AndChangesNothing`; `AppointmentWriteAccessTests.PutAppointment_PatientWithStaleVersion_Returns403Empty_NotTheStaleReason`; `ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409` |
+| B-1504 | A version ahead of the stored one is refused too (R-088) | unit | `AppointmentVersionTests.Update_StaleVersion_IsConflict_AndChangesNothing` (row "sent: 3") |
+| B-1505 | Update and cancel raise the version (R-088) | unit | `AppointmentVersionTests.Update_CurrentVersion_IsSaved_AndRaisesTheVersionByOne`; `AppointmentVersionTests.Cancel_BeforeStart_RaisesTheVersionByOne`; `AppointmentVersionTests.Update_NotesOfCompletedVisitWithCurrentVersion_IsSaved_AndRaisesIt` |
+| B-1506 | Update raises the version (HTTP, parallel) (R-088) | api | `AppointmentVersionContractTests.PutAppointment_CurrentVersion_Returns200_AndRaisesTheVersion`; `ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409` |
+| B-1507 | Correct-status raises the version (R-088) | unit | `AppointmentVersionTests.CorrectStatus_ReopenCancelled_RaisesTheVersionByOne` |
+| B-1508 | The DTO carries the version (R-088) | unit | `AppointmentVersionTests.Book_NewAppointment_HasVersion1` |
+| B-1509 | The DTO carries the version (HTTP) (R-088) | api | `AppointmentVersionContractTests.PostAndGetAppointment_New_CarryVersion1` |
+| B-1510 | A new appointment starts at version 1 (R-088) | unit | `AppointmentVersionTests.Book_NewAppointment_HasVersion1` |
+| B-1511 | A PUT must name a version (R-088) | api | `AppointmentVersionContractTests.PutAppointment_WithoutVersion_Returns400NamingVersion_AndChangesNothing` |
+| B-1512 | Existing appointments get version 1 (R-088) | api | `AppointmentVersionMigrationTests.Migration_ExistingAppointment_GetsVersion1` |
+| B-1513 | The version is compared under the appointment row lock (R-088) | api | `ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409` |
+| B-1514 | The edit form sends the version it opened with (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Opened_UsesTheReloadedAppointmentNotTheListRow` |
+| B-1515 | The notes-only form sends the version it opened with (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_FinalNotesOnly_SendsTheVersionItOpenedWith` |
+| B-1516 | A 409 on an edit reloads the list (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |
+| B-1517 | Other refusals do not reload the list (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Refused400_ShowsTheReasonAndDoesNotReloadTheList` |
+| B-1518 | The refused edit carries its status (R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |
+| B-1305 | A refused edit shows the API's reason (R-062) (R-062, R-088) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_MoveRefused409_ShowsReasonAndKeepsTheRow`; `src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList` |
+| B-1527 | A cancellation after the start is refused, and keeps the version (R-088, R-014) | unit | `AppointmentVersionTests.Cancel_AfterStart_IsRefused_AndKeepsTheVersion` |
+| B-1528 | A started cancelled appointment is not reopened, and keeps the version (R-088, R-014) | unit | `AppointmentVersionTests.CorrectStatus_ReopenAfterStart_IsRefused_AndKeepsTheVersion` |
+| B-1529 | Only a doctor completes a visit; the refusal keeps the version (R-088, R-014) | unit | `AppointmentVersionTests.Update_RefusedByAnotherRule_KeepsTheVersion` |
+| B-1530 | An unknown id is not found before the version is compared (R-088) | unit | `AppointmentVersionTests.Update_UnknownId_IsNotFound_WhateverTheVersion` |
+| B-1531 | A booking without a length is 30 minutes (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithoutDuration_IsScheduledFor30Minutes` |
+| B-1532 | A booking without a length is 30 minutes (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithoutDuration_Returns201_For30Minutes` |
+| B-1533 | A third visit is allowed (HTTP) (R-089) | api | `PatientBookingContractTests.PostAppointment_PatientWithTwoUpcoming_Returns201_AndStoresIt` |
+| B-1534 | A visit a minute away still counts as upcoming (R-089) | unit | `PatientBookingLimitTests.Book_PatientWithThreeWhereOneStartsInAMinute_IsConflict` |
+| B-1535 | A refused edit without an answer still reports its reason (R-088, R-062) | component | `src/pages/Appointment/appointments.test.tsx > EditAppointment_SaveUnreachable_ShowsTheNetworkReasonAndDoesNotReloadTheList` |
+
+B-1527 … B-1534 were added after G11 on the pull request named eight new tests that no break named; each failed on its
+break as expected. B-1535 and its test were added after mutation testing showed that nothing failed when the
+status of a refused edit was read without `?.` (a save that got no answer would throw instead of saying why).

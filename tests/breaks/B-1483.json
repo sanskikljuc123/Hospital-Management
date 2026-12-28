@@ -1,15 +1,15 @@
 {
   "id": "B-1483",
-  "control": "The department filter narrows the list (R-064)",
+  "control": "Staff are not limited (HTTP)",
   "risks": [
-    "R-064"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
-  "find": "(filters.departmentId === undefined || stay.departmentId === filters.departmentId) &&",
-  "replace": "",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "private bool IsPatientBookingForThemselves() => _currentUser.IsInRole(Roles.Patient)",
+  "replace": "private bool IsPatientBookingForThemselves() => true || _currentUser.IsInRole(Roles.Patient)",
+  "level": "api",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > Filters_ByStatusDepartmentAndPatient_NarrowTheList"
+    "PatientBookingContractTests.PostAppointment_StaffForAPatientWithThreeUpcoming_Returns201For45Minutes"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Expected: Created"
 }

@@ -1,15 +1,26 @@
 {
   "id": "B-1456",
-  "control": "Every row action names its patient and stay (R-166)",
+  "control": "A doctor list that failed shows its reason in the page, not an empty table (R-064)",
   "risks": [
-    "R-166"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "aria-label={`${ACTIONS[kind].label}: ${describe(row)}`}",
-  "replace": "aria-label={ACTIONS[kind].label}",
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "{listError !== undefined ? (",
+  "replace": "{false ? (",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > RowActions_HaveUniqueNames_AndAClosedDialogSendsNothing"
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Doctors', 'network failure'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Doctors', 'empty 403'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Doctors', '500'"
+    }
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Unable to find role=\"alert\""
 }

@@ -1,0 +1,19 @@
+{
+  "id": "B-1540",
+  "control": "The own departments are asked again when the admission form opens (Q-204)",
+  "risks": [
+    "R-157"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "loadMe()\n      .then(({ departmentIds })",
+  "replace": "Promise.resolve(me!)\n      .then(({ departmentIds })",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Admit_AsksTheOwnDepartmentsAgain_WhenTheDialogOpens",
+    {
+      "test": "src/pages/Admission/admissions.test.tsx > Admit_WithoutAnyDepartmentMeanwhile_OpensNoDialogAndSaysWhy",
+      "expect_message": "Unable to find"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

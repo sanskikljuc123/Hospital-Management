@@ -1,16 +1,27 @@
 {
   "id": "B-1467",
-  "control": "A chosen moment is sent with the user's own offset (R-060)",
+  "control": "A patient list that failed shows its reason in the page, not an empty table (R-064)",
   "risks": [
-    "R-060"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
-  "find": "(date && time ? withOffset(date, time) : undefined)",
-  "replace": "(date && time ? `${date}T${time}:00Z` : undefined)",
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "{listError !== undefined ? (",
+  "replace": "{false ? (",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > DischargeTime_With_$name",
-    "src/pages/Admission/admissions.test.tsx > AdmitAndTransferTimes_AreSentWithTheUsersOffset"
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', 'network failure'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', 'empty 403'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', '500'"
+    },
+    "src/pages/patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Unable to find role=\"alert\""
 }

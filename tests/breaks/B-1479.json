@@ -1,15 +1,15 @@
 {
   "id": "B-1479",
-  "control": "A patient sees all their stays, not only the open ones (Q-206)",
+  "control": "A late failure of an older doctor list request is ignored (R-064)",
   "risks": [
-    "R-067"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "(actions.listOwnOnly ? {} : { status: \"Admitted\" })",
-  "replace": "({ status: \"Admitted\" })",
+  "file": "frontend-web/src/features/doctor/doctorSlice.ts",
+  "find": "if (action.meta.requestId !== state.listRequestId) return;\n        state.status = \"failed\";",
+  "replace": "state.status = \"failed\";",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > Patient_SeesEveryOwnStay_AndAsksOnlyForOwnData"
+    "src/pages/catalogueErrors.test.tsx > DoctorsPage_OlderFailureArrivesAfterANewerList_KeepsTheListWithoutAnError"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "to have a length of 1 but got 2"
 }

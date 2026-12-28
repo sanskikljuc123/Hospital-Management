@@ -1,0 +1,15 @@
+{
+  "id": "B-1576",
+  "control": "The Admissions page is not in the menu without a role (R-067)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/routes/PrivateRoutes.tsx",
+  "find": "(item.key !== \"/admission\" || mayOpenAdmissions) &&",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/routes/admissionsRoute.test.tsx > AdmissionsRoute_NoRole_RendersNothingAndHidesTheMenuItem"
+  ],
+  "expect_message": "to be null"
+}

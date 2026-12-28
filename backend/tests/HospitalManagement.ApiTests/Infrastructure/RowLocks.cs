@@ -35,6 +35,10 @@ public sealed class RowLockHolder : IAsyncDisposable
     public static Task<RowLockHolder> LockPatientExceptKeyAsync(string connectionString, int patientId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Patients" WHERE "Id" = @id FOR NO KEY UPDATE""", patientId);
 
+    /// <summary>Holds a lock on an appointment, as its update, cancellation and status correction take it (R-088).</summary>
+    public static Task<RowLockHolder> LockAppointmentAsync(string connectionString, int appointmentId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "Appointments" WHERE "Id" = @id FOR UPDATE""", appointmentId);
+
     /// <summary>Holds a lock on a stay, as its discharge, cancellation and reopening take it (R-160).</summary>
     public static Task<RowLockHolder> LockAdmissionAsync(string connectionString, int admissionId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Admissions" WHERE "Id" = @id FOR UPDATE""", admissionId);

@@ -19,6 +19,9 @@ namespace Domain.Dtos
 
     public class AppointmentUpdateDto
     {
+        /// <summary>The version the change is based on; another version gets 409 (R-088).</summary>
+        [Required]
+        public int? Version { get; set; }
         [Range(1, int.MaxValue)]
         public int DoctorId { get; set; }
         public int? ServiceId { get; set; }
@@ -57,5 +60,7 @@ namespace Domain.Dtos
         public string? Notes { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
+        /// <summary>Raised by every saved change; sent back with a PUT (R-088).</summary>
+        public int Version { get; set; }
     }
 }

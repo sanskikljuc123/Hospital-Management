@@ -1,0 +1,15 @@
+{
+  "id": "B-1569",
+  "control": "A stay that is over offers a doctor nothing (R-163)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
+  "find": "const asDoctor = open && ownDepartment",
+  "replace": "const asDoctor = ownDepartment",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissionRules.test.ts > RowActions_$name"
+  ],
+  "expect_message": "to deeply equal"
+}

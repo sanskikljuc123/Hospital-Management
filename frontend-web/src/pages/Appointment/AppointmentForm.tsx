@@ -92,6 +92,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
         await props.onSubmit(
           locked
             ? {
+                version: stored.version,
                 doctorId: stored.doctorId,
                 serviceId: stored.serviceId ?? null,
                 scheduledAt: stored.scheduledAt,
@@ -101,6 +102,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
                 notes: orNull(values.notes),
               }
             : {
+                version: stored.version,
                 doctorId: values.doctorId,
                 serviceId: values.serviceId ?? null,
                 scheduledAt: timeUnchanged ? stored.scheduledAt : withOffset(values.date, values.time),

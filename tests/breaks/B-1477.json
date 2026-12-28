@@ -1,15 +1,16 @@
 {
   "id": "B-1477",
-  "control": "An unlinked doctor or nurse reads why there is no action (R-067)",
+  "control": "A late failure of an older archived list request is ignored (R-064)",
   "risks": [
-    "R-067"
+    "R-064",
+    "R-085"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "message={linked ? NO_OWN_DEPARTMENT : actions.transfer ? UNLINKED_DOCTOR : UNLINKED_NURSE}",
-  "replace": "message={NO_OWN_DEPARTMENT}",
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "      .addCase(fetchArchivedPatients.rejected, (state, action) => {\n        if (action.meta.requestId !== state.archivedRequestId) return;",
+  "replace": "      .addCase(fetchArchivedPatients.rejected, (state, action) => {",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > Staff_$name _ReadsTheListOnly"
+    "src/pages/patientArchive.test.tsx > PatientsPage_OlderArchivedFailureArrivesLast_KeepsTheNewerArchivedList @R-064"
   ],
-  "expect_message": "Unable to find"
+  "expect_message": "to have a length of 1 but got 2"
 }

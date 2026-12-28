@@ -1,16 +1,18 @@
 {
   "id": "B-1504",
-  "control": "Admitted by me compares the caller, not only that a nurse admitted (Q-205)",
+  "control": "A version ahead of the stored one is refused too",
   "risks": [
-    "R-162",
-    "R-163"
+    "R-088"
   ],
-  "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "a.AdmittedByNurse!.User!.KeycloakId == subject",
-  "replace": "a.AdmittedByNurseId != null",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (dto.Version != appointment.Version)",
+  "replace": "if (dto.Version < appointment.Version)",
   "level": "unit",
   "tests": [
-    "AdmissionServiceTests.AdmittedByMe_IsTrueOnlyForTheLinkedStaffWhoAdmitted"
+    {
+      "test": "AppointmentVersionTests.Update_StaleVersion_IsConflict_AndChangesNothing",
+      "row": "sent: 3"
+    }
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Someone else changed this appointment"
 }

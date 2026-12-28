@@ -1,15 +1,15 @@
 {
   "id": "B-1489",
-  "control": "Only the nurse who admitted may cancel (Q-183, Q-205)",
+  "control": "A fourth upcoming visit is refused (HTTP)",
   "risks": [
-    "R-163"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
-  "find": "me.nurseId !== null && stay.admittedByMe",
-  "replace": "me.nurseId !== null",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit",
+  "replace": "UpcomingCountAsync(dto.PatientId, cancellationToken) > PatientUpcomingLimit",
+  "level": "api",
   "tests": [
-    "src/pages/Admission/admissionRules.test.ts > RowActions_$name"
+    "PatientBookingContractTests.PostAppointment_PatientWithThreeUpcoming_Returns409WithTheLimit_AndBooksNothing"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Expected: Conflict"
 }

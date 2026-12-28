@@ -146,7 +146,8 @@ describe("component tests do not inherit state from earlier tests @R-071", { shu
     await held.release();
     await showMarkerToast();
 
-    expect(screen.getByText("Own list failure")).toBeInTheDocument();
+    // In the toast and in the page, which keeps a failed list's reason (R-064).
+    expect(screen.getAllByText("Own list failure")).toHaveLength(2);
   });
 
   // Break exception: only arranges the contract-breaking answer that the next test releases

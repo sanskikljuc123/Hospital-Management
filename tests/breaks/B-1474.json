@@ -1,15 +1,15 @@
 {
   "id": "B-1474",
-  "control": "The discharge warning counts drafts only, not signed records (R-161)",
+  "control": "A failed archived list keeps its reason (R-064)",
   "risks": [
-    "R-161"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
-  "find": "record.admissionId === stay.id && record.status === \"Draft\"",
-  "replace": "record.admissionId === stay.id",
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "state.archivedError = action.payload ?? action.error.message;",
+  "replace": "state.archivedError = undefined;",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > DischargeDialog_WithoutADraftOnThisStay_DoesNotWarn"
+    "src/pages/patientArchive.test.tsx > PatientsPage_ArchivedListRefused_KeepsTheErrorAndShowsNoActivePatients @R-064"
   ],
-  "expect_message": "to be null"
+  "expect_message": "Unable to find role=\"alert\""
 }

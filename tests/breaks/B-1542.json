@@ -1,0 +1,15 @@
+{
+  "id": "B-1542",
+  "control": "Another department clears the responsible doctor (R-166)",
+  "risks": [
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "onChange={() => form.setFieldValue(\"responsibleDoctorId\", undefined)}",
+  "replace": "onChange={() => undefined}",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Transfer_AnotherDepartment_ClearsTheDoctor_SendsExactlyTheChosenValues"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -1,15 +1,15 @@
 {
   "id": "B-1509",
-  "control": "The own profile names the departments the caller works in now (Q-204), through the API",
+  "control": "The DTO carries the version (HTTP)",
   "risks": [
-    "R-157"
+    "R-088"
   ],
-  "file": "backend/Services/UserService/UserService.cs",
-  "find": "user.DepartmentIds = team?.DepartmentIds ?? Array.Empty<int>();",
-  "replace": "_ = team;",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpdatedAt = a.UpdatedAt, Version = a.Version",
+  "replace": "UpdatedAt = a.UpdatedAt",
   "level": "api",
   "tests": [
-    "UserLinkTests.Me_DepartmentIds_FollowTheAssignment_OthersHaveNone"
+    "AppointmentVersionContractTests.PostAndGetAppointment_New_CarryVersion1"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Expected: [1, 1, 1]"
 }

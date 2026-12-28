@@ -1,15 +1,15 @@
 {
   "id": "B-1466",
-  "control": "A reason has at least 10 characters, as the API's (R-062)",
+  "control": "The Services page shows the list's own reason, not the last save's (R-064)",
   "risks": [
-    "R-062"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
-  "find": "{ min: 10,",
-  "replace": "{ min: 9,",
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "useSelector(selectServicesListError)",
+  "replace": "useSelector((state: { service: { error?: string } }) => state.service.error)",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > CorrectionReason_Of_$name"
+    "src/pages/catalogueErrors.test.tsx > ServicesPage_ListFailedThenASaveIsRefused_KeepsTheListsReason"
   ],
-  "expect_message": "Unable to find"
+  "expect_message": "expected 'The services could not be loaded.You …'"
 }

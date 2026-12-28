@@ -1,16 +1,18 @@
 {
   "id": "B-1463",
-  "control": "A correction shows the stay as it is stored now (R-165)",
+  "control": "Try again asks for the services list again (R-064)",
   "risks": [
-    "R-165",
-    "R-166"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "setDialog({ kind, stay: current })",
-  "replace": "setDialog({ kind, stay })",
+  "file": "frontend-web/src/pages/Service/template/Services.tsx",
+  "find": "action={<Button onClick={handleReload}>Try again</Button>}",
+  "replace": "action={<Button onClick={() => undefined}>Try again</Button>}",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > CorrectTransfer_AfterAnotherTransfer_NamesAndSendsTheDepartmentNow"
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Services'"
+    }
   ],
-  "expect_message": "Unable to find"
+  "expect_message": "to have a length of 2 but got 1"
 }

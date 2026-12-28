@@ -1,15 +1,18 @@
 {
   "id": "B-1464",
-  "control": "The reason of a correction is sent (R-163)",
+  "control": "A new services list request clears the old failure (R-064)",
   "risks": [
-    "R-163"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "act(kind, stay, \"correct-discharge\")({ reason })",
-  "replace": "act(kind, stay, \"correct-discharge\")({})",
+  "file": "frontend-web/src/features/service/serviceSlice.ts",
+  "find": "state.listRequestId = action.meta.requestId;\n        state.listError = undefined;",
+  "replace": "state.listRequestId = action.meta.requestId;",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > ReopenStay_SendsTheReason"
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Services'"
+    }
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "to be null"
 }

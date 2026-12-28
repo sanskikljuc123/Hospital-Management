@@ -1,17 +1,15 @@
 {
   "id": "B-1475",
-  "control": "The page offers actions only on stays in the caller's departments (R-157)",
+  "control": "Try again in the archived view reloads the archived list (R-064)",
   "risks": [
-    "R-157",
-    "R-163"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
-  "find": "me !== undefined && me.departmentIds.includes(stay.departmentId)",
-  "replace": "me !== undefined",
+  "file": "frontend-web/src/pages/Patient/Patient.tsx",
+  "find": "handleReload={() => loadList(view)}",
+  "replace": "handleReload={() => loadList(\"active\")}",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > RowActions_FollowTheRoleTheDepartmentAndWhoAdmitted",
-    "src/pages/Admission/admissionRules.test.ts > RowActions_$name"
+    "src/pages/patientArchive.test.tsx > PatientsPage_TryAgainAfterAFailedArchivedList_LoadsTheArchivedList @R-064"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Unable to find role=\"row\""
 }

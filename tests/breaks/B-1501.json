@@ -1,15 +1,16 @@
 {
   "id": "B-1501",
-  "control": "A record without a source is never shown as a visit (R-167)",
+  "control": "Ownership is checked before any booking rule",
   "risks": [
-    "R-167"
+    "R-089",
+    "R-002"
   ],
-  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
-  "find": "return NO_SOURCE;",
-  "replace": "return \"Visit\";",
-  "level": "component",
+  "file": "backend/api/Controllers/AppointmentController.cs",
+  "find": "if (decision != AccessDecision.Allow) return Forbid();",
+  "replace": "",
+  "level": "api",
   "tests": [
-    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > RecordList_SourcesCannotBeLoaded_ShowsTheKindWithoutADate"
+    "PatientBookingContractTests.PostAppointment_PatientForAnotherPatientWithWrongDuration_Returns403Empty_AndBooksNothing"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Expected: Forbidden"
 }

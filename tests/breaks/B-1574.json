@@ -1,0 +1,15 @@
+{
+  "id": "B-1574",
+  "control": "Only an open draft blocks a stay, not a signed record (R-161)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
+  "find": "record.status === \"Draft\" &&",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissionRules.test.ts > OpenDraft_$name (caller $doctorId) is $drafted"
+  ],
+  "expect_message": "to be false"
+}

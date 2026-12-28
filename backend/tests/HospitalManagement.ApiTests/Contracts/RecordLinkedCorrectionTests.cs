@@ -135,6 +135,7 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
                 new { patientId, appointmentId, diagnosis = "Synthetic diagnosis" }, TestData.Json);
             var noShow = nurse.PutAsJsonAsync($"/api/Appointment/{appointmentId}", new
             {
+                version = current.GetProperty("version").GetInt32(),
                 doctorId,
                 scheduledAt = current.GetProperty("scheduledAt").GetDateTime(),
                 durationMinutes = current.GetProperty("durationMinutes").GetInt32(),
@@ -181,6 +182,7 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
         var a = await client.GetFromJsonAsync<JsonElement>($"/api/Appointment/{appointmentId}", TestData.Json);
         return await client.PutAsJsonAsync($"/api/Appointment/{appointmentId}", new
         {
+            version = a.GetProperty("version").GetInt32(),
             doctorId = a.GetProperty("doctorId").GetInt32(),
             serviceId = a.GetProperty("serviceId").ValueKind == JsonValueKind.Number ? a.GetProperty("serviceId").GetInt32() : (int?)null,
             scheduledAt = a.GetProperty("scheduledAt").GetDateTime(),

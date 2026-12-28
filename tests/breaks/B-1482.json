@@ -1,16 +1,15 @@
 {
   "id": "B-1482",
-  "control": "The admission time is shown in the user's zone (R-060)",
+  "control": "Only a patient is limited",
   "risks": [
-    "R-060",
-    "R-065"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "formatLocal(row.admittedAt) }",
-  "replace": "row.admittedAt }",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "private bool IsPatientBookingForThemselves() => _currentUser.IsInRole(Roles.Patient)",
+  "replace": "private bool IsPatientBookingForThemselves() => true || _currentUser.IsInRole(Roles.Patient)",
+  "level": "unit",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > List_ShowsEveryField_WithTimesInTheUsersZone"
+    "PatientBookingLimitTests.Book_NonPatientCaller_FourthOf45Minutes_IsScheduled"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "A patient can book only 30-minute"
 }

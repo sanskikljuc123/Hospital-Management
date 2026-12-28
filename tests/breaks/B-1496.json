@@ -1,15 +1,15 @@
 {
   "id": "B-1496",
-  "control": "A record chosen for a stay is never sent for the visit of the same number (R-167)",
+  "control": "Counted under the patient row lock",
   "risks": [
-    "R-167"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
-  "find": "kind === \"visit\" ? { appointmentId: Number(id) } : { admissionId: Number(id) }",
-  "replace": "{ appointmentId: Number(id) }",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "var patient = await _context.FindPatientForUpdateAsync(dto.PatientId, cancellationToken); if (patient == null) return ServiceResult<AppointmentDto>.Invalid($\"Patient with ID {dto.PatientId} not found\"); if (patient.ArchivedAt != null) return ServiceResult<AppointmentDto>.Conflict(PatientRules.Archived); // Counted under the patient's lock, so two bookings at once cannot both pass (R-089). if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached);",
+  "replace": "if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached); var patient = await _context.FindPatientForUpdateAsync(dto.PatientId, cancellationToken); if (patient == null) return ServiceResult<AppointmentDto>.Invalid($\"Patient with ID {dto.PatientId} not found\"); if (patient.ArchivedAt != null) return ServiceResult<AppointmentDto>.Conflict(PatientRules.Archived);",
+  "level": "api",
   "tests": [
-    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > CreateRecord_VisitAndStayWithTheSameId_SendsOnlyTheChosenSource ($kind)"
+    "ConcurrentBookingTests.PatientBookingsInParallel_AtTwoUpcoming_ExactlyOneIsBooked_TheOtherGets409"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Expected: [Created, Conflict]"
 }

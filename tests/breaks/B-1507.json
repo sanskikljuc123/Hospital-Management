@@ -1,15 +1,15 @@
 {
   "id": "B-1507",
-  "control": "Admitted by me is about the caller of each action (Q-205)",
+  "control": "Correct-status raises the version",
   "risks": [
-    "R-163"
+    "R-088"
   ],
-  "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "a.AdmittedByDoctor!.User!.KeycloakId == subject",
-  "replace": "a.AdmittedByDoctorId != null",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "appointment.Version += 1; await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentStatusCorrected",
+  "replace": "await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentStatusCorrected",
   "level": "unit",
   "tests": [
-    "AdmissionServiceTests.AdmittedByMe_InEachActionsAnswer_IsAboutTheCaller"
+    "AppointmentVersionTests.CorrectStatus_ReopenCancelled_RaisesTheVersionByOne"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Expected: Tuple (Ok, 3, 3)"
 }

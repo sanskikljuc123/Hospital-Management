@@ -1,0 +1,15 @@
+{
+  "id": "B-1554",
+  "control": "The discharge warning counts only drafts on this stay (R-161)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "record.admissionId === stay.id && record.status === \"Draft\"",
+  "replace": "record.status === \"Draft\"",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > DischargeDialog_With_$name _WarnsAndDischarges"
+  ],
+  "expect_message": "Unable to find"
+}

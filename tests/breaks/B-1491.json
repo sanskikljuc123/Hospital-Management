@@ -1,15 +1,18 @@
 {
   "id": "B-1491",
-  "control": "A stay that ended when this one began is not a later one (R-163)",
+  "control": "A visit starting now is not upcoming",
   "risks": [
-    "R-163"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
-  "find": "Date.parse(other.dischargedAt) > Date.parse",
-  "replace": "Date.parse(other.dischargedAt) >= Date.parse",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a.PatientId == patientId && a.ScheduledAt > now",
+  "replace": "a.PatientId == patientId && a.ScheduledAt >= now",
+  "level": "unit",
   "tests": [
-    "src/pages/Admission/admissionRules.test.ts > LatestStay_With_$name"
+    {
+      "test": "PatientBookingLimitTests.Book_PatientWithThreeWhereOneStartsNowOrHasStarted_IsScheduled",
+      "row": "minutesAfterFirstStart: 0"
+    }
   ],
-  "expect_message": "to be true"
+  "expect_message": "You already have 3 upcoming"
 }

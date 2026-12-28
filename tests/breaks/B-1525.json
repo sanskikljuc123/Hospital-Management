@@ -1,0 +1,18 @@
+{
+  "id": "B-1525",
+  "control": "The Patients table body scrolls under a fixed header (R-037)",
+  "risks": [
+    "R-037"
+  ],
+  "file": "frontend-web/src/pages/Patient/template/Patients.tsx",
+  "find": "scroll={{ y: 380 }}",
+  "replace": "scroll={{}}",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueTables.test.tsx > a catalogue table shows every row the API returned in one scrolling table @R-037 CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls ($page)",
+      "row": "'Patients'"
+    }
+  ],
+  "expect_message": "expected undefined to be '380px'"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1561",
+  "control": "No stay is asked for before the patient's link is known (R-067)",
+  "risks": [
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Admission/Admission.tsx",
+  "find": "const listReady = !actions.listOwnOnly || me?.patientId != null;",
+  "replace": "const listReady = true;",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Patient_WithoutALink_SeesTheExplanationAndAsksForNoStay"
+  ],
+  "expect_message": "to be +0"
+}

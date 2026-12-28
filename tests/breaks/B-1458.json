@@ -1,15 +1,18 @@
 {
   "id": "B-1458",
-  "control": "The admission form offers only the caller's own departments (Q-204)",
+  "control": "Try again asks for the doctors list again (R-064)",
   "risks": [
-    "R-157"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "departments={departments.filter((department) => me!.departmentIds.includes(department.id))}",
-  "replace": "departments={departments}",
+  "file": "frontend-web/src/pages/Doctor/template/Doctors.tsx",
+  "find": "action={<Button onClick={handleReload}>Try again</Button>}",
+  "replace": "action={<Button onClick={() => undefined}>Try again</Button>}",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > Admit_OffersOwnDepartmentsAndTheirDoctors_SendsExactlyTheChosenValues"
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Doctors'"
+    }
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "to have a length of 2 but got 1"
 }

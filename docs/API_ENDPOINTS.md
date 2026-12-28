@@ -156,13 +156,17 @@ departments only to an empty database, so a department added there does not reac
 |---|---|---|---|---|---|
 | GET | `/api/Appointment` | List appointments | Staff (all); Patient (own only) | Query: `patientId`, `doctorId`, `from`, `to` (all optional; `patientId` is forced for patients) | `AppointmentDto[]` |
 | GET | `/api/Appointment/{id}` | Get one appointment | Staff; Patient (own only) | – | `AppointmentDto` |
-| POST | `/api/Appointment` | Book an appointment. Must be in the future; 409 if the doctor is busy in that slot | Staff (any patient); Patient (self only) | `AppointmentCreateDto` | 201 + `AppointmentDto` |
-| PUT | `/api/Appointment/{id}` | Reschedule, reassign or change status, following the lifecycle below | Staff (`Completed`: Doctor only) | `AppointmentUpdateDto` | `AppointmentDto` |
+| POST | `/api/Appointment` | Book an appointment. Must be in the future; 409 if the doctor is busy in that slot. A patient (without a staff role) books only 30 minutes (400 "A patient can book only 30-minute appointments") and at most 3 upcoming visits (409 "You already have 3 upcoming appointments. Cancel one before booking another.") | Staff (any patient); Patient (self only) | `AppointmentCreateDto` | 201 + `AppointmentDto` |
+| PUT | `/api/Appointment/{id}` | Reschedule, reassign or change status, following the lifecycle below. `version` is required (400 without it) and must be the stored one (409 "Someone else changed this appointment in the meantime. Reload it and try again." otherwise) | Staff (`Completed`: Doctor only) | `AppointmentUpdateDto` | `AppointmentDto` |
 | POST | `/api/Appointment/{id}/cancel` | Cancel; only a Scheduled or Confirmed appointment that has not started (409 otherwise) | Staff; Patient (own only) | – | `AppointmentDto` |
 | POST | `/api/Appointment/{id}/correct-status` | Correct a final status set by mistake (see *Status corrections*) | Admin | `AppointmentStatusCorrectionDto` | `AppointmentDto` |
 | DELETE | `/api/Appointment/{id}` | Hard delete | Admin | – | 204 |
 
 Create, update, cancel and delete are audited. Create and update also notify the patient through `INotificationService`.
+
+Every `AppointmentDto` carries `version`: 1 when booked, one higher after every stored change (`PUT`, cancel, status
+correction); a refused change keeps it. A `PUT` sends the version it was based on, so a save never overwrites a
+colleague's change unseen (R-088). The version is compared under the appointment's row lock.
 
 ### Appointment lifecycle
 

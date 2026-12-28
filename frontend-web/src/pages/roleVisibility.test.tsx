@@ -119,6 +119,9 @@ describe("catalogue actions follow the role matrix @R-067", () => {
 
     renderWithStore(<Patient />);
 
-    expect(await screen.findByText("You are not allowed to do this.")).toBeInTheDocument();
+    // The API's refusal stays in the page (R-064), with the text apiError.ts gives an empty 403.
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The patients could not be loaded.You are not allowed to do this.Try again",
+    );
   });
 });

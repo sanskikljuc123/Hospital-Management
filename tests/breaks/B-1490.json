@@ -1,15 +1,15 @@
 {
   "id": "B-1490",
-  "control": "No reopening when the department is gone (R-163)",
+  "control": "A third visit is allowed",
   "risks": [
-    "R-163"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
-  "find": "!departmentGone && ",
-  "replace": "",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit",
+  "replace": "UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit - 1",
+  "level": "unit",
   "tests": [
-    "src/pages/Admission/admissionRules.test.ts > Reopen_NotOffered_WhenTheDepartmentIsGone"
+    "PatientBookingLimitTests.Book_PatientWithTwoUpcoming_IsScheduled"
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "You already have 3 upcoming"
 }

@@ -1,0 +1,15 @@
+{
+  "id": "B-1532",
+  "control": "A booking without a length is 30 minutes (HTTP)",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Domain/Dtos/AppointmentDtos.cs",
+  "find": "public int DurationMinutes { get; set; } = 30; [MaxLength(500)] public string? Reason { get; set; } } public class AppointmentUpdateDto",
+  "replace": "public int DurationMinutes { get; set; } = 45; [MaxLength(500)] public string? Reason { get; set; } } public class AppointmentUpdateDto",
+  "level": "api",
+  "tests": [
+    "PatientBookingContractTests.PostAppointment_PatientWithoutDuration_Returns201_For30Minutes"
+  ],
+  "expect_message": "Expected: Created"
+}

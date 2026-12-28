@@ -1,15 +1,15 @@
 {
   "id": "B-1510",
-  "control": "Only the caller's own profile has departments (Q-204)",
+  "control": "A new appointment starts at version 1",
   "risks": [
-    "R-162"
+    "R-088"
   ],
-  "file": "backend/Domain/Dtos/UserDtos.cs",
-  "find": "public class UserDto\n    {",
-  "replace": "public class UserDto\n    {\n        public int[] Departments { get; set; } = [];",
-  "level": "api",
+  "file": "backend/Domain/Entities/Appointment.cs",
+  "find": "public int Version { get; set; } = 1;",
+  "replace": "public int Version { get; set; }",
+  "level": "unit",
   "tests": [
-    "UserLinkTests.UserAnswers_HaveExactlyTheAllowedFields_DepartmentsOnlyInTheCallersOwn"
+    "AppointmentVersionTests.Book_NewAppointment_HasVersion1"
   ],
-  "expect_message": "Assert.Equal() Failure"
+  "expect_message": "Expected: Tuple (1, 1)"
 }

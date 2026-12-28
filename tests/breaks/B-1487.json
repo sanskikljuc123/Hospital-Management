@@ -1,15 +1,18 @@
 {
   "id": "B-1487",
-  "control": "The filters stay out of the browser's storage (R-090)",
+  "control": "A patient who is a nurse is not limited",
   "risks": [
-    "R-090"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "setFilters(all)}",
-  "replace": "{\n            localStorage.setItem(\"filters\", String(patients.find((item) => item.id === all.patientId)?.lastName && \"Test Patient\"));\n            setFilters(all);\n          }}",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "&& !_currentUser.IsInRole(Roles.Nurse);",
+  "replace": ";",
+  "level": "unit",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > AdmissionsPage_KeepsNamesAndReasonsOutOfUrlTitleAndStorage"
+    {
+      "test": "PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled",
+      "row": "staffRole: \"Nurse\""
+    }
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "A patient can book only 30-minute"
 }

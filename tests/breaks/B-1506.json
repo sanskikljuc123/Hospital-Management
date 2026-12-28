@@ -1,15 +1,19 @@
 {
   "id": "B-1506",
-  "control": "A token without a subject matches nobody (Q-205)",
+  "control": "Update raises the version (HTTP, parallel)",
   "risks": [
-    "R-162"
+    "R-088"
   ],
-  "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "var asNurse = subject != null && _caller",
-  "replace": "var asNurse = _caller",
-  "level": "unit",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "appointment.Version += 1; await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentUpdated",
+  "replace": "await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentUpdated",
+  "level": "api",
   "tests": [
-    "AdmissionServiceTests.AdmittedByMe_IsFalseForAPatientRoleOrATokenWithoutASubject"
+    "AppointmentVersionContractTests.PutAppointment_CurrentVersion_Returns200_AndRaisesTheVersion",
+    {
+      "test": "ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409",
+      "expect_message": "Expected: [OK, Conflict]"
+    }
   ],
-  "expect_message": "nobody must not match nobody"
+  "expect_message": "Expected: Tuple (2, 2, \"Confirmed\")"
 }

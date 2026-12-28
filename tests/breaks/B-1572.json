@@ -1,0 +1,15 @@
+{
+  "id": "B-1572",
+  "control": "A stay that ended when this one began is not a later one (R-163)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
+  "find": "Date.parse(other.dischargedAt) > Date.parse",
+  "replace": "Date.parse(other.dischargedAt) >= Date.parse",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissionRules.test.ts > LatestStay_With_$name"
+  ],
+  "expect_message": "to be true"
+}

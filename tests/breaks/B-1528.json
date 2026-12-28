@@ -1,0 +1,16 @@
+{
+  "id": "B-1528",
+  "control": "A started cancelled appointment is not reopened, and keeps the version",
+  "risks": [
+    "R-088",
+    "R-014"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (appointment.ScheduledAt <= UtcNow) return ServiceResult<AppointmentDto>.Conflict(\"A cancelled appointment that has already started cannot be reopened\");",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AppointmentVersionTests.CorrectStatus_ReopenAfterStart_IsRefused_AndKeepsTheVersion"
+  ],
+  "expect_message": "Expected: Tuple (Conflict"
+}

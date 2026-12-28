@@ -85,6 +85,7 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.15 | Staff enter a date of birth after today, or more than 130 years before it, in the patient form; today is the UTC date, not the browser's | Refused at the field with "The date of birth cannot be in the future" or "…more than 130 years ago", before any request; today and exactly 130 years back are saved (Q-137, Q-095 F) | R-044, R-060, R-061 |
 | F-02.16 | Staff open the Patients page or a patient's View panel | The "Service" column and "Service:" line show the service name from the patient's own data, never the id; "Unknown service" when the name is missing; the panel shows only that patient's service (Q-153 … Q-155) | R-065, R-063 |
 | F-02.17 | A Nurse archives a patient: the Patients page offers no Delete, and a forced `DELETE /api/Patient/{id}` sent with her own token | 403 with an empty body; the patient stays active (UI_TEST_DESIGN Q-m) | R-067, R-005 |
+| F-02.18 | Staff open the Patients page, or an Admin its Archived view, and the list cannot be loaded (no connection, a refusal or a server error) | The reason stays in the page with "Try again" instead of an empty table and "Total Patients number : 0"; Try again loads the list of the same view; a late failure of an older request never covers a newer list (UI_TEST_DESIGN D-23) | R-064, R-085 |
 
 ### F-03 Booking an appointment
 
@@ -105,6 +106,9 @@ API ✅ · UI ✅ (Appointments page, Q-102); a patient picks doctor, service, t
 | F-03.10 | Time sent without a time zone, or with an offset (e.g. across a daylight-saving change) | Without a time zone: 400, nothing booked or changed (also on `PUT`). With `Z` or an offset: stored as the same instant in UTC (`09:00+01:00` → `08:00Z`) | R-051 |
 | F-03.11 | Web page: Book is double-clicked | Exactly one booking request (Q-103 1); component tests, no scenario test (Q-103 5) | R-122, R-062 |
 | F-03.12 | Web page: 09:00 local is picked, on either side of a daylight-saving change | Sent with that day's offset and shown as 09:00 again (Q-102); component tests, no scenario test (Q-103 5) | R-060, R-065 |
+| F-03.13 | A patient books a length other than 30 minutes | 400 "A patient can book only 30-minute appointments", nothing booked; without a length the visit is 30 minutes. Checked after the time zone and "in the past", before "archived"; staff, and a patient who also has a staff role, book any length | R-089 |
+| F-03.14 | A patient with 3 upcoming visits (Scheduled or Confirmed, start still ahead) books another | 409 "You already have 3 upcoming appointments. Cancel one before booking another.", nothing booked. A cancelled visit, or one that starts now or has started, frees a place; only the patient's own visits count; checked after "archived" and before "doctor busy"; staff are not limited | R-089 |
+| F-03.15 | One patient at 2 upcoming visits sends two bookings at the same moment | Exactly one is saved (201), the other gets the 409 of F-03.14; counted under the patient's row lock, so decided by the database, not by timing | R-089 |
 
 ### F-04 Confirmation
 
@@ -116,6 +120,9 @@ Steps: staff confirm a scheduled appointment. API ✅ · UI ✅ (Appointments pa
 | F-04.2 | Patient tries to confirm | 403 (patients cannot `PUT`) | R-014 |
 | F-04.3 | Confirm a final appointment | 409 | R-014 |
 | F-04.4 | Web page: staff change only the status or the notes | The `PUT` sends back every stored field and the exact `scheduledAt` the API returned, so it is not a move; the API keeps the chosen status (Q-102); component tests, no scenario test (Q-103 5) and the API test `AppointmentRoundTripTests` | R-087, R-059 |
+| F-04.5 | `PUT` with the current version, another version, or none | Current: 200 and the version goes up by one (as on every stored change: `PUT`, cancel, status correction). Another version, older or newer: 409 "Someone else changed this appointment in the meantime. Reload it and try again.", nothing stored, audited or sent. None: 400 naming `Version`. An unknown id is still 404; a patient still gets the empty 403. Appointments stored before versions existed have version 1 | R-088 |
+| F-04.6 | Two staff save the same appointment, from the same version, at the same moment | Exactly one is stored (200, version 2); the other gets the 409 of F-04.5. Compared under the appointment's row lock | R-088 |
+| F-04.7 | Web page: the edit form is saved after a colleague changed the appointment | The form sends the version of the appointment as loaded when it opened; on 409 it shows the reason, keeps the input and reloads the list; on any other refusal it does not reload; component tests, no scenario test (Q-103 5) | R-088, R-062 |
 
 ### F-05 Rescheduling
 
@@ -262,6 +269,7 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.11 | Admin types a doctor name over 100 characters or only spaces, an address over 300, a service name over 200 or only spaces, or a description over 1000 | Refused at that field with its message, before any request; at exactly the limit the save goes through (Q-137) | R-061 |
 | F-15.12 | A Doctor, Nurse or Patient creates, changes or deletes a doctor or a service: the page offers no such action, and a forced request is sent with their own token | 403 with an empty body; nothing added or changed (UI_TEST_DESIGN Q-m) | R-067, R-005 |
 | F-15.13 | Admin deletes a service a patient or doctor still uses | 409 "The service is still used by patients or doctors" shown on the page; the row stays, and the service is unchanged | R-019, R-062 |
+| F-15.14 | Any role opens the Doctors or Services page and the list cannot be loaded (no connection, a refusal or a server error) | The reason stays in the page with "Try again" instead of an empty table and "Total … : 0"; Try again loads the list; a refused save while the list is down does not replace the list's reason (UI_TEST_DESIGN D-23) | R-064 |
 
 ### F-16 Signing a medical record
 

@@ -1,19 +1,18 @@
 {
   "id": "B-1459",
-  "control": "The own departments are asked again when the admission form opens (Q-204)",
+  "control": "A new doctors list request clears the old failure (R-064)",
   "risks": [
-    "R-157"
+    "R-064"
   ],
-  "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "loadMe()\n      .then(({ departmentIds })",
-  "replace": "Promise.resolve(me!)\n      .then(({ departmentIds })",
+  "file": "frontend-web/src/features/doctor/doctorSlice.ts",
+  "find": "state.status = \"loading\";\n        state.listError = undefined;",
+  "replace": "state.status = \"loading\";",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > Admit_AsksTheOwnDepartmentsAgain_WhenTheDialogOpens",
     {
-      "test": "src/pages/Admission/admissions.test.tsx > Admit_WithoutAnyDepartmentMeanwhile_OpensNoDialogAndSaysWhy",
-      "expect_message": "Unable to find"
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_TryAgainAfterAFailedList_ShowsTheTableLoadingThenTheRowsAndTheCount ($page)",
+      "row": "'Doctors'"
     }
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "to be null"
 }

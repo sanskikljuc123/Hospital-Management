@@ -1,16 +1,26 @@
 {
   "id": "B-1472",
-  "control": "A late answer to an older list request is dropped (R-064)",
+  "control": "A failed active patient list keeps its reason (R-064)",
   "risks": [
-    "R-064",
-    "R-166"
+    "R-064"
   ],
-  "file": "frontend-web/src/features/admission/admissionSlice.ts",
-  "find": "if (action.meta.requestId !== state.requestId) return;\n        state.status = \"idle\";",
-  "replace": "state.status = \"idle\";",
+  "file": "frontend-web/src/features/patient/patientSlice.ts",
+  "find": "state.listError = action.payload ?? action.error.message;",
+  "replace": "state.listError = undefined;",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > List_OlderAnswerArrivingLast_IsDropped"
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', 'network failure'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', 'empty 403'"
+    },
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CataloguePage_ListFails_KeepsTheErrorAfterTheToastAndShowsNoTableOrCount ($page, $name)",
+      "row": "'Patients', '500'"
+    }
   ],
-  "expect_message": "to deeply equal"
+  "expect_message": "Unable to find role=\"alert\""
 }

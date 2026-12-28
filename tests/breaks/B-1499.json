@@ -1,15 +1,15 @@
 {
   "id": "B-1499",
-  "control": "No form opens when the stays could not be loaded (R-161)",
+  "control": "Limit before doctor busy",
   "risks": [
-    "R-161"
+    "R-089"
   ],
-  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
-  "find": "api.get<Admission[]>(\"/Admission\", { params: { patientId } }),",
-  "replace": "api.get<Admission[]>(\"/Admission\", { params: { patientId } }).catch(() => ({ data: [] as Admission[] })),",
-  "level": "component",
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached); var error = await ValidateSlotAsync(null, dto.DoctorId, dto.ServiceId, scheduledAt, dto.DurationMinutes, cancellationToken); if (error != null) return error;",
+  "replace": "var error = await ValidateSlotAsync(null, dto.DoctorId, dto.ServiceId, scheduledAt, dto.DurationMinutes, cancellationToken); if (error != null) return error; if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached);",
+  "level": "unit",
   "tests": [
-    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > CreateRecord_StaysCannotBeLoaded_ShowsReasonOpensNoForm"
+    "PatientBookingLimitTests.Book_PatientWithThreeUpcomingOnABusySlot_IsRefusedForTheLimit"
   ],
-  "expect_message": "Unable to find"
+  "expect_message": "You already have 3 upcoming"
 }

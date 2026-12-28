@@ -1,0 +1,15 @@
+{
+  "id": "B-1581",
+  "control": "The list dates the stay a record documents (R-167)",
+  "risks": [
+    "R-167"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/medicalRecordRules.ts",
+  "find": "return stay ? stayLabel(stay) : \"Stay\";",
+  "replace": "return \"Stay\";",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > RecordList_ShowsVisitStayOrNotRecorded_NeverTheStaysDepartment"
+  ],
+  "expect_message": "Unable to find"
+}

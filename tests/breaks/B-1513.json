@@ -1,0 +1,15 @@
+{
+  "id": "B-1513",
+  "control": "The version is compared under the appointment row lock",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/Common/AppointmentLocking.cs",
+  "find": "WHERE \\\"Id\\\" = {id} FOR UPDATE\")",
+  "replace": "WHERE \\\"Id\\\" = {id}\")",
+  "level": "api",
+  "tests": [
+    "ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409"
+  ],
+  "expect_message": "Expected: [OK, Conflict]"
+}

@@ -36,6 +36,8 @@ namespace Domain.Entities
         public string? Notes { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime? UpdatedAt { get; set; }
+        /// <summary>Raised by every saved change; a PUT based on another version is refused (R-088).</summary>
+        public int Version { get; set; } = 1;
         /// <summary>Keycloak subject of the user who booked the appointment.</summary>
         public string? CreatedBy { get; set; }
     }
