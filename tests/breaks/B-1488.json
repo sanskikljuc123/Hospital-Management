@@ -1,0 +1,15 @@
+{
+  "id": "B-1488",
+  "control": "A fourth upcoming visit is refused",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit",
+  "replace": "UpcomingCountAsync(dto.PatientId, cancellationToken) > PatientUpcomingLimit",
+  "level": "unit",
+  "tests": [
+    "PatientBookingLimitTests.Book_PatientWithThreeUpcomingScheduledOrConfirmed_IsConflict_AndWritesNothing"
+  ],
+  "expect_message": "You already have 3 upcoming"
+}

@@ -17,6 +17,8 @@ export type Appointment = {
   notes?: string | null;
   createdAt: string;
   updatedAt?: string | null;
+  /** Raised by every stored change; a PUT sends the version it was based on (R-088). */
+  version: number;
 };
 
 /** The body of POST /api/Appointment (AppointmentCreateDto). */
@@ -31,6 +33,8 @@ export type AppointmentCreate = {
 
 /** The body of PUT /api/Appointment/{id} (AppointmentUpdateDto): it replaces every field (R-059). */
 export type AppointmentUpdate = {
+  /** The version the edit was based on: any other stored version gets 409 (R-088). */
+  version: number;
   doctorId: number;
   serviceId: number | null;
   scheduledAt: string;

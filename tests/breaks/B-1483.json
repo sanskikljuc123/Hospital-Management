@@ -1,0 +1,15 @@
+{
+  "id": "B-1483",
+  "control": "Staff are not limited (HTTP)",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "private bool IsPatientBookingForThemselves() => _currentUser.IsInRole(Roles.Patient)",
+  "replace": "private bool IsPatientBookingForThemselves() => true || _currentUser.IsInRole(Roles.Patient)",
+  "level": "api",
+  "tests": [
+    "PatientBookingContractTests.PostAppointment_StaffForAPatientWithThreeUpcoming_Returns201For45Minutes"
+  ],
+  "expect_message": "Expected: Created"
+}

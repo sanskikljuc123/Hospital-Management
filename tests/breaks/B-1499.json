@@ -1,0 +1,15 @@
+{
+  "id": "B-1499",
+  "control": "Limit before doctor busy",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached); var error = await ValidateSlotAsync(null, dto.DoctorId, dto.ServiceId, scheduledAt, dto.DurationMinutes, cancellationToken); if (error != null) return error;",
+  "replace": "var error = await ValidateSlotAsync(null, dto.DoctorId, dto.ServiceId, scheduledAt, dto.DurationMinutes, cancellationToken); if (error != null) return error; if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached);",
+  "level": "unit",
+  "tests": [
+    "PatientBookingLimitTests.Book_PatientWithThreeUpcomingOnABusySlot_IsRefusedForTheLimit"
+  ],
+  "expect_message": "You already have 3 upcoming"
+}

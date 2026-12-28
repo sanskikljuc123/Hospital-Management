@@ -1,0 +1,15 @@
+{
+  "id": "B-1482",
+  "control": "Only a patient is limited",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "private bool IsPatientBookingForThemselves() => _currentUser.IsInRole(Roles.Patient)",
+  "replace": "private bool IsPatientBookingForThemselves() => true || _currentUser.IsInRole(Roles.Patient)",
+  "level": "unit",
+  "tests": [
+    "PatientBookingLimitTests.Book_NonPatientCaller_FourthOf45Minutes_IsScheduled"
+  ],
+  "expect_message": "A patient can book only 30-minute"
+}

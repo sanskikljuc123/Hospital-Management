@@ -1,0 +1,19 @@
+{
+  "id": "B-1506",
+  "control": "Update raises the version (HTTP, parallel)",
+  "risks": [
+    "R-088"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "appointment.Version += 1; await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentUpdated",
+  "replace": "await _context.SaveChangesAsync(cancellationToken); await _audit.LogAsync(AuditActions.AppointmentUpdated",
+  "level": "api",
+  "tests": [
+    "AppointmentVersionContractTests.PutAppointment_CurrentVersion_Returns200_AndRaisesTheVersion",
+    {
+      "test": "ConcurrentAppointmentEditTests.PutAppointment_TwoSavesWithTheSameVersionAtOnce_OneIsSaved_TheOtherGets409",
+      "expect_message": "Expected: [OK, Conflict]"
+    }
+  ],
+  "expect_message": "Expected: Tuple (2, 2, \"Confirmed\")"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1497",
+  "control": "Archived before the limit",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "var patient = await _context.FindPatientForUpdateAsync(dto.PatientId, cancellationToken); if (patient == null) return ServiceResult<AppointmentDto>.Invalid($\"Patient with ID {dto.PatientId} not found\"); if (patient.ArchivedAt != null) return ServiceResult<AppointmentDto>.Conflict(PatientRules.Archived); // Counted under the patient's lock, so two bookings at once cannot both pass (R-089). if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached);",
+  "replace": "if (patientBooking && await UpcomingCountAsync(dto.PatientId, cancellationToken) >= PatientUpcomingLimit) return ServiceResult<AppointmentDto>.Conflict(PatientLimitReached); var patient = await _context.FindPatientForUpdateAsync(dto.PatientId, cancellationToken); if (patient == null) return ServiceResult<AppointmentDto>.Invalid($\"Patient with ID {dto.PatientId} not found\"); if (patient.ArchivedAt != null) return ServiceResult<AppointmentDto>.Conflict(PatientRules.Archived);",
+  "level": "unit",
+  "tests": [
+    "PatientBookingLimitTests.Book_PatientArchivedWithThreeUpcoming_IsRefusedAsArchived"
+  ],
+  "expect_message": "The patient is archived."
+}

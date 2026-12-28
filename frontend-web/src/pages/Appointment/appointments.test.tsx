@@ -33,6 +33,8 @@ import {
 // apiError.ts. The clock is fixed at 2027-03-01T08:00:00Z (appointmentTestKit.ts).
 const BOOKED = "Appointment booked";
 const SAVED = "Appointment saved";
+const STALE = "Someone else changed this appointment in the meantime. Reload it and try again.";
+const PAST = "An appointment must be scheduled in the future";
 const CANCELLED = "Appointment cancelled";
 const CORRECTED = "Status corrected";
 const UNLINKED = "Your account is not linked to a patient record yet. Ask the clinic to link it.";
@@ -354,6 +356,7 @@ describe("an edit of status or notes sends the stored time back unchanged @R-087
       stored: appointment(51, "2027-03-08T08:00:30.123456Z", "Scheduled"),
       change: (user: User) => chooseRadio(user, "Confirmed"),
       expected: {
+        version: 1,
         doctorId: 7,
         serviceId: 1,
         scheduledAt: "2027-03-08T08:00:30.123456Z",
@@ -370,6 +373,7 @@ describe("an edit of status or notes sends the stored time back unchanged @R-087
         await user.type(screen.getByLabelText("Notes"), ", follow-up");
       },
       expected: {
+        version: 1,
         doctorId: 7,
         serviceId: 1,
         scheduledAt: "2027-02-22T08:00:30.123456Z",
@@ -408,8 +412,8 @@ describe("the edit form starts from the appointment as stored now @R-088", () =>
     fixClock();
     signedInAs(["Nurse"]);
     const requests = recordRequests();
-    const listed = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", { notes: "Old note" });
-    const current = appointment(51, "2027-03-08T08:00:00Z", "Confirmed", { notes: "Colleague's note" });
+    const listed = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", { notes: "Old note", version: 3 });
+    const current = appointment(51, "2027-03-08T08:00:00Z", "Confirmed", { notes: "Colleague's note", version: 4 });
     answer({ list: [listed] });
     const bodies = answerEdit(current, () => current);
     const { user } = renderWithStore(<Appointment />);
@@ -419,8 +423,10 @@ describe("the edit form starts from the appointment as stored now @R-088", () =>
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(bodies.map((body) => body.version)).toEqual([4]);
     expect(bodies).toEqual([
       {
+        version: 4,
         doctorId: 7,
         serviceId: 1,
         scheduledAt: "2027-03-08T08:00:00Z",
@@ -434,6 +440,103 @@ describe("the edit form starts from the appointment as stored now @R-088", () =>
       "GET /api/Appointment/51",
       "PUT /api/Appointment/51",
     ]);
+  });
+});
+
+describe("an edit sends the version it opened with, and a stale save says so @R-088", () => {
+  it("EditAppointment_FinalNotesOnly_SendsTheVersionItOpenedWith", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const current = appointment(66, "2027-02-22T08:00:00Z", "Completed", { version: 6 });
+    answer({ list: [{ ...current, version: 5 }] });
+    const bodies = answerEdit(current, () => ({ ...current, version: 7 }));
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 66);
+
+    await user.type(screen.getByLabelText("Notes"), ", letter sent");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(bodies.map((body) => body.version)).toEqual([6]);
+    expect(bodies).toEqual([
+      {
+        version: 6,
+        doctorId: 7,
+        serviceId: 1,
+        scheduledAt: "2027-02-22T08:00:00Z",
+        durationMinutes: 45,
+        status: "Completed",
+        reason: "Synthetic check-up",
+        notes: "Synthetic note, letter sent",
+      },
+    ]);
+  });
+
+  it("EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    const opened = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", { version: 1 });
+    answer({ list: [opened] });
+    const bodies = answerEdit(opened, () => problem(409, "Conflict", STALE));
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 51);
+    // A colleague confirms it while the form is open: from now on the API lists it as Confirmed, version 2.
+    server.use(
+      http.get(`${API}/Appointment`, () =>
+        HttpResponse.json([appointment(51, "2027-03-08T08:00:00Z", "Confirmed", { version: 2 })]),
+      ),
+    );
+
+    await user.type(screen.getByLabelText("Notes"), ", seen");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(STALE)).toBeInTheDocument();
+    expect(bodies.map((body) => body.version)).toEqual([1]); // the save was based on the version it opened with
+    await waitFor(() => expect(cells(rowOf(51))[5]).toBe("Confirmed"));
+    expect(listQueries(requests)).toHaveLength(2);
+    expect(within(screen.getByRole("dialog")).getByText("Edit appointment")).toBeInTheDocument();
+    expect(screen.getByLabelText("Notes")).toHaveValue("Synthetic note, seen");
+  });
+
+  it("EditAppointment_SaveUnreachable_ShowsTheNetworkReasonAndDoesNotReloadTheList", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    const stored = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", { version: 2 });
+    answer({ list: [stored] });
+    const bodies = answerEdit(stored, () => HttpResponse.error());
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 51);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    // A failure without an answer has no status: it says why and does not reload (only a 409 reloads, R-088).
+    expect(await screen.findByText(UNREACHABLE)).toBeInTheDocument();
+    await settled();
+    expect(bodies).toHaveLength(1); // precondition: the save was sent
+    expect(listQueries(requests)).toHaveLength(1);
+    expect(screen.getByLabelText("Notes")).toHaveValue("Synthetic note");
+  });
+
+  it("EditAppointment_Refused400_ShowsTheReasonAndDoesNotReloadTheList", async () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    const requests = recordRequests();
+    const stored = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", { version: 2 });
+    answer({ list: [stored] });
+    answerEdit(stored, () => problem(400, "Bad Request", PAST));
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 51);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(PAST)).toBeInTheDocument();
+    await settled();
+    expect(listQueries(requests)).toHaveLength(1); // positive control: the stale test above sees the reload
+    expect(screen.getByLabelText("Notes")).toHaveValue("Synthetic note");
   });
 });
 

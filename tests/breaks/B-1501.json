@@ -1,0 +1,16 @@
+{
+  "id": "B-1501",
+  "control": "Ownership is checked before any booking rule",
+  "risks": [
+    "R-089",
+    "R-002"
+  ],
+  "file": "backend/api/Controllers/AppointmentController.cs",
+  "find": "if (decision != AccessDecision.Allow) return Forbid();",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "PatientBookingContractTests.PostAppointment_PatientForAnotherPatientWithWrongDuration_Returns403Empty_AndBooksNothing"
+  ],
+  "expect_message": "Expected: Forbidden"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1514",
+  "control": "The edit form sends the version it opened with",
+  "risks": [
+    "R-088"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "version: stored.version, doctorId: values.doctorId,",
+  "replace": "version: 1, doctorId: values.doctorId,",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_Opened_UsesTheReloadedAppointmentNotTheListRow"
+  ],
+  "expect_message": "[ 4 ]"
+}

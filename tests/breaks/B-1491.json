@@ -1,0 +1,18 @@
+{
+  "id": "B-1491",
+  "control": "A visit starting now is not upcoming",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a.PatientId == patientId && a.ScheduledAt > now",
+  "replace": "a.PatientId == patientId && a.ScheduledAt >= now",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientBookingLimitTests.Book_PatientWithThreeWhereOneStartsNowOrHasStarted_IsScheduled",
+      "row": "minutesAfterFirstStart: 0"
+    }
+  ],
+  "expect_message": "You already have 3 upcoming"
+}

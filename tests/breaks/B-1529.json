@@ -1,0 +1,16 @@
+{
+  "id": "B-1529",
+  "control": "Only a doctor completes a visit; the refusal keeps the version",
+  "risks": [
+    "R-088",
+    "R-014"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "AppointmentStatus.Completed when !_currentUser.IsInRole(Roles.Doctor) =>",
+  "replace": "AppointmentStatus.Completed when !_currentUser.IsInRole(Roles.Nurse) =>",
+  "level": "unit",
+  "tests": [
+    "AppointmentVersionTests.Update_RefusedByAnotherRule_KeepsTheVersion"
+  ],
+  "expect_message": "Expected: Tuple (Forbidden"
+}

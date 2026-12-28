@@ -74,6 +74,7 @@ export type Dto = {
   notes: string | null;
   createdAt: string;
   updatedAt: string | null;
+  version: number;
 };
 export const appointment = (id: number, scheduledAt: string, status: Dto["status"], over: Partial<Dto> = {}): Dto => ({
   id,
@@ -90,6 +91,7 @@ export const appointment = (id: number, scheduledAt: string, status: Dto["status
   notes: "Synthetic note",
   createdAt: "2026-12-01T10:00:00Z",
   updatedAt: null,
+  version: 1,
   ...over,
 });
 

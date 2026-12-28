@@ -1,0 +1,15 @@
+{
+  "id": "B-1495",
+  "control": "Only the patient's own visits count",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a.PatientId == patientId && a.ScheduledAt > now",
+  "replace": "a.ScheduledAt > now",
+  "level": "unit",
+  "tests": [
+    "PatientBookingLimitTests.Book_PatientWhileAnotherPatientHasThreeUpcoming_IsScheduled"
+  ],
+  "expect_message": "You already have 3 upcoming"
+}

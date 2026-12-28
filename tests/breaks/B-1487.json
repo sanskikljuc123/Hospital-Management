@@ -1,0 +1,18 @@
+{
+  "id": "B-1487",
+  "control": "A patient who is a nurse is not limited",
+  "risks": [
+    "R-089"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "&& !_currentUser.IsInRole(Roles.Nurse);",
+  "replace": ";",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "PatientBookingLimitTests.Book_PatientWhoIsAlsoStaff_FourthOf45Minutes_IsScheduled",
+      "row": "staffRole: \"Nurse\""
+    }
+  ],
+  "expect_message": "A patient can book only 30-minute"
+}
