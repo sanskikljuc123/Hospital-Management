@@ -20,6 +20,8 @@ export const HISTORY_NOTICE = "The staff of the department will be able to read 
 /** The same for the department a missed transfer names (Q-213, R-168). */
 export const CHOSEN_HISTORY_NOTICE =
   "The staff of the chosen department will be able to read this patient's whole medical history.";
+/** After the entry the doctor can no longer change the stay, so it is said before sending (Q-196, Q-213). */
+export const LATE_TRANSFER_WARNING = "Only an administrator can correct a wrong transfer.";
 export const REASON_WARNING = "Do not enter clinical information";
 export const NO_DOCTORS = "No doctors in this department";
 export const DRAFTS_CHECKING = "Checking for unsigned medical records…";
@@ -204,6 +206,7 @@ export const LateTransferForm: React.FC<{
     <Form name='lateTransfer' layout='vertical' onFinish={run}>
       <p>{`The stay stays discharged. Enter when the patient moved: after ${formatLocal(after)} and before ${formatLocal(before)}.`}</p>
       <p>{CHOSEN_HISTORY_NOTICE}</p>
+      <Alert type='warning' showIcon message={LATE_TRANSFER_WARNING} />
       <DepartmentAndDoctor departments={departments} doctors={doctors} />
       <MomentFields required />
       <SubmitButton isSaving={isSaving}>Enter a missed transfer</SubmitButton>

@@ -391,6 +391,7 @@ describe("a doctor enters a transfer missed until after the discharge @R-060 @R-
       for (const text of [
         "The stay stays discharged. Enter when the patient moved: after 2027-02-28 10:00 and before 2027-03-01 08:00.",
         "The staff of the chosen department will be able to read this patient's whole medical history.",
+        "Only an administrator can correct a wrong transfer.",
       ])
         expect(within(opened).getByText(text)).toBeInTheDocument();
       await user.click(within(opened).getByLabelText("Department"));
