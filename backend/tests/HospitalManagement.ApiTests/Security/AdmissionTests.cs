@@ -274,7 +274,8 @@ public class AdmissionTests : IAsyncLifetime
         var id = discharged
             ? await _data.DischargedStayAsync(_doctor, _patientId, _department, _doctorId)
             : await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId, DateTime.UtcNow.AddHours(-3));
-        var transferredAt = DateTime.UtcNow.AddHours(-2);
+        // Read as the server's local time it would lie an hour earlier, still after the admission, so nothing else refuses it.
+        var transferredAt = DateTime.UtcNow.AddMinutes(-90);
         OutsideUtc.Require(transferredAt);
         string Clock(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
         object WithTime(string time) => new { departmentId = other, responsibleDoctorId = newDoctorId, transferredAt = time };
