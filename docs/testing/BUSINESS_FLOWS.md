@@ -428,7 +428,7 @@ doctor of the department discharges the patient, transfers them to another depar
 transfer to the wrong department undone by an administrator (Q-177, Q-180 … Q-185, Q-196). Until it is cancelled, a stay puts the patient in the care team
 of its department, of its responsible doctor, of its former ones (Q-178), except through a corrected transfer (Q-196), and of every doctor with a draft or signed record on it that is not deleted (Q-177, Q-186, Q-194). A medical record may be written on
 the stay instead of a visit (Q-179). API ✅ · UI ✅ (Admissions page, and the source of a record on the Medical records
-page, Q-204 … Q-207)
+page, Q-204 … Q-208)
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
