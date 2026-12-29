@@ -1,0 +1,18 @@
+{
+  "id": "B-1635",
+  "control": "The service form stays locked after a save, while its drawer closes",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "if (saved) return;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/catalogueErrors.test.tsx > CreateService_ClickedAgain_SendsOnePost ($when)",
+      "row": "after the 201"
+    }
+  ],
+  "expect_message": "one service request"
+}

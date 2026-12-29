@@ -1,0 +1,15 @@
+{
+  "id": "B-1633",
+  "control": "A patient's cancellation keeps the stored note",
+  "risks": [
+    "R-168"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "appointment.Status = AppointmentStatus.Cancelled;",
+  "replace": "appointment.Status = AppointmentStatus.Cancelled; appointment.Notes = null;",
+  "level": "api",
+  "tests": [
+    "AppointmentNotesTests.CancelOwnAppointment_WithStaffNote_ReturnsNotesNull_AndKeepsTheStoredNote"
+  ],
+  "expect_message": "Synthetic staff note"
+}

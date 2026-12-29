@@ -1,5 +1,6 @@
 import { onTestFinished, vi } from "vitest";
 import { act, fireEvent, screen } from "@testing-library/react";
+import { message } from "antd";
 import { http, HttpResponse } from "msw";
 import { API, server, services } from "./server";
 import { getHospitalRoles, type HospitalRole } from "../auth/keycloak";
@@ -216,3 +217,34 @@ export async function clickTwiceBeforeARender(button: HTMLElement, firstSaveSent
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
+
+/**
+ * When the second click of a double click comes (R-122): `sent`, the first POST is under way; `saved`, the page has
+ * handled its 201 but React has not rendered yet, as while the form is still closing. One timer tick after the success
+ * toast, so the form has also run what follows its save: a lock opened there is open when the second click comes.
+ */
+export function saveMoments() {
+  let markSent!: () => void;
+  let markSaved!: () => void;
+  const sent = new Promise<void>((resolve) => (markSent = resolve));
+  const saved = new Promise<void>((resolve) => (markSaved = resolve));
+  const onRequest = ({ request }: { request: Request }) => {
+    if (request.method === "POST") markSent();
+  };
+  server.events.on("request:start", onRequest);
+  const success = message.success;
+  const spy = vi.spyOn(message, "success").mockImplementation((...args) => {
+    setTimeout(markSaved, 0);
+    return success(...args);
+  });
+  onTestFinished(() => {
+    server.events.removeListener("request:start", onRequest);
+    spy.mockRestore();
+  });
+  return { sent, saved };
+}
+
+export const secondClicks = [
+  { when: "the first request is under way", moment: "sent" },
+  { when: "after the 201, before the form is gone", moment: "saved" },
+] as const;

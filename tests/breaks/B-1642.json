@@ -1,0 +1,15 @@
+{
+  "id": "B-1642",
+  "control": "Editing a service while another one's drawer still closes shows the chosen service",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "setServiceToUpdate(service);\n          // Stryker disable next-line ArithmeticOperator: equivalent; any other number is a new key.\n          setFormOpened((count) => count + 1);\n",
+  "replace": "setServiceToUpdate(service);\n",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > EditService_OpenedWhileAnotherCloses_ShowsAndSendsItsOwnValues"
+  ],
+  "expect_message": "the second service is shown"
+}

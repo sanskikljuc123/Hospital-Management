@@ -205,6 +205,7 @@ Steps: the patient signs in and opens appointments and records. API ✅ · UI: a
 | F-10.5 | Web page: a patient without a linked patient record opens Appointments | "Your account is not linked to a patient record yet. Ask the clinic to link it.", no list request (Q-103 3); component tests, no scenario test (Q-103 5) | R-067 |
 | F-10.6 | Web page: a patient opens Medical records | Own records with diagnosis, treatment and notes, no patient picker, no `patientId` in the request, no history (Q-106); without a linked patient record the explanation of F-10.5 and no record request; component tests | R-067, R-065 |
 | F-10.7 | Web page: a linked patient opens every page they can reach (Home, Doctors, Services, Appointments, Admissions, Medical records, and the Patients page by its address) | No fetch or XHR response names another patient: every `patientId` and `patientName` is the patient's own, and no other patient's name, email address or diagnosis appears (UI_TEST_DESIGN UI-SEC-04) | R-001, R-002, R-162 |
+| F-10.8 | A patient lists, opens or cancels an own appointment on which staff wrote notes; staff read the same one | `notes` is null for the patient and everything else is unchanged; the stored notes stay, and staff read them, also a staff member who is a patient (Q-209) | R-168 |
 
 ### F-11 Status correction
 
@@ -274,6 +275,7 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.14 | Any role opens the Doctors or Services page and the list cannot be loaded (no connection, a refusal or a server error) | The reason stays in the page with "Try again" instead of an empty table and "Total … : 0"; Try again loads the list; a refused save while the list is down does not replace the list's reason (UI_TEST_DESIGN D-23) | R-064 |
 | F-15.15 | A service's name or description, or a doctor's first or last name or address, holds HTML or script, and staff open the Doctors and Services pages and their View panels | Shown exactly as typed; nothing runs, no message box opens, no image loads, no site is called but the app, the API, Keycloak and the app's font stylesheet | R-023 |
 | F-15.16 | 500 services exist and staff open the Services page | All 500 in one table, without pages; scrolling the table reaches the last one. No time limit is set yet (UI_TEST_DESIGN UI-BND-09) | R-037 |
+| F-15.17 | Create Service is clicked again before the API answers, or while the saved form still closes; the save is refused; the form is opened again at once | One request and one service; after a refusal the input is kept and a new click sends it again; the reopened form is empty and works (Q-209); component tests, no scenario test | R-122, R-062 |
 
 ### F-16 Signing a medical record
 
@@ -398,6 +400,7 @@ Q-163 … Q-169). API ✅ · UI ✅ (Medical records page)
 | F-20.15 | The patient withdraws an own open request; another patient's | 200, `Withdrawn`, audited; 403 for another patient's | R-147 |
 | F-20.16 | The patient lists their requests | Only their own, newest first, with the outcome ("Accepted by …", "Refused by …: reason") | R-147, R-148 |
 | F-20.17 | A doctor lists requests; the Medical records page as a doctor | Only open requests of the care team's patients, oldest first, with Accept and Refuse; signed rows offer "Add addendum", the patient's rows "Request correction" | R-147, R-149 |
+| F-20.18 | Add addendum is clicked again before the API answers, or while the saved dialog still closes; the save is refused; the dialog is opened again at once | One request and one addendum, which can never be deleted; after a refusal the input is kept and a new click sends it again; the reopened dialog is empty and works (Q-209); component tests, no scenario test | R-122, R-062 |
 
 ### F-21 Emergency access
 

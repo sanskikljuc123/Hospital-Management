@@ -164,6 +164,8 @@ departments only to an empty database, so a department added there does not reac
 
 Create, update, cancel and delete are audited. Create and update also notify the patient through `INotificationService`.
 
+`notes` are for staff: in every answer to a patient without a staff role they are null, whatever is stored (Q-209).
+
 Every `AppointmentDto` carries `version`: 1 when booked, one higher after every stored change (`PUT`, cancel, status
 correction); a refused change keeps it. A `PUT` sends the version it was based on, so a save never overwrites a
 colleague's change unseen (R-088). The version is compared under the appointment's row lock.

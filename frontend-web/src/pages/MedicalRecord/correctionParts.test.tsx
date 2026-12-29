@@ -10,9 +10,9 @@ import type { CorrectionRequest } from "../../types/MedicalRecord";
 // buttons. Expected values are literals from the decisions (assertion rule 2).
 
 /** A promise the test settles, to look at a form while its save is on its way. */
-const pending = () => {
-  let settle: () => void = () => undefined;
-  const promise = new Promise<void>((resolve) => {
+const pending = <T,>() => {
+  let settle: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((resolve) => {
     settle = resolve;
   });
   return { promise, settle };
@@ -48,7 +48,7 @@ describe("text and field rules of the forms @R-150", () => {
   });
 
   it("AddendumForm_WithoutAField_ShowsTheRule_AndSendsNothing", async () => {
-    const onSubmit = vi.fn(() => Promise.resolve());
+    const onSubmit = vi.fn(() => Promise.resolve(true));
     const user = userEvent.setup();
     render(<AddendumForm editor='Doctor' onSubmit={onSubmit} />);
     await user.type(screen.getByLabelText("Addendum"), "Pulse was 92");
@@ -62,7 +62,7 @@ describe("text and field rules of the forms @R-150", () => {
 
 describe("saving state of the forms @R-062", () => {
   it("RequestCorrection_WhileSaving_TheButtonIsBusy_ThenFree", async () => {
-    const save = pending();
+    const save = pending<void>();
     const onSubmit = vi.fn(() => save.promise);
     const user = userEvent.setup();
     render(<RequestCorrectionForm onSubmit={onSubmit} />);
@@ -77,8 +77,8 @@ describe("saving state of the forms @R-062", () => {
     await waitFor(() => expect(button).not.toHaveClass("ant-btn-loading"));
   });
 
-  it("AddendumForm_WhileSaving_TheButtonIsBusy_ThenFree", async () => {
-    const save = pending();
+  it("AddendumForm_WhileSaving_TheButtonIsBusy_ThenFreeAfterARefusal", async () => {
+    const save = pending<boolean>();
     const onSubmit = vi.fn(() => save.promise);
     const user = userEvent.setup();
     render(<AddendumForm editor='Doctor' onSubmit={onSubmit} />);
@@ -91,7 +91,7 @@ describe("saving state of the forms @R-062", () => {
 
     await waitFor(() => expect(button).toHaveClass("ant-btn-loading"));
     expect(onSubmit).toHaveBeenCalledWith({ field: "Notes", text: "Recheck in a week" });
-    save.settle();
+    save.settle(false); // refused; after a save the lock stays while the dialog closes (Q-209)
     await waitFor(() => expect(button).not.toHaveClass("ant-btn-loading"));
   });
 });

@@ -40,6 +40,8 @@ const Service: React.FC = () => {
   const [serviceToUpdate, setServiceToUpdate] = useState<service>();
   const [drawerContent, setDrawerContent] = useState<"create" | "update" | "details">();
   const [drawerTitle, setDrawerTitle] = useState<string>("");
+  // Each opening gets a new form: one reopened while the drawer still closes would keep the saved form and its lock (R-122).
+  const [formOpened, setFormOpened] = useState(0);
   useEffect(() => {
     loadServices();
     // A failed department list is shown in the column and the form (Q-118), not as a second error toast.
@@ -60,6 +62,8 @@ const Service: React.FC = () => {
         }}
         handleEditService={(service) => {
           setServiceToUpdate(service);
+          // Stryker disable next-line ArithmeticOperator: equivalent; any other number is a new key.
+          setFormOpened((count) => count + 1);
           setDrawerContent("update");
           setDrawerTitle("Edit Service");
           setIsDrawerOpen(true);
@@ -79,6 +83,8 @@ const Service: React.FC = () => {
           setIsDrawerOpen(true);
         }}
         handleCreateService={() => {
+          // Stryker disable next-line ArithmeticOperator: equivalent; any other number is a new key.
+          setFormOpened((count) => count + 1);
           setDrawerContent("create");
           setDrawerTitle("Create Service");
           setIsDrawerOpen(true);
@@ -89,6 +95,7 @@ const Service: React.FC = () => {
         content={
           drawerContent === "create" || drawerContent === "update" ? (
             <ServiceForm
+              key={formOpened}
               onSubmit={async (service) => {
                 // The drawer closes only when the API saved the service; otherwise it stays open with the
                 // user's input and shows the API's reason (UI_TEST_DESIGN D-6).
@@ -97,8 +104,10 @@ const Service: React.FC = () => {
                   else if (drawerContent === "update") await store.dispatch(updateService(service)).unwrap();
                   message.success(drawerContent === "create" ? "Service created" : "Service saved");
                   setIsDrawerOpen(false);
+                  return true;
                 } catch (error) {
                   message.error(error as string);
+                  return false;
                 }
               }}
               service={drawerContent === "update" ? serviceToUpdate : undefined}

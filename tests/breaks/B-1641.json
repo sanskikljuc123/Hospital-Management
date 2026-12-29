@@ -1,0 +1,15 @@
+{
+  "id": "B-1641",
+  "control": "An addendum form opened while the dialog still closes is a new form, without the lock",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "key={dialogOpened}\n            editor={editor!}",
+  "replace": "editor={editor!}",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_ReopenedWhileClosing_StartsAnEmptyWorkingForm"
+  ],
+  "expect_message": "the reopened form is empty"
+}

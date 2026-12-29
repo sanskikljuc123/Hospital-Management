@@ -1,0 +1,18 @@
+{
+  "id": "B-1630",
+  "control": "Appointment notes are null for a caller without a staff role",
+  "risks": [
+    "R-168"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "Notes = withNotes ? a.Notes : null,",
+  "replace": "Notes = a.Notes,",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AppointmentNotesTests.GetAppointment_ByRole_ReturnsNotesToStaffOnly",
+      "row": "\"Patient\""
+    }
+  ],
+  "expect_message": "Synthetic staff note"
+}

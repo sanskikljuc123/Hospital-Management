@@ -1,0 +1,16 @@
+{
+  "id": "B-1639",
+  "control": "The addendum form works again after a refusal",
+  "risks": [
+    "R-122",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "sending.current = false;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_RefusedThenSentAgain_SendsOneNewRequestWithTheInput"
+  ],
+  "expect_message": "a new request after the refusal"
+}

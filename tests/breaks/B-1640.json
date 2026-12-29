@@ -1,0 +1,15 @@
+{
+  "id": "B-1640",
+  "control": "A service form opened while the drawer still closes is a new form, without the lock",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/Service/Service.tsx",
+  "find": "key={formOpened}",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > CreateService_ReopenedWhileClosing_StartsAnEmptyWorkingForm"
+  ],
+  "expect_message": "the reopened form is empty"
+}

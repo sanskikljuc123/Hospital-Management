@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { message } from "antd";
 import { http, HttpResponse } from "msw";
 import { API, server, services } from "../test/server";
@@ -7,6 +9,15 @@ import { renderWithStore } from "../test/render";
 import { store } from "../store/store";
 import { fetchDoctors } from "../features/doctor/doctorSlice";
 import { heldAnswer, tableIsLoading } from "../test/nurseTestKit";
+import {
+  clickTwiceBeforeARender,
+  recordRequests,
+  saveMoments,
+  secondClicks,
+  trackDispatches,
+  writes,
+  type User,
+} from "../test/appointmentTestKit";
 import Doctor from "./Doctor/Doctor";
 import Patient from "./Patient/Patient";
 import Service from "./Service/Service";
@@ -336,5 +347,124 @@ describe("a catalogue list that fails to load says so until it loads @R-064", ()
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("row", { name: /Doctor Kept/ })).toBeInTheDocument();
     expect(headings()).toEqual(["Total Doctors number : 1"]);
+  });
+});
+
+// Flow scenario F-15.17 (RISK_REGISTER Q-209).
+describe("Create Service saves once @R-122 @R-062", () => {
+  const created = (id: number, name: string) =>
+    HttpResponse.json({ id, name, description: null, departmentId: null }, { status: 201 });
+  const openForm = async (user: User, name: string) => {
+    await user.click(await screen.findByRole("button", { name: "Add a new service" }));
+    await user.type(screen.getByLabelText("Name"), name);
+    return screen.getByRole("button", { name: "Create Service" });
+  };
+
+  it.each(secondClicks)("CreateService_ClickedAgain_SendsOnePost ($when)", async ({ moment }) => {
+    server.use(http.post(`${API}/service`, () => created(3, "Test Service New")));
+    const requests = recordRequests();
+    const settled = trackDispatches();
+    const moments = saveMoments();
+    const { user } = renderWithStore(<Service />);
+    const button = await openForm(user, "Test Service New");
+
+    await clickTwiceBeforeARender(button, moments[moment], "The first service POST");
+
+    await settled(); // every save the page dispatched has finished (rule 9)
+    expect(writes(requests), "one service request").toEqual(["POST /api/service"]);
+    expect(await screen.findAllByText("Service created")).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Create Service" })).toBeNull());
+  });
+
+  it("CreateService_RefusedThenSentAgain_SendsOneNewRequestWithTheInput", async () => {
+    const refusal = heldAnswer(() => problem(400, "Bad Request", "Department with ID 1 not found"));
+    const replies = [refusal.held, () => created(3, "Test Service New")];
+    const bodies: unknown[] = [];
+    server.use(
+      http.post(`${API}/service`, async ({ request }) => {
+        bodies.push(await request.json());
+        return replies[bodies.length - 1]();
+      }),
+    );
+    const { user } = renderWithStore(<Service />);
+    const button = await openForm(user, "Test Service New");
+    await user.click(button);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    await waitFor(() => expect(button).toHaveClass("ant-btn-loading"));
+    await act(async () => refusal.release());
+    expect(await screen.findByText("Department with ID 1 not found")).toBeInTheDocument();
+    await waitFor(() => expect(button).not.toHaveClass("ant-btn-loading"));
+    expect(screen.getByLabelText("Name")).toHaveValue("Test Service New");
+
+    await user.click(button);
+
+    const input = { name: "Test Service New", description: null, departmentId: null };
+    await waitFor(() => expect(bodies, "a new request after the refusal").toEqual([input, input]));
+    expect(await screen.findByText("Service created")).toBeInTheDocument();
+    expect(bodies).toHaveLength(2);
+  });
+
+  it("CreateService_ReopenedWhileClosing_StartsAnEmptyWorkingForm", async () => {
+    const names: string[] = [];
+    server.use(
+      http.post(`${API}/service`, async ({ request }) => {
+        names.push(((await request.json()) as { name: string }).name);
+        return created(names.length + 2, names[names.length - 1]);
+      }),
+    );
+    const user = userEvent.setup();
+    // With antd's animation, unlike renderWithStore: the saved form stays while the drawer closes.
+    render(
+      <Provider store={store}>
+        <Service />
+      </Provider>,
+    );
+    const button = await openForm(user, "Test Service One");
+    // A drawer keeps its content while it closes only once it has finished opening.
+    await waitFor(() => expect(document.querySelector("[class*='panel-motion']")).toBeNull());
+    await user.click(button);
+    expect(await screen.findByText("Service created")).toBeInTheDocument();
+    expect(document.querySelector(".ant-drawer form"), "the saved form is still closing").not.toBeNull(); // rule 18
+
+    await user.click(screen.getByRole("button", { name: "Add a new service" }));
+
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value, "the reopened form is empty").toBe("");
+    await user.type(screen.getByLabelText("Name"), "Test Service Two");
+    await user.click(screen.getByRole("button", { name: "Create Service" }));
+    await waitFor(() => expect(names).toEqual(["Test Service One", "Test Service Two"]));
+  });
+
+  it("EditService_OpenedWhileAnotherCloses_ShowsAndSendsItsOwnValues", async () => {
+    const [first, second] = services;
+    const sent: unknown[] = [];
+    server.use(
+      http.put(`${API}/service/:id`, async ({ request }) => {
+        const body = (await request.json()) as object;
+        sent.push(body);
+        return HttpResponse.json(body);
+      }),
+    );
+    const user = userEvent.setup();
+    const openEdit = async (name: string) =>
+      user.click(
+        within(await screen.findByRole("row", { name: new RegExp(name) })).getByRole("button", { name: "Edit" }),
+      );
+    // With antd's animation, unlike renderWithStore: the saved form stays while the drawer closes.
+    render(
+      <Provider store={store}>
+        <Service />
+      </Provider>,
+    );
+    await openEdit(first.name);
+    await waitFor(() => expect(document.querySelector("[class*='panel-motion']")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Update Service" }));
+    expect(await screen.findByText("Service saved")).toBeInTheDocument();
+    expect(document.querySelector(".ant-drawer form"), "the saved form is still closing").not.toBeNull(); // rule 18
+
+    await openEdit(second.name);
+
+    expect(screen.getByLabelText<HTMLInputElement>("Name").value, "the second service is shown").toBe(second.name);
+    await user.click(screen.getByRole("button", { name: "Update Service" }));
+    await waitFor(() => expect(sent.map((body) => (body as { id: number }).id)).toEqual([first.id, second.id]));
   });
 });
