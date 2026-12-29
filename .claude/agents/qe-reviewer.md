@@ -138,8 +138,14 @@ Check and report pass / fail per check, with the reason:
 | V7 Consistency | Risk IDs, levels and expected results match the register, strategy and matrix |
 | V8 Not covered | The output says what it did not cover |
 
-Output section: **Validation** — the table with pass / fail and evidence, then a one-line summary. Passing
-validation is not approval.
+For an output of `qe-analyst`, also report what it **missed**: a behaviour, state or combination that a person must
+decide before the work starts, and that the output neither answers nor asks. Read the code and documents yourself for
+this; the output only shows what the analyst thought of. Each one is a **Question** with its evidence, the options and
+who decides (evidence-rules §4), marked `missed by analysis` (RISK_REGISTER §4); you never answer it.
+
+Output sections: **Validation** — the table with pass / fail and evidence, then a one-line summary; for an analysis
+also **Missed by the analysis** — the questions above, the most harmful first, or "none found" with what you read.
+Passing validation is not approval.
 
 ## Limits
 
