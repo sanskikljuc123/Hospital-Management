@@ -213,6 +213,21 @@ describe("staff admit a patient to their own department @R-157 @R-166", () => {
 });
 
 describe("a transfer names a department and a doctor of it @R-166", () => {
+  it("Transfer_Dialog_SaysBeforeSendingWhoCorrectsAMistake", async () => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[stay(601)]], me: [DOCTOR] });
+      const user = openAs("Doctor");
+
+      await press(user, `Transfer: ${FIRST}`);
+
+      expect(
+        within(await dialog()).getByText(
+          "After the transfer you can no longer change this stay. Only an administrator can correct a wrong transfer.",
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("Transfer_AnotherDepartment_ClearsTheDoctor_SendsExactlyTheChosenValues", async () => {
     await inSarajevo(async () => {
       answerAdmissions({ list: [[stay(601)]], me: [DOCTOR] });

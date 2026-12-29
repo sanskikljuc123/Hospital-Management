@@ -38,7 +38,7 @@ const openAs = (roles: HospitalRole[]) => {
   signedInAs(roles);
   return renderWithStore(<MedicalRecord />);
 };
-const choosePatient = (user: User) => choose(user, "Patient", "Test Patient 31");
+const choosePatient = (user: User) => choose(user, "Patient", "Test Patient 31 (1985-05-20)");
 const chooseReason = (user: User, label: string) => choose(user, "Reason", label);
 
 /** Answers POST /api/EmergencyAccess with a grant until 20:00 UTC (or `answer`), keeping each body the page sent. */
@@ -499,7 +499,7 @@ describe("the access shown is always the chosen patient's @R-153", () => {
     await choosePatient(user);
     await screen.findByText(/^Emergency access until .*, read only$/); // shown for patient 31 (rule 4)
 
-    await choose(user, "Patient", "Test Patient 32");
+    await choose(user, "Patient", "Test Patient 32 (1985-05-20)");
 
     await waitFor(() => expect(screen.queryByText(/^Emergency access until .*, read only$/)).toBeNull());
     expect(screen.queryByRole("button", { name: "End emergency access" })).toBeNull();
@@ -521,7 +521,7 @@ describe("the access shown is always the chosen patient's @R-153", () => {
     });
     const { user } = openAs(["Doctor"]);
     await choosePatient(user);
-    await choose(user, "Patient", "Test Patient 32");
+    await choose(user, "Patient", "Test Patient 32 (1985-05-20)");
     expect(await screen.findByText(OUTSIDE)).toBeInTheDocument(); // patient 32's answer is shown
 
     late.open();
@@ -551,7 +551,7 @@ describe("the access shown is always the chosen patient's @R-153", () => {
     const index = timeouts.mock.calls.findIndex(([, delay]) => delay === 1500);
     const timer = timeouts.mock.results[index].value; // the wait for patient 31's end (rule 4: it was set)
 
-    await choose(user, "Patient", "Test Patient 32");
+    await choose(user, "Patient", "Test Patient 32 (1985-05-20)");
 
     // Assertion rule 1 exception: the timer is the behavior; a timer left running fires at an instant a test can only
     // wait for with a fixed sleep (rule 9), so the test asserts that it was stopped.
@@ -680,7 +680,7 @@ describe("the correction requests shown are always the chosen patient's @R-156",
     await choosePatient(user);
     expect(await screen.findByText("The allergy is to penicillin")).toBeInTheDocument(); // patient 31's (rule 4)
 
-    await choose(user, "Patient", "Test Patient 32");
+    await choose(user, "Patient", "Test Patient 32 (1985-05-20)");
     await screen.findByText(/^Emergency access until .*, read only$/); // patient 32's access is shown
 
     expect(screen.queryByText("The allergy is to penicillin")).toBeNull();
@@ -706,9 +706,9 @@ describe("the correction requests shown are always the chosen patient's @R-156",
     const { user } = openAs(["Doctor"]);
     await choosePatient(user);
     await screen.findByText("The allergy is to penicillin");
-    await choose(user, "Patient", "Test Patient 32");
+    await choose(user, "Patient", "Test Patient 32 (1985-05-20)");
     await screen.findByText(/^Emergency access until .*, read only$/);
-    await choose(user, "Patient", "Test Patient 31");
+    await choose(user, "Patient", "Test Patient 31 (1985-05-20)");
     expect(await screen.findByText("The allergy is to penicillin")).toBeInTheDocument(); // patient 31's again (rule 4)
 
     held.open();

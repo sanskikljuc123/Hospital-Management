@@ -39,7 +39,7 @@ const NURSE = { nurseId: 12, departmentIds: [1] };
 const openPage = async (role: HospitalRole) => {
   signedInAs([role]);
   const { user } = renderWithStore(<MedicalRecord />);
-  await choose(user, "Patient", "Test Patient 31");
+  await choose(user, "Patient", "Test Patient 31 (1985-05-20)");
   return user;
 };
 const openCreate = async (user: User) => {
@@ -192,7 +192,7 @@ describe("a new record is written on the chosen source @R-167 @R-161", () => {
       next = late.held;
       await user.click(create);
       await taken();
-      await choose(user, "Patient", "Test Patient 32");
+      await choose(user, "Patient", "Test Patient 32 (1985-05-20)");
       await openCreate(user);
 
       late.release();
@@ -309,7 +309,7 @@ describe("the list names each record's own source @R-167", () => {
     expect(await screen.findByText("Choose a patient to see their medical records.")).toBeInTheDocument();
     expect(sourceRequests(requests)).toEqual([]);
 
-    await choose(user, "Patient", "Test Patient 31");
+    await choose(user, "Patient", "Test Patient 31 (1985-05-20)");
 
     await findRecordRow(52);
     await waitFor(() => expect(sourceRequests(requests)).toEqual(FOR_31));
