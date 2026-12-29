@@ -1,5 +1,5 @@
 {
-  "id": "B-1640",
+  "id": "B-1660",
   "control": "A service form opened while the drawer still closes is a new form, without the lock",
   "risks": [
     "R-122"

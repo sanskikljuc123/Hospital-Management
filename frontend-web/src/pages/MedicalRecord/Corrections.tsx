@@ -107,7 +107,7 @@ export const AddendumForm: React.FC<{
   /** Resolves to whether the API saved it. */
   onSubmit: (body: AddendumCreate) => Promise<boolean>;
 }> = ({ editor, submit = "Add addendum", onSubmit }) => {
-  // One click, one save (Q-144, Q-209): an addendum can never be deleted. The ref blocks a second submit before React
+  // One click, one save (Q-144, Q-214): an addendum can never be deleted. The ref blocks a second submit before React
   // re-renders. After a save the lock stays, because the dialog is closing; after a refusal it opens again.
   const sending = useRef(false);
   const [isSaving, setSaving] = useState(false);

@@ -357,7 +357,7 @@ namespace Services.AppointmentService
         private static ServiceResult<AppointmentDto> MissingTimeZone() => ServiceResult<AppointmentDto>.Invalid(
             "scheduledAt must include a time zone: end it with Z (UTC) or an offset such as +01:00");
 
-        /// <summary>Only staff get the notes; for a patient they are null in every answer (R-168, Q-209).</summary>
+        /// <summary>Only staff get the notes; for a patient they are null in every answer (R-169, Q-214).</summary>
         private static IQueryable<AppointmentDto> Project(IQueryable<Appointment> query, bool withNotes) =>
             query.Select(a => new AppointmentDto
             {

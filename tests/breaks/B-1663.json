@@ -1,5 +1,5 @@
 {
-  "id": "B-1643",
+  "id": "B-1663",
   "control": "Accepting a request while another one's dialog still closes starts a new form, without the lock",
   "risks": [
     "R-122"

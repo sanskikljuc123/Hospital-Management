@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalManagement.UnitTests.Appointments;
 
-/// <summary>The API sends an appointment's notes to staff only (RISK_REGISTER Q-209).</summary>
+/// <summary>The API sends an appointment's notes to staff only (RISK_REGISTER Q-214).</summary>
 public class AppointmentNotesTests
 {
     private const string Note = "Synthetic staff note";
@@ -14,7 +14,7 @@ public class AppointmentNotesTests
     [InlineData("Doctor", Note)]
     [InlineData("Nurse", Note)]
     [InlineData("Patient,Nurse", Note)]
-    [Trait("Risk", "R-168")]
+    [Trait("Risk", "R-169")]
     [Trait("Scenario", "F-10.8")]
     public async Task GetAppointment_ByRole_ReturnsNotesToStaffOnly(string roles, string? expected)
     {

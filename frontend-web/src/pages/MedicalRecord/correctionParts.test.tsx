@@ -91,7 +91,7 @@ describe("saving state of the forms @R-062", () => {
 
     await waitFor(() => expect(button).toHaveClass("ant-btn-loading"));
     expect(onSubmit).toHaveBeenCalledWith({ field: "Notes", text: "Recheck in a week" });
-    save.settle(false); // refused; after a save the lock stays while the dialog closes (Q-209)
+    save.settle(false); // refused; after a save the lock stays while the dialog closes (Q-214)
     await waitFor(() => expect(button).not.toHaveClass("ant-btn-loading"));
   });
 });

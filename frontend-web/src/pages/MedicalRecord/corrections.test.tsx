@@ -464,7 +464,7 @@ describe("the correction dialog and the lists after a change @R-147 @R-062", () 
   });
 });
 
-// Flow scenario F-20.18 (RISK_REGISTER Q-209): an addendum can never be deleted, so it is saved once.
+// Flow scenario F-20.18 (RISK_REGISTER Q-214): an addendum can never be deleted, so it is saved once.
 describe("Add addendum saves once @R-122 @R-062", () => {
   const SENT = 'POST /api/MedicalRecord/51/addenda {"field":"Notes","text":"Recheck"}';
   const saved = () => HttpResponse.json(addendum(1), { status: 201 });

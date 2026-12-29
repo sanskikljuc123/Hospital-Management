@@ -1,5 +1,5 @@
 {
-  "id": "B-1641",
+  "id": "B-1661",
   "control": "An addendum form opened while the dialog still closes is a new form, without the lock",
   "risks": [
     "R-122"

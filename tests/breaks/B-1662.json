@@ -1,5 +1,5 @@
 {
-  "id": "B-1642",
+  "id": "B-1662",
   "control": "Editing a service while another one's drawer still closes shows the chosen service",
   "risks": [
     "R-122"

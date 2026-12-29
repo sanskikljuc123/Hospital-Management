@@ -1,8 +1,8 @@
 {
-  "id": "B-1630",
+  "id": "B-1650",
   "control": "Appointment notes are null for a caller without a staff role",
   "risks": [
-    "R-168"
+    "R-169"
   ],
   "file": "backend/Services/AppointmentService/AppointmentService.cs",
   "find": "Notes = withNotes ? a.Notes : null,",

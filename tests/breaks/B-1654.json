@@ -1,17 +1,17 @@
 {
-  "id": "B-1635",
-  "control": "The service form stays locked after a save, while its drawer closes",
+  "id": "B-1654",
+  "control": "One service per double click: the synchronous guard blocks a second submit before a render",
   "risks": [
     "R-122"
   ],
   "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
-  "find": "if (saved) return;",
-  "replace": "",
+  "find": "if (saving.current) return;",
+  "replace": "if (isSaving) return;",
   "level": "component",
   "tests": [
     {
       "test": "src/pages/catalogueErrors.test.tsx > CreateService_ClickedAgain_SendsOnePost ($when)",
-      "row": "after the 201"
+      "row": "the first request is under way"
     }
   ],
   "expect_message": "one service request"

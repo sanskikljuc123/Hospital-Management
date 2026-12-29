@@ -6,10 +6,10 @@ using HospitalManagement.ApiTests.Infrastructure;
 
 namespace HospitalManagement.ApiTests.Security;
 
-/// <summary>A patient gets their own appointment without the staff's note (RISK_REGISTER Q-209).</summary>
+/// <summary>A patient gets their own appointment without the staff's note (RISK_REGISTER Q-214).</summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Security")]
-[Trait("Risk", "R-168")]
+[Trait("Risk", "R-169")]
 [Trait("Scenario", "F-10.8")]
 public class AppointmentNotesTests : IAsyncLifetime
 {

@@ -1,17 +1,17 @@
 {
-  "id": "B-1637",
-  "control": "One addendum per double click: the synchronous guard blocks a second submit before a render",
+  "id": "B-1658",
+  "control": "The addendum form stays locked after a save, while its dialog closes",
   "risks": [
     "R-122"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
-  "find": "if (sending.current) return;",
-  "replace": "if (isSaving) return;",
+  "find": "if (saved) return;",
+  "replace": "",
   "level": "component",
   "tests": [
     {
       "test": "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_ClickedAgain_SendsOnePost ($when)",
-      "row": "the first request is under way"
+      "row": "after the 201"
     }
   ],
   "expect_message": "one addendum request"
