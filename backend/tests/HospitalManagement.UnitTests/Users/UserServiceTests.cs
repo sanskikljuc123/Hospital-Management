@@ -5,6 +5,8 @@ using Domain.Entities;
 using HospitalManagement.UnitTests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Time.Testing;
+using Services.CareTeamService;
 using Services.Common;
 using Services.PatientService;
 using Services.UserService;
@@ -21,7 +23,11 @@ public sealed class UserServiceTests : IDisposable
     private readonly AuditSpy _audit = new();
     private readonly FakeCaller _caller = new();
     private readonly MemoryCache _cache = new(new MemoryCacheOptions());
-    private UserService Service => new(_db, _caller, _audit, _cache);
+    private readonly FakeTimeProvider _clock = TestClock.Create();
+    private UserService Service => ServiceOf(_db, _caller, _cache);
+
+    private UserService ServiceOf(ApplicationDbContext db, FakeCaller caller, IMemoryCache cache) =>
+        new(db, caller, _audit, cache, new CareTeamService(db, caller, _clock));
 
     public void Dispose()
     {
@@ -58,7 +64,7 @@ public sealed class UserServiceTests : IDisposable
         Assert.Empty(_audit.Entries);
 
         _caller.SessionId = "session-2"; // new interactive sign-in
-        await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync();
+        await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync();
         Assert.Equal(new[] { AuditActions.UserLogin }, _audit.Actions.ToArray());
     }
 
@@ -84,7 +90,7 @@ public sealed class UserServiceTests : IDisposable
         _caller.As(Roles.Doctor);
         _caller.SessionId = "session-2";
 
-        await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync();
+        await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync();
 
         var user = await _db.Users.SingleAsync();
         Assert.Equal(("renamed.user", Roles.Doctor), (user.UserName, user.Role));
@@ -117,7 +123,7 @@ public sealed class UserServiceTests : IDisposable
 
         // An expired cache entry: the same session is synced again.
         using var expired = new MemoryCache(new MemoryCacheOptions());
-        await new UserService(_db, _caller, _audit, expired).SyncCurrentUserAsync();
+        await ServiceOf(_db, _caller, expired).SyncCurrentUserAsync();
 
         Assert.Equal("renamed.user", (await _db.Users.AsNoTracking().SingleAsync()).UserName);
         Assert.Empty(_audit.Entries); // positive control (rule 4): the test above finds a login in the same spy
@@ -198,7 +204,7 @@ public sealed class UserServiceTests : IDisposable
     {
         var nurse = _db.AddUser("sub-nurse", "nurse.user");
         var nurseCaller = new FakeCaller { Subject = "sub-nurse", UserName = "nurse.user" }.As(Roles.Nurse);
-        Assert.True(await new UserService(_db, nurseCaller, _audit, _cache).SyncCurrentUserAsync(), "the nurse's first request must be let in"); // now cached
+        Assert.True(await ServiceOf(_db, nurseCaller, _cache).SyncCurrentUserAsync(), "the nurse's first request must be let in"); // now cached
 
         var result = await Service.SetActiveAsync(nurse.Id, false);
 
@@ -206,7 +212,7 @@ public sealed class UserServiceTests : IDisposable
         var deactivated = Assert.Single(_audit.Entries, e => e.Action == AuditActions.UserDeactivated);
         Assert.Equal(nurse.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), deactivated.EntityId); // the nurse, not the caller (rule 10)
         // The cache entry was evicted, so the next request of that user is refused.
-        Assert.False(await new UserService(_db, nurseCaller, _audit, _cache).SyncCurrentUserAsync(), "the next request of the deactivated user must be refused at once");
+        Assert.False(await ServiceOf(_db, nurseCaller, _cache).SyncCurrentUserAsync(), "the next request of the deactivated user must be refused at once");
     }
 
     [Fact]
@@ -829,13 +835,13 @@ public sealed class UserServiceTests : IDisposable
         var nurse = AddNurse("Later"); // created by the admin during the session (Q-146 5)
         _audit.Entries.Clear();
 
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "same session");
         Assert.Null(StoredUserIdOfNurse(nurse.Id));
         Assert.Empty(_audit.Entries);
 
         _caller.SessionId = "session-2";
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "new session");
 
         Assert.Equal(new[] { "User.Login", "User.AutoLinked" }, _audit.Actions.ToArray());
@@ -856,7 +862,7 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(userId, new UserLinkDto())).Status);
         _caller.SessionId = "session-2";
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "second sign-in");
 
         Assert.Null(StoredUserIdOfNurse(nurse.Id));
@@ -1105,13 +1111,13 @@ public sealed class UserServiceTests : IDisposable
         var doctor = _db.AddDoctor("Later", email: DoctorEmail); // created by the admin during the session
         _audit.Entries.Clear();
 
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "same session");
         Assert.Null(StoredUserIdOfDoctor(doctor.Id));
         Assert.Empty(_audit.Entries);
 
         _caller.SessionId = "session-2";
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "new session");
 
         Assert.Equal(new[] { "User.Login", "User.AutoLinked" }, _audit.Actions.ToArray());
@@ -1132,7 +1138,7 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal(ResultStatus.Ok, (await Service.LinkAsync(userId, new UserLinkDto())).Status);
         _caller.SessionId = "session-2";
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "second sign-in");
 
         Assert.Null(StoredUserIdOfDoctor(doctor.Id));
@@ -1188,6 +1194,39 @@ public sealed class UserServiceTests : IDisposable
 
         Assert.Equal("a.user", (await Service.GetCurrentAsync())!.UserName);
         Assert.Equal(new[] { "a.user", "b.user" }, (await Service.GetAllAsync()).Select(u => u.UserName).ToArray());
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor, true, false, "own")]
+    [InlineData(Roles.Doctor, false, false, "")]
+    [InlineData(Roles.Nurse, true, false, "own")]
+    [InlineData(Roles.Nurse, true, true, "own,assigned")]
+    [InlineData(Roles.Nurse, false, true, "assigned")]
+    [InlineData(Roles.Nurse, false, false, "")]
+    [InlineData(Roles.Admin, true, true, "")] // the profiles are there, but the role is not
+    [InlineData(Roles.Patient, true, true, "")]
+    [Trait("Risk", "R-157")]
+    [Trait("Scenario", "F-22.19")]
+    public async Task CurrentProfile_DepartmentIds_AreWhereTheCallerWorksNow(string role, bool hasDepartment, bool assigned, string expected)
+    {
+        var own = new Department { Name = "Own" };
+        var other = new Department { Name = "Assigned" };
+        _db.Departments.AddRange(own, other);
+        var user = _db.AddUser(_caller.Subject!, "a.user");
+        var doctor = _db.AddDoctor();
+        var nurse = new Nurse { FirstName = "Test", LastName = "Nurse", UserId = user.Id };
+        _db.Nurses.Add(nurse);
+        doctor.UserId = user.Id;
+        doctor.Department = nurse.Department = hasDepartment ? own : null;
+        var now = _clock.GetUtcNow().UtcDateTime;
+        if (assigned) _db.NurseAssignments.Add(new NurseAssignment { Nurse = nurse, Department = other, StartsAt = now, EndsAt = now.AddHours(1) });
+        _db.SaveChanges();
+        _caller.As(role);
+
+        var me = await Service.GetCurrentAsync();
+
+        Assert.Equal(("a.user", expected),
+            (me!.UserName, string.Join(",", me.DepartmentIds.Select(id => id == own.Id ? "own" : id == other.Id ? "assigned" : "unknown"))));
     }
 
     // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
@@ -1357,13 +1396,13 @@ public sealed class UserServiceTests : IDisposable
         var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail); // registered during the session
 
         // The same session again, past the sync cache: not a new sign-in, so no link yet.
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "the same session must be let in again"); // rule 18
         Assert.DoesNotContain("User.AutoLinked", _audit.Actions); // positive control: the new session below links (rule 4)
         Assert.Null(StoredUserIdOf(patient.Id));
 
         _caller.SessionId = "session-2";
-        Assert.True(await new UserService(_db, _caller, _audit, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
+        Assert.True(await ServiceOf(_db, _caller, new MemoryCache(new MemoryCacheOptions())).SyncCurrentUserAsync(),
             "the new session must be let in");
         Assert.Equal(_db.Users.AsNoTracking().Single().Id, StoredUserIdOf(patient.Id));
     }
@@ -1412,7 +1451,7 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal("before.change@hospital.test", patient.Email); // the request still sees the old email (rule 18)
         SignInAsVerifiedPatient();
 
-        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the sign-in itself must succeed");
+        Assert.True(await ServiceOf(request, _caller, _cache).SyncCurrentUserAsync(), "the sign-in itself must succeed");
 
         // Positive control (rule 4): Sync_NewSessionVerifiedPatientEmailMatches_LinksAndAuditsAutoLinked.
         Assert.DoesNotContain("User.AutoLinked", _audit.Actions);
@@ -1473,7 +1512,7 @@ public sealed class UserServiceTests : IDisposable
         var patient = db.AddPatient(db.AddService().Id, email: AutoEmail);
         SignInAsVerifiedPatient();
 
-        Assert.True(await new UserService(db, _caller, _audit, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
+        Assert.True(await ServiceOf(db, _caller, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
         Assert.True(failOnce.Failed, "the link save must have been attempted and failed"); // rule 18
         await db.SaveChangesAsync(); // a later save of the same request must not store the failed link
 
@@ -1501,7 +1540,7 @@ public sealed class UserServiceTests : IDisposable
         var patient = request.AddPatient(request.AddService().Id, email: AutoEmail);
         SignInAsVerifiedPatient();
 
-        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
+        Assert.True(await ServiceOf(request, _caller, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
         Assert.True(otherRequest.Created, "the other request must have created the profile first"); // rule 18
 
         Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
@@ -1530,7 +1569,7 @@ public sealed class UserServiceTests : IDisposable
         request.SaveChanges();
         SignInAsVerifiedNurse();
 
-        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
+        Assert.True(await ServiceOf(request, _caller, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
         Assert.True(otherRequest.Created, "the other request must have created the profile first"); // rule 18
 
         Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
@@ -1556,7 +1595,7 @@ public sealed class UserServiceTests : IDisposable
         db.SaveChanges();
         SignInAsVerifiedNurse();
 
-        Assert.True(await new UserService(db, _caller, _audit, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
+        Assert.True(await ServiceOf(db, _caller, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
         Assert.True(failOnce.Failed, "the link save must have been attempted and failed"); // rule 18
         await db.SaveChangesAsync(); // a later save of the same request must not store the failed link
 
@@ -1582,7 +1621,7 @@ public sealed class UserServiceTests : IDisposable
         var doctor = request.AddDoctor("Concurrent", email: DoctorEmail);
         SignInAsVerifiedDoctor();
 
-        Assert.True(await new UserService(request, _caller, _audit, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
+        Assert.True(await ServiceOf(request, _caller, _cache).SyncCurrentUserAsync(), "the losing request must be let in");
         Assert.True(otherRequest.Created, "the other request must have created the profile first"); // rule 18
 
         Assert.Equal(new[] { "User.AutoLinked" }, _audit.Actions.ToArray()); // the other request audited sign-in and login
@@ -1606,7 +1645,7 @@ public sealed class UserServiceTests : IDisposable
         var doctor = db.AddDoctor("Failing", email: DoctorEmail);
         SignInAsVerifiedDoctor();
 
-        Assert.True(await new UserService(db, _caller, _audit, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
+        Assert.True(await ServiceOf(db, _caller, _cache).SyncCurrentUserAsync(), "a failed link must not refuse the sign-in");
         Assert.True(failOnce.Failed, "the link save must have been attempted and failed"); // rule 18
         await db.SaveChangesAsync(); // a later save of the same request must not store the failed link
 

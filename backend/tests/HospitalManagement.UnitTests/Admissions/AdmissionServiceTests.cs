@@ -252,6 +252,26 @@ public sealed class AdmissionServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData("admit", OnlyOwnDepartment)]
+    [InlineData("cancel", OnlyCancel)]
+    [Trait("Risk", "R-157")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.2")]
+    [Trait("Scenario", "F-22.4")]
+    public async Task AdmitOrCancel_ByANurseWithoutAnyDepartment_IsForbidden(string act, string reason)
+    {
+        // She worked in X only through her assignment, and it has ended.
+        _db.Nurses.Single(n => n.Id == _staff["assignedNurse"]).DepartmentId = null;
+        _db.SaveChanges();
+        var id = await AdmitAsync("assignedNurse"); // while it lasts she admits (rule 4)
+        Func<Task<ServiceResult<AdmissionDto>>> send = act == "admit" ? () => Service.AdmitAsync(Request()) : () => Service.CancelAsync(id);
+        _clock.Advance(TimeSpan.FromHours(1));
+        var before = Stored();
+
+        AssertRefused(await send(), ResultStatus.Forbidden, reason, before);
+    }
+
+    [Theory]
     [InlineData("unlinkedDoctor", DoctorNotLinked)]
     [InlineData("unlinkedNurse", NurseNotLinked)]
     [Trait("Risk", "R-157")]
@@ -1348,6 +1368,63 @@ public sealed class AdmissionServiceTests : IDisposable
         Assert.Equal(new[] { open, discharged, cancelled }, await Ids(_patientId, true));
         Assert.Equal(new[] { open, discharged }, await Ids(_patientId, false));
         Assert.Equal((cancelled, null), ((await Service.GetByIdAsync(cancelled, true))?.Id, (await Service.GetByIdAsync(cancelled, false))?.Id));
+    }
+
+    // ---------- Admitted by me (Q-205) ----------
+
+    [Theory]
+    [InlineData("nurse", "nurse", true)]
+    [InlineData("colleague", "colleague", true)]
+    [InlineData("otherNurse", "nurse", false)]
+    [InlineData("colleague", "responsible", false)]
+    [InlineData("responsible", "nurse", false)] // nobody is stored as the admitting doctor, which must not match one
+    [InlineData("otherNurse", "colleague", false)] // the same number as a doctor's and as a nurse's profile
+    [InlineData("unlinkedNurse", "colleague", false)]
+    [InlineData("unlinkedDoctor", "nurse", false)]
+    [InlineData("admin", "nurse", false)]
+    [InlineData("admin", "colleague", false)]
+    [Trait("Risk", "R-162")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.19")]
+    public async Task AdmittedByMe_IsTrueOnlyForTheLinkedStaffWhoAdmitted(string reader, string admittedBy, bool expected)
+    {
+        Assert.Equal(_staff["otherNurse"], _staff["colleague"]); // the setup of the equal numbers
+        var id = await AdmitAsync(admittedBy);
+
+        Assert.Equal(expected, (await As(reader).Service.GetByIdAsync(id, includeCancelled: true))!.AdmittedByMe);
+        Assert.Equal(expected, Assert.Single(await Service.GetAllAsync(null, includeCancelled: true)).AdmittedByMe);
+    }
+
+    [Theory]
+    [InlineData("nurse")]
+    [InlineData("colleague")]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.21")]
+    public async Task AdmittedByMe_IsFalseForAPatientRoleOrATokenWithoutASubject(string admittedBy)
+    {
+        var id = await AdmitAsync(admittedBy);
+        Assert.True((await Service.GetByIdAsync(id, includeCancelled: true))!.AdmittedByMe, "the one who admitted reads yes"); // rule 4
+
+        _caller.As(Roles.Patient);
+        Assert.False((await Service.GetByIdAsync(id, includeCancelled: true))!.AdmittedByMe, "an old staff link gives a patient no yes");
+        _caller.As(admittedBy == "nurse" ? Roles.Doctor : Roles.Nurse).Subject = null; // the profile of that role is missing on the stay
+        Assert.False((await Service.GetByIdAsync(id, includeCancelled: true))!.AdmittedByMe, "nobody must not match nobody");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.19")]
+    public async Task AdmittedByMe_InEachActionsAnswer_IsAboutTheCaller()
+    {
+        var admitted = Accepted(await As("colleague").Service.AdmitAsync(Request()));
+        var handedOver = Accepted(await As("responsible").Service.ChangeResponsibleDoctorAsync(admitted.Id, Under("colleague")));
+        _clock.Advance(TimeSpan.FromHours(1));
+        var discharged = Accepted(await As("colleague").Service.DischargeAsync(admitted.Id, At(null)));
+        var reopened = Accepted(await As("admin").Service.CorrectDischargeAsync(admitted.Id, Reason()));
+        var cancelled = Accepted(await As("colleague").Service.CancelAsync(admitted.Id));
+
+        Assert.Equal(new[] { true, false, true, false, true },
+            new[] { admitted, handedOver, discharged, reopened, cancelled }.Select(stay => stay.AdmittedByMe));
     }
 
     private void MoveDoctor(string key, int departmentId)

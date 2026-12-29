@@ -1,0 +1,16 @@
+{
+  "id": "B-1608",
+  "control": "The sources are asked for only once a patient is chosen (Q-107)",
+  "risks": [
+    "R-095",
+    "R-167"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "(patientId !== undefined && readsPatient);\n  useEffect",
+  "replace": "readsPatient;\n  useEffect",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/medicalRecordSource.test.tsx > Sources_AreAskedOnlyForAChosenPatient"
+  ],
+  "expect_message": "to deeply equal"
+}

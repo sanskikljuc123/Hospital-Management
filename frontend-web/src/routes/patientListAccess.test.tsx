@@ -10,11 +10,19 @@ import PrivateRoutes from "./PrivateRoutes";
 
 // Decided in RISK_REGISTER Q-018, Q-019, Q-020, Q-030, Q-102; literals, not read from the code under test (rule 2).
 const EXPLANATION = "The patient list is only available to hospital staff.";
-// Medical records are clinical content: every role but Admin may read them (RISK_REGISTER Q-106).
-const STAFF_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments", "Medical Records"];
+// Every hospital role may open the stays (Q-181). Medical records are clinical content: every role but Admin may read them (RISK_REGISTER Q-106).
+const STAFF_MENU = [
+  "Home",
+  "Doctors List",
+  "Patients List",
+  "Services List",
+  "Appointments",
+  "Admissions",
+  "Medical Records",
+];
 // Only an administrator gets the Nurses page (Q-139, Q-146).
-const ADMIN_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments", "Nurses"];
-const PATIENT_MENU = ["Home", "Doctors List", "Services List", "Appointments", "Medical Records"];
+const ADMIN_MENU = ["Home", "Doctors List", "Patients List", "Services List", "Appointments", "Admissions", "Nurses"];
+const PATIENT_MENU = ["Home", "Doctors List", "Services List", "Appointments", "Admissions", "Medical Records"];
 // Without a recognised role no list may be opened, appointments included (Q-031, Q-102).
 const NO_ROLE_MENU = ["Home", "Doctors List", "Services List"];
 const listed = {

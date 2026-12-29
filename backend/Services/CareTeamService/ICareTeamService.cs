@@ -1,6 +1,6 @@
 namespace Services.CareTeamService
 {
-    /// <summary>Who is in a patient's care team (Q-139, Q-140). Asked by the patient access policy only.</summary>
+    /// <summary>Who is in a patient's care team (Q-139, Q-140). Asked by the services that decide by the caller's departments.</summary>
     public interface ICareTeamService
     {
         /// <summary>

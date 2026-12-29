@@ -70,6 +70,13 @@ public class AdmissionTests : IAsyncLifetime
     private static int[] Ids(string listBody) =>
         JsonDocument.Parse(listBody).RootElement.EnumerateArray().Select(a => a.GetProperty("id").GetInt32()).ToArray();
 
+    /// <summary>The same stay as someone who did not admit the patient reads it; the text must say yes before (rule 4).</summary>
+    private static string NotByMe(string stay)
+    {
+        Assert.Contains("\"admittedByMe\":true", stay, StringComparison.Ordinal);
+        return stay.Replace("\"admittedByMe\":true", "\"admittedByMe\":false", StringComparison.Ordinal);
+    }
+
     // ---------- Reading ----------
 
     [Fact]
@@ -119,21 +126,24 @@ public class AdmissionTests : IAsyncLifetime
         Assert.Equal((_patientId, _department, _doctorId, "Planned", "Admitted", stored),
             (stay.GetProperty("patientId").GetInt32(), stay.GetProperty("departmentId").GetInt32(), stay.GetProperty("responsibleDoctorId").GetInt32(),
                 stay.GetProperty("type").GetString(), stay.GetProperty("status").GetString(), stay.GetProperty("admittedAt").GetString()));
-        Assert.Equal((HttpStatusCode.OK, created), await GetAsync(_data.AdminUser, $"/api/Admission/{id}"));
-        Assert.Equal((HttpStatusCode.OK, created), await GetAsync(outsider, $"/api/Admission/{id}"));
+        Assert.Equal((HttpStatusCode.OK, created), await GetAsync(_nurse, $"/api/Admission/{id}"));
+        // For the others only "admitted by me" differs (Q-205).
+        Assert.Equal((HttpStatusCode.OK, NotByMe(created)), await GetAsync(_data.AdminUser, $"/api/Admission/{id}"));
+        Assert.Equal((HttpStatusCode.OK, NotByMe(created)), await GetAsync(outsider, $"/api/Admission/{id}"));
     }
 
     [Theory]
-    [InlineData("Admin")]
-    [InlineData("Doctor")]
-    [InlineData("Nurse")]
-    [InlineData("Patient")]
+    [InlineData("Admin", false)]
+    [InlineData("Doctor", false)]
+    [InlineData("Nurse", true)] // she admitted (Q-205)
+    [InlineData("Patient", false)]
     [Trait("Risk", "R-162")]
     [Trait("Scenario", "F-22.13")]
-    public async Task Stay_HasExactlyTheAllowedFields(string role)
+    [Trait("Scenario", "F-22.19")]
+    public async Task Stay_HasExactlyTheAllowedFields(string role, bool admittedByMe)
     {
         // An allowlist (rule 4): no clinical content, no name of who admitted, no reason of a correction (Q-181, Q-185).
-        string[] allowed = ["admittedAt", "departmentId", "dischargedAt", "id", "patientId", "patientName", "responsibleDoctorId",
+        string[] allowed = ["admittedAt", "admittedByMe", "departmentId", "dischargedAt", "id", "patientId", "patientName", "responsibleDoctorId",
             "responsibleDoctorName", "status", "transfers", "type"];
         string[] allowedOfATransfer = ["fromDepartmentId", "toDepartmentId", "transferredAt"];
         var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId);
@@ -146,6 +156,8 @@ public class AdmissionTests : IAsyncLifetime
 
         Assert.Equal(allowed, byId.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
         Assert.Equal(allowed, Assert.Single(listed.EnumerateArray()).EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal((admittedByMe, admittedByMe),
+            (byId.GetProperty("admittedByMe").GetBoolean(), listed[0].GetProperty("admittedByMe").GetBoolean()));
         // The history of the stay's departments shows both (Q-178), without the doctors.
         var transfer = Assert.Single(byId.GetProperty("transfers").EnumerateArray());
         Assert.Equal(allowedOfATransfer, transfer.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray());
@@ -415,7 +427,8 @@ public class AdmissionTests : IAsyncLifetime
         Assert.Equal(_department, JsonDocument.Parse(body).RootElement.GetProperty("departmentId").GetInt32());
         Assert.Empty(Transfers(body));
         Assert.Equal((HttpStatusCode.OK, body), await GetAsync(_patient, $"/api/Admission/{id}"));
-        Assert.Equal((HttpStatusCode.OK, body), await GetAsync(_nurse, $"/api/Admission/{id}"));
+        var nurses = await GetAsync(_nurse, $"/api/Admission/{id}"); // she admitted; everything else is the same
+        Assert.Equal((HttpStatusCode.OK, body), (nurses.Status, NotByMe(nurses.Body)));
         Assert.Equal((HttpStatusCode.OK, body), await GetAsync(_data.AdminUser, $"/api/Admission/{id}"));
         var entry = (await _data.AuditEntriesAsync("Admission", id))[0];
         Assert.Equal(("Admission.TransferCorrected", reason), (entry.GetProperty("action").GetString(),

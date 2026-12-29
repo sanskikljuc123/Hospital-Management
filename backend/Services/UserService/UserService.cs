@@ -6,6 +6,7 @@ using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Services.AuditService;
+using Services.CareTeamService;
 using Services.Common;
 
 namespace Services.UserService
@@ -18,13 +19,16 @@ namespace Services.UserService
         private readonly ICurrentUserContext _currentUser;
         private readonly IAuditService _audit;
         private readonly IMemoryCache _cache;
+        private readonly ICareTeamService _careTeams;
 
-        public UserService(ApplicationDbContext context, ICurrentUserContext currentUser, IAuditService audit, IMemoryCache cache)
+        public UserService(ApplicationDbContext context, ICurrentUserContext currentUser, IAuditService audit, IMemoryCache cache,
+            ICareTeamService careTeams)
         {
             _context = context;
             _currentUser = currentUser;
             _audit = audit;
             _cache = cache;
+            _careTeams = careTeams;
         }
 
         private static string CacheKey(string subject) => $"user-sync:{subject}";
@@ -312,11 +316,16 @@ namespace Services.UserService
         /// </summary>
         private void ForgetFailedAutoLink() => _context.ChangeTracker.Clear();
 
-        public async Task<UserDto?> GetCurrentAsync(CancellationToken cancellationToken = default)
+        public async Task<CurrentUserDto?> GetCurrentAsync(CancellationToken cancellationToken = default)
         {
             var subject = _currentUser.Subject;
             if (subject == null) return null;
-            return await Query().FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);
+            var user = await Query<CurrentUserDto>().FirstOrDefaultAsync(u => u.KeycloakId == subject, cancellationToken);
+            if (user == null) return null;
+            // The departments every rule of the API uses for the caller, so the pages offer what the API accepts (Q-204).
+            var team = await _careTeams.GetCurrentAsync(cancellationToken);
+            user.DepartmentIds = team?.DepartmentIds ?? Array.Empty<int>();
+            return user;
         }
 
         public async Task<int?> GetCurrentPatientIdAsync(CancellationToken cancellationToken = default)
@@ -493,8 +502,10 @@ namespace Services.UserService
             !string.IsNullOrWhiteSpace(accountEmail)
             && string.Equals(accountEmail.Trim().ToLowerInvariant(), patientEmail?.Trim().ToLowerInvariant(), StringComparison.Ordinal);
 
-        private IQueryable<UserDto> Query() =>
-            _context.Users.AsNoTracking().Select(u => new UserDto
+        private IQueryable<UserDto> Query() => Query<UserDto>();
+
+        private IQueryable<TUser> Query<TUser>() where TUser : UserDto, new() =>
+            _context.Users.AsNoTracking().Select(u => new TUser
             {
                 Id = u.Id,
                 KeycloakId = u.KeycloakId,

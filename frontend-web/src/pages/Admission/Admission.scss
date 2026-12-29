@@ -1,0 +1,14 @@
+.admissions--filters {
+  margin-bottom: 16px;
+}
+
+// Three classes: antd gives a select inside a form item the width 100 % with two, which is almost nothing in an inline form.
+.admissions--filters .ant-select.admissions--filter-select {
+  width: 220px;
+}
+
+.admissions--transfers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

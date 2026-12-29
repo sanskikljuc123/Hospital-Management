@@ -1,0 +1,15 @@
+{
+  "id": "B-1549",
+  "control": "Half a moment is refused, never read as now (R-060)",
+  "risks": [
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "!value && getFieldValue(other) ?",
+  "replace": "false ?",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > DischargeTime_With_$name"
+  ],
+  "expect_message": "Unable to find"
+}

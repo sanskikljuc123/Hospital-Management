@@ -6,8 +6,8 @@ using System.Text.Json;
 namespace HospitalManagement.E2E.Support;
 
 /// <summary>
-/// Calls the deployed API with a real Keycloak access token taken from a browser sign-in. Used for journeys the
-/// frontend does not offer yet (appointments, medical records) — TEST_STRATEGY §9.
+/// Calls the deployed API with a real Keycloak access token taken from a browser sign-in. Used to prepare data
+/// and for journeys that check the API itself — TEST_STRATEGY §9.
 /// </summary>
 public sealed class HospitalApi : IDisposable
 {

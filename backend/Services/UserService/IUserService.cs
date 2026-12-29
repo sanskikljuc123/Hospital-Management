@@ -12,7 +12,7 @@ namespace Services.UserService
         /// </summary>
         Task<bool> SyncCurrentUserAsync(CancellationToken cancellationToken = default);
 
-        Task<UserDto?> GetCurrentAsync(CancellationToken cancellationToken = default);
+        Task<CurrentUserDto?> GetCurrentAsync(CancellationToken cancellationToken = default);
         /// <summary>Id of the patient record linked to the caller, if any.</summary>
         Task<int?> GetCurrentPatientIdAsync(CancellationToken cancellationToken = default);
         /// <summary>Id of the doctor record linked to the caller, if any.</summary>

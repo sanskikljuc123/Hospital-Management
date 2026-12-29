@@ -255,7 +255,7 @@ public class PatientAccessPolicyTests
         public Task<int?> GetCurrentPatientIdAsync(CancellationToken cancellationToken = default) => Task.FromResult(OwnPatientId);
 
         public Task<bool> SyncCurrentUserAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public Task<UserDto?> GetCurrentAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+        public Task<CurrentUserDto?> GetCurrentAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<int?> GetCurrentDoctorIdAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<UserDto>> GetAllAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<UserDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) => throw new NotSupportedException();

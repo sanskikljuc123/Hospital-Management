@@ -2,6 +2,7 @@ import { screen } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { API, server } from "./server";
 import { meDto, patient, type Dto } from "./appointmentTestKit";
+import type { StayDto } from "./admissionTestKit";
 
 // DTO shapes from contracts/openapi.json; synthetic values (BUSINESS_FLOWS §4).
 export type RecordDto = {
@@ -11,6 +12,7 @@ export type RecordDto = {
   doctorId: number;
   doctorName: string;
   appointmentId: number | null;
+  admissionId: number | null;
   diagnosis: string | null;
   treatment: string | null;
   notes: string | null;
@@ -52,6 +54,7 @@ export const record = (id: number, over: Partial<RecordDto> = {}): RecordDto => 
   doctorId: 7,
   doctorName: "Test Doctor",
   appointmentId: 500 + id,
+  admissionId: null,
   diagnosis: `Synthetic diagnosis ${id}`,
   treatment: "Synthetic treatment",
   notes: "Synthetic notes",
@@ -157,31 +160,40 @@ export const NO_VITALS = {
   weightKg: null,
 };
 
-type Links = { patientId?: number | null; doctorId?: number | null; nurseId?: number | null };
+export type Links = {
+  patientId?: number | null;
+  doctorId?: number | null;
+  nurseId?: number | null;
+  departmentIds?: number[];
+};
 
-/** /User/me with the caller's patient, doctor and nurse links. */
-export const me = ({ patientId = null, doctorId = null, nurseId = null }: Links) => ({
+/** /User/me with the caller's patient, doctor and nurse links and own departments. */
+export const me = ({ patientId = null, doctorId = null, nurseId = null, departmentIds = [] }: Links) => ({
   ...meDto(patientId),
   doctorId,
   nurseId,
+  departmentIds,
 });
 
 /**
- * What the page loads. `me` is answered only when a test passes it, and `appointments` only when given: a request the
- * test did not expect fails it (setup.ts, onUnhandledRequest). `byId` answers GET /api/MedicalRecord/{id}.
+ * What the page loads. `me` is answered only when a test passes it: a request the test did not expect fails it
+ * (setup.ts, onUnhandledRequest). The visits and stays, which the page reads with every list to name the records'
+ * sources (F-22.22), are none by default; tests of who asks for what check the whole request list. `byId` answers GET /api/MedicalRecord/{id}.
  */
 export function answerRecords({
   list,
   me: links,
   byId,
-  appointments,
+  appointments = [],
+  stays = [],
   corrections = [],
   emergency = { access: "CareTeam", grantId: null, endsAt: null },
 }: {
   list: RecordDto[] | (() => Response);
   me?: Links;
   byId?: (id: number) => Response;
-  appointments?: Dto[];
+  appointments?: Dto[] | (() => Response);
+  stays?: StayDto[] | (() => Response);
   /** GET /api/MedicalRecord/correction-requests, which a linked doctor or patient loads (Q-167); none by default. */
   corrections?: CorrectionDto[];
   /** GET /api/EmergencyAccess/patient/{id}, which a doctor or nurse asks first (Q-170); in the care team by default. */
@@ -196,7 +208,10 @@ export function answerRecords({
     http.get(`${API}/MedicalRecord`, () => (typeof list === "function" ? list() : HttpResponse.json(list))),
     ...(links === undefined ? [] : [http.get(`${API}/User/me`, () => HttpResponse.json(me(links)))]),
     ...(byId === undefined ? [] : [http.get(`${API}/MedicalRecord/:id`, ({ params }) => byId(Number(params.id)))]),
-    ...(appointments === undefined ? [] : [http.get(`${API}/Appointment`, () => HttpResponse.json(appointments))]),
+    http.get(`${API}/Appointment`, () =>
+      typeof appointments === "function" ? appointments() : HttpResponse.json(appointments),
+    ),
+    http.get(`${API}/Admission`, () => (typeof stays === "function" ? stays() : HttpResponse.json(stays))),
   );
 }
 

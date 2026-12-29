@@ -19,7 +19,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     private readonly Dictionary<string, HospitalApi> _apis = new();
     private HospitalApi? _current;
 
-    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherVisitId, _otherAppointmentId, _recordId, _appointmentId;
+    private int _patientId, _doctorId, _otherPatientId, _otherRecordId, _otherVisitId, _otherAppointmentId, _recordId, _appointmentId, _otherStayId;
     private HttpStatusCode _lastStatus;
     private string _lastBody = "";
 
@@ -42,7 +42,9 @@ public sealed class ClinicalJourneySteps : IDisposable
     {
         var admin = await ApiFor(Accounts.Admin);
         var email = $"e2e.patient.{Tag()}@hospital.test";
-        _patients.PatientId = _patientId = await CreatePatientAsync(admin, email);
+        var patient = await CreatePatientAsync(admin, email);
+        _patients.PatientId = _patientId = patient.Id;
+        _patients.PatientName = patient.Name;
         await _accounts.CreatePatientAccountAsync(email);
         await SignedIn(ScenarioAccounts.Patient); // the first sign-in links the account
         // The web application's first request of the session links the account and answers only after the link is
@@ -84,6 +86,7 @@ public sealed class ClinicalJourneySteps : IDisposable
             });
         Assert.Equal(HttpStatusCode.Created, status);
         _doctorId = doctor.GetProperty("id").GetInt32();
+        _patients.DoctorName = $"E2E {doctor.GetProperty("lastName").GetString()}";
         await LinkAsync(admin, _accounts.CredentialsFor(ScenarioAccounts.Doctor).UserName, new { doctorId = _doctorId });
     }
 
@@ -93,7 +96,7 @@ public sealed class ClinicalJourneySteps : IDisposable
     public async Task OtherPatientRecord()
     {
         var admin = await ApiFor(Accounts.Admin);
-        _patients.OtherPatientId = _otherPatientId = await CreatePatientAsync(admin);
+        _patients.OtherPatientId = _otherPatientId = (await CreatePatientAsync(admin)).Id;
         await _accounts.CreateOtherDoctorAccountAsync();
         var otherDoctor = await ApiFor(ScenarioAccounts.OtherDoctor); // the first API call creates the profile that is linked
         var (doctorStatus, profile) = await admin.PostAsync("/api/Doctor",
@@ -287,6 +290,42 @@ public sealed class ClinicalJourneySteps : IDisposable
     [Then("GET \\/api\\/MedicalRecord\\/:id\\/history is refused with 403")]
     public Task HistoryRefused() => RefusedWithEmptyBodyAsync($"/api/MedicalRecord/{_recordId}/history");
 
+    // ---------- Stays (F-22) ----------
+
+    [Given("the doctor has admitted both patients to Cardiology and discharged them through POST \\/api\\/Admission")]
+    public async Task BothPatientsStayed()
+    {
+        var (profileStatus, profile) = await _current!.GetAsync($"/api/Doctor/{_doctorId}");
+        Assert.Equal(HttpStatusCode.OK, profileStatus);
+        var departmentId = profile.GetProperty("departmentId").GetInt32();
+        _otherStayId = await StayAsync(_otherPatientId, departmentId);
+        await StayAsync(_patientId, departmentId);
+    }
+
+    /// <summary>A stay the scenario's doctor starts now and ends at once, so no scenario leaves a patient in the hospital.</summary>
+    private async Task<int> StayAsync(int patientId, int departmentId)
+    {
+        var (status, stay) = await _current!.PostAsync("/api/Admission",
+            new { patientId, departmentId, responsibleDoctorId = _doctorId, type = "Planned" });
+        Assert.Equal(HttpStatusCode.Created, status);
+        var id = stay.GetProperty("id").GetInt32();
+        var (dischargeStatus, discharged) = await _current!.PostAsync($"/api/Admission/{id}/discharge", new { });
+        Assert.Equal(HttpStatusCode.OK, dischargeStatus);
+        Assert.Equal(("Discharged", patientId),
+            (discharged.GetProperty("status").GetString(), discharged.GetProperty("patientId").GetInt32()));
+        return id;
+    }
+
+    // Positive control (rule 4) for the patient's pages, which must not show it.
+    [Then("GET \\/api\\/Admission as the administrator lists the other patient's stay")]
+    public async Task OtherStayExists()
+    {
+        var (status, list) = await (await ApiFor(Accounts.Admin)).GetAsync("/api/Admission");
+        Assert.Equal(HttpStatusCode.OK, status);
+        var stay = list.EnumerateArray().Single(s => s.GetProperty("id").GetInt32() == _otherStayId);
+        Assert.Equal(_otherPatientId, stay.GetProperty("patientId").GetInt32());
+    }
+
     // ---------- Helpers ----------
 
     /// <summary>
@@ -346,7 +385,7 @@ public sealed class ClinicalJourneySteps : IDisposable
         return api;
     }
 
-    private static async Task<int> CreatePatientAsync(HospitalApi admin, string? email = null)
+    private static async Task<(int Id, string Name)> CreatePatientAsync(HospitalApi admin, string? email = null)
     {
         var (servicesStatus, services) = await admin.GetAsync("/api/Service");
         Assert.Equal(HttpStatusCode.OK, servicesStatus);
@@ -361,7 +400,7 @@ public sealed class ClinicalJourneySteps : IDisposable
             serviceId
         });
         Assert.Equal(HttpStatusCode.Created, status);
-        return patient.GetProperty("id").GetInt32();
+        return (patient.GetProperty("id").GetInt32(), $"E2E E2E Patient {tag}");
     }
 
     /// <summary>A service for the patient to be registered to, on a stack that has none yet.</summary>

@@ -1,0 +1,15 @@
+{
+  "id": "B-1555",
+  "control": "The discharge warning counts drafts only, not signed records (R-161)",
+  "risks": [
+    "R-161"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "record.admissionId === stay.id && record.status === \"Draft\"",
+  "replace": "record.admissionId === stay.id",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > DischargeDialog_WithoutADraftOnThisStay_DoesNotWarn"
+  ],
+  "expect_message": "to be null"
+}

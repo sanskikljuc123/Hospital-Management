@@ -273,6 +273,63 @@ public class UserLinkTests
         Assert.Equal(auditBefore, await _data.AuditActionsAsync("User", otherId));
     }
 
+    // ---------- The caller's own departments (Q-204) ----------
+
+    [Fact]
+    [Trait("Risk", "R-157")]
+    [Trait("Scenario", "F-22.19")]
+    public async Task Me_DepartmentIds_FollowTheAssignment_OthersHaveNone()
+    {
+        var (own, assigned) = (await _data.CreateDepartmentAsync(), await _data.CreateDepartmentAsync());
+        var (nurse, nurseId) = await _data.LinkedNurseAsync(own);
+        var (doctor, _) = await _data.LinkedDoctorAsync(own);
+        var (patient, _) = await _data.LinkedPatientAsync();
+        using var admin = _data.Admin;
+        Assert.Equal(new[] { own }, await MyDepartmentsAsync(nurse));
+
+        using var assignment = await admin.PostAsJsonAsync($"/api/Nurse/{nurseId}/assignment",
+            new { departmentId = assigned, endsAt = DateTime.UtcNow.AddDays(1) }, TestData.Json);
+        Assert.Equal(HttpStatusCode.Created, assignment.StatusCode);
+        Assert.Equal(new[] { own, assigned }, await MyDepartmentsAsync(nurse));
+        using var ended = await admin.DeleteAsync($"/api/Nurse/{nurseId}/assignment");
+        Assert.True(ended.IsSuccessStatusCode, $"the assignment must end, got {(int)ended.StatusCode}");
+
+        Assert.Equal(new[] { own }, await MyDepartmentsAsync(nurse));
+        Assert.Equal(new[] { own }, await MyDepartmentsAsync(doctor));
+        Assert.Empty(await MyDepartmentsAsync(patient));
+        Assert.Empty(await MyDepartmentsAsync(_data.AdminUser));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-162")]
+    [Trait("Scenario", "F-22.19")]
+    public async Task UserAnswers_HaveExactlyTheAllowedFields_DepartmentsOnlyInTheCallersOwn()
+    {
+        string[] allowed = ["createdAt", "doctorId", "email", "firstName", "id", "isActive", "keycloakId", "lastLoginAt", "lastName", "nurseId",
+            "patientId", "role", "userName"];
+        var (nurse, nurseId) = await _data.LinkedNurseAsync(await _data.CreateDepartmentAsync());
+        var id = await _data.ProvisionAsync(nurse);
+        using var admin = _data.Admin;
+        using var own = _factory.ClientFor(nurse);
+        using var status = await admin.PutAsJsonAsync($"/api/User/{id}/status", new { isActive = true }, TestData.Json);
+        using var link = await admin.PutAsJsonAsync($"/api/User/{id}/link", new { nurseId }, TestData.Json);
+
+        Assert.Equal(allowed, FieldsOf(await GetAsync(admin, $"/api/User/{id}")));
+        Assert.Equal(allowed, FieldsOf((await GetAsync(admin, "/api/User")).EnumerateArray().Single(u => u.GetProperty("id").GetInt32() == id)));
+        Assert.Equal(allowed, FieldsOf(JsonDocument.Parse(await status.Content.ReadAsStringAsync()).RootElement));
+        Assert.Equal(allowed, FieldsOf(JsonDocument.Parse(await link.Content.ReadAsStringAsync()).RootElement));
+        Assert.Equal(allowed.Append("departmentIds").Order(StringComparer.Ordinal), FieldsOf(await GetAsync(own, "/api/User/me"))); // rule 4
+    }
+
+    private static string[] FieldsOf(JsonElement user) =>
+        user.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray();
+
+    private async Task<int[]> MyDepartmentsAsync(TestUser user)
+    {
+        using var client = _factory.ClientFor(user);
+        return (await GetAsync(client, "/api/User/me")).GetProperty("departmentIds").EnumerateArray().Select(d => d.GetInt32()).ToArray();
+    }
+
     private static async Task<JsonElement> GetAsync(HttpClient admin, string path) =>
         await admin.GetFromJsonAsync<JsonElement>(path, TestData.Json);
 

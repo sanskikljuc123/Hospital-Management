@@ -4,6 +4,7 @@ import Home from "../pages/Home/Home";
 import Doctor from "../pages/Doctor/Doctor";
 import Patient from "../pages/Patient/Patient";
 import Appointment from "../pages/Appointment/Appointment";
+import Admission from "../pages/Admission/Admission";
 import MedicalRecord from "../pages/MedicalRecord/MedicalRecord";
 import Nurse from "../pages/Nurse/Nurse";
 import Layout, { Content } from "antd/es/layout/layout";
@@ -14,6 +15,7 @@ import { FaUserDoctor } from "react-icons/fa6";
 import { MdOutlineSick } from "react-icons/md";
 import { RiServiceLine } from "react-icons/ri";
 import { MdOutlineEventNote } from "react-icons/md";
+import { MdOutlineHotel } from "react-icons/md";
 import { MdOutlineMedicalInformation } from "react-icons/md";
 import { FaUserNurse } from "react-icons/fa6";
 import { getDisplayName, getHospitalRoles, logout } from "../auth/keycloak";
@@ -30,6 +32,8 @@ const PrivateRouts = () => {
   // The Appointments page needs a role that may list appointments; without one it is neither listed nor routed
   // (RISK_REGISTER Q-102, R-067).
   const mayOpenAppointments = mayCall(getHospitalRoles(), "GET /api/Appointment");
+  // The stays: every hospital role; without one the page is neither listed nor routed (Q-181, R-067).
+  const mayOpenAdmissions = mayCall(getHospitalRoles(), "GET /api/Admission");
   // Clinical content: only roles that may read medical records; an Admin may not (RISK_REGISTER Q-106, R-067).
   const mayOpenMedicalRecords = mayCall(getHospitalRoles(), "GET /api/MedicalRecord");
   // Nurse administration: only a role that may list nurses (Admin) gets the menu item and the route (Q-139, R-067).
@@ -38,6 +42,7 @@ const PrivateRouts = () => {
     (item) =>
       (item.key !== "/patient" || mayOpenPatientList) &&
       (item.key !== "/appointment" || mayOpenAppointments) &&
+      (item.key !== "/admission" || mayOpenAdmissions) &&
       (item.key !== "/medical-record" || mayOpenMedicalRecords) &&
       (item.key !== "/nurse" || mayOpenNurses),
   );
@@ -69,6 +74,7 @@ const PrivateRouts = () => {
               <Route path='/service' element={<Service />}></Route>
               <Route path='/doctor' element={<Doctor />}></Route>
               {mayOpenAppointments && <Route path='/appointment' element={<Appointment />}></Route>}
+              {mayOpenAdmissions && <Route path='/admission' element={<Admission />}></Route>}
               {mayOpenMedicalRecords && <Route path='/medical-record' element={<MedicalRecord />}></Route>}
               {mayOpenNurses && <Route path='/nurse' element={<Nurse />}></Route>}
               <Route path='/patient' element={mayOpenPatientList ? <Patient /> : <PatientListUnavailable />}></Route>
@@ -87,6 +93,7 @@ const menuItems = [
   { key: "/service", label: "Services List", icon: <RiServiceLine /> },
   // Every hospital role may open it; what each role sees on it follows the role table (RISK_REGISTER Q-102).
   { key: "/appointment", label: "Appointments", icon: <MdOutlineEventNote /> },
+  { key: "/admission", label: "Admissions", icon: <MdOutlineHotel /> },
   { key: "/medical-record", label: "Medical Records", icon: <MdOutlineMedicalInformation /> },
   { key: "/nurse", label: "Nurses", icon: <FaUserNurse /> },
 ];

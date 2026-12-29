@@ -30,6 +30,16 @@ export const ENDPOINT_ROLES = {
   "PUT /api/Appointment/{id} status: Completed": ["Doctor"],
   "POST /api/Appointment/{id}/cancel": ["Admin", "Doctor", "Nurse", "Patient"],
   "POST /api/Appointment/{id}/correct-status": ["Admin"],
+  // The stays (F-22): "Own department" in §2 also needs the stay in a department the account works in now, and a nurse
+  // cancels only an admission of her own; the page compares both with /User/me and the stay (Q-204, Q-205).
+  "GET /api/Admission": ["Admin", "Doctor", "Nurse", "Patient"],
+  "POST /api/Admission": ["Doctor", "Nurse"],
+  "POST /api/Admission/{id}/transfer": ["Doctor"],
+  "POST /api/Admission/{id}/responsible-doctor": ["Doctor"],
+  "POST /api/Admission/{id}/discharge": ["Doctor"],
+  "POST /api/Admission/{id}/cancel": ["Doctor", "Nurse"],
+  "POST /api/Admission/{id}/correct-discharge": ["Admin"],
+  "POST /api/Admission/{id}/correct-transfer": ["Admin"],
   // "Team or emergency" in §2: a doctor or nurse outside the team reads a patient's records under emergency access
   // (Q-170); the page asks the status endpoint first.
   "GET /api/MedicalRecord": ["Doctor", "Nurse", "Patient"],
@@ -77,6 +87,7 @@ export const OWN_ONLY: Partial<Record<Operation, readonly HospitalRole[]>> = {
   "GET /api/Appointment/{id}": ["Patient"],
   "POST /api/Appointment": ["Patient"],
   "POST /api/Appointment/{id}/cancel": ["Patient"],
+  "GET /api/Admission": ["Patient"],
   "GET /api/MedicalRecord": ["Patient"],
   "GET /api/MedicalRecord/{id}": ["Patient"],
   "POST /api/MedicalRecord/{id}/correction-requests": ["Patient"],
@@ -158,6 +169,30 @@ export const appointmentActions = (roles: readonly HospitalRole[]): AppointmentA
   complete: mayCall(roles, "PUT /api/Appointment/{id} status: Completed"),
   cancel: mayCall(roles, "POST /api/Appointment/{id}/cancel"),
   correct: mayCall(roles, "POST /api/Appointment/{id}/correct-status"),
+});
+
+/** What the Admissions page may offer by role (F-22); the stay, its department and who admitted narrow it further. */
+export type AdmissionActions = {
+  /** Sees only their own stays, without cancelled ones: no filters and no actions (Q-181). */
+  listOwnOnly: boolean;
+  admit: boolean;
+  transfer: boolean;
+  changeDoctor: boolean;
+  discharge: boolean;
+  cancel: boolean;
+  reopen: boolean;
+  correctTransfer: boolean;
+};
+
+export const admissionActions = (roles: readonly HospitalRole[]): AdmissionActions => ({
+  listOwnOnly: onlyOwn(roles, "GET /api/Admission"),
+  admit: mayCall(roles, "POST /api/Admission"),
+  transfer: mayCall(roles, "POST /api/Admission/{id}/transfer"),
+  changeDoctor: mayCall(roles, "POST /api/Admission/{id}/responsible-doctor"),
+  discharge: mayCall(roles, "POST /api/Admission/{id}/discharge"),
+  cancel: mayCall(roles, "POST /api/Admission/{id}/cancel"),
+  reopen: mayCall(roles, "POST /api/Admission/{id}/correct-discharge"),
+  correctTransfer: mayCall(roles, "POST /api/Admission/{id}/correct-transfer"),
 });
 
 /**

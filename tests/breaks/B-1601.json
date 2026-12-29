@@ -1,0 +1,16 @@
+{
+  "id": "B-1601",
+  "control": "A late failure never replaces a newer list (R-064)",
+  "risks": [
+    "R-064",
+    "R-166"
+  ],
+  "file": "frontend-web/src/features/admission/admissionSlice.ts",
+  "find": "fetchAdmissions.rejected, (state, action) => {\n        if (action.meta.requestId !== state.requestId) return;",
+  "replace": "fetchAdmissions.rejected, (state, action) => {",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > List_OlderAnswerArrivingLast_IsDropped ($name)"
+  ],
+  "expect_message": "to be null"
+}

@@ -1,11 +1,11 @@
 {
   "id": "B-0058",
-  "control": "A new record needs an appointment, as the API's Required (Q-131)",
+  "control": "A new record needs a visit or a stay, as the API's rule (Q-131, Q-179)",
   "risks": [
     "R-062"
   ],
   "file": "frontend-web/src/pages/MedicalRecord/MedicalRecordForm.tsx",
-  "find": "rules={[{ required: true, message: \"Please choose the appointment the record documents\" }]}",
+  "find": "rules={[{ required: true, message: \"Please choose the visit or the stay the record documents\" }]}",
   "replace": "rules={[]}",
   "level": "component",
   "tests": [

@@ -1,0 +1,15 @@
+{
+  "id": "B-1588",
+  "control": "Admitted by me is about the caller of each action (Q-205)",
+  "risks": [
+    "R-163"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "a.AdmittedByDoctor!.User!.KeycloakId == subject",
+  "replace": "a.AdmittedByDoctorId != null",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.AdmittedByMe_InEachActionsAnswer_IsAboutTheCaller"
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}
