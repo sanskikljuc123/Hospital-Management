@@ -17,7 +17,8 @@
       "test": "CareTeamPropertyTests.CareTeam_GeneratedWorlds_NoPatientOutsideTheTeamIsIncludedOrListed",
       "row": "NurseInDepartment",
       "expect_message": "CorrectedTransferToCallersDepartment"
-    }
+    },
+    "StayAccessTests.LateTransfer_AfterCorrections_RightDepartmentIn_WrongOneOut"
   ],
   "expect_message": "Collections differ"
 }

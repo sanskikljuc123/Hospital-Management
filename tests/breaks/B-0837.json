@@ -5,8 +5,8 @@
     "R-160"
   ],
   "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "_context.FindPatientForUpdateAsync(admission.PatientId, cancellationToken)",
-  "replace": "_context.Patients.FindAsync(new object[] { admission.PatientId }, cancellationToken)",
+  "find": "var patient = await _context.FindPatientForUpdateAsync(admission.PatientId, cancellationToken)",
+  "replace": "var patient = await _context.Patients.FindAsync(new object[] { admission.PatientId }, cancellationToken)",
   "level": "api",
   "tests": [
     "AdmissionRaceTests.AdmissionAndReopening_AtOnce_ExactlyOneOpenStay",

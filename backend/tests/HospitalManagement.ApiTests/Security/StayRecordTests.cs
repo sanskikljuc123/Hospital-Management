@@ -139,6 +139,30 @@ public class StayRecordTests : IAsyncLifetime
     [Fact]
     [Trait("Risk", "R-158")]
     [Trait("Risk", "R-159")]
+    [Trait("Scenario", "F-22.23")]
+    [Trait("Scenario", "F-22.7")]
+    public async Task LateTransfer_NewDepartmentStartsRecords_TheOldOneDoesNot()
+    {
+        var y = await _data.CreateDepartmentAsync();
+        var (newDoctor, newDoctorId) = await _data.LinkedDoctorAsync(y);
+        var patient = await _data.CreatePatientAsync();
+        var stay = await _data.DischargedStayAsync(_responsible, patient, _x, _responsibleId);
+        await _data.TransferAsync(_doctor, stay, y, newDoctorId, DateTime.UtcNow.AddHours(-2));
+        var draft = new { patientId = patient, admissionId = stay, pulseBpm = 72 };
+
+        var byOld = await SendAsync(_responsible, "POST", "/api/MedicalRecord", draft);
+        var byNew = await SendAsync(newDoctor, "POST", "/api/MedicalRecord", draft);
+
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Created), (byOld.Status, byNew.Status));
+        ErrorBody.AssertDetail(JsonDocument.Parse(byOld.Body).RootElement, "Only a doctor of the patient's current department can write a record on the admission");
+        Assert.Equal(1, await _data.RecordCountInDbAsync(patient));
+        var id = JsonDocument.Parse(byNew.Body).RootElement.GetProperty("id").GetInt32();
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(_responsible, "GET", $"/api/MedicalRecord/{id}")).Status); // X keeps reading
+    }
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-159")]
     [Trait("Scenario", "F-22.16")]
     public async Task CorrectedTransfer_DeletingTheOnlyDraft_EndsTheDoctorsAccess()
     {

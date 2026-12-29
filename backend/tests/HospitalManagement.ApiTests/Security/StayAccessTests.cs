@@ -6,7 +6,7 @@ using HospitalManagement.ApiTests.Infrastructure;
 namespace HospitalManagement.ApiTests.Security;
 
 /// <summary>
-/// The care team through a stay (RISK_REGISTER Q-177, Q-186, R-158; BUSINESS_FLOWS F-22.5): the department a patient is
+/// The care team through a stay (RISK_REGISTER Q-177, Q-186, Q-209, R-158, R-168; BUSINESS_FLOWS F-22.5, F-22.23): the department a patient is
 /// admitted to or was transferred from, and the responsible doctor, reach the patient's records in every list and check,
 /// until the stay is cancelled or, for the department of a wrong transfer, an administrator corrects it. Emergency access beside a stay is in <see cref="EmergencyAccessTests"/>, generated mixes of visits and stays in
 /// CareTeamPropertyTests.
@@ -233,7 +233,6 @@ public class StayAccessTests : IAsyncLifetime
         if (also == "a change of doctor in Z")
             await _data.ChangeResponsibleDoctorAsync(_dz, stay, dz2Id);
         string[] wrong = ["DZ", "NZ"], right = ["D2", "D3", "NY"];
-        string[] Lines(string[] staff, Func<bool, string[]> answers) => staff.Select(who => $"{who}: {string.Join("; ", answers(who[0] == 'D'))}").ToArray();
         Assert.Equal(Lines(wrong, InTheTeam), await AnswersOfAsync(wrong)); // before the correction (rule 4)
         Assert.Equal(InTheTeam(doctor: true), await AnswersAsync(dz2));
 
@@ -242,6 +241,77 @@ public class StayAccessTests : IAsyncLifetime
         Assert.Equal(Lines(wrong, keeps ? InTheTeam : Outside), await AnswersOfAsync(wrong));
         Assert.Equal(keeps ? InTheTeam(doctor: true) : Outside(doctor: true), await AnswersAsync(dz2));
         Assert.Equal(Lines(right, InTheTeam), await AnswersOfAsync(right)); // the right department loses nothing
+    }
+
+    private static string[] Lines(string[] staff, Func<bool, string[]> answers) =>
+        staff.Select(who => $"{who}: {string.Join("; ", answers(who[0] == 'D'))}").ToArray();
+
+    [Fact]
+    [Trait("Risk", "R-158")]
+    [Trait("Risk", "R-168")]
+    [Trait("Scenario", "F-22.23")]
+    public async Task LateTransfer_NewDepartmentReads_OldKeepsReading()
+    {
+        var stay = await _data.DischargedStayAsync(_d2, _p, _y, _d2Id);
+        string[] chosen = ["DZ", "NZ"];
+        Assert.Equal(Lines(chosen, Outside), await AnswersOfAsync(chosen)); // before the entry (rule 4)
+
+        await _data.TransferAsync(_d2, stay, _z, _dzId, DateTime.UtcNow.AddHours(-2));
+
+        string[] staff = ["DZ", "NZ", "D2", "D3", "NY"];
+        Assert.Equal(Lines(staff, InTheTeam), await AnswersOfAsync(staff));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-168")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.23")]
+    public async Task LateTransfer_ByADoctorOfTheTargetDepartment_Gets403_AndNoAccess()
+    {
+        var stay = await _data.DischargedStayAsync(_d2, _p, _y, _d2Id);
+        var body = new { departmentId = _z, responsibleDoctorId = _dzId, transferredAt = DateTime.UtcNow.AddHours(-2) };
+        var before = await GetAsync(_d2, $"/api/Admission/{stay}");
+
+        var (status, answer) = await SendAsync(_dz, "POST", $"/api/Admission/{stay}/transfer", body);
+
+        Assert.Equal(HttpStatusCode.Forbidden, status);
+        ErrorBody.AssertDetail(JsonDocument.Parse(answer).RootElement, "Only a doctor of the patient's current department can transfer the patient");
+        Assert.Equal(before, await GetAsync(_d2, $"/api/Admission/{stay}"));
+        Assert.Equal(new[] { "Admission.Discharged", "Admission.Created" }, await _data.AuditActionsAsync("Admission", stay));
+        string[] target = ["DZ", "NZ"];
+        Assert.Equal(Lines(target, Outside), await AnswersOfAsync(target));
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(_d2, "POST", $"/api/Admission/{stay}/transfer", body)).Status); // rule 4
+    }
+
+    [Theory]
+    [InlineData(false)] // Y to the wrong department, where Z is right
+    [InlineData(true)] // Y to the wrong department to Z, where the middle never happened
+    [Trait("Risk", "R-158")]
+    [Trait("Scenario", "F-22.23")]
+    [Trait("Scenario", "F-22.16")]
+    public async Task LateTransfer_AfterCorrections_RightDepartmentIn_WrongOneOut(bool wrongMiddle)
+    {
+        var wrong = await _data.CreateDepartmentAsync();
+        var (wrongDoctor, wrongDoctorId) = await _data.LinkedDoctorAsync(wrong);
+        var (wrongNurse, _) = await _data.LinkedNurseAsync(wrong);
+        var stay = await _data.AdmitAsync(_d2, _p, _y, _d2Id, DateTime.UtcNow.AddHours(-3));
+        await _data.TransferAsync(_d2, stay, wrong, wrongDoctorId);
+        if (wrongMiddle) await _data.TransferAsync(wrongDoctor, stay, _z, _dzId);
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(wrongMiddle ? _dz : wrongDoctor, "POST", $"/api/Admission/{stay}/discharge", new { })).Status); // rule 18
+        Assert.Equal(InTheTeam(doctor: true), await AnswersAsync(wrongDoctor)); // before the corrections (rule 4)
+        if (wrongMiddle) await _data.CorrectTransferAsync(stay, _z);
+        await _data.CorrectTransferAsync(stay, wrong);
+        Assert.Equal(Outside(doctor: true), await AnswersAsync(_dz));
+        var movedAt = DateTime.UtcNow.AddHours(-2);
+
+        await _data.TransferAsync(_d2, stay, _z, _dzId, movedAt);
+
+        string[] right = ["DZ", "NZ", "D2", "D3", "NY"];
+        Assert.Equal(Lines(right, InTheTeam), await AnswersOfAsync(right));
+        Assert.Equal(Outside(doctor: true), await AnswersAsync(wrongDoctor));
+        Assert.Equal(Outside(doctor: false), await AnswersAsync(wrongNurse));
+        var transfer = Assert.Single(JsonDocument.Parse((await GetAsync(_d2, $"/api/Admission/{stay}")).Body).RootElement.GetProperty("transfers").EnumerateArray());
+        Assert.Equal((_y, _z), (transfer.GetProperty("fromDepartmentId").GetInt32(), transfer.GetProperty("toDepartmentId").GetInt32()));
     }
 
     /// <summary>What each of the staff gets, one line per person.</summary>

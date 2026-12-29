@@ -12,11 +12,14 @@ import type { Department } from "../../types/Department";
 import type { Doctor } from "../../types/Dctor";
 import type { MedicalRecord } from "../../types/MedicalRecord";
 import type { Patient } from "../../types/Patient";
-import { browserTimeZone, withOffset } from "../Appointment/localTime";
-import { patientOption, TYPE_LABELS } from "./admissionRules";
+import { browserTimeZone, formatLocal, withOffset } from "../Appointment/localTime";
+import { missedTransferPeriod, patientOption, TYPE_LABELS } from "./admissionRules";
 
 /** What admitting does beyond the bed: the department reads the whole history (Q-177, R-157). */
 export const HISTORY_NOTICE = "The staff of the department will be able to read this patient's whole medical history.";
+/** The same for the department a missed transfer names (Q-213, R-168). */
+export const CHOSEN_HISTORY_NOTICE =
+  "The staff of the chosen department will be able to read this patient's whole medical history.";
 export const REASON_WARNING = "Do not enter clinical information";
 export const NO_DOCTORS = "No doctors in this department";
 export const DRAFTS_CHECKING = "Checking for unsigned medical records…";
@@ -25,6 +28,8 @@ export const draftsWarning = (count: number): string =>
   `${count === 1 ? "1 medical record on this stay is" : `${count} medical records on this stay are`} not signed yet. You can still discharge the patient.`;
 const DATE_MISSING = "Please enter the date too, or leave both empty";
 const TIME_MISSING = "Please enter the time too, or leave both empty";
+const DATE_REQUIRED = "Please enter the date";
+const TIME_REQUIRED = "Please enter the time";
 
 /** One request at a time (R-122): the ref blocks a second submit before React re-renders; a refusal releases it. */
 const useSingleSave = <T,>(save: (values: T) => Promise<void>) => {
@@ -60,25 +65,29 @@ type Moment = { date?: string; time?: string };
  */
 const momentOf = ({ date, time }: Moment): string | undefined => (date ? withOffset(date, time!) : undefined);
 
-/** An optional moment: both fields or none. Whether the time is allowed is the API's decision (Q-180, Q-188). */
-const MomentFields: React.FC = () => (
-  <Form.Item extra={`Leave both empty for now. Times are in ${browserTimeZone()}.`}>
+/**
+ * A moment: both fields, or none for now unless it is `required`. Whether the time is allowed is the API's decision
+ * (Q-180, Q-188, Q-210).
+ */
+const MomentFields: React.FC<{ required?: boolean }> = ({ required = false }) => (
+  <Form.Item extra={`${required ? "" : "Leave both empty for now. "}Times are in ${browserTimeZone()}.`}>
     <Space>
       {(
         [
-          ["date", "Date", "time", DATE_MISSING],
-          ["time", "Time", "date", TIME_MISSING],
+          ["date", "Date", "time", required ? DATE_REQUIRED : DATE_MISSING],
+          ["time", "Time", "date", required ? TIME_REQUIRED : TIME_MISSING],
         ] as const
       ).map(([name, label, other, missing]) => (
         <Form.Item
           key={name}
           label={label}
           name={name}
+          required={required}
           dependencies={[other]}
           rules={[
             ({ getFieldValue }) => ({
               validator: (_, value?: string) =>
-                !value && getFieldValue(other) ? Promise.reject(new Error(missing)) : Promise.resolve(),
+                !value && (required || getFieldValue(other)) ? Promise.reject(new Error(missing)) : Promise.resolve(),
             }),
           ]}
         >
@@ -175,6 +184,29 @@ export const TransferForm: React.FC<{
       <DepartmentAndDoctor departments={departments} doctors={doctors} />
       <MomentFields />
       <SubmitButton isSaving={isSaving}>Transfer</SubmitButton>
+    </Form>
+  );
+};
+
+/** Enters a transfer missed until after the discharge; the stay stays discharged, so the time is required (Q-209, Q-213). */
+export const LateTransferForm: React.FC<{
+  stay: Admission;
+  departments: Department[];
+  doctors: Doctor[];
+  onSubmit: (body: AdmissionTransfer) => Promise<void>;
+}> = ({ stay, departments, doctors, onSubmit }) => {
+  type Values = Moment & { departmentId: number; responsibleDoctorId: number };
+  const { run, isSaving } = useSingleSave<Values>(({ departmentId, responsibleDoctorId, ...moment }) =>
+    onSubmit({ departmentId, responsibleDoctorId, transferredAt: momentOf(moment) }),
+  );
+  const { after, before } = missedTransferPeriod(stay);
+  return (
+    <Form name='lateTransfer' layout='vertical' onFinish={run}>
+      <p>{`The stay stays discharged. Enter when the patient moved: after ${formatLocal(after)} and before ${formatLocal(before)}.`}</p>
+      <p>{CHOSEN_HISTORY_NOTICE}</p>
+      <DepartmentAndDoctor departments={departments} doctors={doctors} />
+      <MomentFields required />
+      <SubmitButton isSaving={isSaving}>Enter a missed transfer</SubmitButton>
     </Form>
   );
 };

@@ -67,7 +67,7 @@ namespace Domain.Entities
         public int ToDepartmentId { get; set; }
         public int FromDoctorId { get; set; }
         public Doctor? FromDoctor { get; set; }
-        /// <summary>When the patient moved, up to 24 hours before it was entered (Q-188); for a change of doctor, when it was entered.</summary>
+        /// <summary>When the patient moved, up to 24 hours before it was entered (Q-188), or longer for a transfer entered after the discharge (Q-210); for a change of doctor, when it was entered.</summary>
         public DateTime ChangedAt { get; set; }
         /// <summary>When an administrator undid it (Q-196); from then on it gives no access, limits no time and is not shown.</summary>
         public DateTime? CorrectedAt { get; set; }

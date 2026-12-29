@@ -1,0 +1,15 @@
+{
+  "id": "B-1612",
+  "control": "A missed transfer may be entered however late; the 24 hours are for an open stay (Q-210)",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "else if (transferredAt > now",
+  "replace": "if (transferredAt > now",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.LateTransfer_ThirtyOneDaysBack_IsStoredAsSent"
+  ],
+  "expect_message": "the request must be accepted"
+}

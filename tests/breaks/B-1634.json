@@ -1,0 +1,16 @@
+{
+  "id": "B-1634",
+  "control": "The dialog of a missed transfer names the period after the last transfer (Q-210)",
+  "risks": [
+    "R-160",
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/admissionRules.ts",
+  "find": "stay.transfers[stay.transfers.length - 1]?.transferredAt ?? stay.admittedAt",
+  "replace": "stay.admittedAt",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > LateTransfer_OfAStayThatMoved_StartsThePeriodAtItsLastTransfer"
+  ],
+  "expect_message": "Unable to find"
+}

@@ -10,7 +10,8 @@ export const TYPE_LABELS: Record<AdmissionType, string> = {
   FromAnotherHospital: "From another hospital",
 };
 
-export type AdmissionAction = "transfer" | "changeDoctor" | "discharge" | "cancel" | "reopen" | "correctTransfer";
+export type AdmissionAction =
+  "transfer" | "changeDoctor" | "discharge" | "cancel" | "lateTransfer" | "reopen" | "correctTransfer";
 
 /**
  * Whether no other stay of the patient is open or ended after this one began: only that one's discharge can be taken
@@ -28,7 +29,8 @@ export const isLatestStay = (stay: Admission, stays: Admission[]): boolean =>
 
 /**
  * The actions of one row, as the API decides them (AdmissionService.cs); the page hides the others and the API still
- * refuses them if called. A doctor acts on open stays in their department now, whoever is responsible; a nurse cancels
+ * refuses them if called. A doctor acts on open stays in their department now, whoever is responsible, and enters a
+ * transfer missed until after the discharge (Q-209); a nurse cancels
  * only an admission of her own, while the department is hers (Q-183, Q-205); an administrator only corrects.
  */
 export const rowActions = (
@@ -47,6 +49,7 @@ export const rowActions = (
     changeDoctor: actions.changeDoctor && asDoctor,
     discharge: actions.discharge && asDoctor,
     cancel: actions.cancel && (asDoctor || asAdmittingNurse),
+    lateTransfer: actions.transfer && stay.status === "Discharged" && ownDepartment && me.doctorId !== null,
     reopen: actions.reopen && stay.status === "Discharged" && !departmentGone && isLatestStay(stay, stays),
     correctTransfer: actions.correctTransfer && stay.status !== "Cancelled" && stay.transfers.length > 0,
   };
@@ -59,6 +62,12 @@ export const matchesFilters = (stay: Admission, filters: AdmissionFilters): bool
   (filters.status === undefined || stay.status === filters.status) &&
   (filters.departmentId === undefined || stay.departmentId === filters.departmentId) &&
   (filters.patientId === undefined || stay.patientId === filters.patientId);
+
+/** When a missed transfer may have happened: after the last one shown, or the admission, and before the discharge (Q-210). */
+export const missedTransferPeriod = (stay: Admission): { after: string; before: string } => ({
+  after: stay.transfers[stay.transfers.length - 1]?.transferredAt ?? stay.admittedAt,
+  before: stay.dischargedAt!,
+});
 
 /** A patient with the date of birth, so two of the same name can be told apart (R-166). */
 export const patientOption = (patient: Patient): string =>

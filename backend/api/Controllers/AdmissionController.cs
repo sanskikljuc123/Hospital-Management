@@ -67,7 +67,10 @@ namespace api.Controllers
                 : FromResult(result);
         }
 
-        /// <summary>A doctor of the current department moves the patient to another one, now or up to 24 hours back (Q-178, Q-188).</summary>
+        /// <summary>
+        /// A doctor of the current department moves the patient to another one, now or up to 24 hours back (Q-178, Q-188), or
+        /// enters a transfer missed until after the discharge, at any time before it (Q-209, Q-210).
+        /// </summary>
         [HttpPost("{id}/transfer")]
         [Authorize(Policy = Policies.DoctorOnly)]
         [ProducesResponseType<AdmissionDto>(StatusCodes.Status200OK)]
