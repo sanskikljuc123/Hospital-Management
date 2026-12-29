@@ -8,6 +8,13 @@ description: How a QE agent cites evidence, labels facts, assumptions and questi
 The test project follows "evidence over assumptions" (`docs/testing/README.md`). These rules say how an
 agent proves what it says.
 
+**Check not only that what is there is correct, but also what is missing. What was not checked must be visible.** For
+every analysis, test and pull request, ask:
+
+1. **What exists?** List the cases first (states, actions, roles, pages, endpoints), then check them.
+2. **Which of them were not checked?** Say so openly, with numbers: "2 of 10 checked", and name the rest.
+3. **Does the user reach the goal?** Follow the whole path to its end result, not only the single step.
+
 ## 1. Sources
 
 Read, in this order, only what the task needs:
