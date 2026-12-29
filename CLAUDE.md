@@ -17,6 +17,8 @@ This file is loaded by every Claude Code session here. It only points at the rul
   ([TEST_STRATEGY §11](docs/testing/TEST_STRATEGY.md#mutation-testing-of-changed-code-g9): services, `backend/api/Auth/`,
   `frontend-web/src/`, `[Authorize]` attributes of controllers, `backend/api/Infrastructure/`, row locks in
   `backend/Data/`, validation attributes of DTOs) needs a test that would fail if the line broke.
+- **Look for what is missing, and show what was not checked:** the three questions at the top of
+  [evidence-rules](.claude/skills/evidence-rules/SKILL.md#evidence-rules) apply to your analyses, tests and pull requests too.
 - **Never weaken a test** to make it pass: no skips without `Known gap R-xxx` or `#issue`, no retries, no broader
   assertions (AI rule 4).
 - **Assertion rules:** every new or changed test follows the 21 mandatory rules in
