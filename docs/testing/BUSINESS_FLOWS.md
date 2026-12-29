@@ -110,6 +110,7 @@ API ✅ · UI ✅ (Appointments page, Q-102); a patient picks doctor, service, t
 | F-03.13 | A patient books a length other than 30 minutes | 400 "A patient can book only 30-minute appointments", nothing booked; without a length the visit is 30 minutes. Checked after the time zone and "in the past", before "archived"; staff, and a patient who also has a staff role, book any length | R-089 |
 | F-03.14 | A patient with 3 upcoming visits (Scheduled or Confirmed, start still ahead) books another | 409 "You already have 3 upcoming appointments. Cancel one before booking another.", nothing booked. A cancelled visit, or one that starts now or has started, frees a place; only the patient's own visits count; checked after "archived" and before "doctor busy"; staff are not limited | R-089 |
 | F-03.15 | One patient at 2 upcoming visits sends two bookings at the same moment | Exactly one is saved (201), the other gets the 409 of F-03.14; counted under the patient's row lock, so decided by the database, not by timing | R-089 |
+| F-03.16 | Web page: staff choose one of two patients with the same name, in the filter or the booking form | Each is offered with the date of birth; the list and the booking are for the chosen one; component tests, no scenario test (Q-103 5) | R-166 |
 
 ### F-04 Confirmation
 
