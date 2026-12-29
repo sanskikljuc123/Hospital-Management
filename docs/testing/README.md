@@ -129,11 +129,11 @@ quality engineering.
 | 1 | Input | A person | A requirement, a code change, a new endpoint or a finding (QUALITY_GATES §6 has the finding template). |
 | 2 | Analyse | `qe-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; crosses each new thing with what already exists, and lists what is left out and the smaller combinations to confirm in one answer; asks only the questions that need a person. Advice only. |
 | 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. Answers given earlier may need a short check before the work starts ([Re-checking earlier decisions](#re-checking-earlier-decisions)). |
-| 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. |
+| 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. **A case the design finds undecided goes back to step 3 before any code that depends on it is written**; smaller questions go together, each with a recommendation, so the person can confirm them in one answer. |
 | 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`, following [Making a change](#making-a-change). `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
 | 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
 | 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
-| 8 | Merge | Code owner | Reviews the change and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
+| 8 | Merge | Code owner | Reviews the change, for a user-facing function also the pictures and findings from trying it ([The implementer](#the-implementer), rule 8), and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
 | 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. The implementer asks for it in the pull request that solves the risk, whatever its rating ([The implementer](#the-implementer), rule 7). |
 | 10 | Monitor | CI | Nightly mutation testing of whole files (score at least 90 %), repeated runs that find flaky tests, nightly E2E, weekly CodeQL; Dependabot proposes updates weekly. |
 
@@ -330,6 +330,11 @@ Rules for an AI implementer:
    becomes `Covered`, `Closed` or accepted in §5 of the register, with the red evidence and a recommendation. The
    answer is written in the risk's row in the same pull request. When only part of the risk is solved, the row's
    Evidence cell says what is still open, and nothing is asked.
+8. **A new or changed user-facing function is tried before the merge.** Decided on 2026-12-29. An AI session goes
+   through one to three situations in a real browser, as the user would, choosing what tests rarely catch: an unclear
+   text, a confusing step, a user who cannot reach the goal. It gives the person who merges the pictures and short
+   findings, and that person judges them. Trying it proves nothing and replaces no test. It does not apply to tests,
+   documents or a change the user cannot see.
 
 ## Agents and skills
 
