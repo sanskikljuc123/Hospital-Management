@@ -914,3 +914,25 @@ is not used as evidence. Not broken here: the doctor's address and View panel an
 same checks, no break of their own), and a token refresh (F-13.1), which happens only after about 14.5 minutes. The
 refresh token the UI-SEC-02 control writes is an argument of a page script, so a failed scenario's Playwright trace
 holds it; the same trace already holds Keycloak's token answers in its network log, so it adds no new exposure.
+
+## 2026-12-30: the checks against tests that cannot fail (R-074), local
+
+The test owner set R-074 Covered on this evidence. Each break was applied alone to a disposable clone of `master`
+(6b5743e), and the script's own test file was run with `python3 -I -m unittest discover -s scripts/tests -p test_<script>.py`.
+Control on the unchanged code: 84, 33 and 53 tests passed. G11 does not run breaks of the scripts themselves.
+"Failed" counts failures and errors, subtests included; the message is the first one printed, beside one of the failed tests.
+
+| Break | Failed | One failed test, and the first message |
+|---|---|---|
+| `check_assertion_rules.py`: rule 7 (foreach over an unproven collection) off | 1 | `test_foreach_over_a_collection_not_proven_non_empty`: `AssertionError: Lists differ: ['rule 7'] != []` |
+| `check_assertion_rules.py`: rule 15 (assertion in a branch) off | 7 | `test_assertion_in_catch_is_flagged_but_assert_fail_is_allowed`: `AssertionError: Lists differ: ['rule 15'] != []` |
+| `check_assertion_rules.py`: rule 16 (lower bound) off | 2 | `test_count_with_greater_or_equal_is_flagged`: `AssertionError: Lists differ: ['rule 16'] != []` |
+| `check_assertion_rules.py`: rule 12 (IsCompleted alone) off | 2 | `test_is_completed_alone_is_flagged`: `AssertionError: 'rule 12' not found in []` |
+| `check_assertion_rules.py`: rule 19 (Assert.True without a message) off | 8 | `test_a_finding_names_the_file_line_and_rule`: `AssertionError: Lists differ: ['rule 19'] != []` |
+| `check_assertion_rules.py`: rules for HTTP answers (status only) off | 21 | `test_a_reason_asserted_before_the_status_does_not_count`: `AssertionError: Lists differ: ['rule 16'] != []` |
+| `authz_mutants.py`: the mutant that removes [Authorize] is not made | 25 | `test_the_mutated_text_replaces_only_that_line`: `KeyError: 'removed'` |
+| `authz_mutants.py`: a mutant that survived is reported as killed | 1 | `test_survived_only_when_every_test_passed`: `AssertionError: 'survived' != 'killed'` |
+| `authz_mutants.py`: a kill by an unstable test counts | 2 | `test_each_mutant_is_decided_by_the_right_step`: `AssertionError: Tuples differ: ([Non[313 chars]ecurity.AuthorizationMatrixTests.'], 'error (whole suite)', 1) != ([Non[313 chars]ecurity.AuthorizationMatrixTests.'], 'killed (whole suite)', 0)` |
+| `red_evidence.py`: a test that stays green on its break counts as failed | 4 | `test_a_break_selected_by_its_changed_file_that_stays_green_fails_the_run`: `AssertionError: Lists differ: [('T.A', 'passed on the break')] != [('T.A', 'failed as expected')]` |
+| `red_evidence.py`: a failure with another message counts | 2 | `test_a_test_that_stays_green_skipped_or_fails_for_another_reason_does_not_hold`: `AssertionError: Lists differ: [('T.A', 'wrong reason')] != [('T.A', 'failed as expected')]` |
+| `red_evidence.py`: tests that did not run count | 1 | `test_no_result_or_no_run_is_an_error_never_a_pass`: `AssertionError: Lists differ: [('T.A', 'error')] != [('T.A', 'failed as expected')]` |
