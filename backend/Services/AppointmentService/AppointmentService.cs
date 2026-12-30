@@ -267,6 +267,7 @@ namespace Services.AppointmentService
             return await SaveUpdateAsync(appointment, before, cancellationToken);
         }
 
+        public const string CompletedIsHistory = "A completed appointment cannot be deleted; it is part of the patient's history.";
         public const string HasMedicalRecords =
             "This appointment has medical records and cannot be deleted; cancel it instead if it has not started";
 
@@ -278,6 +279,8 @@ namespace Services.AppointmentService
             // A record keeps the visit it documents, a deleted draft included (Q-134, R-058).
             if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))
                 return ServiceResult<bool>.Conflict(HasMedicalRecords);
+            // The visit took place, also when nobody wrote a record (Q-215, R-170).
+            if (appointment.Status == AppointmentStatus.Completed) return ServiceResult<bool>.Conflict(CompletedIsHistory);
 
             _context.Appointments.Remove(appointment);
             await _context.SaveChangesAsync(cancellationToken);

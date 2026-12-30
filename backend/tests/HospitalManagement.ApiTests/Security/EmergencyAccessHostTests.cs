@@ -244,6 +244,40 @@ public class EmergencyAccessHostTests : IAsyncLifetime
         Assert.Equal((grantId, endsAt), (stored.GetProperty("grantId").GetInt32(), stored.GetProperty("endsAt").GetDateTime().ToUniversalTime()));
     }
 
+    [Theory]
+    [InlineData("Doctor")]
+    [InlineData("Nurse")]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AfterAnAdminsEnd_1MicrosecondBefore24Hours_409_At24Hours_Opened(string role)
+    {
+        var (holder, _) = role == "Doctor" ? await _data.LinkedDoctorAsync(_y) : await _data.LinkedNurseAsync(_y);
+        var start = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+        var clock = new FakeTimeProvider(start);
+        await using var host = new ApiFactory(_fixture.ConnectionString, services =>
+        {
+            services.RemoveAll<IEmergencyAccessService>();
+            services.AddScoped<IEmergencyAccessService>(sp => ActivatorUtilities.CreateInstance<EmergencyAccessService>(sp, clock));
+        });
+        var (grantId, _) = await _data.GrantEmergencyAccessAsync(holder, _p, host: host);
+        var endedAt = start.AddHours(2).AddTicks(TimeSpan.TicksPerMicrosecond); // needs the stored microsecond
+        clock.SetUtcNow(endedAt);
+        using (var admin = host.ClientFor(_data.AdminUser))
+        using (var ended = await admin.PostAsync($"/api/EmergencyAccess/{grantId}/end", null))
+            Assert.Equal(HttpStatusCode.NoContent, ended.StatusCode); // rule 18
+        using var client = host.ClientFor(holder);
+
+        clock.SetUtcNow(endedAt.AddHours(24).AddTicks(-TimeSpan.TicksPerMicrosecond));
+        using var refused = await client.PostAsJsonAsync("/api/EmergencyAccess", new { patientId = _p, reason = "UrgentConsultation" }, TestData.Json);
+        await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.Conflict,
+            "An administrator ended your emergency access to this patient. You can open a new one 24 hours after it was ended.");
+        Assert.Equal(1, await _data.EmergencyGrantCountInDbAsync(_p));
+
+        clock.SetUtcNow(endedAt.AddHours(24));
+        var (_, secondEnd) = await _data.GrantEmergencyAccessAsync(holder, _p, "UrgentConsultation", host: host);
+        Assert.Equal(endedAt.UtcDateTime.AddHours(48), secondEnd);
+    }
+
     /// <summary>Fails only for one named action; every other audit entry is written (as in TransactionalWriteTests).</summary>
     private sealed class FailingAudit(Data.ApplicationDbContext context, Services.Common.ICurrentUserContext user,
         TimeProvider time, FailingAudit.Action failing, FailingAudit.Log log) : IAuditService

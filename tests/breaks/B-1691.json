@@ -1,0 +1,18 @@
+{
+  "id": "B-1691",
+  "control": "An access an administrator ended during a new request blocks it",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.EndedBy != g.Holder!.KeycloakId",
+  "replace": "g.EndedBy == null",
+  "level": "api",
+  "tests": [
+    {
+      "test": "EmergencyAccessLimitTests.Grant_WhileAnAdminEndsIt_NeverLeavesAnActiveAccess",
+      "row": "endedBeforeTheFirstQuery: True"
+    }
+  ],
+  "expect_message": "Conflict"
+}

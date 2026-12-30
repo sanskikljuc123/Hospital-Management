@@ -1,0 +1,15 @@
+{
+  "id": "B-1679",
+  "control": "The refusal names the administrator's end before the limit",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "            // After the check above, never before it: an end that commits between the two is then still seen here (R-155).\n            if (await EndedByAnotherSince(holder, patientId, now - Duration).AnyAsync(cancellationToken))\n                return ServiceResult<EmergencyAccessGrantDto>.Conflict(EndedByAdministrator);\n            if (await active.CountAsync(cancellationToken) >= MaxActive)\n                return ServiceResult<EmergencyAccessGrantDto>.Conflict(LimitReached);\n",
+  "replace": "            if (await active.CountAsync(cancellationToken) >= MaxActive)\n                return ServiceResult<EmergencyAccessGrantDto>.Conflict(LimitReached);\n            // After the check above, never before it: an end that commits between the two is then still seen here (R-155).\n            if (await EndedByAnotherSince(holder, patientId, now - Duration).AnyAsync(cancellationToken))\n                return ServiceResult<EmergencyAccessGrantDto>.Conflict(EndedByAdministrator);\n",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_AdminEndedItAndThreeOthersAreActive_NamesTheAdminsEnd"
+  ],
+  "expect_message": "An administrator ended"
+}

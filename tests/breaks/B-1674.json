@@ -1,0 +1,15 @@
+{
+  "id": "B-1674",
+  "control": "The block lasts the whole 24 hours",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "patientId, now - Duration)",
+  "replace": "patientId, now.AddTicks(TimeSpan.TicksPerMicrosecond) - Duration)",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_1MicrosecondBefore24HoursAfterTheAdminsEnd_IsRefused_At24Hours_IsAccepted"
+  ],
+  "expect_message": "An administrator ended"
+}

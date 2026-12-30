@@ -163,6 +163,7 @@ team (`RecordSigningTests`):
 | D2 deletes D1's draft | 403 "Only the doctor who wrote the draft can delete it" |
 | D1 deletes D1's draft | 204; gone from list and by id (404), history kept, `MedicalRecord.DraftDeleted` audited |
 | Admin deletes an appointment a record points to (signed or deleted draft) | 409; appointment and record stay |
+| Admin deletes a completed appointment without a record, also while the doctor completes it | 409; the appointment stays (R-170) |
 
 ### Care team (R-107 … R-112; RISK_REGISTER Q-139, Q-140)
 
@@ -231,6 +232,7 @@ access to P in the cases below, and doctor D3 and nurse NY2, who never do (`Emer
 | A nurse without a department | 201, then she reads P's records |
 | 1 µs before 24 hours; at 24 hours; a new one after the end | 200; an empty 403; a new grant with its own reason and audit entry |
 | The holder ends it; an administrator ends it; D3, NY or the patient ends it, or an unknown id | 204 and an empty 403 on the next read, `EmergencyAccess.Ended` audited; the same with the administrator; an empty 403, the access stays |
+| The former holder asks again for P: within 24 hours of the administrator's end, also from a new account on the same profile, or while the administrator ends it; after exactly 24 hours; after their own end | 409 with the reason, nothing stored (R-155); 201; 201 |
 | The audit store fails for a read; for the grant | 500 without content, the team still reads; 500 and nothing stored |
 | The status endpoint for D2, D3, D1 and the patient | `Emergency` with its end; `None`; `CareTeam`; an empty 403 |
 | A deactivated holder | 403 "Account deactivated" on the next read |

@@ -1,0 +1,15 @@
+{
+  "id": "B-1686",
+  "control": "The block follows the profile in SQL, where the other profile id is null",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": " || (g.DoctorId == doctorId && g.NurseId == nurseId)",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.Grant_AdminEndedIt_ProfileOnANewAccount_Returns409_AColleagueIsAccepted"
+  ],
+  "expect_message": "Conflict"
+}

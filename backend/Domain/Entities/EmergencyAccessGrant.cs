@@ -16,7 +16,8 @@ namespace Domain.Entities
     /// Emergency access ("break the glass", Q-170 … Q-173): a linked doctor or nurse outside a patient's care team reads
     /// that patient's records for exactly 24 hours, read only, with a reason. It counts from <see cref="StartsAt"/> until
     /// just before <see cref="EndsAt"/>; ending it early moves <see cref="EndsAt"/> to that moment. Rows are kept after
-    /// the end, so the history stays; there is no extension, a new access needs a new reason.
+    /// the end, so the history stays; there is no extension, a new access needs a new reason. After
+    /// an administrator ended it, the same person waits 24 hours for a new one to the same patient (Q-215).
     /// </summary>
     public class EmergencyAccessGrant
     {

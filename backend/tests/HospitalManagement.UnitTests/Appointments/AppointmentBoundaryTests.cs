@@ -249,6 +249,56 @@ public sealed class AppointmentBoundaryTests : IDisposable
         Assert.Equal<(string, object?)>((AuditActions.AppointmentDeleted, other.Id), (entry.Action, entry.EntityId));
     }
 
+    [Theory]
+    [InlineData(false, "A completed appointment cannot be deleted; it is part of the patient's history.")]
+    [InlineData(true, "This appointment has medical records and cannot be deleted; cancel it instead if it has not started")]
+    [Trait("Risk", "R-170")]
+    [Trait("Scenario", "F-16.11")]
+    public async Task Delete_Completed_Returns409WithTheReason_StaysAndAuditsNothing(bool withRecord, string reason)
+    {
+        var a = await _bed.BookAsync(At(1, 9));
+        _bed.AdvanceTo(At(1, 9));
+        _bed.User.ActAs(Roles.Doctor);
+        Assert.True((await _bed.Service.UpdateAsync(a.Id, UpdateOf(a, AppointmentStatus.Completed))).Success, "setup: completed"); // rule 18
+        if (withRecord)
+            _bed.Db.MedicalRecords.Add(new MedicalRecord
+            {
+                PatientId = _bed.PatientId, DoctorId = _bed.DoctorId, AppointmentId = a.Id, Notes = "Synthetic draft",
+                CreatedAt = At(1, 10)
+            });
+        await _bed.Db.SaveChangesAsync();
+        _bed.Audit.Entries.Clear();
+        _bed.User.ActAs(Roles.Admin);
+
+        var result = await _bed.Service.DeleteAsync(a.Id);
+
+        Assert.Equal((ResultStatus.Conflict, reason), (result.Status, result.Error!));
+        Assert.Equal(new[] { (a.Id, AppointmentStatus.Completed) },
+            _bed.Db.Appointments.AsEnumerable().Select(x => (x.Id, x.Status)).ToArray());
+        Assert.Empty(_bed.Audit.Entries); // Delete_RemovesAndAudits_UnknownIsNotFound shows the entry a delete writes (rule 4)
+    }
+
+    // Scheduled is covered by Delete_RemovesAndAudits_UnknownIsNotFound.
+    [Theory]
+    [InlineData(AppointmentStatus.Confirmed)]
+    [InlineData(AppointmentStatus.Cancelled)]
+    [InlineData(AppointmentStatus.NoShow)]
+    [Trait("Risk", "R-170")]
+    [Trait("Scenario", "F-16.11")]
+    public async Task Delete_NotCompletedWithoutARecord_IsStillDeleted(AppointmentStatus status)
+    {
+        var a = await _bed.BookAsync(At(1, 9));
+        _bed.Db.Appointments.Single(x => x.Id == a.Id).Status = status;
+        await _bed.Db.SaveChangesAsync();
+        _bed.Audit.Entries.Clear();
+
+        var result = await _bed.Service.DeleteAsync(a.Id);
+
+        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Empty(_bed.Db.Appointments);
+        Assert.Equal(new[] { ("Appointment.Deleted", (object?)a.Id) }, _bed.Audit.Entries.Select(e => (e.Action, (object?)e.EntityId)).ToArray());
+    }
+
     // ---------- Notifications (ARCHITECTURE D-8: recorded with the change) ----------
 
     [Fact]

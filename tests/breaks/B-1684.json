@@ -1,0 +1,18 @@
+{
+  "id": "B-1684",
+  "control": "The medical records are named before the completion",
+  "risks": [
+    "R-170"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            // A record keeps the visit it documents, a deleted draft included (Q-134, R-058).\n            if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))\n                return ServiceResult<bool>.Conflict(HasMedicalRecords);\n            // The visit took place, also when nobody wrote a record (Q-215, R-170).\n            if (appointment.Status == AppointmentStatus.Completed) return ServiceResult<bool>.Conflict(CompletedIsHistory);\n",
+  "replace": "            // The visit took place, also when nobody wrote a record (Q-215, R-170).\n            if (appointment.Status == AppointmentStatus.Completed) return ServiceResult<bool>.Conflict(CompletedIsHistory);\n            // A record keeps the visit it documents, a deleted draft included (Q-134, R-058).\n            if (await _context.MedicalRecords.AnyAsync(m => m.AppointmentId == id, cancellationToken))\n                return ServiceResult<bool>.Conflict(HasMedicalRecords);\n",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AppointmentBoundaryTests.Delete_Completed_Returns409WithTheReason_StaysAndAuditsNothing",
+      "row": "withRecord: True"
+    }
+  ],
+  "expect_message": "This appointment has medical records"
+}
