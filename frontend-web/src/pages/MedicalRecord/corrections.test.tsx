@@ -1,11 +1,25 @@
-import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { Provider } from "react-redux";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { API, server } from "../../test/server";
 import { renderWithStore } from "../../test/render";
 import type { HospitalRole } from "../../auth/keycloak";
+import api from "../../api/AxiosConfig";
+import { store } from "../../store/store";
 import MedicalRecord from "./MedicalRecord";
-import { choose, problem, recordRequests, signedInAs, writes, type User } from "../../test/appointmentTestKit";
+import {
+  choose,
+  clickTwiceBeforeARender,
+  problem,
+  recordRequests,
+  saveMoments,
+  secondClicks,
+  signedInAs,
+  writes,
+  type User,
+} from "../../test/appointmentTestKit";
 import {
   actionNames,
   addendum,
@@ -447,5 +461,121 @@ describe("the correction dialog and the lists after a change @R-147 @R-062", () 
     openAs(["Doctor"]);
 
     expect(await screen.findByText("The requests could not be loaded")).toBeInTheDocument();
+  });
+});
+
+// Flow scenario F-20.18 (RISK_REGISTER Q-214): an addendum can never be deleted, so it is saved once.
+describe("Add addendum saves once @R-122 @R-062", () => {
+  const SENT = 'POST /api/MedicalRecord/51/addenda {"field":"Notes","text":"Recheck"}';
+  const saved = () => HttpResponse.json(addendum(1), { status: 201 });
+  const openDialog = async (user: User) =>
+    user.click(within(await findRecordRow(51)).getByRole("button", { name: "Add addendum" }));
+  const fillAddendum = async (user: User) => {
+    await choose(user, "Field", "Notes");
+    await user.type(screen.getByLabelText("Addendum"), "Recheck");
+    return within(screen.getByRole("dialog")).getByRole("button", { name: "Add addendum" });
+  };
+
+  it.each(secondClicks)("AddAddendum_ClickedAgain_SendsOnePost ($when)", async ({ moment }) => {
+    answerRecords({ list: [signed(51)], me: { doctorId: 7 } });
+    const sent = correctionWrites(saved);
+    const posts = vi.spyOn(api, "post");
+    const moments = saveMoments();
+    const { user } = openAs(["Doctor"]);
+    await choosePatient(user);
+    await openDialog(user);
+    const button = await fillAddendum(user);
+
+    await clickTwiceBeforeARender(button, moments[moment], "The first addendum POST");
+
+    // Every POST the page started has finished (rule 9).
+    await act(async () => {
+      await Promise.allSettled(posts.mock.results.map((result) => result.value));
+    });
+    expect(sent, "one addendum request").toEqual([SENT]);
+    expect(await screen.findAllByText("Addendum added")).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("AddAddendum_RefusedThenSentAgain_SendsOneNewRequestWithTheInput", async () => {
+    const REASON = "A nurse can write only records of visits in her department";
+    const replies = [() => problem(403, "Forbidden", REASON), saved];
+    answerRecords({ list: [signed(51)], me: { nurseId: 12 } });
+    const sent = correctionWrites(() => replies.shift()!());
+    const { user } = openAs(["Nurse"]);
+    await choosePatient(user);
+    await openDialog(user);
+    const button = await fillAddendum(user);
+    await user.click(button);
+    expect(await screen.findByText(REASON)).toBeInTheDocument();
+    await waitFor(() => expect(button).not.toHaveClass("ant-btn-loading"));
+    expect(screen.getByLabelText("Addendum")).toHaveValue("Recheck");
+
+    await user.click(button);
+
+    await waitFor(() => expect(sent, "a new request after the refusal").toEqual([SENT, SENT]));
+    expect(await screen.findByText("Addendum added")).toBeInTheDocument();
+    expect(sent).toHaveLength(2);
+  });
+
+  it("AddAddendum_ReopenedWhileClosing_StartsAnEmptyWorkingForm", async () => {
+    answerRecords({ list: [signed(51)], me: { doctorId: 7 } });
+    const sent = correctionWrites(saved);
+    signedInAs(["Doctor"]);
+    const user = userEvent.setup();
+    // With antd's animation, unlike renderWithStore: the saved form stays while the dialog closes.
+    render(
+      <Provider store={store}>
+        <MedicalRecord />
+      </Provider>,
+    );
+    await choosePatient(user);
+    await openDialog(user);
+    await user.click(await fillAddendum(user));
+    expect(await screen.findByText("Addendum added")).toBeInTheDocument();
+    expect(document.querySelector(".ant-modal form"), "the saved form is still closing").not.toBeNull(); // rule 18
+
+    await openDialog(user);
+
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Addendum").value, "the reopened form is empty").toBe("");
+    await user.click(await fillAddendum(user));
+    await waitFor(() => expect(sent).toEqual([SENT, SENT]));
+  });
+
+  it("AcceptCorrection_OpenedWhileAnotherCloses_StartsAnEmptyWorkingForm", async () => {
+    answerRecords({ list: [], me: { doctorId: 7 }, corrections: [correction(1), correction(2)] });
+    const sent = correctionWrites(() => HttpResponse.json(correction(1, { status: "Accepted" })));
+    signedInAs(["Doctor"]);
+    const user = userEvent.setup();
+    const openAccept = async (id: number) =>
+      user.click(
+        within(await screen.findByRole("listitem", { name: `Correction request ${id}` })).getByRole("button", {
+          name: "Accept",
+        }),
+      );
+    const send = async () => {
+      await choose(user, "Field", "Notes");
+      await user.type(screen.getByLabelText("Addendum"), "Recheck");
+      await user.click(screen.getByRole("button", { name: "Accept with this addendum" }));
+    };
+    // With antd's animation, unlike renderWithStore: the saved form stays while the dialog closes.
+    render(
+      <Provider store={store}>
+        <MedicalRecord />
+      </Provider>,
+    );
+    await openAccept(1);
+    await send();
+    expect(await screen.findByText("Correction request accepted")).toBeInTheDocument();
+    expect(document.querySelector(".ant-modal form"), "the saved form is still closing").not.toBeNull(); // rule 18
+
+    await openAccept(2);
+
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Addendum").value, "the reopened form is empty").toBe("");
+    await send();
+    const body = '{"field":"Notes","text":"Recheck"}';
+    await waitFor(() =>
+      expect(sent).toEqual([1, 2].map((id) => `POST /api/MedicalRecord/correction-requests/${id}/accept ${body}`)),
+    );
   });
 });

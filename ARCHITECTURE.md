@@ -158,7 +158,7 @@ Four layers, from coarse to fine. Each kind of decision has exactly one home (de
    as the doctor profile linked to their account; the author is never taken from the request.
 
 4. **Business rules** in services. The appointment lifecycle (only a doctor marks `Completed`, final states
-   cannot change) is enforced in `AppointmentService`; see *Appointment lifecycle* in
+   cannot change) is enforced in `AppointmentService`, which also leaves the notes out of every answer to a patient (Q-214); see *Appointment lifecycle* in
    [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md). Only an administrator changes a patient's email, and a patient
    linked to an account keeps it until the link is removed (`PatientServiceImp`, RISK_REGISTER Q-073, Q-074). A refusal
    by role from a service with no reason (`ServiceResult.Denied`) is an empty 403, like a role or ownership check.

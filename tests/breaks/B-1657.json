@@ -1,0 +1,18 @@
+{
+  "id": "B-1657",
+  "control": "One addendum per double click: the synchronous guard blocks a second submit before a render",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "if (sending.current) return;",
+  "replace": "if (isSaving) return;",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_ClickedAgain_SendsOnePost ($when)",
+      "row": "the first request is under way"
+    }
+  ],
+  "expect_message": "one addendum request"
+}

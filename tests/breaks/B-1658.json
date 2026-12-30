@@ -1,0 +1,18 @@
+{
+  "id": "B-1658",
+  "control": "The addendum form stays locked after a save, while its dialog closes",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/Corrections.tsx",
+  "find": "if (saved) return;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/MedicalRecord/corrections.test.tsx > AddAddendum_ClickedAgain_SendsOnePost ($when)",
+      "row": "after the 201"
+    }
+  ],
+  "expect_message": "one addendum request"
+}

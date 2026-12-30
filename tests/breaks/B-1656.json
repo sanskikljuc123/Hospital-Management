@@ -1,0 +1,16 @@
+{
+  "id": "B-1656",
+  "control": "The service form works again after a refusal",
+  "risks": [
+    "R-122",
+    "R-062"
+  ],
+  "file": "frontend-web/src/pages/Service/content/Form/ServiceForm.tsx",
+  "find": "saving.current = false;",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/catalogueErrors.test.tsx > CreateService_RefusedThenSentAgain_SendsOneNewRequestWithTheInput"
+  ],
+  "expect_message": "a new request after the refusal"
+}

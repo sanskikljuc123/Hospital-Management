@@ -108,6 +108,14 @@ const MedicalRecordPage: React.FC = () => {
   const [drawer, setDrawer] = useState<Drawer>();
   const [history, setHistory] = useState<MedicalRecordRevision[]>();
   const [correction, setCorrection] = useState<Correction>();
+  // Each opening gets a new addendum form: one reopened while the dialog still closes would keep the saved form and its
+  // lock (R-122).
+  const [dialogOpened, setDialogOpened] = useState(0);
+  const openCorrection = (next: Correction) => {
+    // Stryker disable next-line ArithmeticOperator: equivalent; any other number is a new key.
+    setDialogOpened((count) => count + 1);
+    setCorrection(next);
+  };
   // Undefined until loaded: a patient's own requests, or a doctor's open requests of the team (Q-167).
   const [requests, setRequests] = useState<CorrectionRequest[]>();
   // The caller's own access to the chosen patient (Q-170); undefined until the API answered for this patient.
@@ -310,15 +318,20 @@ const MedicalRecordPage: React.FC = () => {
     if (seesRequests) loadRequests();
   };
 
-  /** Sends a correction call; the dialog closes only once the API accepted it, a refusal keeps the input (R-062). */
+  /**
+   * Sends a correction call; the dialog closes only once the API accepted it, a refusal keeps the input (R-062).
+   * Resolves to whether it was accepted.
+   */
   const send = async (url: string, body: object | undefined, done: string) => {
     try {
       await api.post(url, body);
       message.success(done);
       setCorrection(undefined);
       reload();
+      return true;
     } catch (failure) {
       message.error(apiErrorMessage(failure));
+      return false;
     }
   };
 
@@ -402,7 +415,7 @@ const MedicalRecordPage: React.FC = () => {
             <Tooltip title='Add addendum'>
               <Button
                 aria-label='Add addendum'
-                onClick={() => setCorrection({ kind: "addendum", record: row })}
+                onClick={() => openCorrection({ kind: "addendum", record: row })}
                 icon={<HiOutlineAnnotation />}
               />
             </Tooltip>
@@ -490,7 +503,7 @@ const MedicalRecordPage: React.FC = () => {
           requests={requests}
           view={actions.listOwnOnly ? "patient" : "doctor"}
           onWithdraw={actions.withdrawCorrection ? withdraw : undefined}
-          onAccept={actions.decideCorrection ? (request) => setCorrection({ kind: "accept", request }) : undefined}
+          onAccept={actions.decideCorrection ? (request) => openCorrection({ kind: "accept", request }) : undefined}
           onRefuse={actions.decideCorrection ? (request) => setCorrection({ kind: "refuse", request }) : undefined}
         />
       )}
@@ -503,6 +516,7 @@ const MedicalRecordPage: React.FC = () => {
       >
         {correction?.kind === "addendum" && (
           <AddendumForm
+            key={dialogOpened}
             editor={editor!}
             onSubmit={(body: AddendumCreate) =>
               send(`/MedicalRecord/${correction.record.id}/addenda`, body, "Addendum added")
@@ -520,6 +534,7 @@ const MedicalRecordPage: React.FC = () => {
           <>
             <p>{correction.request.text}</p>
             <AddendumForm
+              key={dialogOpened}
               editor='Doctor'
               submit='Accept with this addendum'
               onSubmit={(body: AddendumCreate) =>

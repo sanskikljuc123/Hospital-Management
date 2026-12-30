@@ -48,11 +48,11 @@ namespace Services.AppointmentService
             if (from.HasValue) query = query.Where(a => a.ScheduledAt >= from.Value);
             if (to.HasValue) query = query.Where(a => a.ScheduledAt <= to.Value);
 
-            return await Project(query.OrderBy(a => a.ScheduledAt)).ToListAsync(cancellationToken);
+            return await Project(query.OrderBy(a => a.ScheduledAt), IsStaff()).ToListAsync(cancellationToken);
         }
 
         public async Task<AppointmentDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-            await Project(_context.Appointments.AsNoTracking().Where(a => a.Id == id)).FirstOrDefaultAsync(cancellationToken);
+            await Project(_context.Appointments.AsNoTracking().Where(a => a.Id == id), IsStaff()).FirstOrDefaultAsync(cancellationToken);
 
         public async Task<ServiceResult<AppointmentDto>> CreateAsync(AppointmentCreateDto dto, CancellationToken cancellationToken = default)
         {
@@ -309,6 +309,8 @@ namespace Services.AppointmentService
             && !_currentUser.IsInRole(Roles.Doctor)
             && !_currentUser.IsInRole(Roles.Nurse);
 
+        private bool IsStaff() => _currentUser.IsInRole(Roles.Admin) || _currentUser.IsInRole(Roles.Doctor) || _currentUser.IsInRole(Roles.Nurse);
+
         /// <summary>Scheduled or Confirmed and not started: the rule of PatientServiceImp.ArchiveAsync.</summary>
         private async Task<int> UpcomingCountAsync(int patientId, CancellationToken cancellationToken)
         {
@@ -355,7 +357,8 @@ namespace Services.AppointmentService
         private static ServiceResult<AppointmentDto> MissingTimeZone() => ServiceResult<AppointmentDto>.Invalid(
             "scheduledAt must include a time zone: end it with Z (UTC) or an offset such as +01:00");
 
-        private static IQueryable<AppointmentDto> Project(IQueryable<Appointment> query) =>
+        /// <summary>Only staff get the notes; for a patient they are null in every answer (R-169, Q-214).</summary>
+        private static IQueryable<AppointmentDto> Project(IQueryable<Appointment> query, bool withNotes) =>
             query.Select(a => new AppointmentDto
             {
                 Id = a.Id,
@@ -369,7 +372,7 @@ namespace Services.AppointmentService
                 DurationMinutes = a.DurationMinutes,
                 Status = a.Status,
                 Reason = a.Reason,
-                Notes = a.Notes,
+                Notes = withNotes ? a.Notes : null,
                 CreatedAt = a.CreatedAt,
                 UpdatedAt = a.UpdatedAt,
                 Version = a.Version

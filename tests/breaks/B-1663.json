@@ -1,0 +1,15 @@
+{
+  "id": "B-1663",
+  "control": "Accepting a request while another one's dialog still closes starts a new form, without the lock",
+  "risks": [
+    "R-122"
+  ],
+  "file": "frontend-web/src/pages/MedicalRecord/MedicalRecord.tsx",
+  "find": "key={dialogOpened}\n              editor='Doctor'",
+  "replace": "editor='Doctor'",
+  "level": "component",
+  "tests": [
+    "src/pages/MedicalRecord/corrections.test.tsx > AcceptCorrection_OpenedWhileAnotherCloses_StartsAnEmptyWorkingForm"
+  ],
+  "expect_message": "the reopened form is empty"
+}

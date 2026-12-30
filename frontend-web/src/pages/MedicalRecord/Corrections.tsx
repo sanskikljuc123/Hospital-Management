@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Button, Form, Input, Select, Space, Tag } from "antd";
 import type { Addendum, AddendumCreate, AddendumField, CorrectionRequest } from "../../types/MedicalRecord";
 import { ADDENDUM_FIELDS } from "../../types/MedicalRecord";
@@ -55,7 +55,7 @@ const TextForm: React.FC<{
   name: string;
   label: string;
   submit: string;
-  onSubmit: (text: string) => Promise<void>;
+  onSubmit: (text: string) => Promise<unknown>;
 }> = ({ name, label: fieldLabel, submit, onSubmit }) => {
   const [isSaving, setSaving] = useState(false);
   return (
@@ -84,7 +84,7 @@ const TextForm: React.FC<{
 };
 
 /** The patient's request: only the text; the record is in the URL and the patient comes from the token (R-147). */
-export const RequestCorrectionForm: React.FC<{ onSubmit: (body: { text: string }) => Promise<void> }> = ({
+export const RequestCorrectionForm: React.FC<{ onSubmit: (body: { text: string }) => Promise<unknown> }> = ({
   onSubmit,
 }) => (
   <TextForm
@@ -96,7 +96,7 @@ export const RequestCorrectionForm: React.FC<{ onSubmit: (body: { text: string }
 );
 
 /** The doctor's refusal: the reason the patient will read word for word (Q-133, Q-165). */
-export const RefuseForm: React.FC<{ onSubmit: (body: { reason: string }) => Promise<void> }> = ({ onSubmit }) => (
+export const RefuseForm: React.FC<{ onSubmit: (body: { reason: string }) => Promise<unknown> }> = ({ onSubmit }) => (
   <TextForm name='refuseCorrection' label='Reason' submit='Refuse' onSubmit={(reason) => onSubmit({ reason })} />
 );
 
@@ -104,20 +104,25 @@ export const RefuseForm: React.FC<{ onSubmit: (body: { reason: string }) => Prom
 export const AddendumForm: React.FC<{
   editor: Editor;
   submit?: string;
-  onSubmit: (body: AddendumCreate) => Promise<void>;
+  /** Resolves to whether the API saved it. */
+  onSubmit: (body: AddendumCreate) => Promise<boolean>;
 }> = ({ editor, submit = "Add addendum", onSubmit }) => {
+  // One click, one save (Q-144, Q-214): an addendum can never be deleted. The ref blocks a second submit before React
+  // re-renders. After a save the lock stays, because the dialog is closing; after a refusal it opens again.
+  const sending = useRef(false);
   const [isSaving, setSaving] = useState(false);
   return (
     <Form
       layout='vertical'
       name='addendum'
       onFinish={async (values: AddendumCreate) => {
+        if (sending.current) return;
+        sending.current = true;
         setSaving(true);
-        try {
-          await onSubmit({ field: values.field, text: values.text });
-        } finally {
-          setSaving(false);
-        }
+        const saved = await onSubmit({ field: values.field, text: values.text });
+        if (saved) return;
+        sending.current = false;
+        setSaving(false);
       }}
     >
       <Form.Item label='Field' name='field' rules={[{ required: true, message: "Choose the field it corrects" }]}>
