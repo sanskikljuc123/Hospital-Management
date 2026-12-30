@@ -1,6 +1,6 @@
 {
   "id": "B-1546",
-  "control": "A correction that is no longer possible says why (R-165)",
+  "control": "A correction or a missed transfer that is no longer possible says why (R-165, Q-213)",
   "risks": [
     "R-165",
     "R-166"
@@ -10,7 +10,11 @@
   "replace": "",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > Correction_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy"
+    "src/pages/Admission/admissions.test.tsx > Correction_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy",
+    {
+      "test": "src/pages/Admission/admissions.test.tsx > LateTransfer_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy",
+      "row": "reopened"
+    }
   ],
   "expect_message": "Unable to find"
 }

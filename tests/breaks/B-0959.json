@@ -9,7 +9,8 @@
   "replace": "return ServiceResult<AdmissionDto>.Invalid(AlreadyInDepartment); if (await _context.Departments.FindAsync(new object[] { departmentId }, cancellationToken)",
   "level": "api",
   "tests": [
-    "AdmissionRaceTests.TransferAndDeletingTheNewDepartment_AtOnce_TheFirstWins"
+    "AdmissionRaceTests.TransferAndDeletingTheNewDepartment_AtOnce_TheFirstWins",
+    "AdmissionRaceTests.LateTransferAndDeletingTheNewDepartment_AtOnce_NoTransferToADeletedOne"
   ],
   "expect_message": "requests waited"
 }

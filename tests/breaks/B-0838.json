@@ -17,6 +17,15 @@
     {
       "test": "AdmissionRaceTests.TransferAndDischarge_AtOnce_TheFirstWins",
       "row": "transferFirst: False"
+    },
+    {
+      "test": "AdmissionRaceTests.LateTransfer_TwoAtOnce_IsStoredOnce",
+      "expect_message": "Forbidden"
+    },
+    {
+      "test": "AdmissionRaceTests.DischargeThenTransferWithATime_AtOnce_IsKeptOnlyBeforeTheDischarge",
+      "row": "hoursAgo: 0.5",
+      "expect_message": "BadRequest"
     }
   ],
   "expect_message": "Conflict"

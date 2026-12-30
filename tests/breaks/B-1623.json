@@ -1,0 +1,16 @@
+{
+  "id": "B-1623",
+  "control": "Only a doctor of the stay's department enters a missed transfer (Q-209)",
+  "risks": [
+    "R-163",
+    "R-168"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "if (!IsDoctorOf(admission, caller.Value!)) return (null, ServiceResult<AdmissionDto>.Forbidden(onlyDepartmentDoctor));",
+  "replace": "if (admission.Status == AdmissionStatus.Admitted && !IsDoctorOf(admission, caller.Value!)) return (null, ServiceResult<AdmissionDto>.Forbidden(onlyDepartmentDoctor));",
+  "level": "unit",
+  "tests": [
+    "AdmissionServiceTests.LateTransfer_ByAnyoneElse_IsForbidden"
+  ],
+  "expect_message": "Only a doctor of"
+}

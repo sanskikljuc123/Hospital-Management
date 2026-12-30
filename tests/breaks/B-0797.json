@@ -5,7 +5,7 @@
     "R-163"
   ],
   "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "if (admission.Status != AdmissionStatus.Admitted) return (null, ServiceResult<AdmissionDto>.Conflict(NotOpen));",
+  "find": "if (admission.Status != AdmissionStatus.Admitted && !(missedTransfer && admission.Status == AdmissionStatus.Discharged)) return (null, ServiceResult<AdmissionDto>.Conflict(NotOpen));",
   "replace": "",
   "level": "unit",
   "tests": [

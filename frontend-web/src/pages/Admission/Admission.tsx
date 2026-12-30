@@ -5,6 +5,7 @@ import type { TableProps } from "antd";
 import Title from "antd/es/typography/Title";
 import {
   HiOutlineBan,
+  HiOutlineClock,
   HiOutlineLogout,
   HiOutlinePlus,
   HiOutlineReply,
@@ -34,7 +35,15 @@ import { UNLINKED_PATIENT } from "../Appointment/Appointment";
 import { formatLocal } from "../Appointment/localTime";
 import { departmentLabel, UNKNOWN_DEPARTMENT } from "../departmentLabel";
 import { UNLINKED_DOCTOR, UNLINKED_NURSE } from "../MedicalRecord/MedicalRecord";
-import { AdmitForm, CancelForm, ChangeDoctorForm, DischargeForm, ReasonForm, TransferForm } from "./AdmissionForms";
+import {
+  AdmitForm,
+  CancelForm,
+  ChangeDoctorForm,
+  DischargeForm,
+  LateTransferForm,
+  ReasonForm,
+  TransferForm,
+} from "./AdmissionForms";
 import { matchesFilters, patientOfStay, patientOption, rowActions, TYPE_LABELS } from "./admissionRules";
 import type { AdmissionAction, AdmissionFilters } from "./admissionRules";
 import "./Admission.scss";
@@ -57,6 +66,7 @@ const ACTIONS: Record<AdmissionAction, { label: string; done: string; icon: Reac
   changeDoctor: { label: "Change doctor", done: "Responsible doctor changed.", icon: <HiOutlineUserCircle /> },
   discharge: { label: "Discharge", done: "Patient discharged.", icon: <HiOutlineLogout /> },
   cancel: { label: "Cancel admission", done: "Admission cancelled.", icon: <HiOutlineBan /> },
+  lateTransfer: { label: "Enter a missed transfer", done: "Missed transfer entered.", icon: <HiOutlineClock /> },
   reopen: { label: "Reopen stay", done: "Stay reopened.", icon: <HiOutlineReply /> },
   correctTransfer: { label: "Correct transfer", done: "Transfer corrected.", icon: <HiOutlineReply /> },
 };
@@ -128,20 +138,24 @@ const AdmissionPage: React.FC = () => {
       .catch((failure: unknown) => showReason(apiErrorMessage(failure)));
 
   /**
-   * A correction starts from the stay as it is stored now, not from an old row (R-165, R-166). The other actions ask the
-   * caller's departments again, so an assignment that ended meanwhile offers nothing more (Q-204).
+   * A correction or a missed transfer starts from the stay as it is stored now, not from an old row (R-165, R-166, Q-213).
+   * All but a correction ask the caller's departments again, so an assignment that ended meanwhile offers nothing more (Q-204).
    */
   const openAction = async (kind: AdmissionAction, stay: Admission) => {
-    if (kind !== "reopen" && kind !== "correctTransfer")
-      return loadMe()
-        .then((caller) =>
-          actionsOf(stay, stays, caller).includes(kind) ? setDialog({ kind, stay }) : void message.warning(NOT_YOURS),
-        )
-        .catch((failure: unknown) => showReason(apiErrorMessage(failure)));
+    let caller = me;
+    if (kind !== "reopen" && kind !== "correctTransfer") {
+      try {
+        caller = await loadMe();
+      } catch (failure) {
+        return showReason(apiErrorMessage(failure));
+      }
+      if (!actionsOf(stay, stays, caller).includes(kind)) return message.warning(NOT_YOURS);
+      if (kind !== "lateTransfer") return setDialog({ kind, stay });
+    }
     try {
       const all = await loadList().unwrap();
       const current = all.find((item) => item.id === stay.id);
-      if (current && actionsOf(current, all).includes(kind)) setDialog({ kind, stay: current });
+      if (current && actionsOf(current, all, caller).includes(kind)) setDialog({ kind, stay: current });
       else message.warning(STAY_CHANGED);
     } catch (reason) {
       showReason(reason as string);
@@ -235,6 +249,15 @@ const AdmissionPage: React.FC = () => {
       case "transfer":
         return (
           <TransferForm
+            departments={departments.filter((department) => department.id !== stay.departmentId)}
+            doctors={doctors}
+            onSubmit={act(kind, stay, "transfer")}
+          />
+        );
+      case "lateTransfer":
+        return (
+          <LateTransferForm
+            stay={stay}
             departments={departments.filter((department) => department.id !== stay.departmentId)}
             doctors={doctors}
             onSubmit={act(kind, stay, "transfer")}

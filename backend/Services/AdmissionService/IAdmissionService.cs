@@ -30,7 +30,9 @@ namespace Services.AdmissionService
         /// <summary>
         /// Moves an open stay to another department under a doctor of it; only a linked doctor of the current department (Q-178).
         /// The time is within the last 24 hours, after the admission, the last transfer, the last change of doctor and
-        /// the last record of the stay (400, Q-188, Q-197).
+        /// the last record of the stay (400, Q-188, Q-197). With a time also on a discharged stay, which stays discharged (Q-209):
+        /// any time after the admission and the last transfer and before the discharge (400, Q-210, Q-211); refused while the
+        /// patient is archived (409, Q-212).
         /// </summary>
         Task<ServiceResult<AdmissionDto>> TransferAsync(int id, AdmissionTransferDto dto, CancellationToken cancellationToken = default);
 

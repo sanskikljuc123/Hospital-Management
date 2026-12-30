@@ -5,8 +5,8 @@
     "R-060"
   ],
   "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
-  "find": "!value && getFieldValue(other) ?",
-  "replace": "false ?",
+  "find": "!value && (required || getFieldValue(other)) ?",
+  "replace": "!value && required ?",
   "level": "component",
   "tests": [
     "src/pages/Admission/admissions.test.tsx > DischargeTime_With_$name"

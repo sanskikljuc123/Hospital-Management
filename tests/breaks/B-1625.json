@@ -1,0 +1,20 @@
+{
+  "id": "B-1625",
+  "control": "A missed transfer moves the stay, so the right department reads and writes (Q-209)",
+  "risks": [
+    "R-158",
+    "R-159"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "admission.DepartmentId = departmentId;",
+  "replace": "if (admission.Status == AdmissionStatus.Admitted) admission.DepartmentId = departmentId;",
+  "level": "api",
+  "tests": [
+    "StayAccessTests.LateTransfer_NewDepartmentReads_OldKeepsReading",
+    {
+      "test": "StayRecordTests.LateTransfer_NewDepartmentStartsRecords_TheOldOneDoesNot",
+      "expect_message": "Created"
+    }
+  ],
+  "expect_message": "Collections differ"
+}

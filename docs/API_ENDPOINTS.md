@@ -463,12 +463,18 @@ ones (see Medical records).
   responsible doctor must work in the department (400), with or without an account.
 - **Times** carry a time zone (400 otherwise). `admittedAt` is at most 24 hours back, `transferredAt` too and after the
   admission, the last transfer or change of doctor and the last record of the stay that is not deleted (Q-197),
-  `dischargedAt` any past time after the admission and the last transfer; left out, each is now.
+  `dischargedAt` any past time after the admission and the last transfer; left out, each is now. On a discharged stay
+  `transferredAt` has other limits (*Missed transfer*).
 - **One stay at a time.** 409 "The patient already has an open admission", also when two admissions race (unique index
   `IX_Admissions_PatientId_Open`); a new stay starts at or after the end of the last one that was not cancelled (409).
-- **Transfer** (Q-178, Q-187, Q-188). Only on an open stay (409). The new responsible doctor must work in the new department,
+- **Transfer** (Q-178, Q-187, Q-188). Only on an open stay (409), except a missed transfer. The new responsible doctor must work in the new department,
   or for a change of doctor in the current one (400); the same department or the same doctor is 400. After a transfer only
   the new department's doctors act on the stay. `transfers` lists the moves, the earliest first; a change of doctor is no move.
+- **Missed transfer** (Q-209 … Q-212). With `transferredAt`, a doctor of the stay's department also enters a transfer on a
+  discharged stay, which stays discharged with the same time. No limit on how late; the time is after the admission and
+  the last transfer (400) and before the discharge (400 "The transfer must be before the discharge"); records and changes
+  of doctor do not limit it. 409 "The patient is archived." until the patient is restored. The new department reads the
+  patient's records from then on.
 - **End.** Only an open stay is discharged or cancelled (409 "This admission is already discharged or cancelled"). A stay
   with a medical record, a deleted draft included, is not cancelled (409 "The admission has a medical record and cannot be
   cancelled").
@@ -489,7 +495,7 @@ ones (see Medical records).
 // AdmissionCreateDto — type: Planned, Emergency or FromAnotherHospital; admittedAt is optional
 { "patientId": 1, "departmentId": 1, "responsibleDoctorId": 1, "type": "Emergency", "admittedAt": "2026-12-23T08:00:00Z" }
 
-// AdmissionTransferDto — transferredAt is optional
+// AdmissionTransferDto — transferredAt is optional, required on a discharged stay
 { "departmentId": 2, "responsibleDoctorId": 3, "transferredAt": "2026-12-24T09:00:00Z" }
 
 // AdmissionResponsibleDoctorDto

@@ -6,11 +6,15 @@
     "R-163"
   ],
   "file": "frontend-web/src/pages/Admission/Admission.tsx",
-  "find": "actionsOf(stay, stays, caller).includes(kind) ?",
-  "replace": "true ?",
+  "find": "if (!actionsOf(stay, stays, caller).includes(kind)) return message.warning(NOT_YOURS);",
+  "replace": "",
   "level": "component",
   "tests": [
-    "src/pages/Admission/admissions.test.tsx > Action_AfterTheAssignmentEnded_OpensNoDialogAndIsGone"
+    "src/pages/Admission/admissions.test.tsx > Action_AfterTheAssignmentEnded_OpensNoDialogAndIsGone",
+    {
+      "test": "src/pages/Admission/admissions.test.tsx > LateTransfer_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy",
+      "row": "no longer in the caller department"
+    }
   ],
   "expect_message": "Unable to find"
 }

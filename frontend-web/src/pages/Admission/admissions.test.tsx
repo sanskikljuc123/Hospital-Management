@@ -385,6 +385,137 @@ describe("an administrator corrects the stay as it is stored now @R-163 @R-165 @
   });
 });
 
+describe("a doctor enters a transfer missed until after the discharge @R-060 @R-157 @R-160 @R-166 @R-168", () => {
+  const LATE = `Enter a missed transfer: ${FIRST}`;
+  const openDischarged = async () => {
+    const user = openAs("Doctor");
+    await choose(user, "Filter by status", "Discharged");
+    return user;
+  };
+
+  it("LateTransfer_ShowsThePeriodAndTheAccess_SendsTheChosenValues", async () => {
+    await inSarajevo(async () => {
+      // The row is old: the discharge was entered again since, at 08:00 local.
+      const old = stay(601, { ...DISCHARGED, dischargedAt: "2027-03-01T06:00:00Z" });
+      answerAdmissions({ list: [[old], [stay(601, DISCHARGED)]], me: [DOCTOR] });
+      const sent = answerWrites(stay(601, { ...DISCHARGED, departmentId: 3 }));
+      const user = await openDischarged();
+      await press(user, LATE);
+      const opened = await dialog();
+      expect(within(opened).getByText(`${FIRST}, Test Department A`)).toBeInTheDocument();
+      for (const text of [
+        "The stay stays discharged. Enter when the patient moved: after 2027-02-28 10:00 and before 2027-03-01 08:00.",
+        "The staff of the chosen department will be able to read this patient's whole medical history.",
+        "Only an administrator can correct a wrong transfer.",
+      ])
+        expect(within(opened).getByText(text)).toBeInTheDocument();
+      await user.click(within(opened).getByLabelText("Department"));
+      // The stay's own department is no target.
+      expect(openOptions()).toEqual(["Test Department B", "Test Department C", "Test Department Empty"]);
+      await pick(user, "Test Department C");
+      await choose(user, "Responsible doctor", "Test Doctor C");
+      await user.type(screen.getByLabelText("Date"), "2027-02-28");
+      await user.type(screen.getByLabelText("Time"), "20:00");
+
+      await submit(user, "Enter a missed transfer");
+
+      expect(await screen.findByText("Missed transfer entered.")).toBeInTheDocument();
+      expect(sent).toEqual([
+        {
+          path: "/api/Admission/601/transfer",
+          body: { departmentId: 3, responsibleDoctorId: 9, transferredAt: "2027-02-28T20:00:00+01:00" },
+        },
+      ]);
+    });
+  });
+
+  it("LateTransfer_OfAStayThatMoved_StartsThePeriodAtItsLastTransfer", async () => {
+    await inSarajevo(async () => {
+      const again = { fromDepartmentId: 2, toDepartmentId: 1, transferredAt: "2027-02-28T22:00:00Z" };
+      answerAdmissions({ list: [[stay(601, { ...DISCHARGED, transfers: [moved, again] })]], me: [DOCTOR] });
+      const user = await openDischarged();
+
+      await press(user, LATE);
+
+      expect(
+        within(await dialog()).getByText(
+          "The stay stays discharged. Enter when the patient moved: after 2027-02-28 23:00 and before 2027-03-01 08:00.",
+        ),
+      ).toBeInTheDocument();
+    });
+  });
+
+  const CHANGED = "This stay has changed meanwhile. The list shows it as it is now.";
+  const outdated: { name: string; now: StayDto[] | (() => Response); me: Links[]; text: string; shown: number }[] = [
+    { name: "reopened", now: [stay(601)], me: [DOCTOR], text: CHANGED, shown: 1 },
+    {
+      name: "in another department",
+      now: [stay(601, { ...DISCHARGED, departmentId: 2 })],
+      me: [DOCTOR],
+      text: CHANGED,
+      shown: 1,
+    },
+    { name: "gone", now: [], me: [DOCTOR], text: CHANGED, shown: 1 },
+    {
+      name: "not loaded",
+      now: () => problem(500, "Internal Server Error", "Synthetic failure"),
+      me: [DOCTOR],
+      text: "Synthetic failure",
+      shown: 2, // the message, and the reason in place of the list
+    },
+    {
+      name: "no longer in the caller department",
+      now: [stay(601, DISCHARGED)],
+      me: [DOCTOR, { doctorId: 7, departmentIds: [2] }],
+      text: "You no longer work in the department of this stay, or did not admit the patient.",
+      shown: 1,
+    },
+  ];
+  it.each(outdated)(
+    "LateTransfer_WhenTheStayIs_$name _OpensNoDialogAndSaysWhy",
+    async ({ now, me: links, text, shown }) => {
+      await inSarajevo(async () => {
+        answerAdmissions({ list: [[stay(601, DISCHARGED)], now], me: links });
+        const settled = trackDispatches();
+        const user = await openDischarged();
+
+        await press(user, LATE);
+
+        await screen.findAllByText(text);
+        await settled();
+        expect(screen.getAllByText(text)).toHaveLength(shown);
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+    },
+  );
+
+  it.each<{ name: string; date?: string; time?: string; rules: string[] }>([
+    { name: "neither", rules: ["Please enter the date", "Please enter the time"] },
+    { name: "only the date", date: "2027-02-28", rules: ["Please enter the time"] },
+    { name: "only the time", time: "20:00", rules: ["Please enter the date"] },
+  ])("LateTransferTime_With_$name _IsAskedFor", async ({ date, time, rules }) => {
+    await inSarajevo(async () => {
+      answerAdmissions({ list: [[stay(601, DISCHARGED)]], me: [DOCTOR] });
+      const sent = answerWrites(stay(601, DISCHARGED));
+      const user = await openDischarged();
+      await press(user, LATE);
+      // DischargeTime_With_* finds "Leave both empty for now." in front of it.
+      expect(within(await dialog()).getByText("Times are in Europe/Sarajevo.")).toBeInTheDocument();
+      for (const label of ["Date", "Time"]) expect(screen.getByLabelText(label)).toBeRequired();
+      await choose(user, "Department", "Test Department C");
+      await choose(user, "Responsible doctor", "Test Doctor C");
+      if (date) await user.type(screen.getByLabelText("Date"), date);
+      if (time) await user.type(screen.getByLabelText("Time"), time);
+
+      await submit(user, "Enter a missed transfer");
+
+      await screen.findByText(rules[0]);
+      expect(screen.getAllByText(/^Please /).map((message) => message.textContent)).toEqual(rules);
+      expect(sent).toEqual([]);
+    });
+  });
+});
+
 describe("the time of an action is now or a whole local moment @R-060", () => {
   it.each<{ name: string; date?: string; time?: string; body?: object; rule?: string }>([
     { name: "neither", body: {} },
@@ -482,6 +613,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
     fill: (user: User) => Promise<void>;
     kept: [label: string, value: string] | null;
     stays?: StayDto;
+    filter?: string;
     path: string;
     lists: number;
     done: string;
@@ -505,6 +637,22 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       path: "transfer",
       lists: 2,
       done: "Patient transferred.",
+    },
+    {
+      action: "Enter a missed transfer",
+      role: "Doctor",
+      status: 409,
+      fill: async (user) => {
+        await choose(user, "Department", "Test Department B");
+        await choose(user, "Responsible doctor", "Test Doctor B");
+        await time(user);
+      },
+      kept: ["Time", "08:30"],
+      stays: stay(601, DISCHARGED),
+      filter: "Discharged",
+      path: "transfer",
+      lists: 3, // loaded before its dialog opens too, as for a correction
+      done: "Missed transfer entered.",
     },
     {
       action: "Change doctor",
@@ -557,6 +705,7 @@ describe("a refusal shows its reason, keeps the input and refreshes an outdated 
       const requests = recordRequests();
       const sent = answerWrites(() => problem(refusal.status, "Refused", "Synthetic refusal"), row);
       const user = openAs(refusal.role);
+      if (refusal.filter) await choose(user, "Filter by status", refusal.filter);
       await press(user, `${refusal.action}: ${FIRST}`);
       await dialog();
       await refusal.fill(user);

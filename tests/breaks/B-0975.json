@@ -9,7 +9,8 @@
   "replace": "c.AdmissionId == admission.Id && c.CorrectedAt == null && (c.Id == transfer.Id || c.ChangedAt > transfer.ChangedAt)",
   "level": "unit",
   "tests": [
-    "AdmissionServiceTests.CorrectTransfer_UndoesTheTransferAndEverythingAfterIt_NothingBefore_NoOtherStay"
+    "AdmissionServiceTests.CorrectTransfer_UndoesTheTransferAndEverythingAfterIt_NothingBefore_NoOtherStay",
+    "AdmissionServiceTests.CorrectTransfer_OfALateTransfer_ReturnsTheDischargedStay_KeepsTheEarlierChangeOfDoctor"
   ],
   "expect_message": "Collections differ"
 }

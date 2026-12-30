@@ -260,16 +260,22 @@ public class AdmissionTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // discharged an hour ago
     [Trait("Risk", "R-160")]
     [Trait("Risk", "R-051")]
     [Trait("Scenario", "F-22.6")]
-    public async Task Transfer_TimeWithoutAZone_Returns400_NothingChanges_WithAnOffset_IsStoredInUtc()
+    [Trait("Scenario", "F-22.23")]
+    public async Task Transfer_TimeWithoutAZone_Returns400_NothingChanges_WithAnOffset_IsStoredInUtc(bool discharged)
     {
         var other = await _data.CreateDepartmentAsync();
         var (_, newDoctorId) = await _data.LinkedDoctorAsync(other);
-        var id = await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId, DateTime.UtcNow.AddHours(-3));
-        var transferredAt = DateTime.UtcNow.AddHours(-1);
+        var id = discharged
+            ? await _data.DischargedStayAsync(_doctor, _patientId, _department, _doctorId)
+            : await _data.AdmitAsync(_nurse, _patientId, _department, _doctorId, DateTime.UtcNow.AddHours(-3));
+        // Read as the server's local time it would lie an hour earlier, still after the admission, so nothing else refuses it.
+        var transferredAt = DateTime.UtcNow.AddMinutes(-90);
         OutsideUtc.Require(transferredAt);
         string Clock(DateTime time) => time.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
         object WithTime(string time) => new { departmentId = other, responsibleDoctorId = newDoctorId, transferredAt = time };
@@ -280,7 +286,8 @@ public class AdmissionTests : IAsyncLifetime
         await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.BadRequest,
             "transferredAt must include a time zone: end it with Z (UTC) or an offset such as +01:00");
         Assert.Equal(before, await GetAsync(_nurse, $"/api/Admission/{id}"));
-        Assert.Equal(new[] { "Admission.Created" }, await _data.AuditActionsAsync("Admission", id));
+        Assert.Equal(discharged ? new[] { "Admission.Discharged", "Admission.Created" } : new[] { "Admission.Created" },
+            await _data.AuditActionsAsync("Admission", id));
         // The same moment as the clock on a wall in UTC+01:00 shows it (rules 4 and 17).
         using var accepted = await PostAsync(_doctor, $"/api/Admission/{id}/transfer", WithTime(Clock(transferredAt.AddHours(1)) + "+01:00"));
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
