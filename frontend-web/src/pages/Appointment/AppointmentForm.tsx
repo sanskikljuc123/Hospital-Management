@@ -5,6 +5,7 @@ import type { Doctor } from "../../types/Dctor";
 import type { Patient } from "../../types/Patient";
 import type { service } from "../../types/Service";
 import { localParts, withOffset } from "./localTime";
+import { patientOption } from "../Admission/admissionRules";
 import { isFinal, PATIENT_BOOKING_MINUTES } from "./appointmentRules";
 
 type Values = {
@@ -126,7 +127,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
           <Select
             showSearch
             optionFilterProp='label'
-            options={props.patients.map((patient) => ({ value: patient.id, label: fullName(patient) }))}
+            options={props.patients.map((patient) => ({ value: patient.id, label: patientOption(patient) }))}
           />
         </Form.Item>
       )}

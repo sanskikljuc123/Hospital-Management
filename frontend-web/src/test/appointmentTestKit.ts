@@ -172,7 +172,7 @@ export async function fillBooking(
   { date, time, staff = true }: { date: string; time: string; staff?: boolean },
 ) {
   await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
-  if (staff) await choose(user, "Patient", "Test Patient 31");
+  if (staff) await choose(user, "Patient", "Test Patient 31 (1985-05-20)");
   await choose(user, "Doctor", "Test Doctor");
   await choose(user, "Service", services[0].name);
   await user.type(screen.getByLabelText("Date"), date);

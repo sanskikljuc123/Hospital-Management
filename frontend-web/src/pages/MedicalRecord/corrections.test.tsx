@@ -38,7 +38,7 @@ const openAs = (roles: HospitalRole[]) => {
   signedInAs(roles);
   return renderWithStore(<MedicalRecord />);
 };
-const choosePatient = (user: User) => choose(user, "Patient", "Test Patient 31");
+const choosePatient = (user: User) => choose(user, "Patient", "Test Patient 31 (1985-05-20)");
 
 /** Answers every correction write with `answer`, keeping "METHOD path body" of each. */
 function correctionWrites(answer: () => Response = () => HttpResponse.json(correction(1), { status: 201 })) {

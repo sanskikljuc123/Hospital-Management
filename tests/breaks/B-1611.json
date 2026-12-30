@@ -1,0 +1,15 @@
+{
+  "id": "B-1611",
+  "control": "The transfer dialog says that only an administrator corrects a wrong transfer (Q-208)",
+  "risks": [
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "<Alert type='warning' showIcon message={TRANSFER_WARNING} />",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > Transfer_Dialog_SaysBeforeSendingWhoCorrectsAMistake"
+  ],
+  "expect_message": "Unable to find an element with the text"
+}

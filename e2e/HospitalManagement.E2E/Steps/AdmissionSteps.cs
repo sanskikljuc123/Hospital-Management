@@ -191,7 +191,7 @@ public sealed class AdmissionSteps
         await _signedIn.ExpectShownAsync();
         await _page.GetByRole(AriaRole.Menuitem, new() { Name = "Medical Records", Exact = true }).ClickAsync();
         return await ListAfterAsync(
-            () => PickAsync("Patient", new Regex($"^{Regex.Escape(_people.PatientName)}"), search: _people.PatientName),
+            () => PickAsync("Patient", new Regex($"^{Regex.Escape(_people.PatientName)} \\("), search: _people.PatientName),
             "/api/MedicalRecord");
     }
 

@@ -19,6 +19,9 @@ import { patientOption, TYPE_LABELS } from "./admissionRules";
 export const HISTORY_NOTICE = "The staff of the department will be able to read this patient's whole medical history.";
 export const REASON_WARNING = "Do not enter clinical information";
 export const NO_DOCTORS = "No doctors in this department";
+/** Only an administrator corrects a transfer (Q-196), so the doctor reads it before sending one (Q-208). */
+export const TRANSFER_WARNING =
+  "After the transfer you can no longer change this stay. Only an administrator can correct a wrong transfer.";
 export const DRAFTS_CHECKING = "Checking for unsigned medical records…";
 export const DRAFTS_UNKNOWN = "Could not check for unsigned drafts. You can still discharge the patient.";
 export const draftsWarning = (count: number): string =>
@@ -172,6 +175,7 @@ export const TransferForm: React.FC<{
   );
   return (
     <Form name='transfer' layout='vertical' onFinish={run}>
+      <Alert type='warning' showIcon message={TRANSFER_WARNING} />
       <DepartmentAndDoctor departments={departments} doctors={doctors} />
       <MomentFields />
       <SubmitButton isSaving={isSaving}>Transfer</SubmitButton>
