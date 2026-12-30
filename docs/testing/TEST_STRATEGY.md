@@ -232,7 +232,8 @@ the assertion rules above, and these, against R-113 (a property that passes for 
    run over HTTP, where the empty 403 is made, with data created through the API.
 7. **Small counts:** on pull requests P1 and P2 build 6 worlds per row, P3 and P4 8, P5 and P7 4 (about 40 s
    for all of them). A failing nightly seed is not a flaky test, because it repeats: the shrunk world becomes a new
-   example test.
+   example test. When the world itself was wrong (it lacks a required case, or a set-up step is refused), the generator
+   or the builder is fixed, never the rule.
 
 ## 5. Test identities
 
@@ -505,9 +506,9 @@ What this does not see, and `qe-reviewer` looks at instead: a weak new test befo
 fails with (rule 21 (b)); and controls no tool breaks: a number in the code, a field that is not stored, the migrations, the
 sample data, the Keycloak realm.
 
-Until 2026-12-30 every test had a break written by hand (`tests/breaks/B-xxxx.json`, 1,473 of them, gate G11). The
+Until 2026-12-30 every test had a break written by hand (`tests/breaks/B-xxxx.json`, 1,493 of them, gate G11). The
 catalog was retired because it grew with every test and repeated what the mutation runs do. The `B-xxxx` numbers in RISK_REGISTER
-and RED_EVIDENCE are history: the files are in git, last in commit 957dc00.
+and RED_EVIDENCE are history: the files are in git, last in commit f64099a.
 
 ## 11. Mutation testing
 

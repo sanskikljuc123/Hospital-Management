@@ -27,7 +27,7 @@ describe("API contract check: URL parameters @R-061", () => {
 
   it("reports a query parameter the endpoint does not have, which the API would silently ignore", async () => {
     expect(await get("/Appointment?patient=5")).toEqual([
-      'GET /api/Appointment: the API has no query parameter "patient" (it accepts patientId, doctorId, from, to); the API ignores it',
+      'GET /api/Appointment: the API has no query parameter "patient" (it accepts patientId, doctorId, from, to, open); the API ignores it',
     ]);
   });
 

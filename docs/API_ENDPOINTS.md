@@ -154,7 +154,7 @@ departments only to an empty database, so a department added there does not reac
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/Appointment` | List appointments | Staff (all); Patient (own only) | Query: `patientId`, `doctorId`, `from`, `to` (all optional; `patientId` is forced for patients) | `AppointmentDto[]` |
+| GET | `/api/Appointment` | List appointments | Staff (all); Patient (own only) | Query: `patientId`, `doctorId`, `from`, `to`, `open` (all optional; `patientId` is forced for patients; `open=true` keeps only `Scheduled` and `Confirmed`) | `AppointmentDto[]` |
 | GET | `/api/Appointment/{id}` | Get one appointment | Staff; Patient (own only) | – | `AppointmentDto` |
 | POST | `/api/Appointment` | Book an appointment. Must be in the future; 409 if the doctor is busy in that slot. A patient (without a staff role) books only 30 minutes (400 "A patient can book only 30-minute appointments") and at most 3 upcoming visits (409 "You already have 3 upcoming appointments. Cancel one before booking another.") | Staff (any patient); Patient (self only) | `AppointmentCreateDto` | 201 + `AppointmentDto` |
 | PUT | `/api/Appointment/{id}` | Reschedule, reassign or change status, following the lifecycle below. `version` is required (400 without it) and must be the stored one (409 "Someone else changed this appointment in the meantime. Reload it and try again." otherwise) | Staff (`Completed`: Doctor only) | `AppointmentUpdateDto` | `AppointmentDto` |

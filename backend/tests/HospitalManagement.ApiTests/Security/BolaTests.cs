@@ -287,6 +287,24 @@ public class BolaTests : IAsyncLifetime
 
     [Fact]
     [Trait("Risk", "R-002")]
+    [Trait("Risk", "R-050")]
+    [Trait("Scenario", "F-10.1")]
+    public async Task Patient_ListsOpenAppointmentsOfAnotherPatient_SeesOnlyOwn()
+    {
+        var query = $"/api/Appointment?open=true&patientId={_patientBId}";
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var client = _factory.ClientFor(_patientA);
+        // Positive control (rule 21): staff get patient B's open visit with the same request.
+        var asStaff = await nurse.GetFromJsonAsync<JsonElement>(query, TestData.Json);
+        Assert.Contains(_appointmentB, asStaff.EnumerateArray().Select(i => i.GetProperty("id").GetInt32()));
+
+        var items = await client.GetFromJsonAsync<JsonElement>(query, TestData.Json);
+
+        Assert.Equal(new[] { _patientAId }, items.EnumerateArray().Select(i => i.GetProperty("patientId").GetInt32()).Distinct().ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-002")]
     [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-06.4")]
     public async Task Patient_CancelsAnotherPatientsAppointment_Returns403_AndLeavesItUnchanged()

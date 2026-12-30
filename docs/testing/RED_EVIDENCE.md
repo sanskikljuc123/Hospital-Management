@@ -7,7 +7,7 @@ is the back-fill (governance audit GA-10). It also takes evidence for risks that
 sections of their own below the back-fill; such evidence changes no status.
 
 **History since 2026-12-30 (Q-219):** the numbers `B-xxxx`, `scripts/red_evidence.py` and G11 below belong to the break
-catalog, which is gone; its files are in git, last in commit 957dc00. How a test is proved now: TEST_STRATEGY §10.
+catalog, which is gone; its files are in git, last in commit f64099a. How a test is proved now: TEST_STRATEGY §10.
 
 **How it was run (2026-11-30):** one break at a time in the production code the risk row's Evidence cell names;
 `dotnet build backend/backend.sln -c Release`; `dotnet test backend/backend.sln --no-build -c Release --filter "Risk=R-xxx"`, so exactly the tests that carry the risk ran; the file restored with `git checkout` before the next break. Every break below made

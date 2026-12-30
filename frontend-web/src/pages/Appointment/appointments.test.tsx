@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { message } from "antd";
 import { http, HttpResponse } from "msw";
@@ -23,6 +23,7 @@ import {
   signedInAs,
   statusChoices,
   trackDispatches,
+  unclosedQueries,
   writes,
   type Dto,
   type User,
@@ -1161,7 +1162,8 @@ describe("a late list answer never replaces the list asked for last @R-064", () 
       list: [],
     });
     server.use(
-      http.get(`${API}/Appointment`, async () => {
+      http.get(`${API}/Appointment`, async ({ request }) => {
+        if (new URL(request.url).searchParams.has("open")) return HttpResponse.json([]); // the count of unclosed visits
         calls += 1;
         if (calls > 1) return HttpResponse.json(later);
         await answered;
@@ -1441,5 +1443,258 @@ describe("the booking and edit bodies carry what the user left or cleared @R-059
     );
     expect(fields).toEqual([locked, locked, locked]);
     expect((screen.getByLabelText("Notes") as HTMLTextAreaElement).disabled).toBe(false);
+  });
+});
+
+// RISK_REGISTER R-050, Q-218 (F-07.4). Unclosed: Scheduled or Confirmed, with a start before today in the browser's zone.
+describe("visits nobody closed are counted and listed for staff @R-050 @R-064 @R-067 @R-088", () => {
+  const UNCLOSED = [
+    appointment(71, "2027-02-10T08:00:00Z", "Scheduled"),
+    appointment(72, "2027-02-28T08:00:00Z", "Confirmed"),
+  ];
+  const UPCOMING = appointment(51, "2027-03-08T08:00:00Z", "Scheduled");
+  const BEFORE_TODAY = { open: "true", to: "2027-02-28T23:59:59.999+01:00" };
+  const BACK = "Back to the appointment list";
+  const unclosedButton = () => screen.getByRole("button", { name: /^Unclosed appointments/ });
+  const showsCount = (text: string) => waitFor(() => expect(unclosedButton().textContent).toBe(text));
+  const patientsShown = () => screen.queryAllByRole("row", { name: /Test Patient/ }).map((row) => cells(row)[1]);
+  const asNurse = () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+  };
+  /** The API's unclosed visits; `closed` takes 72 off them, as a save or a colleague does. */
+  function openVisits() {
+    let rows = UNCLOSED;
+    return {
+      reply: () => HttpResponse.json(rows),
+      closed: () => {
+        rows = [UNCLOSED[0]];
+      },
+    };
+  }
+
+  const counts: { roles: HospitalRole[]; unclosed: Dto[]; shown: string }[] = [
+    { roles: ["Admin"], unclosed: [], shown: "Unclosed appointments (0)" },
+    { roles: ["Doctor"], unclosed: [UNCLOSED[0]], shown: "Unclosed appointments (1)" },
+    { roles: ["Nurse"], unclosed: UNCLOSED, shown: "Unclosed appointments (2)" },
+  ];
+  it.each(counts)(
+    "AppointmentsPage_Staff_ShowsHowManyVisitsAreUnclosed ($roles)",
+    async ({ roles, unclosed, shown }) => {
+      await inBrowserTimeZone("Europe/Sarajevo", async () => {
+        fixClock();
+        signedInAs(roles);
+        const requests = recordRequests();
+        const later = [52, 53].map((id) => appointment(id, `2027-03-${id - 40}T08:00:00Z`, "Scheduled"));
+        answer({ list: [UPCOMING, ...later], unclosed });
+        renderWithStore(<Appointment />);
+        await findRow(51);
+
+        await showsCount(shown);
+        expect(unclosedQueries(requests)).toEqual([BEFORE_TODAY]);
+        expect(patientsShown()).toEqual(["Test Patient 51", "Test Patient 52", "Test Patient 53"]);
+      });
+    },
+  );
+
+  it("UnclosedView_Opened_ListsUnclosedVisitsOldestFirstWithoutDates", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      asNurse();
+      const requests = recordRequests();
+      answer({ list: [UPCOMING], unclosed: [...UNCLOSED].reverse() });
+      const settled = trackDispatches();
+      const { user } = renderWithStore(<Appointment />);
+      await findRow(51);
+      expect(screen.getByLabelText("From")).toBeInTheDocument(); // positive control (rule 4)
+
+      await user.click(unclosedButton());
+      await findRow(71);
+      await settled();
+
+      expect(patientsShown()).toEqual(["Test Patient 71", "Test Patient 72"]);
+      expect([screen.queryByLabelText("From"), screen.queryByLabelText("To")]).toEqual([null, null]);
+      expect(screen.getByLabelText("Filter by patient")).toBeInTheDocument();
+      expect(screen.getByLabelText("Filter by doctor")).toBeInTheDocument();
+      expect(within(rowOf(71)).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+      // The count of the page, then the count and the list of the view.
+      expect(unclosedQueries(requests)).toEqual([BEFORE_TODAY, BEFORE_TODAY, BEFORE_TODAY]);
+    });
+  });
+
+  it("UnclosedView_PatientFilter_NarrowsTheListNotTheCount", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      asNurse();
+      const requests = recordRequests();
+      answer({ list: [], unclosed: (query) => HttpResponse.json(query.has("patientId") ? [UNCLOSED[0]] : UNCLOSED) });
+      const settled = trackDispatches();
+      const { user } = renderWithStore(<Appointment />);
+      await user.click(unclosedButton());
+      await findRow(72);
+
+      await choose(user, "Filter by patient", "Test Patient 31 (1985-05-20)");
+      await settled();
+
+      expect(patientsShown()).toEqual(["Test Patient 71"]);
+      expect(unclosedButton().textContent).toBe("Unclosed appointments (2)");
+      expect(unclosedQueries(requests).slice(3)).toEqual([{ ...BEFORE_TODAY, patientId: "31" }]);
+    });
+  });
+
+  it("UnclosedView_Left_RestoresTheFormerDates", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      asNurse();
+      const requests = recordRequests();
+      answer({ list: [UPCOMING], unclosed: UNCLOSED });
+      const settled = trackDispatches();
+      const { user } = renderWithStore(<Appointment />);
+      await user.type(screen.getByLabelText("To"), "2027-03-29");
+      await user.click(unclosedButton());
+      await findRow(71);
+      // A filter changed while the dates are hidden must not erase them.
+      await choose(user, "Filter by patient", "Test Patient 31 (1985-05-20)");
+
+      await user.click(screen.getByRole("button", { name: BACK }));
+      await findRow(51);
+      await settled();
+
+      expect(patientsShown()).toEqual(["Test Patient 51"]);
+      expect(listQueries(requests).slice(-1)[0]).toEqual({
+        patientId: "31",
+        from: "2027-03-01T00:00:00+01:00",
+        to: "2027-03-29T23:59:59.999+02:00",
+      });
+      expect(screen.getByLabelText("From")).toHaveValue("2027-03-01");
+      expect(screen.getByLabelText("To")).toHaveValue("2027-03-29");
+      expect(screen.queryByRole("button", { name: BACK })).toBeNull();
+    });
+  });
+
+  it("UnclosedView_VisitClosed_LeavesTheListAndTheCount", async () => {
+    asNurse();
+    const visits = openVisits();
+    answer({ list: [], unclosed: visits.reply });
+    const bodies = answerEdit(UNCLOSED[1], (body) => {
+      visits.closed();
+      return { ...UNCLOSED[1], ...body, version: 2 } as Dto;
+    });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(unclosedButton());
+    await openEdit(user, 72);
+    await showsCount("Unclosed appointments (2)"); // before the act (rule 18)
+
+    await chooseRadio(user, "NoShow");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    await settled();
+
+    expect(bodies.map((body) => body.status)).toEqual(["NoShow"]);
+    expect(patientsShown()).toEqual(["Test Patient 71"]);
+    expect(unclosedButton().textContent).toBe("Unclosed appointments (1)");
+  });
+
+  it("EditAppointment_SavedInTheNormalView_UpdatesTheCountAndKeepsTheRow", async () => {
+    asNurse();
+    const requests = recordRequests();
+    const visits = openVisits();
+    answer({ list: [UNCLOSED[1]], unclosed: visits.reply });
+    answerEdit(UNCLOSED[1], (body) => {
+      visits.closed();
+      return { ...UNCLOSED[1], ...body, version: 2 } as Dto;
+    });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 72);
+    await showsCount("Unclosed appointments (2)");
+
+    await chooseRadio(user, "NoShow");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    await settled();
+
+    expect(unclosedButton().textContent).toBe("Unclosed appointments (1)");
+    expect(listQueries(requests)).toHaveLength(1); // the row takes the PUT's answer; the list is not loaded again
+    expect(cells(rowOf(72))[5]).toBe("NoShow");
+  });
+
+  it("UnclosedView_Stale409_ReloadsTheListAndTheCount", async () => {
+    asNurse();
+    const visits = openVisits();
+    answer({ list: [], unclosed: visits.reply });
+    answerEdit(UNCLOSED[1], () => problem(409, "Conflict", STALE));
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(unclosedButton());
+    await openEdit(user, 72);
+    await showsCount("Unclosed appointments (2)");
+    visits.closed(); // a colleague closes it while the form is open
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(STALE)).toBeInTheDocument();
+    await settled();
+
+    expect(patientsShown()).toEqual(["Test Patient 71"]);
+    expect(unclosedButton().textContent).toBe("Unclosed appointments (1)");
+  });
+
+  it("UnclosedAppointments_RequestFails_SaysUnavailableAndTheViewShowsTheError", async () => {
+    asNurse();
+    const popUps = vi.spyOn(message, "error");
+    answer({ list: [UPCOMING], unclosed: () => HttpResponse.error() });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await findRow(51);
+    await showsCount("Unclosed appointments (unavailable)");
+
+    await user.click(unclosedButton());
+    expect((await screen.findByRole("alert")).textContent).toBe(`The appointments could not be loaded.${UNREACHABLE}`);
+    await settled();
+
+    expect(screen.queryByRole("table")).toBeNull();
+    // Two counts and one list failed: only the list pops up, which also shows that the spy sees pop-ups (rule 4).
+    expect(popUps.mock.calls).toEqual([[UNREACHABLE]]);
+  });
+
+  it("AppointmentsPage_Patient_GetsNoUnclosedButtonAndSendsNoCount", async () => {
+    fixClock();
+    signedInAs(["Patient"]);
+    const requests = recordRequests();
+    answer({ list: [appointment(61, "2027-03-01T08:01:00Z", "Scheduled")], me: 31 });
+    const settled = trackDispatches();
+    renderWithStore(<Appointment />);
+    await findRow(61);
+    await settled();
+
+    // Positive control: the staff test above finds one request and the button the same way (rule 4).
+    expect(unclosedQueries(requests)).toEqual([]);
+    expect(screen.queryByRole("button", { name: /^Unclosed appointments/ })).toBeNull();
+  });
+
+  it("UnclosedCount_LateAnswer_KeepsTheNewerCount", async () => {
+    asNurse();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let calls = 0;
+    answer({
+      list: [],
+      unclosed: async () => {
+        calls += 1;
+        if (calls > 1) return HttpResponse.json(UNCLOSED);
+        await held;
+        return HttpResponse.json([]);
+      },
+    });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    expect(unclosedButton().textContent).toBe("Unclosed appointments (…)"); // not known yet: never a false 0
+
+    await user.click(unclosedButton());
+    await showsCount("Unclosed appointments (2)");
+    release();
+    await settled();
+
+    expect(unclosedButton().textContent).toBe("Unclosed appointments (2)");
   });
 });

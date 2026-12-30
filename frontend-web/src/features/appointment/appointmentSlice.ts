@@ -35,6 +35,12 @@ export const fetchAppointments = createAsyncThunk<Appointment[], AppointmentFilt
   },
 );
 
+/** How many visits up to `to` nobody closed (R-050). It never touches the list, so the table keeps its rows. */
+export const fetchUnclosedCount = createAsyncThunk<number, string>(
+  "appointments/fetchUnclosedCount",
+  async (to) => ((await api.get("/Appointment", { params: { open: true, to } })).data as Appointment[]).length,
+);
+
 /** One appointment as stored now, loaded before an edit (RISK_REGISTER Q-102 9, R-088). */
 export const fetchAppointment = createAsyncThunk<Appointment, number, { rejectValue: string }>(
   "appointments/fetchAppointment",

@@ -761,6 +761,14 @@
               "type": "string",
               "format": "date-time"
             }
+          },
+          {
+            "name": "open",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
           }
         ],
         "responses": {
