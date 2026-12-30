@@ -232,7 +232,8 @@ the assertion rules above, and these, against R-113 (a property that passes for 
    run over HTTP, where the empty 403 is made, with data created through the API.
 7. **Small counts:** on pull requests P1 and P2 build 6 worlds per row, P3 and P4 8, P5 and P7 4 (about 40 s
    for all of them). A failing nightly seed is not a flaky test, because it repeats: the shrunk world becomes a new
-   example test.
+   example test. When the world itself was wrong (it lacks a required case, or a set-up step is refused), the generator
+   or the builder is fixed, never the rule.
 
 ## 5. Test identities
 

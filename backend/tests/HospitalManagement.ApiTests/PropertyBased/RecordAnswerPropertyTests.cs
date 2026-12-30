@@ -83,13 +83,14 @@ public class RecordAnswerPropertyTests : IAsyncLifetime
 
     private static Arbitrary<ListCase> ListCases() => Arb.From(
         from patients in Gen.Choose(2, 3)
-        from records in Gen.ListOf(
+        from records in Gen.NonEmptyListOf(
             from patient in Gen.Choose(1, patients - 1)
             from author in Gen.Elements(Enum.GetValues<Author>())
             from state in Gen.Elements(Enum.GetValues<State>())
             select new RecordSpec(patient, author, state))
             // Patient 0 has only doctor X's records, one of each state, so every allowed answer appears (R-113): department
-            // Y is outside their team. The random records are on the other patients.
+            // Y is outside their team. The random records are on the other patients, at least one, so the holder of the
+            // emergency access to patient 0 also meets a record outside it in every case.
         select new ListCase(patients, Enum.GetValues<State>().Select(s => new RecordSpec(0, Author.DoctorX, s))
             .Concat(records.Take(3)).ToImmutableArray()));
 

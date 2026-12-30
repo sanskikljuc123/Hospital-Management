@@ -242,6 +242,28 @@ public class CareTeamPropertyTests
         });
     }
 
+    // The world of nightly seed 747159864, made small: more hourly visits than two days have, and the last one is missed.
+    [Fact]
+    [Trait("Risk", "R-108")]
+    [Trait("Risk", "R-113")]
+    [Trait("Scenario", "F-17.6")]
+    public async Task CareTeam_WorldWithMoreThanTwoDaysOfVisits_OnlyTheBookedPatientIsIncludedAndListed()
+    {
+        await using var world = await ServiceWorld.OpenAsync(_factory);
+        var many = Enumerable.Repeat(new NoiseVisit(0, AppointmentStatus.Scheduled), 48).ToImmutableArray();
+        var built = await CareTeamWorldBuilder.BuildAsync(world, new WorldSpec(CallerKind.NurseInDepartment, 2, ImmutableArray.Create(
+            new PatientSpec(Link.BookedInCallersDepartment, AppointmentStatus.Completed, RecordState.SignedRecord, many, true),
+            new PatientSpec(Link.NoShowInCallersDepartment, AppointmentStatus.NoShow, RecordState.SignedRecord, ImmutableArray<NoiseVisit>.Empty, true))));
+
+        var answers = await AnswersAsync(world, built);
+
+        Assert.Equal(new[]
+        {
+            new Answer(Name(built.Patients[0]), true, true),
+            new Answer(Name(built.Patients[1]), false, false)
+        }, answers);
+    }
+
     public sealed record MoveCase(WorldSpec World, bool ToDepartmentB, bool Reschedule)
     {
         public override string ToString() =>

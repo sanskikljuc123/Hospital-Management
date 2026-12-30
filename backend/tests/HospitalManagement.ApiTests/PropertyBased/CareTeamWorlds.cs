@@ -262,7 +262,7 @@ public static class CareTeamWorldBuilder
         var visits = booked.SelectMany(b => b.Noise.Append((b.Anchor, b.Spec.Anchor))).ToArray();
         foreach (var (id, status) in visits.Where(v => v.Item2 is AppointmentStatus.Confirmed or AppointmentStatus.Cancelled))
             await UpdateAsync(world, id, d => d.Status = status, $"set appointment {id} to {status}");
-        world.Clock.SetUtcNow(ServiceWorld.Start.AddDays(3));
+        world.Clock.SetUtcNow(new DateTimeOffset(NextSlot())); // the first free slot, however many visits the world has
         foreach (var (id, status) in visits.Where(v => v.Item2 is AppointmentStatus.Completed or AppointmentStatus.NoShow))
             await UpdateAsync(world, id, d => d.Status = status, $"set appointment {id} to {status}");
 
