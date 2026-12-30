@@ -21,7 +21,7 @@ DIFF = "- id: diff"
 DETECTION = "- name: Change detection succeeded"
 SUMMARY = "- name: Undetected mutants on changed lines"
 AREAS_UNSET = {"SERVICES": "", "API": "", "AUTH": "", "FRONTEND": "", "CONTROLLERS": "", "INFRASTRUCTURE": "", "DATA": "",
-               "DTOS": ""}
+               "ENDPOINTS": "", "DTOS": ""}
 SKIPPED_SUMMARY = ("End-to-end journeys (G7): not run (not applicable): only docs, other tests, tooling or housekeeping "
                    "changed.\nNext step: to run the journeys anyway, add the label `e2e` to the pull request.\n")
 LABELLED_SUMMARY = ("End-to-end journeys (G7) run, because the pull request has the label `e2e`; the changed files alone "
@@ -80,7 +80,7 @@ class ChangeSummaryTests(unittest.TestCase):
         self.assertEqual(MUTATION.count(
             "        if: >-\n"
             "          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''\n"
-            "          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true'\n        run: |\n          status=0"), 1)
+            "          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.ENDPOINTS == 'true'\n        run: |\n          status=0"), 1)
 
     def test_mutation_changed_controllers_are_the_ones_whose_attributes_are_mutated(self):
         run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="backend/api/Controllers/UserController.cs\n"

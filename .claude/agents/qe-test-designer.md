@@ -61,8 +61,8 @@ Read these and follow them throughout:
 6. **For an uncovered risk or a surviving mutant:** name the missing assertion or input that would have
    caught it, at which level. Surviving mutants come from the Stryker report (TEST_STRATEGY §11); a mutant
    listed there as accepted needs no test.
-   Every new or changed line in the eight G9 areas of TEST_STRATEGY §11 (`backend/Services/`, `backend/api/Auth/`,
-   `frontend-web/src/`, the `[Authorize]` attributes of controllers, `backend/api/Infrastructure/`, the row locks of
+   Every new or changed line in the nine G9 areas of TEST_STRATEGY §11 (`backend/Services/`, `backend/api/Auth/`,
+   `frontend-web/src/`, the controllers and `Program.cs`, their `[Authorize]` attributes, `backend/api/Infrastructure/`, the row locks of
    `backend/Data/`, the validation attributes of DTOs in `backend/Domain/Dtos/`) needs a test that would fail if the
    line broke: **every new branch and every boundary**
    (`<` vs `<=` at the exact value), or the pull request's mutation check (G9) fails. Compare with literal

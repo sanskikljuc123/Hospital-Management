@@ -66,9 +66,9 @@ Check and report each item:
    test that uses data it did not create, asserts on a total or an empty list of a shared database, leaves state
    another test can see, or fixes the order of tests (an xUnit test case orderer, `shuffle: false`) without an exception
    listed in §8.
-8. **Mutation testing (G9, TEST_STRATEGY §11):** a changed line in any of the eight G9 areas
-   (`backend/Services/`, `backend/api/Auth/`, `frontend-web/src/` outside the tests, the `[Authorize]` attributes of
-   controllers, `backend/api/Infrastructure/`, the row locks of `backend/Data/`, the validation attributes of DTOs in
+8. **Mutation testing (G9, TEST_STRATEGY §11):** a changed line in any of the nine G9 areas
+   (`backend/Services/`, `backend/api/Auth/`, `frontend-web/src/` outside the tests, the controllers and `Program.cs`, their `[Authorize]`
+   attributes, `backend/api/Infrastructure/`, the row locks of `backend/Data/`, the validation attributes of DTOs in
    `backend/Domain/Dtos/`) with no test that would fail if the line broke — the pull request's check `Mutation testing of changed code` fails then. Also a new
    `Stryker disable` comment: its reason must show the mutant is truly equivalent, not just inconvenient.
 9. **Frontend and the API contract (R-061):** a changed route, method, query parameter or field in

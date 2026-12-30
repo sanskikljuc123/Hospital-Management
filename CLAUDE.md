@@ -13,9 +13,9 @@ This file is loaded by every Claude Code session here. It only points at the rul
   place): [docs/testing/README.md → Making a change](docs/testing/README.md#making-a-change).
 - **The gates** are listed once, with which of them GitHub requires, in
   [docs/testing/QUALITY_GATES.md §1](docs/testing/QUALITY_GATES.md#1-gates). Run `scripts/verify.sh` (or
-  `scripts/verify.ps1`) before pushing; a changed line in any of the eight G9 areas
+  `scripts/verify.ps1`) before pushing; a changed line in any of the nine G9 areas
   ([TEST_STRATEGY §11](docs/testing/TEST_STRATEGY.md#mutation-testing-of-changed-code-g9): services, `backend/api/Auth/`,
-  `frontend-web/src/`, `[Authorize]` attributes of controllers, `backend/api/Infrastructure/`, row locks in
+  `frontend-web/src/`, controllers and `Program.cs`, their `[Authorize]` attributes, `backend/api/Infrastructure/`, row locks in
   `backend/Data/`, validation attributes of DTOs) needs a test that would fail if the line broke.
 - **Look for what is missing, and show what was not checked:** the three questions at the top of
   [evidence-rules](.claude/skills/evidence-rules/SKILL.md#evidence-rules) apply to your analyses, tests and pull requests too.
