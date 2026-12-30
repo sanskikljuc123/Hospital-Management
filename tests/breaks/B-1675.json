@@ -1,0 +1,15 @@
+{
+  "id": "B-1675",
+  "control": "The block covers only the patient whose access was ended",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g => g.PatientId == patientId && g.EndedEarlyAt",
+  "replace": "g => g.EndedEarlyAt",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_AdminEndedItForOnePatient_AnotherPatientIsAccepted"
+  ],
+  "expect_message": "An administrator ended"
+}

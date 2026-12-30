@@ -1,0 +1,15 @@
+{
+  "id": "B-1671",
+  "control": "An access its holder ended does not block a new one",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.EndedBy != g.Holder!.KeycloakId",
+  "replace": "g.EndedBy != null",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_RightAfterTheHolderEndedIt_IsAccepted"
+  ],
+  "expect_message": "An administrator ended"
+}

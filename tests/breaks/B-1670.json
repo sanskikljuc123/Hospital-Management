@@ -1,0 +1,16 @@
+{
+  "id": "B-1670",
+  "control": "An access an administrator ended blocks a new one",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.EndedBy != g.Holder!.KeycloakId",
+  "replace": "g.EndedBy == null",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_AfterAnAdminEndedIt_Returns409_StoresAndAuditsNothing",
+    "EmergencyAccessServiceTests.Grant_AdminEndedIt_TheProfileOnANewAccount_IsStillRefused"
+  ],
+  "expect_message": "An administrator ended"
+}

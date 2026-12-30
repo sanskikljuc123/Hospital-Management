@@ -1,0 +1,15 @@
+{
+  "id": "B-1676",
+  "control": "The block covers only the person whose access was ended",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.DoctorId == doctorId && g.NurseId == nurseId",
+  "replace": "g.DoctorId == doctorId || g.NurseId == nurseId",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_AdminEndedAColleaguesAccess_AnotherPersonOfTheSameRoleIsAccepted"
+  ],
+  "expect_message": "An administrator ended"
+}

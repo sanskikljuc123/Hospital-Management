@@ -8,7 +8,7 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// <summary>
 /// R-088: two saves of the same appointment, both based on the same version, at the same moment. The version is
 /// compared under the appointment's row lock, so the second save sees the first one's version and is refused
-/// (BUSINESS_FLOWS F-04.6). Runs against real PostgreSQL.
+/// (BUSINESS_FLOWS F-04.6). R-170: a deletion waits for the same lock, so it sees a completion (F-16.11). Runs against real PostgreSQL.
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Reliability")]
@@ -66,5 +66,34 @@ public class ConcurrentAppointmentEditTests : IAsyncLifetime
         Assert.Equal(new[] { "Appointment.Updated", "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", id));
         Assert.Equal(2, await _data.NotificationCountAsync(patientId));
         foreach (var r in responses) r.Dispose();
+    }
+
+    [Fact]
+    [Trait("Risk", "R-170")]
+    [Trait("Scenario", "F-16.11")]
+    public async Task DeleteAppointment_WhileTheDoctorCompletesIt_Returns409_TheCompletedVisitStays()
+    {
+        var (doctor, doctorId) = await _data.LinkedDoctorAsync();
+        var id = await _data.StartedAppointmentAsync(await _data.CreatePatientAsync(), doctorId);
+        using var byDoctor = _factory.ClientFor(doctor);
+        using var admin = _data.Admin;
+        var loaded = await byDoctor.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json);
+        Assert.Equal("Scheduled", loaded.GetProperty("status").GetString()); // rule 18: deletable until it is completed
+
+        await using var locked = await RowLockHolder.LockAppointmentAsync(_fixture.ConnectionString, id);
+        var completing = byDoctor.PutAsJsonAsync($"/api/Appointment/{id}", TestData.UpdateBody(loaded, "Completed"), TestData.Json);
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, locked.ProcessId, 1, TimeSpan.FromSeconds(30), "the completion to wait first");
+        var deleting = admin.DeleteAsync($"/api/Appointment/{id}");
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, locked.ProcessId, 2, TimeSpan.FromSeconds(30), "the deletion to queue behind it");
+        await locked.ReleaseAsync();
+        using var completed = await completing;
+        using var deleted = await deleting;
+
+        Assert.Equal(HttpStatusCode.OK, completed.StatusCode);
+        await ErrorBody.AssertRefusedAsync(deleted, HttpStatusCode.Conflict,
+            "A completed appointment cannot be deleted; it is part of the patient's history.");
+        var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json);
+        Assert.Equal("Completed", stored.GetProperty("status").GetString()); // rule 20
+        Assert.Equal(new[] { "Appointment.Updated", "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", id));
     }
 }

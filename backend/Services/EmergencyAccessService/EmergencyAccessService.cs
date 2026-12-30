@@ -16,6 +16,8 @@ namespace Services.EmergencyAccessService
         public const string InCareTeam = "This patient is already in your care team";
         public const string AlreadyHeld = "You already have emergency access to this patient";
         public const string LimitReached = "You already have 3 active emergency accesses";
+        public const string EndedByAdministrator =
+            "An administrator ended your emergency access to this patient. You can open a new one 24 hours after it was ended.";
         public const string AlreadyEnded = "This emergency access has already ended";
 
         /// <summary>Exactly 24 hours, no extension (Q-170).</summary>
@@ -74,6 +76,9 @@ namespace Services.EmergencyAccessService
             var active = Active(holder.UserId, now);
             if (await active.AnyAsync(g => g.PatientId == patientId, cancellationToken))
                 return ServiceResult<EmergencyAccessGrantDto>.Conflict(AlreadyHeld);
+            // After the check above, never before it: an end that commits between the two is then still seen here (R-155).
+            if (await EndedByAnotherSince(holder, patientId, now - Duration).AnyAsync(cancellationToken))
+                return ServiceResult<EmergencyAccessGrantDto>.Conflict(EndedByAdministrator);
             if (await active.CountAsync(cancellationToken) >= MaxActive)
                 return ServiceResult<EmergencyAccessGrantDto>.Conflict(LimitReached);
 
@@ -161,6 +166,19 @@ namespace Services.EmergencyAccessService
 
         private IQueryable<EmergencyAccessGrant> Active(int holderUserId, DateTime now) =>
             _context.EmergencyAccessGrants.Where(g => g.HolderUserId == holderUserId && g.StartsAt <= now && now < g.EndsAt);
+
+        /// <summary>
+        /// The person's accesses to this patient that an administrator, not their holder, ended after this moment (Q-215).
+        /// The same account or the same profile is the same person, so linking the profile to a new account lifts nothing.
+        /// </summary>
+        private IQueryable<EmergencyAccessGrant> EndedByAnotherSince(
+            (int UserId, int? DoctorId, int? NurseId, string? Refusal) holder, int patientId, DateTime since)
+        {
+            var (userId, doctorId, nurseId, _) = holder;
+            return _context.EmergencyAccessGrants.Where(g => g.PatientId == patientId && g.EndedEarlyAt > since
+                && g.EndedBy != g.Holder!.KeycloakId
+                && (g.HolderUserId == userId || (g.DoctorId == doctorId && g.NurseId == nurseId)));
+        }
 
         /// <summary>
         /// The caller's account and doctor or nurse profile, the profile's row locked; a refusal with the reason when the

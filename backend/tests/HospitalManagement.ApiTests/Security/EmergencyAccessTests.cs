@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalManagement.ApiTests.Security;
 
@@ -18,6 +20,8 @@ public class EmergencyAccessTests : IAsyncLifetime
     private const string DraftDiagnosis = "Emergency diagnosis draft";
     private const string SignedDiagnosis = "Emergency diagnosis signed";
     private const string AddendumText = "Synthetic addendum for emergency access";
+    private const string AdminEnded =
+        "An administrator ended your emergency access to this patient. You can open a new one 24 hours after it was ended.";
     private static readonly (HttpStatusCode, string) EmptyForbidden = (HttpStatusCode.Forbidden, "");
 
     private readonly ApiFactory _factory;
@@ -559,6 +563,7 @@ public class EmergencyAccessTests : IAsyncLifetime
             (entry.GetProperty("userId").GetString(), entry.GetProperty("details").GetString()));
         await ErrorBody.AssertRefusedAsync(await EndResponseAsync(_d2, grantId), HttpStatusCode.Conflict, "This emergency access has already ended");
         Assert.Equal(1, await AuditedAsync(_p, "EmergencyAccess.Ended")); // the second end audits nothing (rule 5)
+        await _data.GrantEmergencyAccessAsync(_d2, _p); // their own end blocks nothing (Q-215); asserts 201
     }
 
     private async Task<HttpResponseMessage> EndResponseAsync(TestUser caller, int grantId)
@@ -581,6 +586,47 @@ public class EmergencyAccessTests : IAsyncLifetime
         var entry = (await _data.AuditEntriesAsync("Patient", _p)).First(e => e.GetProperty("action").GetString() == "EmergencyAccess.Ended");
         Assert.Equal((_data.AdminUser.Subject, $$"""{"GrantId":{{grantId}},"EndedByAdmin":true}"""),
             (entry.GetProperty("userId").GetString(), entry.GetProperty("details").GetString()));
+    }
+
+    [Theory]
+    [InlineData("Doctor")] // NurseId IS NULL on both sides
+    [InlineData("Nurse")] // DoctorId IS NULL on both sides
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AdminEndedIt_ProfileOnANewAccount_Returns409_AColleagueIsAccepted(string role)
+    {
+        var (holder, profileId) = role == "Doctor" ? await _data.LinkedDoctorAsync(_y) : await _data.LinkedNurseAsync(_y);
+        var (grantId, _) = await _data.GrantEmergencyAccessAsync(holder, _p);
+        Assert.Equal((HttpStatusCode.NoContent, ""), await PostAsync(_data.AdminUser, $"/api/EmergencyAccess/{grantId}/end")); // rule 18
+        var successor = role == "Doctor" ? TestUser.Doctor() : TestUser.Nurse();
+        await (role == "Doctor" ? _data.LinkDoctorInDatabaseAsync(successor, profileId) : _data.LinkNurseInDatabaseAsync(successor, profileId));
+
+        using var refused = await GrantResponseAsync(successor, new { patientId = _p, reason = "UrgentConsultation" });
+
+        await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.Conflict, AdminEnded);
+        Assert.Equal(1, await _data.EmergencyGrantCountInDbAsync(_p));
+        Assert.Equal(1, await AuditedAsync(_p, "EmergencyAccess.Granted"));
+        await _data.GrantEmergencyAccessAsync(role == "Doctor" ? _d2 : _ny, _p); // a colleague is not blocked; asserts 201
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_EndedByAnUnknownPerson_Returns409_StoresNothing()
+    {
+        var (grantId, _) = await _data.GrantEmergencyAccessAsync(_d2, _p);
+        Assert.Equal((HttpStatusCode.NoContent, ""), await PostAsync(_data.AdminUser, $"/api/EmergencyAccess/{grantId}/end")); // rule 18
+        using (var scope = _factory.Services.CreateScope())
+            Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>().EmergencyAccessGrants
+                .Where(g => g.Id == grantId && g.EndedEarlyAt != null)
+                .ExecuteUpdateAsync(s => s.SetProperty(g => g.EndedBy, (string?)null)));
+
+        using var refused = await GrantResponseAsync(_d2, new { patientId = _p, reason = "UrgentConsultation" });
+
+        // In plain SQL, NULL <> 'subject' is not true; the null must still count as "not the holder".
+        await ErrorBody.AssertRefusedAsync(refused, HttpStatusCode.Conflict, AdminEnded);
+        Assert.Equal(1, await _data.EmergencyGrantCountInDbAsync(_p));
+        Assert.Equal(1, await AuditedAsync(_p, "EmergencyAccess.Granted"));
     }
 
     [Fact]

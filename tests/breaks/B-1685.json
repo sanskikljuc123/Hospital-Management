@@ -1,0 +1,15 @@
+{
+  "id": "B-1685",
+  "control": "The block ends exactly 24 hours after the end stored in PostgreSQL",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.EndedEarlyAt > since",
+  "replace": "g.EndedEarlyAt >= since",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessHostTests.Grant_AfterAnAdminsEnd_1MicrosecondBefore24Hours_409_At24Hours_Opened"
+  ],
+  "expect_message": "Conflict"
+}
