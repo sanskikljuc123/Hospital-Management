@@ -20,15 +20,17 @@ namespace Services.UserService
         private readonly IAuditService _audit;
         private readonly IMemoryCache _cache;
         private readonly ICareTeamService _careTeams;
+        private readonly TimeProvider _time;
 
         public UserService(ApplicationDbContext context, ICurrentUserContext currentUser, IAuditService audit, IMemoryCache cache,
-            ICareTeamService careTeams)
+            ICareTeamService careTeams, TimeProvider time)
         {
             _context = context;
             _currentUser = currentUser;
             _audit = audit;
             _cache = cache;
             _careTeams = careTeams;
+            _time = time;
         }
 
         private static string CacheKey(string subject) => $"user-sync:{subject}";
@@ -354,12 +356,12 @@ namespace Services.UserService
         public async Task<UserDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
             await Query().FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
 
-        public async Task<ServiceResult<UserDto>> SetActiveAsync(int id, bool isActive, CancellationToken cancellationToken = default)
+        public async Task<ServiceResult<UserStatusResultDto>> SetActiveAsync(int id, bool isActive, CancellationToken cancellationToken = default)
         {
             var user = await _context.Users.FindAsync(new object[] { id }, cancellationToken);
-            if (user == null) return ServiceResult<UserDto>.NotFound($"User with ID {id} not found");
+            if (user == null) return ServiceResult<UserStatusResultDto>.NotFound($"User with ID {id} not found");
             if (!isActive && user.KeycloakId == _currentUser.Subject)
-                return ServiceResult<UserDto>.Invalid("You cannot deactivate your own account");
+                return ServiceResult<UserStatusResultDto>.Invalid("You cannot deactivate your own account");
 
             if (user.IsActive != isActive)
             {
@@ -370,7 +372,18 @@ namespace Services.UserService
                     nameof(User), user.Id, new { user.UserName }, cancellationToken: cancellationToken);
             }
 
-            return ServiceResult<UserDto>.Ok((await GetByIdAsync(id, cancellationToken))!);
+            var answer = await Query<UserStatusResultDto>().FirstAsync(u => u.Id == id, cancellationToken);
+            // Counted after the save: it waits for a booking in progress, which is then counted (R-174).
+            answer.FutureAppointments = await FutureAppointmentsAsync(answer.DoctorId, cancellationToken);
+            return ServiceResult<UserStatusResultDto>.Ok(answer);
+        }
+
+        /// <summary>Appointments of this doctor that are Scheduled or Confirmed and have not started (R-055).</summary>
+        private async Task<int> FutureAppointmentsAsync(int? doctorId, CancellationToken cancellationToken)
+        {
+            var now = _time.GetUtcNow().UtcDateTime;
+            return await _context.Appointments.CountAsync(a => a.DoctorId == doctorId && a.ScheduledAt > now
+                && (a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed), cancellationToken);
         }
 
         public async Task<ServiceResult<UserDto>> LinkAsync(int id, UserLinkDto link, CancellationToken cancellationToken = default)
@@ -378,6 +391,11 @@ namespace Services.UserService
             var user = await _context.Users.FindAsync(new object[] { id }, cancellationToken);
             if (user == null)
                 return ServiceResult<UserDto>.NotFound($"User with ID {id} not found");
+
+            // Without its account a departed doctor would take appointments again (Q-219, R-173).
+            if (!user.IsActive && link.DoctorId != await _context.Doctors.Where(d => d.UserId == id).Select(d => (int?)d.Id)
+                    .FirstOrDefaultAsync(cancellationToken))
+                return ServiceResult<UserDto>.Conflict(DeactivatedDoctorLink);
 
             // As for nurses (Q-147 3, 4): locked, so an email change of the profile waits for the link (R-134).
             Doctor? doctor = null;
@@ -493,6 +511,9 @@ namespace Services.UserService
         /// <summary>The 409 details of a refused doctor link (Q-147).</summary>
         public const string DoctorEmailMismatch = "The account's email does not match the doctor's email.";
         public const string DoctorRoleRequired = "Only an account with the Doctor role can be linked to a doctor.";
+
+        /// <summary>The 409 detail when the doctor link of a deactivated account would change (Q-219).</summary>
+        public const string DeactivatedDoctorLink = "Reactivate the account before changing its doctor link.";
 
         /// <summary>
         /// Both emails trimmed and in lower case, as patient emails are stored (Q-053). An account without an email never

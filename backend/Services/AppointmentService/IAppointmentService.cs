@@ -5,9 +5,11 @@ namespace Services.AppointmentService
 {
     public interface IAppointmentService
     {
-        /// <summary>The appointments that pass every given filter, oldest first; <paramref name="open"/> keeps only those nobody closed (R-050).</summary>
+        /// <summary>The appointments that pass every given filter, oldest first; <paramref name="open"/> keeps only those nobody closed (R-050),
+        /// <paramref name="doctorInactive"/> only those of a doctor whose account is deactivated (R-055).</summary>
         Task<IReadOnlyList<AppointmentDto>> GetAllAsync(int? patientId = null, int? doctorId = null,
-            DateTime? from = null, DateTime? to = null, bool open = false, CancellationToken cancellationToken = default);
+            DateTime? from = null, DateTime? to = null, bool open = false, bool doctorInactive = false,
+            CancellationToken cancellationToken = default);
         Task<AppointmentDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<ServiceResult<AppointmentDto>> CreateAsync(AppointmentCreateDto dto, CancellationToken cancellationToken = default);
         Task<ServiceResult<AppointmentDto>> UpdateAsync(int id, AppointmentUpdateDto dto, CancellationToken cancellationToken = default);
