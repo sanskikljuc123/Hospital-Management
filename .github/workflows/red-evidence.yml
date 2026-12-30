@@ -9,7 +9,7 @@
 # Six jobs share the breaks (--part, every break in exactly one), because one job no longer finished every break within
 # two hours (cancelled every night 2026-12-19 … 12-23, Q-191). The check is the last job, `Red evidence (G11)`: it passes
 # only when every part passed. The table of breaks is in the summaries of the parts, on the same page of the run.
-# Reports only until the test owner adds the check to the ruleset (Q-099: two weeks after it was added, 2026-12-08).
+# A required check since 2026-12-30 (Q-099): the ruleset names only the last job, never the parts.
 name: Red evidence
 
 on:
