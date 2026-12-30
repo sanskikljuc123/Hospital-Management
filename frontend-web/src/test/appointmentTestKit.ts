@@ -103,15 +103,30 @@ export const problem = (status: number, title: string, detail: string) =>
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
+type Listed = Dto[] | ((query: URLSearchParams) => Response | Promise<Response>);
+const reply = (rows: Listed, query: URLSearchParams) =>
+  typeof rows === "function" ? rows(query) : HttpResponse.json(rows);
+
 /**
- * The lists the page loads. `me` is answered only when a test passes it: staff never ask (the page asks only for a
+ * The lists the page loads; `unclosed` answers the requests with `open=true` (R-050). `me` is answered only when a test passes it: staff never ask (the page asks only for a
  * patient without a staff role), so an unexpected call fails the test (setup.ts, onUnhandledRequest).
  */
-export function answer({ list, me: patientId }: { list: Dto[] | (() => Response); me?: number | null }) {
+export function answer({
+  list,
+  unclosed = [],
+  me: patientId,
+}: {
+  list: Listed;
+  unclosed?: Listed;
+  me?: number | null;
+}) {
   server.use(
     http.get(`${API}/doctor`, () => HttpResponse.json([doctor])),
     http.get(`${API}/Patient`, () => HttpResponse.json([patient])),
-    http.get(`${API}/Appointment`, () => (typeof list === "function" ? list() : HttpResponse.json(list))),
+    http.get(`${API}/Appointment`, ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      return reply(query.get("open") === "true" ? unclosed : list, query);
+    }),
     ...(patientId === undefined ? [] : [http.get(`${API}/User/me`, () => HttpResponse.json(meDto(patientId)))]),
   );
 }
@@ -131,10 +146,14 @@ export function recordRequests() {
 }
 export const writes = (requests: string[]) => requests.filter((request) => !request.startsWith("GET "));
 /** The query of every appointment list request, as an object. */
-export const listQueries = (requests: string[]) =>
+const appointmentQueries = (requests: string[]) =>
   requests
     .filter((request) => request.startsWith("GET /api/Appointment?") || request === "GET /api/Appointment")
     .map((request) => Object.fromEntries(new URLSearchParams(request.split("?")[1] ?? "")));
+
+/** The normal list's requests; those with `open` are in unclosedQueries, so no request is out of sight. */
+export const listQueries = (requests: string[]) => appointmentQueries(requests).filter((query) => !("open" in query));
+export const unclosedQueries = (requests: string[]) => appointmentQueries(requests).filter((query) => "open" in query);
 
 /** Awaits every thunk the page dispatched, so an absence can be asserted (rule 9). */
 export function trackDispatches() {

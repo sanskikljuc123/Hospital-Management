@@ -79,3 +79,9 @@ export const endOfDay = (date: string): string => withOffset(date, "23:59:59.999
 
 /** Today's local date, "YYYY-MM-DD". */
 export const today = (): string => localParts(new Date().toISOString()).date;
+
+/** The last moment of yesterday in the user's zone: a visit up to here started before today 00:00 (R-050). */
+export const endOfYesterday = (): string => {
+  const [year, month, day] = today().split("-").map(Number);
+  return endOfDay(new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10));
+};

@@ -1,0 +1,16 @@
+{
+  "id": "B-1727",
+  "control": "A view that fails to load says so (R-064)",
+  "risks": [
+    "R-050",
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "{status === \"failed\" ? (",
+  "replace": "{status === \"failed\" && !unclosedView ? (",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > UnclosedAppointments_RequestFails_SaysUnavailableAndTheViewShowsTheError"
+  ],
+  "expect_message": "Unable to find role=\"alert\""
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1731",
+  "control": "Only Scheduled and Confirmed appointments are open (R-050)",
+  "risks": [
+    "R-050"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed);",
+  "replace": "a.Status != AppointmentStatus.Completed && a.Status != AppointmentStatus.Cancelled);",
+  "level": "unit",
+  "tests": [
+    "AppointmentBoundaryTests.List_Open_KeepsOnlyScheduledAndConfirmed"
+  ],
+  "expect_message": "Collections differ"
+}

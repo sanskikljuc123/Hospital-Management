@@ -1,0 +1,19 @@
+{
+  "id": "B-1715",
+  "control": "Yesterday is a calendar day, not 24 hours ago (R-060)",
+  "risks": [
+    "R-050",
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/localTime.ts",
+  "find": "new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10)",
+  "replace": "localParts(new Date(Date.now() - 86_400_000).toISOString()).date",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/localTime.test.ts > EndOfYesterday_IsTheLastMomentBeforeTodayInTheUsersZone ($timeZone)",
+      "row": "Europe/Sarajevo"
+    }
+  ],
+  "expect_message": "to be '2027-03-28T23:59:59.999+02:00'"
+}

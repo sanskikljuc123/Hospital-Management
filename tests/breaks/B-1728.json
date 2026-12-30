@@ -1,0 +1,16 @@
+{
+  "id": "B-1728",
+  "control": "A patient sends no count request (R-067)",
+  "risks": [
+    "R-050",
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "if (staffLists) loadCount();",
+  "replace": "loadCount();",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_Patient_GetsNoUnclosedButtonAndSendsNoCount"
+  ],
+  "expect_message": "to deeply equal []"
+}

@@ -286,6 +286,24 @@ public class BolaTests : IAsyncLifetime
         Assert.Equal(2, await _data.NotificationCountAsync(_patientAId));
     }
 
+    [Fact]
+    [Trait("Risk", "R-002")]
+    [Trait("Risk", "R-050")]
+    [Trait("Scenario", "F-10.1")]
+    public async Task Patient_ListsOpenAppointmentsOfAnotherPatient_SeesOnlyOwn()
+    {
+        var query = $"/api/Appointment?open=true&patientId={_patientBId}";
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var client = _factory.ClientFor(_patientA);
+        // Positive control (rule 21): staff get patient B's open visit with the same request.
+        var asStaff = await nurse.GetFromJsonAsync<JsonElement>(query, TestData.Json);
+        Assert.Contains(_appointmentB, asStaff.EnumerateArray().Select(i => i.GetProperty("id").GetInt32()));
+
+        var items = await client.GetFromJsonAsync<JsonElement>(query, TestData.Json);
+
+        Assert.Equal(new[] { _patientAId }, items.EnumerateArray().Select(i => i.GetProperty("patientId").GetInt32()).Distinct().ToArray());
+    }
+
     // Break exception: only the count of the patient's bookings changed, because each record now needs a visit of its own (Q-131); the ownership check and its breaks are unchanged.
     [Fact]
     [Trait("Risk", "R-002")]

@@ -1,0 +1,15 @@
+{
+  "id": "B-1717",
+  "control": "The button shows the count of unclosed visits, not of the list (R-050)",
+  "risks": [
+    "R-050"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "(${unclosedCount})",
+  "replace": "(${appointments.length})",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_Staff_ShowsHowManyVisitsAreUnclosed ($roles)"
+  ],
+  "expect_message": "to be 'Unclosed appointments ("
+}
