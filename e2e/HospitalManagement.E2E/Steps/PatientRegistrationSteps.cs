@@ -37,7 +37,7 @@ public sealed class PatientRegistrationSteps : IDisposable
         _serviceId = service.GetProperty("id").GetInt32();
     }
 
-    [When("they click \"Add a new Patient\" and fill in a name, a date of birth, a phone number, an email address no patient has (twice) and that service")]
+    [When("they click \"Add a new Patient\" and fill in a name, a date of birth, a phone number, an email address no patient has, typed twice, and that service")]
     public async Task FillNewPatient()
     {
         var page = CataloguePage.Patients(_browser.Page);
