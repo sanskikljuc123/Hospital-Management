@@ -1,0 +1,15 @@
+{
+  "id": "B-1743",
+  "control": "Reopening a cancelled appointment locks the patient, as the archive does (Q-096)",
+  "risks": [
+    "R-084"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "var patient = await _context.FindPatientForUpdateAsync(appointment.PatientId, cancellationToken);",
+  "replace": "var patient = await _context.Patients.FindAsync(new object[] { appointment.PatientId }, cancellationToken);",
+  "level": "api",
+  "tests": [
+    "ConcurrentAppointmentEditTests.ArchiveThePatientAndReopenTheirCancelledAppointment_AtOnce_TheFirstWins"
+  ],
+  "expect_message": "requests waited on the locked row"
+}

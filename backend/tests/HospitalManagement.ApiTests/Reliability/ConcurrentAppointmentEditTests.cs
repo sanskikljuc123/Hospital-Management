@@ -8,7 +8,8 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// <summary>
 /// R-088: two saves of the same appointment, both based on the same version, at the same moment. The version is
 /// compared under the appointment's row lock, so the second save sees the first one's version and is refused
-/// (BUSINESS_FLOWS F-04.6). R-170: a deletion waits for the same lock, so it sees a completion (F-16.11). Runs against real PostgreSQL.
+/// (BUSINESS_FLOWS F-04.6). R-170: a deletion waits for the same lock, so it sees a completion (F-16.11). R-084: reopening a
+/// cancelled appointment and archiving its patient lock the patient's row, so the second sees the first. Runs against real PostgreSQL.
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Reliability")]
@@ -95,5 +96,41 @@ public class ConcurrentAppointmentEditTests : IAsyncLifetime
         var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json);
         Assert.Equal("Completed", stored.GetProperty("status").GetString()); // rule 20
         Assert.Equal(new[] { "Appointment.Updated", "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", id));
+    }
+
+    // Both requests look first (is the patient archived? has the patient a future appointment?) and then write, so without
+    // the patient's lock both would succeed and an archived patient would have a visit again.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-084")]
+    [Trait("Scenario", "F-02.14")]
+    public async Task ArchiveThePatientAndReopenTheirCancelledAppointment_AtOnce_TheFirstWins(bool archiveFirst)
+    {
+        var patientId = await _data.CreatePatientAsync();
+        var id = await _data.CreateAppointmentAsync(patientId, await _data.CreateDoctorAsync(), daysAhead: 7);
+        using var admin = _data.Admin;
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/api/Appointment/{id}/cancel", null)).StatusCode);
+        Task<HttpResponseMessage> Archive() => admin.DeleteAsync($"/api/Patient/{patientId}");
+        Task<HttpResponseMessage> Reopen() => admin.PostAsJsonAsync($"/api/Appointment/{id}/correct-status",
+            new { status = "Scheduled", reason = "Cancelled by mistake" }, TestData.Json);
+
+        await using var locked = await RowLockHolder.LockPatientExceptKeyAsync(_fixture.ConnectionString, patientId);
+        var sendingFirst = archiveFirst ? Archive() : Reopen();
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, locked.ProcessId, 1, TimeSpan.FromSeconds(30), "the first request to wait on the patient");
+        var sendingSecond = archiveFirst ? Reopen() : Archive();
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, locked.ProcessId, 2, TimeSpan.FromSeconds(30), "the second request to queue behind it");
+        await locked.ReleaseAsync();
+        using var first = await sendingFirst;
+        using var second = await sendingSecond;
+
+        Assert.Equal(archiveFirst ? HttpStatusCode.NoContent : HttpStatusCode.OK, first.StatusCode);
+        await ErrorBody.AssertRefusedAsync(second, HttpStatusCode.Conflict, archiveFirst
+            ? "The patient is archived."
+            : "The patient has future appointments. Cancel them before archiving the patient.");
+        var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json); // rule 20
+        Assert.Equal(archiveFirst ? "Cancelled" : "Scheduled", stored.GetProperty("status").GetString());
+        Assert.Equal(archiveFirst ? new[] { "Patient.Archived", "Patient.Created" } : new[] { "Patient.Created" },
+            await _data.AuditActionsAsync("Patient", patientId));
     }
 }

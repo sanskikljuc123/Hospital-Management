@@ -6,7 +6,8 @@
 #   stryker-config.json, stryker-config.api.json or backend/tests/HospitalManagement.ApiTests/stryker-config.auth.json.
 #   In jobs of their own (Q-143, R-121): backend/api/Infrastructure and the row locks of backend/Data (against the API
 #   and unit tests, stryker-config.infrastructure.json and stryker-config.data.json, break 80), the validation attributes
-#   of the request DTOs (scripts/validation_mutants.py, fails on any surviving mutant) and the whole web frontend
+#   of the request DTOs (scripts/validation_mutants.py, fails on any surviving mutant), the rule mutants of the services
+#   (scripts/rule_mutants.py, report only) and the whole web frontend
 #   (StrykerJS in six shards, incremental, report only: it never fails on its score).
 # - On every pull request (G9), and again on every merge to master: the changed code of eight areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
@@ -14,7 +15,8 @@
 #   component tests), the [Authorize] attributes of the changed controllers in backend/api/Controllers
 #   (scripts/authz_mutants.py, API tests; it fails on any surviving mutant of those attributes), backend/api/Infrastructure
 #   and the row locks of backend/Data (Stryker.NET, API and unit tests) and the validation attributes of the changed
-#   DTOs in backend/Domain/Dtos (scripts/validation_mutants.py, API tests). Fails when a mutant on a line the pull
+#   DTOs in backend/Domain/Dtos (scripts/validation_mutants.py, API tests). On the changed lines of the services and of
+#   backend/Domain/Constants also the rule mutants Stryker.NET does not make (scripts/rule_mutants.py). Fails when a mutant on a line the pull
 #   request changed goes undetected (scripts/mutation_summary.py), so new code arrives with tests that would notice
 #   it break, while old survivors elsewhere in a file never block. Each changed area runs in a job of its own, the
 #   attribute scripts in several; the check is the last job, `Mutation testing of changed code`, which passes only when
@@ -56,6 +58,7 @@ jobs:
       infrastructure: ${{ steps.diff.outputs.infrastructure }}
       data: ${{ steps.diff.outputs.data }}
       dtos: ${{ steps.diff.outputs.dtos }}
+      rules: ${{ steps.diff.outputs.rules }}
       base: ${{ steps.base.outputs.sha }}
       parts: ${{ steps.diff.outputs.parts }}
     steps:
@@ -140,6 +143,17 @@ jobs:
           fi
           echo "dtos=$dtos" >> "$GITHUB_OUTPUT"
           echo "DTOs whose validation attributes are mutated: ${dtos:-none}"
+          # The changed lines of the business rules, for the mutants Stryker.NET does not make (scripts/rule_mutants.py):
+          # one operand of a condition, a number, a lock. When only the script or this workflow changed, one small service
+          # with every kind of mutant shows that it still works.
+          rules="$(echo "$changed" | grep -E '^backend/(Services/.*|Domain/Constants/[^/]+)\.cs$' | tr '\n' ' ' || true)"
+          if [ -n "$rules" ]; then
+            rules="$rules--changed-since $BASE_SHA"
+          elif echo "$changed" | grep -Eq '^scripts/(rule|validation)_mutants\.py$|\.github/workflows/mutation\.yml$'; then
+            rules="backend/Services/NurseService/NurseService.cs"
+          fi
+          echo "rules=$rules" >> "$GITHUB_OUTPUT"
+          echo "Rules mutated by scripts/rule_mutants.py: ${rules:-none}"
           # The jobs that run (changed-code-parts), read from the outputs above, so an area cannot change without its job.
           parts=""
           add() { parts="${parts:+$parts,}\"$1\""; }
@@ -149,10 +163,11 @@ jobs:
           if [ -n "$frontend" ]; then add frontend; fi
           if [ -n "$controllers" ]; then for k in 1 2 3; do add "controllers $k/3"; done; fi
           if [ -n "$dtos" ]; then for k in 1 2 3 4 5; do add "dtos $k/5"; done; fi
+          if [ -n "$rules" ]; then for k in 1 2 3; do add "rules $k/3"; done; fi
           echo "parts=[$parts]" >> "$GITHUB_OUTPUT"
           echo "Jobs: [$parts]"
 
-  # One job per changed area, side by side; the attribute scripts, which run the API tests for every mutant, share the
+  # One job per changed area, side by side; the scripts, which run the tests for every mutant, share the
   # mutants of their files between several (`--part`, every mutant in exactly one). Each job gets the variable of its own
   # area only, so just that area's steps run.
   changed-code-parts:
@@ -178,6 +193,7 @@ jobs:
       INFRASTRUCTURE: ${{ matrix.part == 'infrastructure' && needs.changes.outputs.infrastructure || '' }}
       DATA: ${{ matrix.part == 'data' && needs.changes.outputs.data || '' }}
       DTOS: ${{ startsWith(matrix.part, 'dtos ') && needs.changes.outputs.dtos || '' }}
+      RULES: ${{ startsWith(matrix.part, 'rules ') && needs.changes.outputs.rules || '' }}
       # Stryker.NET starts several vstest hosts; on a busy runner the default 90 s connection timeout is too short.
       VSTEST_CONNECTION_TIMEOUT: "300"
     steps:
@@ -186,7 +202,7 @@ jobs:
       - name: This part has one area and a base commit
         run: |
           areas=0
-          for value in "$SERVICES" "$API" "$AUTH" "$FRONTEND" "$CONTROLLERS" "$INFRASTRUCTURE" "$DATA" "$DTOS"; do
+          for value in "$SERVICES" "$API" "$AUTH" "$FRONTEND" "$CONTROLLERS" "$INFRASTRUCTURE" "$DATA" "$DTOS" "$RULES"; do
             if [ -n "$value" ]; then areas=$((areas + 1)); fi
           done
           echo "Part '$PART' has $areas area(s); base commit: ${BASE_SHA:-none}"
@@ -199,7 +215,7 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         if: >-
           env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.CONTROLLERS != ''
-          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.DTOS != ''
+          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.DTOS != '' || env.RULES != ''
         with:
           dotnet-version: 10.0.x
 
@@ -282,6 +298,15 @@ jobs:
         if: env.DTOS != ''
         run: python3 -I scripts/validation_mutants.py $DTOS --part "${PART#* }"
 
+      # On the changed lines of the services and of backend/Domain/Constants: one operand of a condition dropped, a constant
+      # moved by one, a row lock taken out, one mutant at a time against the unit tests, then the API tests; a mutant that
+      # survives fails the job (TEST_STRATEGY §11, Rule mutants).
+      - name: Rule mutants on the changed lines
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
+        if: env.RULES != ''
+        run: python3 -I scripts/rule_mutants.py $RULES --part "${PART#* }"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.FRONTEND != ''
         with:
@@ -323,7 +348,7 @@ jobs:
           exit "$status"
 
       - name: Upload the mutation reports
-        if: always() && env.CONTROLLERS == '' && env.DTOS == ''  # the attribute scripts write no report file
+        if: always() && env.CONTROLLERS == '' && env.DTOS == '' && env.RULES == ''  # the scripts write no report file
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-report-changed-${{ matrix.part }}
@@ -355,6 +380,7 @@ jobs:
       INFRASTRUCTURE: ${{ needs.changes.outputs.infrastructure }}
       DATA: ${{ needs.changes.outputs.data }}
       DTOS: ${{ needs.changes.outputs.dtos }}
+      RULES: ${{ needs.changes.outputs.rules }}
     steps:
       - name: Change detection succeeded
         env:
@@ -362,10 +388,10 @@ jobs:
         run: |
           if [ "$RESULT" != success ]; then echo "Change detection: $RESULT. G9 cannot decide."; exit 1; fi
           echo "services=${SERVICES:-false} access-policy=${API:-false} auth=${AUTH:-false} frontend=${FRONTEND:-none} controllers=${CONTROLLERS:-none}"
-          echo "infrastructure=${INFRASTRUCTURE:-false} data=${DATA:-false} dtos=${DTOS:-none}"
+          echo "infrastructure=${INFRASTRUCTURE:-false} data=${DATA:-false} dtos=${DTOS:-none} rules=${RULES:-none}"
           # The check turns green without a mutant run; the summary says so (QUALITY_GATES §1, What a summary says).
           if [ "$SERVICES" != true ] && [ "$API" != true ] && [ "$AUTH" != true ] && [ -z "$FRONTEND" ] && [ -z "$CONTROLLERS" ] \
-              && [ "$INFRASTRUCTURE" != true ] && [ "$DATA" != true ] && [ -z "$DTOS" ]; then
+              && [ "$INFRASTRUCTURE" != true ] && [ "$DATA" != true ] && [ -z "$DTOS" ] && [ -z "$RULES" ]; then
             echo "Mutation testing of changed code: not applicable: no mutation-tested code changed." >> "$GITHUB_STEP_SUMMARY"
           fi
 
@@ -374,7 +400,7 @@ jobs:
           PARTS: ${{ needs.changes.outputs.parts }}
           RESULT: ${{ needs.changed-code-parts.result }}
         run: |
-          changed="$SERVICES$API$AUTH$FRONTEND$CONTROLLERS$INFRASTRUCTURE$DATA$DTOS"
+          changed="$SERVICES$API$AUTH$FRONTEND$CONTROLLERS$INFRASTRUCTURE$DATA$DTOS$RULES"
           if [ "$PARTS" = '[]' ] && [ -z "$changed" ] && [ "$RESULT" = skipped ]; then
             echo "No part had to run."
             exit 0
@@ -545,6 +571,31 @@ jobs:
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
         run: python3 -I scripts/validation_mutants.py --part "$PART"
+
+  # Every rule mutant of backend/Services and backend/Domain/Constants (scripts/rule_mutants.py): one operand of a condition
+  # dropped, a constant moved by one, a row lock taken out. Report only: a survivor of older code is listed, not a failed
+  # night, and G9 gates the changed lines. A mutant that could not be run does fail.
+  rule-mutants:
+    name: Rule mutants, part ${{ matrix.part }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false  # a failed part must not hide what the others find
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]  # 1 to n without a gap: n is the number of jobs (strategy.job-total)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Mutate every rule
+        env:
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
+          PART: ${{ matrix.part }}/${{ strategy.job-total }}
+        run: python3 -I scripts/rule_mutants.py --report-only --part "$PART"
 
   # The whole web frontend (frontend-web/src), report only (Q-143 4): its score never fails the run, the summary says
   # so, and G9 still gates the changed lines of every pull request. Six shards in parallel (2,247 mutants on 2026-12-14,

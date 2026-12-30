@@ -1,0 +1,15 @@
+{
+  "id": "B-1742",
+  "control": "The slot check looks back as far as the longest visit",
+  "risks": [
+    "R-009"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "private const int MaxDurationMinutes = 480;",
+  "replace": "private const int MaxDurationMinutes = 479;",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.Book_AtTheEndOfTheLongestVisit_IsConflictUntilItEnds"
+  ],
+  "expect_message": "The doctor already has an appointment"
+}

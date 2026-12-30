@@ -1,0 +1,15 @@
+{
+  "id": "B-1744",
+  "control": "Only the web application may read answers in a browser (CORS)",
+  "risks": [
+    "R-173"
+  ],
+  "file": "backend/api/Program.cs",
+  "find": "policy.WithOrigins(allowedOrigins)",
+  "replace": "policy.AllowAnyOrigin()",
+  "level": "api",
+  "tests": [
+    "CorsTests.AnswerAndPreflight_NameOnlyTheWebApplicationAsAllowedOrigin"
+  ],
+  "expect_message": "(OK, null)"
+}
