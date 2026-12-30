@@ -201,6 +201,29 @@ public sealed class AppointmentBoundaryTests : IDisposable
         Assert.Equal(new[] { early.Id, late.Id, foreign.Value.Id }, Ids(await _bed.Service.GetAllAsync()));
     }
 
+    [Fact]
+    [Trait("Risk", "R-050")]
+    [Trait("Scenario", "F-07.4")]
+    public async Task List_Open_KeepsOnlyScheduledAndConfirmed()
+    {
+        var statuses = new[]
+        {
+            AppointmentStatus.Scheduled, AppointmentStatus.Confirmed, AppointmentStatus.Completed,
+            AppointmentStatus.Cancelled, AppointmentStatus.NoShow
+        };
+        for (var i = 0; i < statuses.Length; i++)
+        {
+            var booked = await _bed.BookAsync(At(i + 1, 9));
+            _bed.Db.Appointments.Single(a => a.Id == booked.Id).Status = statuses[i];
+        }
+        await _bed.Db.SaveChangesAsync();
+
+        // Positive control (rule 4): without the filter all five are listed, as before.
+        Assert.Equal(statuses, (await _bed.Service.GetAllAsync()).Select(a => a.Status).ToArray());
+        Assert.Equal(new[] { AppointmentStatus.Scheduled, AppointmentStatus.Confirmed },
+            (await _bed.Service.GetAllAsync(open: true)).Select(a => a.Status).ToArray());
+    }
+
     private static int[] Ids(IEnumerable<AppointmentDto> list) => list.Select(a => a.Id).ToArray();
 
     // ---------- Delete ----------

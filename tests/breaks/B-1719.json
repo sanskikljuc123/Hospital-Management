@@ -1,0 +1,15 @@
+{
+  "id": "B-1719",
+  "control": "The view has no date filters (R-050)",
+  "risks": [
+    "R-050"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "{!unclosedView && (",
+  "replace": "{(",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > UnclosedView_Opened_ListsUnclosedVisitsOldestFirstWithoutDates"
+  ],
+  "expect_message": "to deeply equal [ null, null ]"
+}

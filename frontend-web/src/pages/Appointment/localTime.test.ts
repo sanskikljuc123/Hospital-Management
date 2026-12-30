@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inBrowserTimeZone } from "../../test/render";
-import { endOfDay, withOffset } from "./localTime";
+import { fixClock } from "../../test/appointmentTestKit";
+import { endOfDay, endOfYesterday, withOffset } from "./localTime";
 
 // The offset a local appointment time is sent with (RISK_REGISTER R-060, Q-102). Expected values are literals (rule 2):
 // EU summer time 2027 starts on 03-28 at 01:00 UTC.
@@ -23,4 +24,22 @@ describe("a local time is sent with the offset of its own moment @R-060", () => 
       expect(endOfDay("2027-03-01")).toBe("2027-03-01T23:59:59.999-05:00");
     });
   });
+});
+
+describe("unclosed means before today in the user's zone @R-050 @R-060", () => {
+  const rows = [
+    // 00:30 on 29 March; 28 March had 23 hours, so "now minus 24 hours" is still 27 March.
+    { timeZone: "Europe/Sarajevo", now: "2027-03-28T22:30:00Z", end: "2027-03-28T23:59:59.999+02:00" },
+    // 22:00 on 28 February in New York, already 1 March in UTC.
+    { timeZone: "America/New_York", now: "2027-03-01T03:00:00Z", end: "2027-02-27T23:59:59.999-05:00" },
+  ];
+  it.each(rows)(
+    "EndOfYesterday_IsTheLastMomentBeforeTodayInTheUsersZone ($timeZone)",
+    async ({ timeZone, now, end }) => {
+      await inBrowserTimeZone(timeZone, async () => {
+        fixClock(now);
+        expect(endOfYesterday()).toBe(end);
+      });
+    },
+  );
 });

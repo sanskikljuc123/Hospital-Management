@@ -40,13 +40,14 @@ namespace Services.AppointmentService
         private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
         public async Task<IReadOnlyList<AppointmentDto>> GetAllAsync(int? patientId = null, int? doctorId = null,
-            DateTime? from = null, DateTime? to = null, CancellationToken cancellationToken = default)
+            DateTime? from = null, DateTime? to = null, bool open = false, CancellationToken cancellationToken = default)
         {
             var query = _context.Appointments.AsNoTracking();
             if (patientId.HasValue) query = query.Where(a => a.PatientId == patientId.Value);
             if (doctorId.HasValue) query = query.Where(a => a.DoctorId == doctorId.Value);
             if (from.HasValue) query = query.Where(a => a.ScheduledAt >= from.Value);
             if (to.HasValue) query = query.Where(a => a.ScheduledAt <= to.Value);
+            if (open) query = query.Where(a => a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed);
 
             return await Project(query.OrderBy(a => a.ScheduledAt), IsStaff()).ToListAsync(cancellationToken);
         }

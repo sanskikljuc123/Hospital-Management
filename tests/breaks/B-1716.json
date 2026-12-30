@@ -1,0 +1,19 @@
+{
+  "id": "B-1716",
+  "control": "Today is the day of the user's zone, not of UTC (R-060)",
+  "risks": [
+    "R-050",
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Appointment/localTime.ts",
+  "find": "today().split(\"-\")",
+  "replace": "new Date().toISOString().slice(0, 10).split(\"-\")",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/localTime.test.ts > EndOfYesterday_IsTheLastMomentBeforeTodayInTheUsersZone ($timeZone)",
+      "row": "America/New_York"
+    }
+  ],
+  "expect_message": "to be '2027-02-27T23:59:59.999-05:00'"
+}

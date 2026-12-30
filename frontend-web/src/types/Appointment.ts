@@ -45,4 +45,11 @@ export type AppointmentUpdate = {
 };
 
 /** The list filters of GET /api/Appointment; `from` and `to` carry an offset. */
-export type AppointmentFilter = { patientId?: number; doctorId?: number; from?: string; to?: string };
+export type AppointmentFilter = {
+  patientId?: number;
+  doctorId?: number;
+  from?: string;
+  to?: string;
+  /** Only Scheduled and Confirmed ones (R-050). */
+  open?: boolean;
+};

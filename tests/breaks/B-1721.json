@@ -1,0 +1,15 @@
+{
+  "id": "B-1721",
+  "control": "The dates stay while the view hides them (R-050)",
+  "risks": [
+    "R-050"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "(changed: Filters) => setFilters((former) => ({ ...former, ...changed }))",
+  "replace": "(_, all: Filters) => setFilters(all)",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > UnclosedView_Left_RestoresTheFormerDates"
+  ],
+  "expect_message": "to deeply equal"
+}

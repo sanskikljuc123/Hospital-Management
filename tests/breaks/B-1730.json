@@ -1,0 +1,16 @@
+{
+  "id": "B-1730",
+  "control": "A late count never replaces a newer one (R-064)",
+  "risks": [
+    "R-050",
+    "R-064"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "if (latestCount.current === request) setUnclosedCount(count);",
+  "replace": "setUnclosedCount(count);",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > UnclosedCount_LateAnswer_KeepsTheNewerCount"
+  ],
+  "expect_message": "to be 'Unclosed appointments (2)'"
+}

@@ -5,8 +5,8 @@
     "R-088"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "if (refusal.status === 409) loadList();",
-  "replace": "if (refusal.status === 404) loadList();",
+  "find": "if (refusal.status === 409) {",
+  "replace": "if (refusal.status === 404) {",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > EditAppointment_Stale409_ShowsTheReasonKeepsTheInputAndReloadsTheList"

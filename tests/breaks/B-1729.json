@@ -1,0 +1,16 @@
+{
+  "id": "B-1729",
+  "control": "A patient gets no button for unclosed visits (R-067)",
+  "risks": [
+    "R-050",
+    "R-067"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "{staffLists && (",
+  "replace": "{(",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_Patient_GetsNoUnclosedButtonAndSendsNoCount"
+  ],
+  "expect_message": "to be null"
+}

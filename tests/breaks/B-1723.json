@@ -1,0 +1,15 @@
+{
+  "id": "B-1723",
+  "control": "A save in the normal list updates the count (R-050)",
+  "risks": [
+    "R-050"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "if (unclosedView) loadList();\n                  loadCount();",
+  "replace": "if (unclosedView) {\n loadList();\n loadCount();\n }",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_SavedInTheNormalView_UpdatesTheCountAndKeepsTheRow"
+  ],
+  "expect_message": "to be 'Unclosed appointments (1)'"
+}
