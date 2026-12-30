@@ -1,0 +1,15 @@
+{
+  "id": "B-1703",
+  "control": "The second email is required (Q-217)",
+  "risks": [
+    "R-092"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "                { required: true, message: \"Please repeat the patient email\" },\n",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm asks for a new or changed email twice @R-092 NewPatient_SecondEmailMissing_IsRefused"
+  ],
+  "expect_message": "Unable to find an element with the text: Please repeat the patient email"
+}

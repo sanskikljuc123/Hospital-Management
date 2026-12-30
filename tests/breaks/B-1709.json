@@ -1,0 +1,15 @@
+{
+  "id": "B-1709",
+  "control": "The second email is asked anew each time it appears (Q-217)",
+  "risks": [
+    "R-092"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "preserve={false}",
+  "replace": "preserve",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm asks for a new or changed email twice @R-092 EditPatient_SecondEmailIsAskedOnlyWhileTheEmailDiffersFromTheStoredOne"
+  ],
+  "expect_message": "typed before"
+}

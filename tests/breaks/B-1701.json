@@ -1,0 +1,16 @@
+{
+  "id": "B-1701",
+  "control": "The second email stays in the form and is not sent (Q-217)",
+  "risks": [
+    "R-092"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "{ emailRepeat: _checkedInTheForm, ...values }: Patient",
+  "replace": "{ ...values }: Patient",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm asks for a new or changed email twice @R-092 NewPatient_EmailsDifferOnlyInCapitals_IsSentWithTheFirstOnly",
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > the email on the patient form follows the user's roles @R-067 lets a nurse type the email when registering a new patient"
+  ],
+  "expect_message": "…(6) } to deeply equal"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "B-1704",
+  "control": "Changing the first email checks the second again at once (Q-217)",
+  "risks": [
+    "R-092"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "dependencies={[\"email\"]}",
+  "replace": "dependencies={[]}",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm asks for a new or changed email twice @R-092 NewPatient_FirstEmailChangedAfterwards_IsCheckedAgainAtOnce"
+  ],
+  "expect_message": "Unable to find an element with the text: The two email addresses do not match"
+}
