@@ -26,6 +26,8 @@ public sealed class EmergencyAccessServiceTests : IDisposable
     private const string LimitReached = "You already have 3 active emergency accesses";
     private const string AlreadyHeld = "You already have emergency access to this patient";
     private const string AlreadyEnded = "This emergency access has already ended";
+    private const string AdminEnded =
+        "An administrator ended your emergency access to this patient. You can open a new one 24 hours after it was ended.";
     private static readonly DateTime Start = new(2026, 3, 10, 12, 0, 0, DateTimeKind.Utc); // TestClock.Now
 
     private readonly ApplicationDbContext _db = TestDb.Create();
@@ -485,6 +487,220 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         Assert.Equal(new DateTime(2026, 3, 12, 12, 0, 0, DateTimeKind.Utc), second.Value.EndsAt);
         Assert.Equal(new[] { "EmergencyAccess.Granted", "EmergencyAccess.Granted" }, _audit.Actions.ToArray());
         Assert.Equal(second.Value.Id, await Service.GetActiveGrantIdAsync(_patientId));
+    }
+
+    // ---------- After an administrator's end (Q-215) ----------
+
+    private async Task<(ResultStatus, string?)> AskAsync(int? patientId = null)
+    {
+        var result = await Service.GrantAsync(Request(patientId ?? _patientId, EmergencyAccessReason.UrgentConsultation));
+        return (result.Status, result.Error);
+    }
+
+    /// <summary>An administrator ends it now; then the caller is the holder again and the audit is empty.</summary>
+    private async Task EndByAdminAsync(int grantId)
+    {
+        var (subject, role) = (_caller.Subject, _caller.RoleSet.Single());
+        _caller.As(Roles.Admin).Subject = "sub-admin";
+        Assert.True((await Service.EndAsync(grantId)).Success, "setup: the administrator ends the access"); // rule 18
+        _caller.As(role).Subject = subject;
+        _audit.Entries.Clear();
+    }
+
+    /// <summary>A new account linked to a new profile of the role becomes the caller. Returns the profile's id.</summary>
+    private int BecomeNew(string role, string subject)
+    {
+        int profileId;
+        if (role == Roles.Nurse)
+        {
+            var nurse = new Nurse { FirstName = "Test", LastName = "Nurse" };
+            _db.Nurses.Add(nurse);
+            _db.SaveChanges();
+            profileId = nurse.Id;
+        }
+        else profileId = _db.AddDoctor(subject).Id;
+        LinkAndBecome(role, profileId, subject);
+        return profileId;
+    }
+
+    /// <summary>The profile is linked to a new account, which becomes the caller.</summary>
+    private void LinkAndBecome(string role, int profileId, string subject)
+    {
+        var userId = _db.AddUser(subject, subject).Id;
+        if (role == Roles.Nurse) _db.Nurses.Single(n => n.Id == profileId).UserId = userId;
+        else _db.Doctors.Single(d => d.Id == profileId).UserId = userId;
+        _db.SaveChanges();
+        _caller.As(role).Subject = subject;
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AfterAnAdminEndedIt_Returns409_StoresAndAuditsNothing(string role)
+    {
+        BecomeNew(role, "sub-holder");
+        await EndByAdminAsync((await GrantAsync()).Id);
+
+        Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync());
+        Assert.Equal((1, ""), Stored());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_1MicrosecondBefore24HoursAfterTheAdminsEnd_IsRefused_At24Hours_IsAccepted()
+    {
+        var first = await GrantAsync();
+        _clock.Advance(TimeSpan.FromHours(2)); // the end differs from the start, so the block counts from the end
+        await EndByAdminAsync(first.Id);
+
+        _clock.Advance(TimeSpan.FromMicroseconds(Day - 1));
+        Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync());
+        Assert.Equal((1, ""), Stored());
+
+        _clock.Advance(TimeSpan.FromMicroseconds(1));
+        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
+        Assert.Equal(EmergencyAccessReason.UrgentConsultation,
+            _db.EmergencyAccessGrants.AsNoTracking().Single(g => g.Id != first.Id).Reason); // the new reason
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)] // a doctor only
+    [InlineData(Roles.Admin)] // a doctor who is also an administrator
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_RightAfterTheHolderEndedIt_IsAccepted(string alsoRole)
+    {
+        _caller.RoleSet.Add(alsoRole);
+        Assert.True((await Service.EndAsync((await GrantAsync()).Id)).Success, "setup: the holder ends it"); // rule 18
+        _audit.Entries.Clear();
+
+        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AdminEndedItForOnePatient_AnotherPatientIsAccepted()
+    {
+        await EndByAdminAsync((await GrantAsync()).Id);
+        Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync()); // the block exists (rule 4)
+
+        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync(NewPatient()));
+        Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)] // both NurseIds are null
+    [InlineData(Roles.Nurse)] // both DoctorIds are null
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AdminEndedAColleaguesAccess_AnotherPersonOfTheSameRoleIsAccepted(string role)
+    {
+        BecomeNew(role, "sub-holder");
+        await EndByAdminAsync((await GrantAsync()).Id);
+        Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync()); // the block exists (rule 4)
+        BecomeNew(role, "sub-colleague");
+
+        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
+    }
+
+    [Theory]
+    [InlineData(Roles.Doctor)]
+    [InlineData(Roles.Nurse)]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AdminEndedIt_TheProfileOnANewAccount_IsStillRefused(string role)
+    {
+        var profileId = BecomeNew(role, "sub-holder");
+        await EndByAdminAsync((await GrantAsync()).Id);
+        LinkAndBecome(role, profileId, "sub-new-account");
+
+        Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync());
+        Assert.Equal((1, ""), Stored());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AdminEndedIt_TheAccountOnAnotherProfile_IsStillRefused()
+    {
+        await EndByAdminAsync((await GrantAsync()).Id);
+        _db.Doctors.Single(d => d.Id == _doctorId).UserId = null;
+        _db.AddDoctor("Second profile").UserId = _userId;
+        _db.SaveChanges();
+
+        Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync());
+        Assert.Equal((1, ""), Stored());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_FormerHolderEndedIt_TheProfileOnANewAccount_IsAccepted()
+    {
+        // Who ended it is compared with the access's own holder, not with the account that asks now.
+        Assert.True((await Service.EndAsync((await GrantAsync()).Id)).Success, "setup: the holder ends it"); // rule 18
+        _audit.Entries.Clear();
+        LinkAndBecome(Roles.Doctor, _doctorId, "sub-new-account");
+
+        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_ActiveAndAlsoEndedByAnAdmin_SaysItIsHeldAlready()
+    {
+        // The profile's former account lost its access an hour ago; the caller's own access is active.
+        var former = _db.AddUser("sub-former", "former.user").Id;
+        _db.EmergencyAccessGrants.AddRange(
+            new EmergencyAccessGrant
+            {
+                HolderUserId = former, DoctorId = _doctorId, PatientId = _patientId, Reason = EmergencyAccessReason.UrgentConsultation,
+                StartsAt = Start.AddHours(-2), EndsAt = Start.AddHours(-1), EndedEarlyAt = Start.AddHours(-1), EndedBy = "sub-admin"
+            },
+            new EmergencyAccessGrant
+            {
+                HolderUserId = _userId, DoctorId = _doctorId, PatientId = _patientId, Reason = EmergencyAccessReason.UrgentConsultation,
+                StartsAt = Start, EndsAt = Start.AddHours(24)
+            });
+        _db.SaveChanges();
+
+        Assert.Equal((ResultStatus.Conflict, AlreadyHeld), await AskAsync());
+        Assert.Equal((2, ""), Stored());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AdminEndedItAndThreeOthersAreActive_NamesTheAdminsEnd()
+    {
+        await EndByAdminAsync((await GrantAsync()).Id);
+        for (var i = 0; i < 3; i++) await GrantAsync(NewPatient());
+        _audit.Entries.Clear();
+
+        Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync());
+        Assert.Equal((4, ""), Stored());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.6")]
+    public async Task Grant_AdminEndedItAndThePatientIsArchived_SaysArchived()
+    {
+        await EndByAdminAsync((await GrantAsync()).Id);
+        _db.Patients.Single(p => p.Id == _patientId).ArchivedAt = Start;
+        _db.SaveChanges();
+
+        Assert.Equal((ResultStatus.Conflict, "The patient is archived."), await AskAsync());
+        Assert.Equal((1, ""), Stored());
     }
 
     [Fact]

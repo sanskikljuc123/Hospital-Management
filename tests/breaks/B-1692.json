@@ -1,0 +1,18 @@
+{
+  "id": "B-1692",
+  "control": "A confirmed appointment can still be deleted",
+  "risks": [
+    "R-170"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "if (appointment.Status == AppointmentStatus.Completed) return ServiceResult<bool>",
+  "replace": "if (appointment.Status is AppointmentStatus.Completed or AppointmentStatus.Confirmed) return ServiceResult<bool>",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "AppointmentBoundaryTests.Delete_NotCompletedWithoutARecord_IsStillDeleted",
+      "row": "Confirmed"
+    }
+  ],
+  "expect_message": "A completed appointment"
+}

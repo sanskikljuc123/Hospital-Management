@@ -30,7 +30,8 @@ namespace api.Controllers
 
         /// <summary>
         /// Opens access for the caller: 400 for a reason that is not valid, 404 for an unknown patient, 409 for an archived
-        /// patient, one already in the caller's care team, a second access to the same patient and a fourth active access.
+        /// patient, one already in the caller's care team, a second access to the same patient, one an
+        /// administrator ended less than 24 hours ago (Q-215) and a fourth active access.
         /// </summary>
         [HttpPost]
         [Authorize(Policy = Policies.ClinicalStaff)]

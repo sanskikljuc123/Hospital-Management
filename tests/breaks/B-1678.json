@@ -1,0 +1,15 @@
+{
+  "id": "B-1678",
+  "control": "The block follows the account to another profile",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "(g.HolderUserId == userId || (g.DoctorId == doctorId && g.NurseId == nurseId))",
+  "replace": "(g.DoctorId == doctorId && g.NurseId == nurseId)",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.Grant_AdminEndedIt_TheAccountOnAnotherProfile_IsStillRefused"
+  ],
+  "expect_message": "An administrator ended"
+}

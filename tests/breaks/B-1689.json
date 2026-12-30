@@ -1,0 +1,15 @@
+{
+  "id": "B-1689",
+  "control": "A deletion waits for a completion at the same moment",
+  "risks": [
+    "R-170"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "var appointment = await _context.FindAppointmentForUpdateAsync(id, cancellationToken);\n            if (appointment == null) return ServiceResult<bool>",
+  "replace": "var appointment = await _context.Appointments.FirstOrDefaultAsync(a => a.Id == id, cancellationToken);\n            if (appointment == null) return ServiceResult<bool>",
+  "level": "api",
+  "tests": [
+    "ConcurrentAppointmentEditTests.DeleteAppointment_WhileTheDoctorCompletesIt_Returns409_TheCompletedVisitStays"
+  ],
+  "expect_message": "Conflict"
+}

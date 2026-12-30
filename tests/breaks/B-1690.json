@@ -1,0 +1,15 @@
+{
+  "id": "B-1690",
+  "control": "An access its holder ended does not block a new one in SQL either",
+  "risks": [
+    "R-155"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.EndedBy != g.Holder!.KeycloakId",
+  "replace": "g.EndedBy != null",
+  "level": "api",
+  "tests": [
+    "EmergencyAccessTests.EndEmergencyAccess_ByHolder_NextReadIsEmpty403_Audited"
+  ],
+  "expect_message": "emergency access must be opened"
+}

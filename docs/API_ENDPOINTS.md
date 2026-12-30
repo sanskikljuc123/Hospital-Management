@@ -160,7 +160,7 @@ departments only to an empty database, so a department added there does not reac
 | PUT | `/api/Appointment/{id}` | Reschedule, reassign or change status, following the lifecycle below. `version` is required (400 without it) and must be the stored one (409 "Someone else changed this appointment in the meantime. Reload it and try again." otherwise) | Staff (`Completed`: Doctor only) | `AppointmentUpdateDto` | `AppointmentDto` |
 | POST | `/api/Appointment/{id}/cancel` | Cancel; only a Scheduled or Confirmed appointment that has not started (409 otherwise) | Staff; Patient (own only) | – | `AppointmentDto` |
 | POST | `/api/Appointment/{id}/correct-status` | Correct a final status set by mistake (see *Status corrections*) | Admin | `AppointmentStatusCorrectionDto` | `AppointmentDto` |
-| DELETE | `/api/Appointment/{id}` | Hard delete | Admin | – | 204 |
+| DELETE | `/api/Appointment/{id}` | Hard delete; 409 for a completed appointment (Q-215) and for one with medical records (Q-134) | Admin | – | 204 |
 
 Create, update, cancel and delete are audited. Create and update also notify the patient through `INotificationService`.
 
@@ -407,7 +407,8 @@ Status changes and links are audited.
 
 A linked doctor or nurse opens read access to one patient outside their care team, with a reason (Q-132,
 Q-170 … Q-174). It starts at once, ends exactly 24 hours later and is never extended; after the end a new one needs a
-new reason. It reads only while the holder stays linked to the doctor or nurse profile that opened it. A person holds at most 3 active accesses and one per patient; a doctor or nurse who ever held one cannot be deleted (409). Administrators and patients never hold one.
+new reason. When an administrator ended it, the same person waits 24 hours for a new one to the same patient (Q-215).
+It reads only while the holder stays linked to the doctor or nurse profile that opened it. A person holds at most 3 active accesses and one per patient; a doctor or nurse who ever held one cannot be deleted (409). Administrators and patients never hold one.
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
@@ -422,8 +423,9 @@ new reason. It reads only while the holder stays linked to the doctor or nurse p
 - **Refusals.** An unlinked doctor or nurse: 403 with the reason. An unknown patient: 404 "Patient with ID {id} not
   found". 409 for a patient already in the caller's care team ("This patient is already in your care team"), an
   archived patient ("The patient is archived."), a second access to the same patient ("You already have emergency
-  access to this patient") and a fourth active access ("You already have 3 active emergency accesses"). Ending an
-  access that is not the caller's own, or an unknown id, is 403 with an empty body; ending it again is 409 "This
+  access to this patient"), a new one within 24 hours of an administrator's end ("An administrator ended your
+  emergency access to this patient. You can open a new one 24 hours after it was ended.") and a fourth
+  active access ("You already have 3 active emergency accesses"). Ending an access that is not the caller's own, or an unknown id, is 403 with an empty body; ending it again is 409 "This
   emergency access has already ended".
 - **Audit.** `EmergencyAccess.Granted` (grant id, reason, description, end), `EmergencyAccess.Read` (grant id, `List`,
   `Record` or `History`, record id) and `EmergencyAccess.Ended` (grant id, whether an administrator ended it), each
