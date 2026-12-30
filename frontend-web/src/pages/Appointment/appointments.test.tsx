@@ -9,6 +9,7 @@ import Appointment from "./Appointment";
 import {
   answer,
   appointment,
+  doctor,
   meDto,
   chooseRadio,
   choose,
@@ -18,6 +19,7 @@ import {
   fixClock,
   listQueries,
   problem,
+  reassignQueries,
   recordRequests,
   rowOf,
   signedInAs,
@@ -1651,7 +1653,7 @@ describe("visits nobody closed are counted and listed for staff @R-050 @R-064 @R
     await settled();
 
     expect(screen.queryByRole("table")).toBeNull();
-    // Two counts and one list failed: only the list pops up, which also shows that the spy sees pop-ups (rule 4).
+    // Two counts of unclosed visits and one list failed: only the list pops up, which also shows that the spy sees pop-ups (rule 4).
     expect(popUps.mock.calls).toEqual([[UNREACHABLE]]);
   });
 
@@ -1696,5 +1698,332 @@ describe("visits nobody closed are counted and listed for staff @R-050 @R-064 @R
     await settled();
 
     expect(unclosedButton().textContent).toBe("Unclosed appointments (2)");
+  });
+});
+
+// RISK_REGISTER R-055, Q-219 (F-12.2, F-12.4). To reassign: Scheduled or Confirmed, still ahead, with a doctor whose account
+// is deactivated. The API decides which those are; the page asks from the present moment.
+describe("appointments of deactivated doctors are counted and listed for staff @R-055 @R-064 @R-067 @R-088", () => {
+  const TO_REASSIGN = [
+    appointment(81, "2027-03-09T08:00:00Z", "Scheduled"),
+    appointment(82, "2027-03-10T08:00:00Z", "Confirmed"),
+  ];
+  const UPCOMING = appointment(51, "2027-03-08T08:00:00Z", "Scheduled");
+  const FROM_NOW = { open: "true", doctorInactive: "true", from: "2027-03-01T08:00:00.000Z" };
+  const REFUSED = "This doctor takes no new appointments. Choose another doctor.";
+  const BACK = "Back to the appointment list";
+  const reassignButton = () => screen.getByRole("button", { name: /^Appointments to reassign/ });
+  const unclosedButton = () => screen.getByRole("button", { name: /^Unclosed appointments/ });
+  const showsCount = (text: string) => waitFor(() => expect(reassignButton().textContent).toBe(text));
+  const patientsShown = () => screen.queryAllByRole("row", { name: /Test Patient/ }).map((row) => cells(row)[1]);
+  const asNurse = () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+  };
+  const cancelRow = async (user: User, id: number) => {
+    await user.click(within(await findRow(id)).getByRole("button", { name: "Cancel" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel appointment" }));
+  };
+
+  const counts: { roles: HospitalRole[]; reassign: Dto[]; shown: string }[] = [
+    { roles: ["Admin"], reassign: [], shown: "Appointments to reassign (0)" },
+    { roles: ["Doctor"], reassign: [TO_REASSIGN[0]], shown: "Appointments to reassign (1)" },
+    { roles: ["Nurse"], reassign: TO_REASSIGN, shown: "Appointments to reassign (2)" },
+  ];
+  it.each(counts)(
+    "AppointmentsPage_Staff_ShowsHowManyAppointmentsToReassign ($roles)",
+    async ({ roles, reassign, shown }) => {
+      fixClock();
+      signedInAs(roles);
+      const requests = recordRequests();
+      answer({ list: [UPCOMING], reassign });
+      renderWithStore(<Appointment />);
+      await findRow(51);
+
+      await showsCount(shown);
+      expect(reassignQueries(requests)).toEqual([FROM_NOW]);
+      expect(patientsShown()).toEqual(["Test Patient 51"]);
+    },
+  );
+
+  it("ReassignView_Opened_ListsThemOldestFirstWithoutDates", async () => {
+    asNurse();
+    const requests = recordRequests();
+    answer({ list: [UPCOMING], reassign: [...TO_REASSIGN].reverse() });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await findRow(51);
+    expect(screen.getByLabelText("From")).toBeInTheDocument(); // positive control (rule 4)
+
+    await user.click(reassignButton());
+    await findRow(81);
+    await settled();
+
+    expect(patientsShown()).toEqual(["Test Patient 81", "Test Patient 82"]);
+    expect([screen.queryByLabelText("From"), screen.queryByLabelText("To")]).toEqual([null, null]);
+    expect(within(rowOf(81)).getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(within(rowOf(81)).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    // The count of the page, then the count and the list of the view.
+    expect(reassignQueries(requests)).toEqual([FROM_NOW, FROM_NOW, FROM_NOW]);
+  });
+
+  it("ReassignView_DoctorFilter_NarrowsTheListNotTheCount", async () => {
+    asNurse();
+    const requests = recordRequests();
+    answer({
+      list: [],
+      reassign: (query) => HttpResponse.json(query.has("doctorId") ? [TO_REASSIGN[0]] : TO_REASSIGN),
+    });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(reassignButton());
+    await findRow(82);
+
+    await choose(user, "Filter by doctor", "Test Doctor");
+    await settled();
+
+    expect(patientsShown()).toEqual(["Test Patient 81"]);
+    expect(reassignButton().textContent).toBe("Appointments to reassign (2)");
+    expect(reassignQueries(requests).slice(3)).toEqual([{ ...FROM_NOW, doctorId: "7" }]);
+  });
+
+  /** What a user does with visit 82, and the text that shows it is done; the API then has only 81 left. */
+  const changes: { name: string; done: string; act: (user: User, closed: () => void) => Promise<void> }[] = [
+    {
+      name: "given to another doctor",
+      done: SAVED,
+      act: async (user, closed) => {
+        answerEdit(TO_REASSIGN[1], (body) => {
+          closed();
+          return { ...TO_REASSIGN[1], ...body, status: "Scheduled", version: 2 } as Dto;
+        });
+        await openEdit(user, 82);
+        await choose(user, "Doctor", "Test Colleague");
+        await user.click(screen.getByRole("button", { name: "Save" }));
+      },
+    },
+    {
+      name: "refused with 409",
+      done: REFUSED,
+      act: async (user, closed) => {
+        answerEdit(TO_REASSIGN[1], () => {
+          closed();
+          return problem(409, "Conflict", REFUSED);
+        });
+        await openEdit(user, 82);
+        await user.click(screen.getByRole("button", { name: "Save" }));
+      },
+    },
+    {
+      name: "cancelled",
+      done: CANCELLED,
+      act: async (user, closed) => {
+        server.use(
+          http.post(`${API}/Appointment/82/cancel`, () => {
+            closed();
+            return HttpResponse.json({ ...TO_REASSIGN[1], status: "Cancelled", version: 2 });
+          }),
+        );
+        await cancelRow(user, 82);
+      },
+    },
+    {
+      name: "already cancelled by a colleague",
+      done: "A Cancelled appointment cannot be cancelled",
+      act: async (user, closed) => {
+        server.use(
+          http.post(`${API}/Appointment/82/cancel`, () => {
+            closed();
+            return problem(409, "Conflict", "A Cancelled appointment cannot be cancelled");
+          }),
+        );
+        await cancelRow(user, 82);
+      },
+    },
+  ];
+  it.each(changes)("ReassignView_AfterAChange_ReloadsTheListAndTheCount ($name)", async ({ done, act: change }) => {
+    asNurse();
+    const requests = recordRequests();
+    let rows = TO_REASSIGN;
+    answer({ list: [], reassign: () => HttpResponse.json(rows) });
+    server.use(
+      http.get(`${API}/doctor`, () => HttpResponse.json([doctor, { ...doctor, id: 8, lastName: "Colleague" }])),
+    );
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(reassignButton());
+    await findRow(82);
+    await showsCount("Appointments to reassign (2)"); // before the act (rule 18)
+    await settled();
+    const before = reassignQueries(requests).length;
+    vi.setSystemTime(new Date("2027-03-01T08:05:00Z"));
+
+    await change(user, () => {
+      rows = [TO_REASSIGN[0]];
+    });
+    expect(await screen.findByText(done)).toBeInTheDocument();
+    await showsCount("Appointments to reassign (1)");
+    await settled();
+
+    expect(patientsShown()).toEqual(["Test Patient 81"]);
+    // Both ask from the moment of the change, not from when the page was opened.
+    const later = { ...FROM_NOW, from: "2027-03-01T08:05:00.000Z" };
+    expect(reassignQueries(requests).slice(before)).toEqual([later, later]);
+  });
+
+  it("CancelAppointment_InTheNormalView_UpdatesTheReassignCountAndKeepsTheRow", async () => {
+    asNurse();
+    const requests = recordRequests();
+    let rows = [TO_REASSIGN[0]];
+    answer({ list: [TO_REASSIGN[0]], reassign: () => HttpResponse.json(rows) });
+    server.use(
+      http.post(`${API}/Appointment/81/cancel`, () => {
+        rows = [];
+        return HttpResponse.json({ ...TO_REASSIGN[0], status: "Cancelled", version: 2 });
+      }),
+    );
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await showsCount("Appointments to reassign (1)");
+
+    await cancelRow(user, 81);
+    expect(await screen.findByText(CANCELLED)).toBeInTheDocument();
+    await showsCount("Appointments to reassign (0)");
+    await settled();
+
+    expect(listQueries(requests)).toHaveLength(1); // the row takes the answer; the list is not loaded again
+    expect(cells(rowOf(81))[5]).toBe("Cancelled");
+  });
+
+  it("ReassignView_AndUnclosedView_ReplaceEachOther_BackRestoresTheList", async () => {
+    await inBrowserTimeZone("Europe/Sarajevo", async () => {
+      asNurse();
+      const requests = recordRequests();
+      answer({
+        list: [UPCOMING],
+        unclosed: [appointment(71, "2027-02-10T08:00:00Z", "Scheduled")],
+        reassign: [TO_REASSIGN[0]],
+      });
+      const settled = trackDispatches();
+      const { user } = renderWithStore(<Appointment />);
+      await findRow(51);
+
+      await user.click(unclosedButton());
+      await findRow(71);
+      expect(patientsShown()).toEqual(["Test Patient 71"]);
+      await user.click(reassignButton());
+      await findRow(81);
+      expect(patientsShown()).toEqual(["Test Patient 81"]);
+      await user.click(screen.getByRole("button", { name: BACK }));
+      await findRow(51);
+      await settled();
+
+      expect(patientsShown()).toEqual(["Test Patient 51"]);
+      // The two lists never mix: each request carries exactly its own filter.
+      const beforeToday = { open: "true", to: "2027-02-28T23:59:59.999+01:00" };
+      expect(unclosedQueries(requests)).toEqual([beforeToday, beforeToday, beforeToday, beforeToday]);
+      expect(reassignQueries(requests)).toEqual([FROM_NOW, FROM_NOW, FROM_NOW, FROM_NOW]);
+      expect(listQueries(requests)).toEqual([
+        { from: "2027-03-01T00:00:00+01:00" },
+        { from: "2027-03-01T00:00:00+01:00" },
+      ]);
+      expect(screen.queryByRole("button", { name: BACK })).toBeNull();
+    });
+  });
+
+  it("ReassignAppointments_RequestFails_SaysUnavailableAndTheViewShowsTheError", async () => {
+    asNurse();
+    answer({ list: [UPCOMING], reassign: () => HttpResponse.error() });
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await findRow(51);
+    await showsCount("Appointments to reassign (unavailable)");
+    expect(unclosedButton().textContent).toBe("Unclosed appointments (0)"); // one failed count does not hide the other
+
+    await user.click(reassignButton());
+    expect((await screen.findByRole("alert")).textContent).toBe(`The appointments could not be loaded.${UNREACHABLE}`);
+    await settled();
+
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("AppointmentsPage_Patient_GetsNoReassignButtonAndSendsNoCount", async () => {
+    fixClock();
+    signedInAs(["Patient"]);
+    const requests = recordRequests();
+    const own = appointment(61, "2027-03-09T08:00:00Z", "Scheduled");
+    answer({ list: [own], me: 31 });
+    server.use(
+      http.post(`${API}/Appointment/61/cancel`, () => HttpResponse.json({ ...own, status: "Cancelled", version: 2 })),
+    );
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+
+    await cancelRow(user, 61);
+    expect(await screen.findByText(CANCELLED)).toBeInTheDocument();
+    await settled();
+
+    // Positive control: the staff tests above find the requests and the button the same way (rule 4).
+    expect([...reassignQueries(requests), ...unclosedQueries(requests)]).toEqual([]);
+    expect(screen.queryByRole("button", { name: /^Appointments to reassign/ })).toBeNull();
+  });
+
+  // ---------- The doctor choice (F-12.4) ----------
+
+  const LEFT = { ...doctor, id: 8, lastName: "Departed", acceptsAppointments: false };
+  const ALSO_LEFT = { ...doctor, id: 9, lastName: "Gone", acceptsAppointments: false };
+  const withDoctors = (...doctors: (typeof doctor)[]) =>
+    server.use(http.get(`${API}/doctor`, () => HttpResponse.json(doctors)));
+
+  it.each([
+    { role: "Nurse", me: undefined },
+    { role: "Patient", me: 31 },
+  ] as { role: HospitalRole; me?: number }[])(
+    "BookAppointment_DoctorWhoTakesNoAppointments_IsNotOffered ($role)",
+    async ({ role, me }) => {
+      fixClock();
+      signedInAs([role]);
+      answer({ list: [], me });
+      withDoctors(doctor, LEFT);
+      const settled = trackDispatches();
+      const { user } = renderWithStore(<Appointment />);
+      await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+      await settled();
+
+      await user.click(screen.getByLabelText("Doctor"));
+
+      expect(await openOptions()).toEqual(["Test Doctor"]);
+    },
+  );
+
+  it("EditAppointment_CurrentDoctorTakesNoAppointments_StaysChosen_OtherInactiveOnesAreNotOffered", async () => {
+    asNurse();
+    const visit = { ...TO_REASSIGN[0], doctorId: 8, doctorName: "Test Departed" };
+    answer({ list: [visit] });
+    withDoctors(doctor, LEFT, ALSO_LEFT);
+    const bodies = answerEdit(visit, (body) => ({ ...visit, ...body, version: 2 }) as Dto);
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, 81);
+
+    await user.click(screen.getByLabelText("Doctor"));
+    expect(await openOptions()).toEqual(["Test Doctor", "Test Departed"]);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+
+    expect(bodies.map((body) => body.doctorId)).toEqual([8]);
+  });
+
+  it("DoctorFilter_DoctorWhoTakesNoAppointments_IsStillOffered", async () => {
+    asNurse();
+    answer({ list: [UPCOMING] });
+    withDoctors(doctor, LEFT);
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await findRow(51);
+    await settled();
+
+    await user.click(screen.getByLabelText("Filter by doctor"));
+
+    expect(await openOptions()).toEqual(["Test Doctor", "Test Departed"]);
   });
 });

@@ -1,0 +1,16 @@
+{
+  "id": "B-1744",
+  "control": "A booking waits for a deactivation in progress (R-174)",
+  "risks": [
+    "R-055",
+    "R-174"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            await _context.LockUserForShareAsync(accountId.Value, cancellationToken);\n",
+  "replace": "",
+  "level": "api",
+  "tests": [
+    "ConcurrentBookingTests.PostAppointment_QueuedBehindTheDeactivation_Returns409_AndStoresNothing"
+  ],
+  "expect_message": "the booking to queue behind the deactivation"
+}

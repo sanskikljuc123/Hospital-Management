@@ -1,0 +1,18 @@
+{
+  "id": "B-1740",
+  "control": "A visit that starts now is not a future one (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "a.DoctorId == doctorId && a.ScheduledAt > now",
+  "replace": "a.DoctorId == doctorId && a.ScheduledAt >= now",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "UserServiceTests.Deactivate_ReturnsTheNumberOfTheDoctorsFutureAppointments",
+      "row": "ticksFromNow: 0"
+    }
+  ],
+  "expect_message": "Expected: 0"
+}

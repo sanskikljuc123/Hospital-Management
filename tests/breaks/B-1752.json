@@ -1,0 +1,15 @@
+{
+  "id": "B-1752",
+  "control": "The count asks only for inactive doctors (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "open: true, doctorInactive: true, from",
+  "replace": "open: true, from",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_Staff_ShowsHowManyAppointmentsToReassign ($roles)"
+  ],
+  "expect_message": "to be 'Appointments to reassign ("
+}

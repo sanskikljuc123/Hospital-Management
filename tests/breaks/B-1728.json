@@ -6,8 +6,8 @@
     "R-067"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "if (staffLists) loadCount();",
-  "replace": "loadCount();",
+  "find": "if (staffLists) loadCounts();\n    //",
+  "replace": "loadCounts();\n    //",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_Patient_GetsNoUnclosedButtonAndSendsNoCount"

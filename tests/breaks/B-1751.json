@@ -1,0 +1,19 @@
+{
+  "id": "B-1751",
+  "control": "Every role reads whether a doctor takes appointments (Q-219)",
+  "risks": [
+    "R-055",
+    "R-132"
+  ],
+  "file": "backend/Domain/Dtos/DoctorCreationDto.cs",
+  "find": ",\n            AcceptsAppointments = AcceptsAppointments\n",
+  "replace": "\n",
+  "level": "api",
+  "tests": [
+    {
+      "test": "DoctorAdministrationTests.GetDoctor_AcceptsAppointments_IsTheSameForEveryRole",
+      "row": "Nurse"
+    }
+  ],
+  "expect_message": "Expected: (False, True)"
+}

@@ -6,8 +6,8 @@
     "R-067"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "{staffLists && (",
-  "replace": "{(",
+  "find": "{staffLists &&\n          toDoLists",
+  "replace": "{toDoLists",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > AppointmentsPage_Patient_GetsNoUnclosedButtonAndSendsNoCount"

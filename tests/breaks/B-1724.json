@@ -5,7 +5,7 @@
     "R-050"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "if (unclosedView) loadList();",
+  "find": "if (view) loadList();",
   "replace": "loadList();",
   "level": "component",
   "tests": [

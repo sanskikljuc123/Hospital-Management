@@ -1,0 +1,18 @@
+{
+  "id": "B-1737",
+  "control": "A visit confirmed before keeps its notes editable (Q-219)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": " && appointment.Status != AppointmentStatus.Confirmed\n",
+  "replace": "\n",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "InactiveDoctorTests.Appointment_OfAnInactiveDoctor_CanStillBeClosedOrGivenAway",
+      "row": "notes of a confirmed visit"
+    }
+  ],
+  "expect_message": "Expected: (Ok"
+}

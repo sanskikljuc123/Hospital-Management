@@ -1,0 +1,16 @@
+{
+  "id": "B-1745",
+  "control": "The count is taken after the save (R-174)",
+  "risks": [
+    "R-055",
+    "R-174"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "            if (user.IsActive != isActive)\n            {\n                user.IsActive = isActive;\n                await _context.SaveChangesAsync(cancellationToken);\n                _cache.Remove(CacheKey(user.KeycloakId));\n                await _audit.LogAsync(isActive ? AuditActions.UserActivated : AuditActions.UserDeactivated,\n                    nameof(User), user.Id, new { user.UserName }, cancellationToken: cancellationToken);\n            }\n\n            var answer = await Query<UserStatusResultDto>().FirstAsync(u => u.Id == id, cancellationToken);\n            // Counted after the save: it waits for a booking in progress, which is then counted (R-174).\n            answer.FutureAppointments = await FutureAppointmentsAsync(answer.DoctorId, cancellationToken);",
+  "replace": "            var early = await FutureAppointmentsAsync((await GetByIdAsync(id, cancellationToken))!.DoctorId, cancellationToken);\n            if (user.IsActive != isActive)\n            {\n                user.IsActive = isActive;\n                await _context.SaveChangesAsync(cancellationToken);\n                _cache.Remove(CacheKey(user.KeycloakId));\n                await _audit.LogAsync(isActive ? AuditActions.UserActivated : AuditActions.UserDeactivated,\n                    nameof(User), user.Id, new { user.UserName }, cancellationToken: cancellationToken);\n            }\n\n            var answer = await Query<UserStatusResultDto>().FirstAsync(u => u.Id == id, cancellationToken);\n            // Counted after the save: it waits for a booking in progress, which is then counted (R-174).\n            answer.FutureAppointments = early;",
+  "level": "api",
+  "tests": [
+    "ConcurrentBookingTests.PostAppointment_DeactivationArrivesWhileItIsSaved_Returns201_AndIsCounted"
+  ],
+  "expect_message": "Expected: 1"
+}
