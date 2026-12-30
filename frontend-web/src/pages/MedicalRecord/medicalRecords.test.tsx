@@ -28,6 +28,7 @@ import {
   signed,
   type RecordDto,
 } from "../../test/medicalRecordTestKit";
+import { namesakes, openOptions } from "../../test/admissionTestKit";
 import { formatLocal } from "../Appointment/localTime";
 
 // The Medical records page (RISK_REGISTER Q-106 … Q-113; design: qe-test-designer, 2026-12-08). Expected values are
@@ -72,7 +73,7 @@ const openAs = async (roles: HospitalRole[]) => {
   const rendered = renderWithStore(<MedicalRecord />);
   return rendered;
 };
-const choosePatient = (user: User) => choose(user, "Patient", "Test Patient 31");
+const choosePatient = (user: User) => choose(user, "Patient", "Test Patient 31 (1985-05-20)");
 const openEdit = async (user: User, id: number) => {
   await user.click(within(await findRecordRow(id)).getByRole("button", { name: "Edit" }));
   await screen.findByRole("button", { name: "Save" });
@@ -210,7 +211,7 @@ describe("a late list answer never replaces the patient chosen last @R-064", () 
     const settled = trackDispatches();
     const { user } = await openAs(["Nurse"]);
     await choosePatient(user);
-    await choose(user, "Patient", "Test Patient 32");
+    await choose(user, "Patient", "Test Patient 32 (1985-05-20)");
     await findRecordRow(52);
 
     release();
@@ -222,6 +223,23 @@ describe("a late list answer never replaces the patient chosen last @R-064", () 
         .map((row) => row.textContent?.includes("diagnosis 52")),
     ).toEqual([true]);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("two patients of the same name can be told apart @R-166", () => {
+  it("PatientPicker_NamesakesDifferByTheDateOfBirth_LoadsTheChosenOne", async () => {
+    answerRecords({ me: { nurseId: 12 }, list: [record(52, { patientId: 32 })] });
+    server.use(http.get(`${API}/Patient`, () => HttpResponse.json(namesakes)));
+    const requests = recordRequests();
+    const { user } = await openAs(["Nurse"]);
+
+    await user.click(screen.getByLabelText("Patient"));
+    await screen.findByTitle("Test Patient 31 (1990-01-02)");
+    expect(openOptions()).toEqual(["Test Patient 31 (1985-05-20)", "Test Patient 31 (1990-01-02)"]);
+    await user.click(screen.getByTitle("Test Patient 31 (1990-01-02)"));
+
+    await findRecordRow(52);
+    expect(recordListQueries(requests)).toEqual([{ patientId: "32" }]);
   });
 });
 

@@ -27,6 +27,7 @@ import {
   type Dto,
   type User,
 } from "../../test/appointmentTestKit";
+import { namesakes, openOptions } from "../../test/admissionTestKit";
 
 // The Appointments page (RISK_REGISTER Q-102, Q-103; design: qe-test-designer, 2026-12-07). Expected values are
 // literals (assertion rule 2): the texts from Q-103, the API's messages from AppointmentService.cs, the 403 text from
@@ -104,7 +105,7 @@ describe("the list asks the API for the right appointments @R-060", () => {
       const { user } = renderWithStore(<Appointment />);
       await settled();
 
-      await choose(user, "Filter by patient", "Test Patient 31");
+      await choose(user, "Filter by patient", "Test Patient 31 (1985-05-20)");
       await choose(user, "Filter by doctor", "Test Doctor");
       await user.clear(screen.getByLabelText("From"));
       await user.type(screen.getByLabelText("From"), "2027-03-29");
@@ -205,6 +206,54 @@ describe("a patient's booking is for their own record and 30 minutes @R-089", ()
         },
       ]);
     });
+  });
+});
+
+describe("two patients of the same name can be told apart @R-166", () => {
+  const OLDER = "Test Patient 31 (1985-05-20)";
+  const NAMESAKE = "Test Patient 31 (1990-01-02)";
+  const openAsNurse = () => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    answer({ list: [] });
+    server.use(http.get(`${API}/Patient`, () => HttpResponse.json(namesakes)));
+    return renderWithStore(<Appointment />).user;
+  };
+
+  it("PatientFilter_NamesakesDifferByTheDateOfBirth_ListsTheChosenOne", async () => {
+    const requests = recordRequests();
+    const user = openAsNurse();
+
+    await user.click(screen.getByLabelText("Filter by patient"));
+    await screen.findByTitle(NAMESAKE);
+    expect(openOptions()).toEqual([OLDER, NAMESAKE]);
+    await user.click(screen.getByTitle(NAMESAKE));
+
+    await waitFor(() => expect(listQueries(requests).slice(-1)[0]).toMatchObject({ patientId: "32" }));
+  });
+
+  it("BookAppointment_NamesakesDifferByTheDateOfBirth_BooksForTheChosenOne", async () => {
+    const booked: unknown[] = [];
+    const user = openAsNurse();
+    server.use(
+      http.post(`${API}/Appointment`, async ({ request }) => {
+        booked.push(((await request.json()) as { patientId: number }).patientId);
+        return HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+
+    await user.click(await screen.findByLabelText("Patient"));
+    await screen.findByTitle(NAMESAKE);
+    expect(openOptions()).toEqual([OLDER, NAMESAKE]);
+    await user.click(screen.getByTitle(NAMESAKE));
+    await choose(user, "Doctor", "Test Doctor");
+    await user.type(screen.getByLabelText("Date"), "2027-04-01");
+    await user.type(screen.getByLabelText("Time"), "09:00");
+    await user.click(screen.getByRole("button", { name: "Book" }));
+
+    expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+    expect(booked).toEqual([32]);
   });
 });
 
@@ -837,7 +886,7 @@ describe("reason, notes and names stay inside the page @R-090", () => {
     answer({ list: [listed] });
     server.use(http.get(`${API}/Appointment/51`, () => HttpResponse.json(listed)));
     const { user } = renderWithStore(<Appointment />);
-    await choose(user, "Filter by patient", "Test Patient 31");
+    await choose(user, "Filter by patient", "Test Patient 31 (1985-05-20)");
     await openEdit(user, 51);
 
     // Positive control: the texts are on the page, so their absence below could have failed (rule 4).
@@ -1280,7 +1329,7 @@ describe("the booking and edit bodies carry what the user left or cleared @R-059
       );
       const { user } = renderWithStore(<Appointment />);
       await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
-      await choose(user, "Patient", "Test Patient 31");
+      await choose(user, "Patient", "Test Patient 31 (1985-05-20)");
       await choose(user, "Doctor", "Test Doctor");
       await user.type(screen.getByLabelText("Date"), "2027-04-01");
       await user.type(screen.getByLabelText("Time"), "09:00");

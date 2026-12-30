@@ -42,7 +42,7 @@ import type {
 } from "../../types/MedicalRecord";
 import { UNLINKED_PATIENT } from "../Appointment/Appointment";
 import { formatLocal } from "../Appointment/localTime";
-import { hasOpenDraft, offeredStays } from "../Admission/admissionRules";
+import { hasOpenDraft, offeredStays, patientOption } from "../Admission/admissionRules";
 import MedicalRecordForm from "./MedicalRecordForm";
 import type { Editor, StayChoice } from "./MedicalRecordForm";
 import RecordHistory from "./RecordHistory";
@@ -426,8 +426,6 @@ const MedicalRecordPage: React.FC = () => {
     },
   ];
 
-  const fullName = (person: { firstName: string; lastName: string }) => `${person.firstName} ${person.lastName}`;
-
   return (
     <div className='service-container'>
       <div className='service-container--header'>
@@ -451,7 +449,7 @@ const MedicalRecordPage: React.FC = () => {
               optionFilterProp='label'
               className='medical-records--patient-select'
               onChange={(value?: number) => setPatientId(value ?? undefined)}
-              options={patients.map((patient) => ({ value: patient.id, label: fullName(patient) }))}
+              options={patients.map((patient) => ({ value: patient.id, label: patientOption(patient) }))}
             />
           </Form.Item>
         </Form>

@@ -30,6 +30,7 @@ import AppointmentForm from "./AppointmentForm";
 import CorrectStatusForm from "./CorrectStatusForm";
 import { correctionTargets, rowActions, statusChoices } from "./appointmentRules";
 import { endOfDay, formatLocal, startOfDay, today } from "./localTime";
+import { patientOption } from "../Admission/admissionRules";
 import "./Appointment.scss";
 
 /** What a patient whose account has no patient record sees (RISK_REGISTER Q-103 3, as Q-019). */
@@ -195,7 +196,7 @@ const AppointmentPage: React.FC = () => {
                 showSearch
                 optionFilterProp='label'
                 className='appointments--filter-select'
-                options={patients.map((patient) => ({ value: patient.id, label: fullName(patient) }))}
+                options={patients.map((patient) => ({ value: patient.id, label: patientOption(patient) }))}
               />
             </Form.Item>
             <Form.Item label='Filter by doctor' name='doctorId'>

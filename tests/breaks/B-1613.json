@@ -1,0 +1,15 @@
+{
+  "id": "B-1613",
+  "control": "The booking form tells namesakes apart (R-166)",
+  "risks": [
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "label: patientOption(patient) }",
+  "replace": "label: fullName(patient) }",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_NamesakesDifferByTheDateOfBirth_BooksForTheChosenOne"
+  ],
+  "expect_message": "Unable to find an element with the title"
+}
