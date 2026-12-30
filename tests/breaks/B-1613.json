@@ -1,18 +1,15 @@
 {
   "id": "B-1613",
-  "control": "A missed transfer lies before the discharge, not at it (Q-210)",
+  "control": "The booking form tells namesakes apart (R-166)",
   "risks": [
-    "R-160"
+    "R-166"
   ],
-  "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "transferredAt >= admission.DischargedAt",
-  "replace": "transferredAt > admission.DischargedAt",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "label: patientOption(patient) }",
+  "replace": "label: fullName(patient) }",
+  "level": "component",
   "tests": [
-    {
-      "test": "AdmissionServiceTests.LateTransfer_AtOrAfterTheDischarge_IsInvalid",
-      "row": "ticks: 0"
-    }
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_NamesakesDifferByTheDateOfBirth_BooksForTheChosenOne"
   ],
-  "expect_message": "The transfer must be"
+  "expect_message": "Unable to find an element with the title"
 }

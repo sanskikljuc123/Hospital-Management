@@ -1,15 +1,15 @@
 {
   "id": "B-1612",
-  "control": "A missed transfer may be entered however late; the 24 hours are for an open stay (Q-210)",
+  "control": "The patient filter of the Appointments page tells namesakes apart (R-166)",
   "risks": [
-    "R-160"
+    "R-166"
   ],
-  "file": "backend/Services/AdmissionService/AdmissionService.cs",
-  "find": "else if (transferredAt > now",
-  "replace": "if (transferredAt > now",
-  "level": "unit",
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "label: patientOption(patient) }",
+  "replace": "label: fullName(patient) }",
+  "level": "component",
   "tests": [
-    "AdmissionServiceTests.LateTransfer_ThirtyOneDaysBack_IsStoredAsSent"
+    "src/pages/Appointment/appointments.test.tsx > PatientFilter_NamesakesDifferByTheDateOfBirth_ListsTheChosenOne"
   ],
-  "expect_message": "the request must be accepted"
+  "expect_message": "Unable to find an element with the title"
 }
