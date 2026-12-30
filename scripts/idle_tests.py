@@ -14,7 +14,7 @@ Reports, by their content:
   - Stryker.NET and StrykerJS JSON (`files`, `testFiles`, and per mutant `coveredBy` and `killedBy`). Every test that
     fails is recorded only with `disable-bail` (Stryker.NET) or `disableBail` (StrykerJS); without it a mutant names
     only the first test that failed, so a test may look idle that is not: --fail-on only a project whose runs set it.
-  - the files scripts/authz_mutants.py and scripts/validation_mutants.py write to $MUTATION_KILLS: one JSON object per
+  - the files scripts/authz_mutants.py, validation_mutants.py and rule_mutants.py write to $MUTATION_KILLS: one JSON object per
     line, {"mutant": ..., "killedBy": [...]}. They name no test that passed, so on their own they add no idle test.
 
 An idle test that is right as it is carries, directly above its attributes:

@@ -75,6 +75,25 @@ public sealed class AppointmentRulesTests : IDisposable
         Assert.Single(_bed.Notifications.Sent);  // the first booking's only
     }
 
+    // The longest visit allowed is 480 minutes: 08:00–16:00.
+    [Theory]
+    [InlineData(15, 59, ResultStatus.Conflict, "The doctor already has an appointment in that time slot")] // its last minute
+    [InlineData(16, 0, ResultStatus.Ok, null)] // starts where it ends
+    [Trait("Risk", "R-009")]
+    [Trait("Scenario", "F-03.3")]
+    [Trait("Scenario", "F-03.4")]
+    public async Task Book_AtTheEndOfTheLongestVisit_IsConflictUntilItEnds(int hour, int minute, ResultStatus expected, string? refusal)
+    {
+        await _bed.BookAsync(At(1, 8), durationMinutes: 480);
+
+        var result = await _bed.Service.CreateAsync(new AppointmentCreateDto
+        {
+            PatientId = _bed.PatientId, DoctorId = _bed.DoctorId, ScheduledAt = At(1, hour, minute), DurationMinutes = 30
+        });
+
+        Assert.Equal((expected, refusal), (result.Status, result.Error));
+    }
+
     [Theory]
     [InlineData(8, 30)] // 08:30–09:00 ends where the other starts
     [InlineData(9, 30)] // 09:30–10:00 starts where the other ends
@@ -230,6 +249,34 @@ public sealed class AppointmentRulesTests : IDisposable
 
         Assert.Equal(ResultStatus.Conflict, result.Status);
         Assert.Equal(At(1, 9), (await _bed.Db.Appointments.FindAsync(a.Id))!.ScheduledAt);
+        Assert.Equal(auditBefore, _bed.Audit.Entries.Count);
+    }
+
+    // One row per field the rule names (F-05.7); the time and the doctor have tests of their own, above and below.
+    [Theory]
+    [InlineData("service")]
+    [InlineData("duration")]
+    [Trait("Risk", "R-053")]
+    [Trait("Risk", "R-014")]
+    [Trait("Scenario", "F-05.7")]
+    public async Task ChangeOnlyTheServiceOrTheDuration_AfterTheStart_IsConflict_AndNothingChanges(string field)
+    {
+        var other = new Service { Name = "Other synthetic service" };
+        _bed.Db.Services.Add(other);
+        await _bed.Db.SaveChangesAsync();
+        var a = await _bed.BookAsync(At(1, 9)); // 30 minutes, without a service
+        _bed.AdvanceTo(At(1, 9, 5));
+        var auditBefore = _bed.Audit.Entries.Count;
+        var change = AppointmentTestBed.UpdateOf(a, AppointmentStatus.Scheduled);
+        if (field == "service") change.ServiceId = other.Id;
+        else change.DurationMinutes = 45;
+
+        var result = await _bed.Service.UpdateAsync(a.Id, change);
+
+        Assert.Equal((ResultStatus.Conflict, "An appointment that has started cannot be moved; set it to Completed or NoShow"),
+            (result.Status, result.Error));
+        var stored = (await _bed.Db.Appointments.FindAsync(a.Id))!;
+        Assert.Equal((null, 30), (stored.ServiceId, stored.DurationMinutes));
         Assert.Equal(auditBefore, _bed.Audit.Entries.Count);
     }
 

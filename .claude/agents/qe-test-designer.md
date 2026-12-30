@@ -43,6 +43,8 @@ Read these and follow them throughout:
    - Assert the exact status **and** the state the risk is about (data not created, not changed, not in
      the body). A status code alone is not enough for a BOLA or tampering risk.
    - Include the negative cases: wrong identity, missing ID, other patient's ID, boundary values.
+   - When a rule lists several items (fields, statuses, roles, conditions), each item gets its own case or `[Theory]`
+     row in which only that item differs, so removing any one of them from the rule makes a test fail.
    - Every assertion follows the assertion rules in TEST_STRATEGY §4 (rules 1–21). A design that needs an
      exception says which rule and why, so the comment can go into the code.
 3. **Check that each test fails for its own reason** (rule 21). For every test give:

@@ -21,7 +21,7 @@ DIFF = "- id: diff"
 DETECTION = "- name: Change detection succeeded"
 SUMMARY = "- name: Undetected mutants on changed lines"
 AREAS_UNSET = {"SERVICES": "", "API": "", "AUTH": "", "FRONTEND": "", "CONTROLLERS": "", "INFRASTRUCTURE": "", "DATA": "",
-               "ENDPOINTS": "", "DTOS": ""}
+               "ENDPOINTS": "", "DTOS": "", "RULES": ""}
 SKIPPED_SUMMARY = ("End-to-end journeys (G7): not run (not applicable): only docs, other tests, tooling or housekeeping "
                    "changed.\nNext step: to run the journeys anyway, add the label `e2e` to the pull request.\n")
 LABELLED_SUMMARY = ("End-to-end journeys (G7) run, because the pull request has the label `e2e`; the changed files alone "

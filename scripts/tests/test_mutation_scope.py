@@ -74,29 +74,32 @@ class NightlyJobs(unittest.TestCase):
         services = job("stryker")
         self.assertIn("timeout-minutes: 75", services)
         for other in ("stryker-config.infrastructure.json", "stryker-config.data.json", "validation_mutants.py",
-                      "npx stryker"):
+                      "rule_mutants.py", "npx stryker"):
             self.assertNotIn(other, services)
 
     def test_each_newer_area_runs_nightly_in_its_own_job(self):
         expected = {"stryker-infrastructure": "stryker-config.data.json", "stryker-endpoints": "stryker-config.endpoints.json",
                     "validation-attributes": "validation_mutants.py",
-                    "frontend-mutation": "--incremental"}
+                    "rule-mutants": "rule_mutants.py", "frontend-mutation": "--incremental"}
         for name, marker in expected.items():
             with self.subTest(name):
                 text = job(name)
                 self.assertIn("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'", text)
                 self.assertIn(marker, text)
 
-    def test_the_validation_mutants_are_shared_by_parts_numbered_without_a_gap(self):
+    def test_the_mutants_of_a_script_are_shared_by_parts_numbered_without_a_gap(self):
         # job-total is the number of entries: [1, 2, 2] would leave part 3 of 3 out, and every job would be green.
-        text = job("validation-attributes")
-        parts = [int(n) for n in re.search(r"^        part: \[([\d, ]+)\]", text, re.M).group(1).split(",")]
-        self.assertGreater(len(parts), 1)
-        self.assertEqual(list(range(1, len(parts) + 1)), parts)
-        self.assertIn("          PART: ${{ matrix.part }}/${{ strategy.job-total }}\n"
-                      '        run: python3 -I scripts/validation_mutants.py --part "$PART"\n', text)
-        self.assertIn("      fail-fast: false", text)
-        self.assertNotRegex(text, r"(?m)^\s+(?:exclude|include|continue-on-error):")
+        for name, command in (("validation-attributes", 'scripts/validation_mutants.py --part "$PART"'),
+                              ("rule-mutants", 'scripts/rule_mutants.py --report-only --part "$PART"')):
+            with self.subTest(name):
+                text = job(name)
+                parts = [int(n) for n in re.search(r"^        part: \[([\d, ]+)\]", text, re.M).group(1).split(",")]
+                self.assertGreater(len(parts), 1)
+                self.assertEqual(list(range(1, len(parts) + 1)), parts)
+                self.assertIn("          PART: ${{ matrix.part }}/${{ strategy.job-total }}\n"
+                              f"        run: python3 -I {command}\n", text)
+                self.assertIn("      fail-fast: false", text)
+                self.assertNotRegex(text, r"(?m)^\s+(?:exclude|include|continue-on-error):")
 
     def test_the_first_run_of_the_component_tests_may_take_longer_than_the_default_five_minutes(self):
         stryker = (ROOT / "frontend-web" / "stryker.config.mjs").read_text(encoding="utf-8")
