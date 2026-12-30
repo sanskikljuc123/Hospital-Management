@@ -561,7 +561,7 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         Assert.Equal((1, ""), Stored());
 
         _clock.Advance(TimeSpan.FromMicroseconds(1));
-        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((ResultStatus.Ok, null), await AskAsync());
         Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
         Assert.Equal(EmergencyAccessReason.UrgentConsultation,
             _db.EmergencyAccessGrants.AsNoTracking().Single(g => g.Id != first.Id).Reason); // the new reason
@@ -578,7 +578,7 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         Assert.True((await Service.EndAsync((await GrantAsync()).Id)).Success, "setup: the holder ends it"); // rule 18
         _audit.Entries.Clear();
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((ResultStatus.Ok, null), await AskAsync());
         Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
     }
 
@@ -590,7 +590,7 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         await EndByAdminAsync((await GrantAsync()).Id);
         Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync()); // the block exists (rule 4)
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync(NewPatient()));
+        Assert.Equal((ResultStatus.Ok, null), await AskAsync(NewPatient()));
         Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
     }
 
@@ -606,7 +606,7 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         Assert.Equal((ResultStatus.Conflict, AdminEnded), await AskAsync()); // the block exists (rule 4)
         BecomeNew(role, "sub-colleague");
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((ResultStatus.Ok, null), await AskAsync());
         Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
     }
 
@@ -649,7 +649,7 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         _audit.Entries.Clear();
         LinkAndBecome(Roles.Doctor, _doctorId, "sub-new-account");
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), await AskAsync());
+        Assert.Equal((ResultStatus.Ok, null), await AskAsync());
         Assert.Equal((2, "EmergencyAccess.Granted"), Stored());
     }
 

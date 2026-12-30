@@ -294,9 +294,9 @@ public sealed class AppointmentBoundaryTests : IDisposable
 
         var result = await _bed.Service.DeleteAsync(a.Id);
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
         Assert.Empty(_bed.Db.Appointments);
-        Assert.Equal(new[] { ("Appointment.Deleted", (object?)a.Id) }, _bed.Audit.Entries.Select(e => (e.Action, (object?)e.EntityId)).ToArray());
+        Assert.Equal(new[] { ("Appointment.Deleted", (object?)a.Id) }, _bed.Audit.Entries.Select(e => (e.Action, e.EntityId)).ToArray());
     }
 
     // ---------- Notifications (ARCHITECTURE D-8: recorded with the change) ----------
