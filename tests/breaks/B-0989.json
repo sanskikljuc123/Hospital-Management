@@ -12,7 +12,8 @@
     {
       "test": "AdmissionServiceTests.AfterACorrection_TheUndoneMovesLimitNoTime",
       "row": "\"discharge\""
-    }
+    },
+    "AdmissionServiceTests.LateTransfer_AfterCorrections_ShowsOnlyTheRightMove"
   ],
   "expect_message": "the request must be accepted"
 }

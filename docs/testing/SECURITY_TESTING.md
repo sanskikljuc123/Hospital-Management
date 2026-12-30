@@ -198,6 +198,8 @@ Y, where P is admitted under D2; doctor DZ and nurse NZ work in Z (`StayAccessTe
 | DZ or NZ lists; reads, saves, deletes or adds an addendum, DZ also signs, on P's draft, signed record or an unknown id | The list leaves them out; the same empty 403 for each; nothing changes |
 | D2 transfers P to Z under DZ; the admission is then cancelled (F-22.6) | DZ and NZ gain the access, D2, D3 and NY keep it; then all are outside (Q-178) |
 | An administrator corrects the transfer to Z, also after a change of doctor there; the same when Z also has a visit, an earlier stay, or had this stay before (F-22.16) | DZ, NZ and the other doctors of Z are outside, D2, D3 and NY keep the access; Z keeps it too (Q-196) |
+| D2 enters a missed transfer of P to Z after the discharge; the same after a wrong transfer to another department was corrected (F-22.23) | DZ and NZ are outside before it and in from the entry on, D2, D3 and NY keep the access, the wrong department stays outside (Q-209) |
+| DZ enters that transfer to their own department, to read a former patient's history (F-22.23) | 403 with the reason; the stay, its audit and the access of Z are unchanged (R-168) |
 | A nurse of Z started a draft for DZ before that correction (`StayRecordTests`) | The nurse gets an empty 403; DZ saves and signs it, starts no other (403 with the reason); after deleting the only draft DZ is outside (Q-198) |
 | D2 hands P to another doctor of Y, then moves to another department (`CareTeamPropertyTests`) | D2 keeps the access (Q-186, Q-187) |
 | P's draft on the stay was started before the transfer to Z: NY saves it; a nurse of Z saves it; the doctor named on it signs; Z's responsible doctor signs (`StayRecordTests`) | 200; 403 with the reason; 200; 403 with the reason (Q-179) |

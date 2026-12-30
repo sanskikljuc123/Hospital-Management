@@ -1,0 +1,19 @@
+{
+  "id": "B-1637",
+  "control": "A missed transfer without a date or a time is not sent, and the form says what is missing (Q-213)",
+  "risks": [
+    "R-160",
+    "R-060"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "!value && (required || getFieldValue(other)) ?",
+  "replace": "!value && getFieldValue(other) ?",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Admission/admissions.test.tsx > LateTransferTime_With_$name _IsAskedFor",
+      "row": "neither"
+    }
+  ],
+  "expect_message": "Unable to find"
+}

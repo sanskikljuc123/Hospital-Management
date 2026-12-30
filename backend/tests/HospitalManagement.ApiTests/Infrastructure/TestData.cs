@@ -492,11 +492,11 @@ public sealed class TestData
         return id;
     }
 
-    /// <summary>A doctor of the stay's department moves it to another department, now, under the doctor given; asserts 200 (rule 18).</summary>
-    public async Task TransferAsync(TestUser doctor, int stayId, int departmentId, int responsibleDoctorId)
+    /// <summary>A doctor of the stay's department moves it to another department, now or at the time given, under the doctor given; asserts 200 (rule 18).</summary>
+    public async Task TransferAsync(TestUser doctor, int stayId, int departmentId, int responsibleDoctorId, DateTime? transferredAt = null)
     {
         using var client = _factory.ClientFor(doctor);
-        using var response = await client.PostAsJsonAsync($"/api/Admission/{stayId}/transfer", new { departmentId, responsibleDoctorId }, Json);
+        using var response = await client.PostAsJsonAsync($"/api/Admission/{stayId}/transfer", new { departmentId, responsibleDoctorId, transferredAt }, Json);
         Assert.True(response.StatusCode == HttpStatusCode.OK, $"the patient must be transferred, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
     }
 

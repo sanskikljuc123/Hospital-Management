@@ -1,0 +1,15 @@
+{
+  "id": "B-1632",
+  "control": "The dialog of a missed transfer says who will read the history (Q-213)",
+  "risks": [
+    "R-168"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "<p>{CHOSEN_HISTORY_NOTICE}</p>",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > LateTransfer_ShowsThePeriodAndTheAccess_SendsTheChosenValues"
+  ],
+  "expect_message": "Unable to find"
+}

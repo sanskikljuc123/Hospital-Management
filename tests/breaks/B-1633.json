@@ -1,0 +1,16 @@
+{
+  "id": "B-1633",
+  "control": "A missed transfer is sent with its time (Q-209)",
+  "risks": [
+    "R-160",
+    "R-166"
+  ],
+  "file": "frontend-web/src/pages/Admission/AdmissionForms.tsx",
+  "find": "onSubmit({ departmentId, responsibleDoctorId, transferredAt: momentOf(moment) }), ); const { after",
+  "replace": "onSubmit({ departmentId, responsibleDoctorId }), ); const { after",
+  "level": "component",
+  "tests": [
+    "src/pages/Admission/admissions.test.tsx > LateTransfer_ShowsThePeriodAndTheAccess_SendsTheChosenValues"
+  ],
+  "expect_message": "to deeply equal"
+}

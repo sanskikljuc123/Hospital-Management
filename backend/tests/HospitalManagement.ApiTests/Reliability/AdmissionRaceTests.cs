@@ -9,7 +9,7 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// <summary>
 /// R-160: two requests at the same moment that each looked before the other wrote. Every action on a stay locks the rows it
 /// decides on, so the second one waits and then sees the first: one open stay per patient, one end per stay, no open stay of
-/// an archived patient or in a deleted department (BUSINESS_FLOWS F-22.3, F-22.6, F-22.11, F-22.15, F-22.16). Real PostgreSQL. The requests
+/// an archived patient or in a deleted department (BUSINESS_FLOWS F-22.3, F-22.6, F-22.11, F-22.15, F-22.16, F-22.23). Real PostgreSQL. The requests
 /// are queued one by one behind a row the test holds, so the first is known; each test reads what was stored (rule 20).
 /// Departments X and Y have one doctor each.
 /// </summary>
@@ -62,6 +62,10 @@ public class AdmissionRaceTests : IAsyncLifetime
     private Request TransferToY(int id) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/transfer",
         new { departmentId = _y, responsibleDoctorId = _doctorYId }, "the transfer to Y");
 
+    /// <summary>The same with a time, as it is entered after the discharge (Q-209).</summary>
+    private Request LateTransferToY(int id, double hoursAgo = 2) => new(_doctorX, HttpMethod.Post, $"/api/Admission/{id}/transfer",
+        new { departmentId = _y, responsibleDoctorId = _doctorYId, transferredAt = DateTime.UtcNow.AddHours(-hoursAgo) }, "the late transfer to Y");
+
     private Request CorrectTransferTo(int departmentId, int id) => new(_data.AdminUser, HttpMethod.Post, $"/api/Admission/{id}/correct-transfer",
         new { departmentId, reason = "Moved to the wrong department" }, "the correction");
 
@@ -83,6 +87,29 @@ public class AdmissionRaceTests : IAsyncLifetime
     private async Task RunInOrderAsync(RowLockHolder held, Request first, HttpStatusCode firstStatus,
         Request second, HttpStatusCode secondStatus, string secondRefusal)
     {
+        var (firstResponse, secondResponse) = await QueueAsync(held, first, second);
+        using (firstResponse)
+        using (secondResponse)
+        {
+            await AssertAnsweredAsync(first, firstStatus, firstResponse);
+            await ErrorBody.AssertRefusedAsync(secondResponse, secondStatus, secondRefusal);
+        }
+    }
+
+    /// <summary>As <see cref="RunInOrderAsync"/>, but the second request is allowed too; the test then reads what was stored (rule 20).</summary>
+    private async Task RunBothInOrderAsync(RowLockHolder held, Request first, HttpStatusCode firstStatus, Request second, HttpStatusCode secondStatus)
+    {
+        var (firstResponse, secondResponse) = await QueueAsync(held, first, second);
+        using (firstResponse)
+        using (secondResponse)
+        {
+            await AssertAnsweredAsync(first, firstStatus, firstResponse);
+            await AssertAnsweredAsync(second, secondStatus, secondResponse);
+        }
+    }
+
+    private async Task<(HttpResponseMessage First, HttpResponseMessage Second)> QueueAsync(RowLockHolder held, Request first, Request second)
+    {
         await using var row = held;
         var sentFirst = SendAsync(first);
         await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, held.ProcessId, 1, TimeSpan.FromSeconds(30), first.What + " to wait on the locked row");
@@ -90,12 +117,12 @@ public class AdmissionRaceTests : IAsyncLifetime
         await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, held.ProcessId, 2, TimeSpan.FromSeconds(30), second.What + " to wait behind " + first.What);
         await held.ReleaseAsync();
 
-        using var firstResponse = await sentFirst;
-        using var secondResponse = await sentSecond;
-        Assert.True(firstStatus == firstResponse.StatusCode,
-            $"{first.What} came first and must answer {firstStatus}, got {firstResponse.StatusCode}: {await firstResponse.Content.ReadAsStringAsync()}");
-        await ErrorBody.AssertRefusedAsync(secondResponse, secondStatus, secondRefusal);
+        return (await sentFirst, await sentSecond);
     }
+
+    private static async Task AssertAnsweredAsync(Request request, HttpStatusCode expected, HttpResponseMessage response) =>
+        Assert.True(expected == response.StatusCode,
+            $"{request.What} must answer {expected}, got {response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
 
     /// <summary>Every audited action on the patient's stays, oldest stay first, each stay's newest first: a refusal adds none.</summary>
     private async Task<string[]> AuditedAsync()
@@ -247,6 +274,119 @@ public class AdmissionRaceTests : IAsyncLifetime
         Assert.Equal(transferFirst ? new[] { "Admission.Transferred", "Admission.Created" } : new[] { "Admission.Created" }, await AuditedAsync());
         Assert.Equal(transferFirst ? new[] { "Department.Created" } : new[] { "Department.Deleted", "Department.Created" },
             await _data.AuditActionsAsync("Department", _y));
+    }
+
+    [Theory]
+    [InlineData(false)] // the same request again
+    [InlineData(true)] // another doctor of X, to a third department
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-163")]
+    [Trait("Scenario", "F-22.23")]
+    public async Task LateTransfer_TwoAtOnce_IsStoredOnce(bool anotherDoctor)
+    {
+        var id = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+        var second = LateTransferToY(id);
+        if (anotherDoctor)
+        {
+            var z = await _data.CreateDepartmentAsync();
+            var (colleague, _) = await _data.LinkedDoctorAsync(_x);
+            var (_, doctorZId) = await _data.LinkedDoctorAsync(z);
+            second = second with { Caller = colleague, Body = new { departmentId = z, responsibleDoctorId = doctorZId, transferredAt = DateTime.UtcNow.AddHours(-2) } };
+        }
+
+        await RunInOrderAsync(await RowLockHolder.LockAdmissionAsync(_fixture.ConnectionString, id), LateTransferToY(id), HttpStatusCode.OK,
+            second, HttpStatusCode.Forbidden, "Only a doctor of the patient's current department can transfer the patient");
+
+        Assert.Equal((id, "Discharged", _y), Assert.Single(await _data.StaysInDbAsync(_patient)));
+        Assert.Equal(new[] { (_x, _y, _doctorXId) }, await _data.StayChangesInDbAsync(id));
+        Assert.Equal(new[] { "Admission.Transferred", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+    }
+
+    // The patient's row is held without its key, as above: only a transfer that locks the patient itself waits.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // then both are allowed, as for any discharged stay (Q-212)
+    [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-044")]
+    [Trait("Scenario", "F-22.23")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task LateTransferAndArchive_AtOnce_NoTransferAfterTheArchive(bool archiveFirst)
+    {
+        var id = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+        var held = await RowLockHolder.LockPatientExceptKeyAsync(_fixture.ConnectionString, _patient);
+
+        await (archiveFirst
+            ? RunInOrderAsync(held, Archive, HttpStatusCode.NoContent, LateTransferToY(id), HttpStatusCode.Conflict, Archived)
+            : RunBothInOrderAsync(held, LateTransferToY(id), HttpStatusCode.OK, Archive, HttpStatusCode.NoContent));
+
+        Assert.Equal((id, "Discharged", archiveFirst ? _x : _y), Assert.Single(await _data.StaysInDbAsync(_patient)));
+        Assert.True(await IsArchivedAsync(), "the archive is allowed whichever comes first");
+        Assert.Equal(archiveFirst
+            ? new[] { "Admission.Discharged", "Admission.Created" }
+            : new[] { "Admission.Transferred", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // then both are allowed, as for any discharged stay (Q-212)
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.23")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task LateTransferAndDeletingTheNewDepartment_AtOnce_NoTransferToADeletedOne(bool deleteFirst)
+    {
+        var id = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+        var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _y);
+
+        await (deleteFirst
+            ? RunInOrderAsync(held, DeleteY, HttpStatusCode.NoContent, LateTransferToY(id), HttpStatusCode.BadRequest, $"Department with ID {_y} not found")
+            : RunBothInOrderAsync(held, LateTransferToY(id), HttpStatusCode.OK, DeleteY, HttpStatusCode.NoContent));
+
+        Assert.Equal((id, "Discharged", deleteFirst ? _x : _y), Assert.Single(await _data.StaysInDbAsync(_patient)));
+        Assert.Equal(deleteFirst
+            ? new[] { "Admission.Discharged", "Admission.Created" }
+            : new[] { "Admission.Transferred", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+        Assert.Equal(new[] { "Department.Deleted", "Department.Created" }, await _data.AuditActionsAsync("Department", _y));
+    }
+
+    [Theory]
+    [InlineData(2)] // before the discharge an hour ago
+    [InlineData(0.5)] // after it
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.23")]
+    public async Task DischargeThenTransferWithATime_AtOnce_IsKeptOnlyBeforeTheDischarge(double hoursAgo)
+    {
+        var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId, DateTime.UtcNow.AddHours(-3));
+        var discharge = Discharge(id) with { Body = new { dischargedAt = DateTime.UtcNow.AddHours(-1) } };
+        var held = await RowLockHolder.LockAdmissionAsync(_fixture.ConnectionString, id);
+        var kept = hoursAgo > 1;
+
+        await (kept
+            ? RunBothInOrderAsync(held, discharge, HttpStatusCode.OK, LateTransferToY(id, hoursAgo), HttpStatusCode.OK)
+            : RunInOrderAsync(held, discharge, HttpStatusCode.OK, LateTransferToY(id, hoursAgo), HttpStatusCode.BadRequest,
+                "The transfer must be before the discharge"));
+
+        Assert.Equal((id, "Discharged", kept ? _y : _x), Assert.Single(await _data.StaysInDbAsync(_patient)));
+        Assert.Equal(kept
+            ? new[] { "Admission.Transferred", "Admission.Discharged", "Admission.Created" }
+            : new[] { "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.23")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task ReopeningThenLateTransfer_AtOnce_FollowsTheOpenStaysRules()
+    {
+        // Positive control (rule 4): LateTransfer_BeforeARecordOrAChangeOfDoctor_* (unit) accepts it while the stay is discharged.
+        var id = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+        using (var written = await SendAsync(WriteRecord(id))) Assert.Equal(HttpStatusCode.Created, written.StatusCode); // rule 18
+
+        await RunInOrderAsync(await RowLockHolder.LockAdmissionAsync(_fixture.ConnectionString, id), Reopen(id), HttpStatusCode.OK,
+            LateTransferToY(id), HttpStatusCode.BadRequest,
+            "The transfer must be after the last change of the responsible doctor and the last medical record of the stay");
+
+        Assert.Equal((id, "Admitted", _x), Assert.Single(await _data.StaysInDbAsync(_patient)));
+        Assert.Equal(new[] { "Admission.DischargeCorrected", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
     }
 
     [Fact]

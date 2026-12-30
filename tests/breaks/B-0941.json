@@ -9,7 +9,8 @@
   "replace": "",
   "level": "unit",
   "tests": [
-    "AdmissionServiceTests.Discharge_AtOrBeforeTheLastOfTwoTransfers_IsInvalid"
+    "AdmissionServiceTests.Discharge_AtOrBeforeTheLastOfTwoTransfers_IsInvalid",
+    "AdmissionServiceTests.CorrectDischarge_AfterALateTransfer_ContinuesInTheNewDepartment"
   ],
   "expect_message": "The discharge must be"
 }

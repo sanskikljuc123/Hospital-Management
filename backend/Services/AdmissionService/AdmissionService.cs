@@ -27,6 +27,7 @@ namespace Services.AdmissionService
         public const string TransferredWithoutTimeZone = "transferredAt must include a time zone: end it with Z (UTC) or an offset such as +01:00";
         public const string TransferOutsideLast24Hours = "The transfer time must be within the last 24 hours";
         public const string TransferTooEarly = "The transfer must be after the admission and the last transfer";
+        public const string TransferNotBeforeDischarge = "The transfer must be before the discharge";
         public const string TransferBeforeLastEntry =
             "The transfer must be after the last change of the responsible doctor and the last medical record of the stay";
         public const string OnlyDepartmentDoctorChangesDoctor =
@@ -43,7 +44,7 @@ namespace Services.AdmissionService
         public const string NoTransfer = "The admission has no transfer to correct";
         public const string DepartmentGone = "The department of this admission no longer exists";
 
-        /// <summary>How far back an admission (Q-180) or a transfer (Q-188) may be entered.</summary>
+        /// <summary>How far back an admission (Q-180) or a transfer of an open stay (Q-188) may be entered.</summary>
         private static readonly TimeSpan LateEntry = TimeSpan.FromHours(24);
 
         private readonly ApplicationDbContext _context;
@@ -137,14 +138,19 @@ namespace Services.AdmissionService
         public async Task<ServiceResult<AdmissionDto>> TransferAsync(int id, AdmissionTransferDto dto,
             CancellationToken cancellationToken = default)
         {
-            var (admission, refused) = await OpenStayOfDoctorAsync(id, OnlyDepartmentDoctorTransfers, cancellationToken);
+            var (admission, refused) = await StayOfDoctorAsync(id, OnlyDepartmentDoctorTransfers, missedTransfer: dto.TransferredAt != null, cancellationToken);
             if (admission == null) return refused!;
 
-            // The new department's row is locked after the stay's, so a delete of it waits and then sees the open stay (R-160).
+            // The new department's row is locked after the stay's, so a delete of it waits and then sees the open stay; one that came first is seen here (R-160).
             var departmentId = dto.DepartmentId!.Value;
             if (departmentId == admission.DepartmentId) return ServiceResult<AdmissionDto>.Invalid(AlreadyInDepartment);
             if (await _context.FindDepartmentForUpdateAsync(departmentId, cancellationToken) == null)
                 return ServiceResult<AdmissionDto>.Invalid($"Department with ID {departmentId} not found");
+            // A transfer missed until after the discharge is entered on the closed stay, which stays closed (Q-209). The patient's
+            // row is locked last, as in an admission, so an archive at the same moment waits or is seen here.
+            var discharged = admission.Status == AdmissionStatus.Discharged;
+            if (discharged && (await _context.FindPatientForUpdateAsync(admission.PatientId, cancellationToken))!.ArchivedAt != null)
+                return ServiceResult<AdmissionDto>.Conflict(PatientRules.Archived);
             var doctorId = dto.ResponsibleDoctorId!.Value;
             if (!await WorksInAsync(doctorId, departmentId, cancellationToken))
                 return ServiceResult<AdmissionDto>.Invalid(DoctorNotOfNewDepartment);
@@ -152,12 +158,18 @@ namespace Services.AdmissionService
             var now = UtcNow;
             if (dto.TransferredAt is { Kind: DateTimeKind.Unspecified }) return ServiceResult<AdmissionDto>.Invalid(TransferredWithoutTimeZone);
             var transferredAt = dto.TransferredAt is { } sent ? WholeMicroseconds(sent.ToUniversalTime()) : now;
-            if (transferredAt > now || transferredAt < now - LateEntry) return ServiceResult<AdmissionDto>.Invalid(TransferOutsideLast24Hours);
+            // The discharge limits a missed transfer, however long ago it was (Q-210).
+            if (discharged)
+            {
+                if (transferredAt >= admission.DischargedAt) return ServiceResult<AdmissionDto>.Invalid(TransferNotBeforeDischarge);
+            }
+            else if (transferredAt > now || transferredAt < now - LateEntry) return ServiceResult<AdmissionDto>.Invalid(TransferOutsideLast24Hours);
             if (transferredAt <= admission.AdmittedAt || transferredAt <= await LastTransferAsync(id, cancellationToken))
                 return ServiceResult<AdmissionDto>.Invalid(TransferTooEarly);
-            // What was done since shows the patient still here (Q-197). A deleted draft does not count.
-            if (await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt && c.CorrectedAt == null, cancellationToken)
-                || await _context.MedicalRecords.AnyAsync(m => m.AdmissionId == id && m.DeletedAt == null && m.CreatedAt >= transferredAt, cancellationToken))
+            // What was done since shows the patient still here (Q-197). A deleted draft does not count, and nothing does after the
+            // discharge: a discharge letter would refuse every missed transfer (Q-211).
+            if (!discharged && (await _context.AdmissionChanges.AnyAsync(c => c.AdmissionId == id && c.ChangedAt >= transferredAt && c.CorrectedAt == null, cancellationToken)
+                || await _context.MedicalRecords.AnyAsync(m => m.AdmissionId == id && m.DeletedAt == null && m.CreatedAt >= transferredAt, cancellationToken)))
                 return ServiceResult<AdmissionDto>.Invalid(TransferBeforeLastEntry);
 
             var change = ChangeTo(admission, departmentId, doctorId, transferredAt);
@@ -172,7 +184,7 @@ namespace Services.AdmissionService
         public async Task<ServiceResult<AdmissionDto>> ChangeResponsibleDoctorAsync(int id, AdmissionResponsibleDoctorDto dto,
             CancellationToken cancellationToken = default)
         {
-            var (admission, refused) = await OpenStayOfDoctorAsync(id, OnlyDepartmentDoctorChangesDoctor, cancellationToken);
+            var (admission, refused) = await StayOfDoctorAsync(id, OnlyDepartmentDoctorChangesDoctor, missedTransfer: false, cancellationToken);
             if (admission == null) return refused!;
 
             var doctorId = dto.ResponsibleDoctorId!.Value;
@@ -192,7 +204,7 @@ namespace Services.AdmissionService
         public async Task<ServiceResult<AdmissionDto>> DischargeAsync(int id, AdmissionDischargeDto dto,
             CancellationToken cancellationToken = default)
         {
-            var (admission, refused) = await OpenStayOfDoctorAsync(id, OnlyDepartmentDoctorDischarges, cancellationToken);
+            var (admission, refused) = await StayOfDoctorAsync(id, OnlyDepartmentDoctorDischarges, missedTransfer: false, cancellationToken);
             if (admission == null) return refused!;
 
             var now = UtcNow;
@@ -308,16 +320,20 @@ namespace Services.AdmissionService
 
         private static DateTime WholeMicroseconds(DateTime time) => time.AddTicks(-(time.Ticks % TimeSpan.TicksPerMicrosecond));
 
-        /// <summary>The open stay, its row locked, for a linked doctor of its current department; otherwise the refusal.</summary>
-        private async Task<(Admission? Stay, ServiceResult<AdmissionDto>? Refused)> OpenStayOfDoctorAsync(int id, string onlyDepartmentDoctor,
-            CancellationToken cancellationToken)
+        /// <summary>
+        /// The open stay, or for a <paramref name="missedTransfer"/> also a discharged one (Q-209), its row locked, for a linked
+        /// doctor of its current department; otherwise the refusal.
+        /// </summary>
+        private async Task<(Admission? Stay, ServiceResult<AdmissionDto>? Refused)> StayOfDoctorAsync(int id, string onlyDepartmentDoctor,
+            bool missedTransfer, CancellationToken cancellationToken)
         {
             var admission = await _context.FindAdmissionForUpdateAsync(id, cancellationToken);
             if (admission == null) return (null, NotFound(id));
             var caller = await CurrentStaffAsync(cancellationToken);
             if (!caller.Success) return (null, ServiceResult<AdmissionDto>.Forbidden(caller.Error!));
             if (!IsDoctorOf(admission, caller.Value!)) return (null, ServiceResult<AdmissionDto>.Forbidden(onlyDepartmentDoctor));
-            if (admission.Status != AdmissionStatus.Admitted) return (null, ServiceResult<AdmissionDto>.Conflict(NotOpen));
+            if (admission.Status != AdmissionStatus.Admitted && !(missedTransfer && admission.Status == AdmissionStatus.Discharged))
+                return (null, ServiceResult<AdmissionDto>.Conflict(NotOpen));
             return (admission, null);
         }
 
