@@ -4,7 +4,7 @@ using HospitalManagement.ApiTests.Infrastructure;
 namespace HospitalManagement.ApiTests.Security;
 
 /// <summary>
-/// R-173: which websites a browser lets read this API's answers. Only the web application's own address
+/// R-178: which websites a browser lets read this API's answers. Only the web application's own address
 /// (<c>Cors:AllowedOrigins</c> in appsettings.json) is named in <c>Access-Control-Allow-Origin</c>; for any other site the
 /// header is missing, so the browser keeps the answer from that site's script and sends none of its writes.
 /// </summary>
@@ -24,7 +24,7 @@ public class CorsTests
     [InlineData("https://localhost:3000", null)] // and so is another scheme
     [InlineData("http://localhost:3000.other-site.example", null)] // starts like the allowed one
     [InlineData("null", null)] // a sandboxed frame or a local file
-    [Trait("Risk", "R-173")]
+    [Trait("Risk", "R-178")]
     public async Task AnswerAndPreflight_NameOnlyTheWebApplicationAsAllowedOrigin(string origin, string? allowed)
     {
         using var client = _factory.ClientFor(TestUser.Admin());

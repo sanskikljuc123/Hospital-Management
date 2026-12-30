@@ -95,7 +95,7 @@ class Repository(unittest.TestCase):
     def test_the_four_rules_no_gate_noticed_have_their_mutant(self):
         path = rule_mutants.ROOT / "backend/Services/AppointmentService/AppointmentService.cs"
         found = [m.id for m in rule_mutants.mutants(path.read_text(encoding="utf-8"), rule_mutants.lock_entities())]
-        # The fourth, the allowed origins of Program.cs, is one line with a test of its own (CorsTests, B-1744).
+        # The fourth, the allowed origins of Program.cs, is one line with a test of its own (CorsTests, B-1784).
         for expected in ("operand removed `appointment.ServiceId != dto.ServiceId`", "constant -1 `const int MaxDurationMinutes = 480;`"):
             self.assertIn(expected, found)
         self.assertIn("lock removed `FindPatientForUpdateAsync(appointment.PatientId, cancellationToken)`", found)

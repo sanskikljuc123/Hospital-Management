@@ -1,8 +1,8 @@
 {
-  "id": "B-1744",
+  "id": "B-1784",
   "control": "Only the web application may read answers in a browser (CORS)",
   "risks": [
-    "R-173"
+    "R-178"
   ],
   "file": "backend/api/Program.cs",
   "find": "policy.WithOrigins(allowedOrigins)",

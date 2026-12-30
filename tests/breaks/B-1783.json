@@ -1,5 +1,5 @@
 {
-  "id": "B-1743",
+  "id": "B-1783",
   "control": "Reopening a cancelled appointment locks the patient, as the archive does (Q-096)",
   "risks": [
     "R-084"

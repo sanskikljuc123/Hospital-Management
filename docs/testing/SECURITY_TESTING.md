@@ -278,7 +278,7 @@ account check is still running at that moment is refused too (F-12.1).
   the whole authorization matrix and the patient's requests; no entry holds a token, its claims, a password or the
   connection string. A control line written at Debug proves that the capture and the patterns see such a value.
 
-### Other websites in the browser (R-173)
+### Other websites in the browser (R-178)
 
 Only the web application's address (`Cors:AllowedOrigins`) gets `Access-Control-Allow-Origin`, on an answer and on the
 browser's preflight request. Another site, port or scheme, an address that only starts like the allowed one, and `null` get
