@@ -44,6 +44,7 @@ async function fillNewPatient(user: ReturnType<typeof renderWithStore>["user"], 
   await user.type(screen.getByLabelText("Date of birth"), "1990-06-15");
   await user.type(screen.getByLabelText("Patient phone number"), "+38761123456");
   await user.type(screen.getByLabelText("Patient email"), email);
+  await user.type(screen.getByLabelText("Repeat patient email"), email);
   await user.click(screen.getByLabelText("Select Service"));
   await user.click(await screen.findByTitle(services[0].name));
 }
@@ -105,6 +106,8 @@ describe("registering a patient on the Patients page @R-049", () => {
 
     await user.clear(screen.getByLabelText("Patient email"));
     await user.type(screen.getByLabelText("Patient email"), "test.other@hospital.test");
+    await user.clear(screen.getByLabelText("Repeat patient email"));
+    await user.type(screen.getByLabelText("Repeat patient email"), "test.other@hospital.test");
     await user.click(screen.getByRole("button", { name: "Create Patient" }));
 
     expect(await screen.findByText("Patient created")).toBeInTheDocument();

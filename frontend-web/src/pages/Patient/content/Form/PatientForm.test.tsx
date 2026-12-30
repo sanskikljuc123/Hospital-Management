@@ -75,6 +75,7 @@ describe("PatientForm @R-059", () => {
     await user.clear(screen.getByLabelText("Patient email"));
     await user.click(screen.getByLabelText("Patient email"));
     await user.paste(email);
+    fireEvent.change(screen.getByLabelText("Repeat patient email"), { target: { value: email } });
     await user.click(screen.getByRole("button", { name: "Update Patient" }));
     return onSubmit;
   }
@@ -222,6 +223,7 @@ describe("PatientForm @R-059", () => {
 
     await user.clear(screen.getByLabelText("Patient email"));
     await user.type(screen.getByLabelText("Patient email"), "not-an-email");
+    await user.type(screen.getByLabelText("Repeat patient email"), "not-an-email");
     await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
     expect(await screen.findByText("Please enter a valid email address")).toBeInTheDocument();
@@ -272,6 +274,7 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
 
       await user.clear(email);
       await user.type(email, "test.changed@hospital.test");
+      await user.type(screen.getByLabelText("Repeat patient email"), "test.changed@hospital.test");
       await user.click(screen.getByRole("button", { name: "Update Patient" }));
 
       await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
@@ -298,6 +301,7 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
     await user.type(screen.getByLabelText("Date of birth"), "1990-06-15");
     await user.type(screen.getByLabelText("Patient phone number"), "+38761123456");
     await user.type(screen.getByLabelText("Patient email"), "test.new@hospital.test");
+    await user.type(screen.getByLabelText("Repeat patient email"), "test.new@hospital.test");
     await user.click(screen.getByLabelText("Select Service"));
     await user.click(await screen.findByTitle(services[0].name));
     await user.click(screen.getByRole("button", { name: "Create Patient" }));
@@ -311,6 +315,169 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
       email: "test.new@hospital.test",
       serviceId: 1,
     });
+  });
+});
+
+// RISK_REGISTER R-092, Q-217 (F-02.20, F-02.21): a new or changed email is typed twice, so a slip does not link the
+// patient to another person's account at sign-in.
+describe("PatientForm asks for a new or changed email twice @R-092", () => {
+  const MISMATCH = "The two email addresses do not match";
+  const MISSING = "Please repeat the patient email";
+  type User = ReturnType<typeof renderWithStore>["user"];
+  const first = () => screen.getByLabelText("Patient email");
+  const second = () => screen.getByLabelText("Repeat patient email");
+
+  /** The form for a new patient with everything but the two emails filled in. */
+  async function newPatient() {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText("First name"), "Test");
+    await user.type(screen.getByLabelText("Last name"), "Patient New");
+    await user.type(screen.getByLabelText("Date of birth"), "1990-06-15");
+    await user.type(screen.getByLabelText("Patient phone number"), "+38761123456");
+    await user.click(screen.getByLabelText("Select Service"));
+    await user.click(await screen.findByTitle(services[0].name));
+    return { user, onSubmit };
+  }
+  const create = (user: User) => user.click(screen.getByRole("button", { name: "Create Patient" }));
+
+  async function editEmail(email: string) {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    await user.clear(first());
+    await user.type(first(), email);
+    return { user, onSubmit };
+  }
+
+  it("NewPatient_EmailsDifferOnlyInCapitals_IsSentWithTheFirstOnly", async () => {
+    const { user, onSubmit } = await newPatient();
+    await user.type(first(), "Ana@hospital.test");
+    await user.type(second(), "ana@Hospital.test");
+    await create(user);
+
+    await waitFor(() => expect(onSubmit, `field errors: ${fieldErrors()}`).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({
+      firstName: "Test",
+      lastName: "Patient New",
+      dateOfBirth: "1990-06-15",
+      phone: "+38761123456",
+      email: "Ana@hospital.test",
+      serviceId: 1,
+    });
+  });
+
+  it("NewPatient_EmailsDiffer_IsRefusedAndKeepsTheInput", async () => {
+    const { user, onSubmit } = await newPatient();
+    await user.type(first(), "ana@hospital.test");
+    await user.type(second(), "anna@hospital.test");
+    await create(user);
+
+    expect(await screen.findByText(MISMATCH)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the test above
+    expect(first()).toHaveValue("ana@hospital.test");
+    expect(second()).toHaveValue("anna@hospital.test");
+  });
+
+  it("NewPatient_SecondEmailStillBeingTyped_ShowsNoMismatchUntilTheFieldIsLeft", async () => {
+    const { user } = await newPatient();
+    await user.type(first(), "ana@hospital.test");
+    await user.type(second(), "ana@");
+    // Assertion rule 9 exception: a message that must not appear leaves nothing to wait for. A field validated on every
+    // key shows its error well within this time (B-1710).
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(screen.queryAllByText(MISMATCH), "a mismatch while the second email is being typed").toHaveLength(0);
+
+    await user.tab(); // leaves the field: now the same input is refused (positive control)
+    expect(await screen.findByText(MISMATCH)).toBeInTheDocument();
+  });
+
+  it("NewPatient_SecondEmailMissing_IsRefused", async () => {
+    const { user, onSubmit } = await newPatient();
+    await user.type(first(), "ana@hospital.test");
+    await create(user);
+
+    expect(await screen.findByText(MISSING)).toBeInTheDocument();
+    expect(screen.queryByText(MISMATCH)).not.toBeInTheDocument(); // one reason, not two
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test of this block
+  });
+
+  it("NewPatient_FirstEmailMissing_TheSecondDoesNotMatch", async () => {
+    const { user, onSubmit } = await newPatient();
+    await user.type(second(), "ana@hospital.test");
+    await create(user);
+
+    expect(await screen.findByText(MISMATCH)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test of this block
+  });
+
+  it("NewPatient_FirstEmailChangedAfterwards_IsCheckedAgainAtOnce", async () => {
+    const { user, onSubmit } = await newPatient();
+    await user.type(first(), "ana@hospital.test");
+    await user.type(second(), "ana@hospital.test");
+    await user.tab(); // leaves the second field: it matches
+    expect(screen.queryByText(MISMATCH)).not.toBeInTheDocument();
+
+    await user.type(first(), "x"); // ana@hospital.testx
+
+    expect(await screen.findByText(MISMATCH)).toBeInTheDocument(); // before any click on Create Patient
+    await create(user);
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: the first test of this block
+  });
+
+  it("SecondEmail_CannotBePastedOrDropped", async () => {
+    const { user } = await newPatient();
+    await user.click(first());
+    await user.paste("ana@hospital.test");
+    expect(first()).toHaveValue("ana@hospital.test"); // positive control: the first field takes a paste
+    expect(fireEvent.drop(first()), "the first field takes a drop").toBe(true);
+
+    await user.click(second());
+    await user.paste("ana@hospital.test");
+
+    expect(second()).toHaveValue("");
+    expect(fireEvent.drop(second()), "the second field refuses a drop").toBe(false);
+    expect(second()).toHaveAccessibleDescription("Type the email again; pasting is not possible here");
+  });
+
+  it("EditPatient_SecondEmailIsAskedOnlyWhileTheEmailDiffersFromTheStoredOne", async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={stored} onSubmit={onSubmit} />);
+    expect(screen.queryByLabelText("Repeat patient email")).not.toBeInTheDocument();
+
+    await user.type(first(), "x");
+    await user.type(second(), "typed before");
+    await user.clear(first());
+    await user.type(first(), "Test.Patient@hospital.test"); // the stored one, in other capitals
+    expect(screen.queryByLabelText("Repeat patient email")).not.toBeInTheDocument();
+    await user.type(first(), "x");
+    expect(second()).toHaveValue(""); // asked anew, not filled with what was typed before
+    await user.type(first(), "{Backspace}");
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    await waitFor(() => expect(onSubmit, `field errors: ${fieldErrors()}`).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ ...patientSentUnchanged, email: "Test.Patient@hospital.test" });
+  });
+
+  it("EditPatient_NoStoredEmail_ANewOneIsRepeated", async () => {
+    const onSubmit = vi.fn();
+    const { user } = renderWithStore(<PatientForm patient={{ ...stored, email: undefined }} onSubmit={onSubmit} />);
+    expect(screen.queryByLabelText("Repeat patient email")).not.toBeInTheDocument();
+
+    await user.type(first(), "ana@hospital.test");
+    await user.type(second(), "ana@hospital.test");
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    await waitFor(() => expect(onSubmit, `field errors: ${fieldErrors()}`).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ ...patientSentUnchanged, email: "ana@hospital.test" });
+  });
+
+  it("EditPatient_ChangedEmailRepeatedDifferently_IsRefused", async () => {
+    const { user, onSubmit } = await editEmail("ana@hospital.test");
+    await user.type(second(), "anna@hospital.test");
+    await user.click(screen.getByRole("button", { name: "Update Patient" }));
+
+    expect(await screen.findByText(MISMATCH)).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled(); // positive control: "$roles may change the email when editing"
   });
 });
 

@@ -87,6 +87,8 @@ API ✅ · UI ✅ (patients list and form)
 | F-02.17 | A Nurse archives a patient: the Patients page offers no Delete, and a forced `DELETE /api/Patient/{id}` sent with her own token | 403 with an empty body; the patient stays active (UI_TEST_DESIGN Q-m) | R-067, R-005 |
 | F-02.18 | Staff open the Patients page, or an Admin its Archived view, and the list cannot be loaded (no connection, a refusal or a server error) | The reason stays in the page with "Try again" instead of an empty table and "Total Patients number : 0"; Try again loads the list of the same view; a late failure of an older request never covers a newer list (UI_TEST_DESIGN D-23) | R-064, R-085 |
 | F-02.19 | A patient's first or last name holds HTML or script (`<img src=x onerror=…>`, `<script>`) and staff open the Patients page and the patient's View panel | Shown exactly as typed; nothing runs, no message box opens, no image loads | R-023 |
+| F-02.20 | Staff register a patient, and the second email is missing or differs from the first | Refused at the second field, no request is sent and the input stays; emails that differ only in capitals match; the second email cannot be pasted (Q-217) | R-092 |
+| F-02.21 | An administrator edits a patient | A changed email is typed twice, as in F-02.20; an unchanged email is not asked for again (Q-217) | R-092 |
 
 ### F-03 Booking an appointment
 

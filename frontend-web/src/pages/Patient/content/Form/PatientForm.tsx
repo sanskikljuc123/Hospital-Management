@@ -11,6 +11,9 @@ import { dateOfBirthProblem } from "./dateOfBirth";
 /** E.164: "+", a country code that does not start with 0, 8 to 15 digits in all (RISK_REGISTER Q-016). */
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 
+/** Two emails are the same when they differ only in capitals, as the API compares them (RISK_REGISTER Q-053). */
+const sameEmail = (typed?: string, other?: string) => typed?.toLowerCase() === other?.toLowerCase();
+
 interface ServiceFormProps {
   patient?: Patient;
   onSubmit: (values: Patient) => void | Promise<void>;
@@ -34,7 +37,7 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
   // also after a refusal, so a corrected email can be sent.
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
-  const handleSubmit = async (values: Patient) => {
+  const handleSubmit = async ({ emailRepeat: _checkedInTheForm, ...values }: Patient & { emailRepeat?: string }) => {
     if (saving.current) return;
     saving.current = true;
     setIsSaving(true);
@@ -117,6 +120,38 @@ const PatientForm: React.FC<ServiceFormProps> = ({ patient, onSubmit }) => {
         ]}
       >
         <Input type='email' readOnly={emailReadOnly} />
+      </Form.Item>
+      {/* A mistyped email can belong to another person's account, which the next sign-in then links to this patient
+          (R-092). So a new or changed email is typed twice; an unchanged one is not asked for again (Q-217). */}
+      <Form.Item noStyle shouldUpdate>
+        {({ getFieldValue }) =>
+          patient && sameEmail(getFieldValue("email"), patient.email) ? null : (
+            <Form.Item
+              label='Repeat patient email'
+              name='emailRepeat'
+              preserve={false}
+              dependencies={["email"]}
+              validateTrigger='onBlur'
+              extra='Type the email again; pasting is not possible here'
+              rules={[
+                { required: true, message: "Please repeat the patient email" },
+                {
+                  validator: (_, value?: string) =>
+                    !value || sameEmail(value, getFieldValue("email"))
+                      ? Promise.resolve()
+                      : Promise.reject(new Error("The two email addresses do not match")),
+                },
+              ]}
+            >
+              <Input
+                type='email'
+                autoComplete='off'
+                onPaste={(event) => event.preventDefault()}
+                onDrop={(event) => event.preventDefault()}
+              />
+            </Form.Item>
+          )
+        }
       </Form.Item>
 
       <Form.Item

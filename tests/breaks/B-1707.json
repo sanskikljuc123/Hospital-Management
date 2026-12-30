@@ -1,0 +1,15 @@
+{
+  "id": "B-1707",
+  "control": "An unchanged email is not asked for again (Q-217)",
+  "risks": [
+    "R-092"
+  ],
+  "file": "frontend-web/src/pages/Patient/content/Form/PatientForm.tsx",
+  "find": "patient && sameEmail(getFieldValue(\"email\"), patient.email) ? null : (",
+  "replace": "false ? null : (",
+  "level": "component",
+  "tests": [
+    "src/pages/Patient/content/Form/PatientForm.test.tsx > PatientForm asks for a new or changed email twice @R-092 EditPatient_SecondEmailIsAskedOnlyWhileTheEmailDiffersFromTheStoredOne"
+  ],
+  "expect_message": "expected document not to contain element"
+}

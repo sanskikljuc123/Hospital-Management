@@ -37,7 +37,7 @@ public sealed class PatientRegistrationSteps : IDisposable
         _serviceId = service.GetProperty("id").GetInt32();
     }
 
-    [When("they click \"Add a new Patient\" and fill in a name, a date of birth, a phone number, an email address no patient has and that service")]
+    [When("they click \"Add a new Patient\" and fill in a name, a date of birth, a phone number, an email address no patient has, typed twice, and that service")]
     public async Task FillNewPatient()
     {
         var page = CataloguePage.Patients(_browser.Page);
@@ -47,6 +47,7 @@ public sealed class PatientRegistrationSteps : IDisposable
         await page.Field("Date of birth").FillAsync("1990-06-15");
         await page.Field("Patient phone number").FillAsync("+38761123456");
         await page.Field("Patient email").FillAsync(Email);
+        await page.Field("Repeat patient email").FillAsync(Email); // typed twice (R-092, Q-217)
         await page.SelectOneAsync("Select Service", ServiceName); // single choice: no Escape, which would close the drawer
     }
 

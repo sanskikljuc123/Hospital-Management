@@ -1354,6 +1354,7 @@ public sealed class UserServiceTests : IDisposable
     [Trait("Risk", "R-091")]
     [Trait("Risk", "R-094")]
     [Trait("Risk", "R-008")]
+    [Trait("Risk", "R-092")]
     [Trait("Scenario", "F-01.9")]
     public async Task Sync_NotEligible_DoesNotLink(string notEligibleCase)
     {
