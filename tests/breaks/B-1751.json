@@ -15,5 +15,5 @@
       "row": "Nurse"
     }
   ],
-  "expect_message": "Expected: (False, True)"
+  "expect_message": "Expected: Tuple (False, True)"
 }

@@ -11,5 +11,5 @@
   "tests": [
     "InactiveDoctorTests.PutUserStatus_DoctorWithFutureAppointments_Returns200WithTheNumber_AndChangesNoAppointment"
   ],
-  "expect_message": "Expected: (False, 2)"
+  "expect_message": "Expected: Tuple (False, 2)"
 }

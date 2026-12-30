@@ -226,13 +226,16 @@ Steps: an administrator corrects a final status set by mistake, with a reason. A
 
 ### F-12 Offboarding
 
-Steps: a staff member leaves; the administrator deactivates the account. API ✅ · UI ❌
+Steps: a staff member leaves; the administrator deactivates the account, and staff move or cancel the future appointments. API ✅ · UI: the appointments only (Appointments page); the account itself through the API
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
 | F-12.1 | Deactivated user calls the API, also when one of their requests was still being checked at that moment | 403 "Account deactivated", for that request too (other instances within 5 min) | R-007, R-039 |
-| F-12.2 | Deactivated doctor still has future appointments | **Gap:** appointments stay with them; patients are not told | R-055 |
+| F-12.2 | Deactivated doctor still has future appointments | The administrator's answer says how many; none changes by itself. Staff find them under "Appointments to reassign" on the Appointments page, with their number, and move them to another doctor or cancel them; the patient is notified of each. Booking, moving, reopening or confirming one with that doctor: 409 "This doctor takes no new appointments. Choose another doctor.", nothing changed. Closing it, its reason and its notes work as before (Q-219) | R-055 |
 | F-12.3 | Delete a doctor with appointments or records | 409 | R-019 |
+| F-12.4 | A doctor who takes no appointments, in the lists | Not offered for booking or as another doctor; still in the directory, in the filter and for a stay. Every role reads only `acceptsAppointments`, never the reason; a patient sees neither the list nor its number (Q-219) | R-055, R-175 |
+| F-12.5 | The doctor link of a deactivated account is removed, replaced or added | 409 "Reactivate the account before changing its doctor link.", nothing changed; the other links can still change (Q-219) | R-173 |
+| F-12.6 | A booking and the deactivation at the same moment | Either the booking is saved and counted, or it gets the 409 of F-12.2 and nothing is saved; decided by the account's row lock | R-174 |
 
 ### F-13 Session
 

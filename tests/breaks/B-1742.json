@@ -12,5 +12,5 @@
   "tests": [
     "UserServiceTests.Link_DeactivatedAccountWithTheDoctorLinkUnchanged_IsAccepted"
   ],
-  "expect_message": "Expected: (Ok"
+  "expect_message": "Expected: Tuple (Ok"
 }

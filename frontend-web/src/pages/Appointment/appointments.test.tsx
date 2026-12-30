@@ -1975,26 +1975,21 @@ describe("appointments of deactivated doctors are counted and listed for staff @
   const withDoctors = (...doctors: (typeof doctor)[]) =>
     server.use(http.get(`${API}/doctor`, () => HttpResponse.json(doctors)));
 
-  it.each([
-    { role: "Nurse", me: undefined },
-    { role: "Patient", me: 31 },
-  ] as { role: HospitalRole; me?: number }[])(
-    "BookAppointment_DoctorWhoTakesNoAppointments_IsNotOffered ($role)",
-    async ({ role, me }) => {
-      fixClock();
-      signedInAs([role]);
-      answer({ list: [], me });
-      withDoctors(doctor, LEFT);
-      const settled = trackDispatches();
-      const { user } = renderWithStore(<Appointment />);
-      await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
-      await settled();
+  const bookers: { role: HospitalRole; me?: number }[] = [{ role: "Nurse" }, { role: "Patient", me: 31 }];
+  it.each(bookers)("BookAppointment_DoctorWhoTakesNoAppointments_IsNotOffered ($role)", async ({ role, me }) => {
+    fixClock();
+    signedInAs([role]);
+    answer({ list: [], me });
+    withDoctors(doctor, LEFT);
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+    await settled();
 
-      await user.click(screen.getByLabelText("Doctor"));
+    await user.click(screen.getByLabelText("Doctor"));
 
-      expect(await openOptions()).toEqual(["Test Doctor"]);
-    },
-  );
+    expect(await openOptions()).toEqual(["Test Doctor"]);
+  });
 
   it("EditAppointment_CurrentDoctorTakesNoAppointments_StaysChosen_OtherInactiveOnesAreNotOffered", async () => {
     asNurse();

@@ -11,5 +11,5 @@
   "tests": [
     "InactiveDoctorTests.Appointment_ForADoctorWithAnActiveAccount_IsAccepted"
   ],
-  "expect_message": "Expected: (Ok"
+  "expect_message": "Expected: Tuple (Ok"
 }

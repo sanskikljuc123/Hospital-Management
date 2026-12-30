@@ -14,5 +14,5 @@
       "row": "notes of a confirmed visit"
     }
   ],
-  "expect_message": "Expected: (Ok"
+  "expect_message": "Expected: Tuple (Ok"
 }
