@@ -74,11 +74,6 @@ class TimeZoneOfTheTestRuns(unittest.TestCase):
         self.assertLess(check, text.index("verify.sh') @args"), "the zone is checked before verify.sh runs")
         self.assertIn("throw \"This machine's time zone", text[check:])
 
-    def test_red_evidence_runs_dotnet_in_the_zone(self):
-        # The run itself is tested in test_red_evidence.TimeZone; here only that the constant is the same zone.
-        text = (ROOT / "scripts" / "red_evidence.py").read_text(encoding="utf-8")
-        self.assertIn('DOTNET_TIME_ZONE = "Europe/Sarajevo"', text)
-
 
 if __name__ == "__main__":
     unittest.main()

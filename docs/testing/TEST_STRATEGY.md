@@ -115,7 +115,7 @@ A property test runs at the level the rule needs, as any other test, and adds to
 | Formatting | `dotnet format whitespace` with `.editorconfig`; Prettier with `frontend-web/.prettierrc.json` (G1) |
 | Code analysis | .NET analyzers, rule set `10.0-recommended`, every warning an error (`Directory.Build.props`, G1) |
 | Static analysis | CodeQL, C# and TypeScript (`.github/workflows/codeql.yml`, G10) |
-| Red evidence | The break catalog `tests/breaks/`, run by `scripts/red_evidence.py` (`.github/workflows/red-evidence.yml`, G11, §10) |
+| Red evidence | The mutation runs (§11), read per test by `scripts/idle_tests.py` (§10) |
 | Secret scanning | gitleaks in CI |
 
 ## 4. Project layout and conventions
@@ -191,7 +191,7 @@ after it. A deviation without that comment is a finding.
 | 18 | **Precondition guards** | Before asserting that something did not happen, assert that the act took the path the test is about (the request was refused with the expected status, the data was set up as assumed). | `RejectedChange_SendsNoNotification` never checked that the booking was refused. |
 | 19 | **Failure diagnostics** | Prefer assertions that print expected and actual (`Equal`, `Single`, `Contains`) over `Assert.True(bool)`; every `Assert.True` / `False` gets a message saying what was expected. A failure must be triageable from the log alone (QUALITY_GATES §3). | |
 | 20 | **Concurrency invariants** | In a race or parallel test, assert the invariant on the stored state after all requests have finished (exactly one booking, record XOR NoShow), not only the status codes. | A race test that trusted 201/409 without reading what was saved. |
-| 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the break is a file in `tests/breaks/`, and a part of the `Red evidence` run (G11) saw the test fail on it with the expected message (unit, API and component tests; an E2E step's break and failure are still in the pull request); (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
+| 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the author has seen the test fail on such a break, and the mutation runs keep checking that it catches one (an E2E step's break and failure are in the pull request); (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
 
 ### Property tests
 
@@ -203,8 +203,8 @@ patient with mixed statuses and departments, a doctor who moved, an assignment a
 the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111, R-158). Every property also keeps
 the assertion rules above, and these, against R-113 (a property that passes for the wrong reason):
 
-1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts, the risk and scenario traits
-   and red evidence see a property as any other test. No `[Property]` attribute.
+1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts and the risk and scenario traits
+   see a property as any other test. No `[Property]` attribute.
 2. **The expected answer is written down when the world is built**, from the requirement (`Link` and
    `CareTeamWorlds.InTeam` from Q-140, Q-177 and Q-186), never computed from the generated rows: a second copy of the production rule
    would pass with the same mistake (rule 2). Rules that need no expected answer compare two answers of the system
@@ -217,7 +217,7 @@ the assertion rules above, and these, against R-113 (a property that passes for 
 4. **One rule per property and caller kind**, as `[Theory]` rows: no `if` on "in the team ? 200 : 403" (rule 15).
    A property that asserts an absence also asserts, in the same world, that the same query finds the team's own case
    (rule 4), and P4 and P5 end with a control change that must change exactly one answer.
-5. **Seed:** `HM_PROPERTY_SEED`, default `20261210`. Pull requests and G11 always replay the same cases (Stryker leaves
+5. **Seed:** `HM_PROPERTY_SEED`, default `20261210`. Pull requests always replay the same cases (Stryker leaves
    the properties out with `test-case-filter`, because they would run again for every mutant); the
    nightly job `property-seeds` (`flaky.yml`) picks a new seed and writes it to the log and the job summary. A
    failure names the seed and the command that repeats it, and prints the original and the shrunk world through the
@@ -296,7 +296,7 @@ must produce the same shape, and the test host must trust only the test key.
 - **No order dependence:** every test is independent of every other test (*Test independence* below).
 - **No network** outside the containers the test starts.
 - **Fixed time zone:** the unit and API tests run with `TZ=Europe/Sarajevo` in CI (`ci.yml`, `flaky.yml`, `smoke.yml`), in the
-  mutation runs, in `scripts/verify.sh` and in the .NET runs of `scripts/red_evidence.py`, so a time that is relabelled
+  mutation runs, and in `scripts/verify.sh`, so a time that is relabelled
   instead of converted to UTC fails (R-051, R-109, Q-175). The four time tests fail on a host in UTC (`OutsideUtc.Require`),
   and `scripts/verify.ps1` stops on a Windows machine without a UTC offset, where `TZ` is not read. The component tests
   set their own zone (`render.tsx`).
@@ -483,30 +483,31 @@ How they run:
 
 A test is done when it is tagged with its risk, follows the assertion rules (§4, *Assertion rules*), fails when
 the behavior is broken (checked by breaking the control it names, for each test and not once per risk, assertion
-rule 21: its break is in `tests/breaks/` and G11 ran it), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
+rule 21, below), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
 names it. The check that it fails is not taken on trust: the pull request that sets a risk to `Covered` links
 the run where the test failed (red evidence, QUALITY_GATES §2). For the risks set to `Covered` before that rule, the
 breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.md).
 
-**The break catalog (G11, since 2026-12-08).** One JSON file per break in `tests/breaks/` (`B-0001.json`): the
-control it removes, its risks, the file, the code text it finds (exactly once; whitespace is loosened, so
-reformatting the file does not stale the break) and what replaces it, the level (`unit`, `api` or `component`), the
-tests that must fail and the text their failure message must contain. The format is described at the top of
-`scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must pass), applies the
-break, runs them again (each must fail with that message) and restores the file. On a pull request it runs the
-breaks the pull request adds or changes, those that name a test it adds or changes and those whose `file` it
-changes (each once; the summary says why it was selected), and it requires every unit,
-API or component test the pull request adds or changes to be named by a break, or to carry `// Break exception:
-<reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every break, so an old
-test that stops protecting its control shows up, also when a pull request weakened it through a file that is not the
-break's `file` (a policy, a shared helper). Since 2026-12-24 six parallel jobs share the breaks (`--part k/n`: every
-break is in exactly one part and is judged as before), because one job no longer finished them within two hours; the
-check `Red evidence (G11)` is a last job that passes only when every part passed. A break should replace the control with the nearest wrong rule (a
-role check by an ownership check, an exact detail by another detail), not only delete it: a deleted check is often
-refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
-scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
-#100. The back-fill for the existing unit and API tests of the Critical and High risks is `B-1001` and
-up (Q-099 (4), RED_EVIDENCE.md 2026-12-08); a new break takes the next free number.
+**Who proves it, without anyone writing breaks by hand (Q-219, since 2026-12-30).** Mutation testing (§11) breaks the
+code by itself:
+
+- **Each pull request:** G9 breaks the changed lines; a break no test notices blocks the merge.
+- **Each night:** the job *Tests that caught no mutant* (`mutation.yml`, `scripts/idle_tests.py`) reads the night's
+  mutation reports the other way round and lists the **idle** tests: they ran mutated code and never failed. An idle
+  unit test fails the run and so gets an issue (QUALITY_GATES §3); accept one that is right as it is with
+  `// Idle test accepted: <reason>` above its attributes. API and component tests are listed only: their runs stop at
+  the first test that fails, so a listed test may be sound. A test *not reached* runs no mutated code; nothing is
+  known about it from mutation.
+- **A fixed bug:** its new test is run on the code from before the fix and must fail there; the failure is pasted in the
+  pull request.
+
+What this does not see, and `qe-reviewer` looks at instead: a weak new test before the next night; the message a test
+fails with (rule 21 (b)); and controls no tool breaks: a number in the code, a field that is not stored, the migrations, the
+sample data, the Keycloak realm.
+
+Until 2026-12-30 every test had a break written by hand (`tests/breaks/B-xxxx.json`, 1,473 of them, gate G11). The
+catalog was retired because it grew with every test and repeated what the mutation runs do. The `B-xxxx` numbers in RISK_REGISTER
+and RED_EVIDENCE are history: the files are in git, last in commit 957dc00.
 
 ## 11. Mutation testing
 

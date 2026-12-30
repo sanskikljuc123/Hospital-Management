@@ -24,7 +24,6 @@ public class PatientAccessPolicyTests
     private readonly FakeEmergencyGrants _grants = new();
     private PatientAccessPolicy Policy => new(_caller, _users, _careTeams, _grants);
 
-    // Break exception: only the clinical rows moved to the care-team tests below (Q-140); the registry rows assert as before and B-0005 still applies.
     [Theory]
     [InlineData(Roles.Admin)]
     [InlineData(Roles.Doctor)]

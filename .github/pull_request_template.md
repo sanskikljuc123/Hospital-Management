@@ -17,9 +17,9 @@
 - **Assertion rules** (TEST_STRATEGY §4): the new and changed tests follow them — exceptions, each with its
   `// Assertion rule N exception` comment, and why:
 - **Red evidence per test** (rule 21, TEST_STRATEGY §4):
-  <!-- For each new or changed test: the break of the control it names that made it fail, and the failure message.
-  Unit, API and component tests: the break's ID in tests/breaks/ (the summaries of the parts of the "Red evidence" run show it),
-  or the approved `// Break exception`; E2E steps: pasted output in a fenced block, or a GitHub Actions run link. For a
+  <!-- For each new or changed test: what was broken (the control it names; for a fixed bug, the code before the fix) and
+  the failure message, as pasted output in a fenced block, or a GitHub Actions run link. Break it by hand and restore it;
+  nothing is stored. The nightly job "Tests that caught no mutant" keeps checking the unit tests. For a
   refusal, the reason it asserts (detail, field or empty body) and what shows that nothing changed. "Not applicable –
   <why>" when no test changes. -->
 - **New or changed lines without a test that fails when they break?** No / Yes — which (G9 checks the eight areas of

@@ -47,9 +47,8 @@ Read these and follow them throughout:
      exception says which rule and why, so the comment can go into the code.
 3. **Check that each test fails for its own reason** (rule 21). For every test give:
    - **The break**: the change to exactly the control the test names (a removed check, a replaced policy, a
-     filter that returns everything) that must make it fail, and the failure message it must then print. For a
-     unit, API or component test, write it as a draft break for `tests/breaks/` (format at the top of
-     `scripts/red_evidence.py`): the exact `find` and `replace`, the tests and the `expect_message`. Prefer replacing
+     filter that returns everything) that must make it fail, and the failure message it must then print. Give
+     the exact line and what replaces it, so the implementer can try it once and restore it. Prefer replacing
      the control with the nearest wrong rule to deleting it.
    - **The other path**: which other check, validation or empty data could give the same status or result, and how
      the test rules it out (the `detail` it asserts, the empty body of a role refusal, a second identity).

@@ -8,6 +8,7 @@
 #   and unit tests, stryker-config.infrastructure.json and stryker-config.data.json, break 80), the validation attributes
 #   of the request DTOs (scripts/validation_mutants.py, fails on any surviving mutant) and the whole web frontend
 #   (StrykerJS in six shards, incremental, report only: it never fails on its score).
+#   Last, the tests that caught none of these mutants are listed (scripts/idle_tests.py); an idle unit test fails the run.
 # - On every pull request (G9), and again on every merge to master: the changed code of eight areas, each only when it changed: any service in
 #   backend/Services (Stryker.NET, unit tests), the patient access policy (Stryker.NET, unit tests), the rest of
 #   backend/api/Auth/ (Stryker.NET, API tests), the web frontend's source in frontend-web/src (StrykerJS,
@@ -404,8 +405,18 @@ jobs:
 
       - name: Mutate every authorization attribute
         env:
+          MUTATION_KILLS: ${{ runner.temp }}/kills-authorization.jsonl
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
         run: python3 -I scripts/authz_mutants.py
+
+      - name: Upload the tests that caught each mutant
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-kills-authorization
+          path: ${{ runner.temp }}/kills-authorization.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
 
   stryker:
     name: Stryker.NET mutation score
@@ -542,9 +553,19 @@ jobs:
 
       - name: Mutate every validation attribute
         env:
+          MUTATION_KILLS: ${{ runner.temp }}/kills-validation.jsonl
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
           PART: ${{ matrix.part }}/${{ strategy.job-total }}
         run: python3 -I scripts/validation_mutants.py --part "$PART"
+
+      - name: Upload the tests that caught each mutant
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-kills-validation-${{ matrix.part }}
+          path: ${{ runner.temp }}/kills-validation.jsonl
+          if-no-files-found: ignore
+          retention-days: 30
 
   # The whole web frontend (frontend-web/src), report only (Q-143 4): its score never fails the run, the summary says
   # so, and G9 still gates the changed lines of every pull request. Six shards in parallel (2,247 mutants on 2026-12-14,
@@ -626,3 +647,28 @@ jobs:
           path: frontend-web/reports/mutation
           if-no-files-found: ignore
           retention-days: 30
+
+  # The other way round: which tests caught none of the mutants above (TEST_STRATEGY §10, rule 21)? The unit tests of the
+  # services fail this job when one of them ran mutated code and never failed; their configs record every test that
+  # fails (disable-bail). The other runs stop at the first test that fails, to stay within the night, so an API or
+  # component test may be listed that would have failed next: those lists are for a person to read, and never fail.
+  idle-tests:
+    name: Tests that caught no mutant
+    needs: [stryker, stryker-infrastructure, authorization-attributes, validation-attributes, frontend-mutation]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read  # the reports of this run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the reports of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'mutation-*' --dir "$RUNNER_TEMP/reports"
+
+      # A run above that failed before it wrote its report leaves its tests out; its own job is red then.
+      - name: Tests that caught no mutant
+        run: python3 -I scripts/idle_tests.py --fail-on UnitTests "$RUNNER_TEMP/reports"

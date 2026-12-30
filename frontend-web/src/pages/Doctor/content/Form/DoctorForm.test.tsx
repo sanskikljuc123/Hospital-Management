@@ -20,7 +20,6 @@ const stored: Doctor = {
 };
 
 describe("DoctorForm @R-059 @R-060 @R-061", () => {
-  // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
   it("sends back every field the API replaces when a doctor is saved unchanged", async () => {
     const onSubmit = vi.fn();
     const { user } = renderWithStore(<DoctorForm doctor={stored} onSubmit={onSubmit} />);

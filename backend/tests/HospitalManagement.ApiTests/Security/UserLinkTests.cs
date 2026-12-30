@@ -30,7 +30,6 @@ public class UserLinkTests
         _secrets = [fixture.ConnectionString, new Npgsql.NpgsqlConnectionStringBuilder(fixture.ConnectionString).Password!];
     }
 
-    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-008")]
     [Trait("Risk", "R-017")]
@@ -174,7 +173,6 @@ public class UserLinkTests
         Assert.Empty(await refused.Content.ReadAsStringAsync());
     }
 
-    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-008")]
     [Trait("Risk", "R-013")]

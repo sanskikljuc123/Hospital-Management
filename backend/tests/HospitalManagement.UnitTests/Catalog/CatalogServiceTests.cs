@@ -102,7 +102,6 @@ public sealed class CatalogServiceTests : IDisposable
 
     // ---------- Doctors ----------
 
-    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-013")]
     public async Task Doctor_Create_LinksServices_AndIsAudited()
@@ -117,7 +116,6 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Equal(AuditActions.DoctorCreated, Assert.Single(_audit.Entries).Action);
     }
 
-    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Theory]
     [InlineData("service")]
     [InlineData("department")]
@@ -136,7 +134,6 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Empty(_audit.Entries);
     }
 
-    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-077")]
     public async Task Doctor_Update_ReplacesServices()
@@ -171,7 +168,6 @@ public sealed class CatalogServiceTests : IDisposable
         Assert.Single(_db.Services);
     }
 
-    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-057")]
     public async Task Service_OfferedByADoctor_CannotBeDeleted()
