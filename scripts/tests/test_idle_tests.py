@@ -104,11 +104,13 @@ class IdleTests(unittest.TestCase):
     def test_nothing_to_check_is_an_error_never_a_pass(self):
         empty = self.folder / "empty"
         empty.mkdir()
-        for argument in (empty, self.folder / "missing", self.report("{", folder="c"),
-                         self.report({"files": {}}, folder="d"), self.report("{}", "kills.jsonl", "e")):
+        none, broken, no_test = "no mutation report in", "is not a mutation report", "the reports name no test"
+        for argument, reason in ((empty, none), (self.folder / "missing", none), (self.report("{", folder="c"), broken),
+                                 (self.report({"files": {}}, folder="d"), no_test),
+                                 (self.report("{}", "kills.jsonl", "e"), broken)):
             with self.subTest(argument=argument), self.assertRaises(SystemExit) as error:
                 self.run_main(argument)
-            self.assertIn("nothing was checked", str(error.exception))
+            self.assertIn(reason, str(error.exception))
         good = self.report(stryker([("Killed", ["1"], ["1"])], {"1": UNIT + "Good"}))
         with self.assertRaises(SystemExit) as error:
             self.run_main("--fail-on", "ApiTests", good)
