@@ -27,6 +27,8 @@ public sealed class LongServiceListSteps
         _output = output;
     }
 
+    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
+
     private string Prefix => $"E2E bulk {_tag}";
 
     private ILocator RowOf(int number) =>
@@ -56,9 +58,13 @@ public sealed class LongServiceListSteps
         var watch = Stopwatch.StartNew();
         await CataloguePage.Services(_browser.Page).OpenAsync();
         // The first row only: whether all of them are there is the Then step's check, not a wait.
-        await Assertions.Expect(RowOf(1)).ToBeAttachedAsync();
-        // Written, not asserted, until the product owner sets a time budget (RISK_REGISTER Q-199).
+        // It waits longer than the limit (the default is 5 s), so a slow page fails on the limit below and says its time.
+        await Assertions.Expect(RowOf(1)).ToBeAttachedAsync(new() { Timeout = 15_000 });
+        watch.Stop();
         _output.WriteLine($"UI-BND-09: from typing the address to the table on the page: {watch.ElapsedMilliseconds} ms");
+        // A wide limit that catches a freeze, not a small slowdown (RISK_REGISTER Q-199).
+        Assert.True(watch.Elapsed <= TimeLimit,
+            $"The Services page took {watch.ElapsedMilliseconds} ms to show the table, more than {TimeLimit.TotalSeconds} s");
     }
 
     [Then("the table shows all {int} services, without pages")]
