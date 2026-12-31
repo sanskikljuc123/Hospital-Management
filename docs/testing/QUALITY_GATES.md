@@ -324,13 +324,21 @@ runtime, so they move only with it. A known vulnerability in a skipped major is 
 ## 2. Pull request checklist
 
 The questions are in the [PR template](../../.github/pull_request_template.md), and only there; G8 (§1) says
-which answers `Pull request template (G8)` checks. Two rules behind them:
+which answers `Pull request template (G8)` checks. Three rules behind them:
 
 - **Red evidence.** A risk is set to `Covered` only with a CI run (link) or pasted output where its test failed on
   the old or deliberately broken code, then passed with the change. Without it the risk stays below `Covered` — a
   test that has never been seen failing has not proven anything (TEST_STRATEGY §10). Every new or changed test also
   has been seen failing, Covered or not: on a break of the control it names, or for a fixed bug on the code before the fix
   (TEST_STRATEGY §4, rule 21).
+- **Red evidence is written for a person who does not read code** (decided 2026-12-31, for new pull requests). The
+  answer has three parts, in this order; the template holds the form to copy:
+  1. **The conclusion, in one sentence:** do the tests catch a mistake? When a break was not caught, it says so first.
+  2. **A table with one row per deliberate break** (for a fixed bug, the code before the fix): what we broke, what would
+     go wrong for the user or the team, and whether a test failed, with the number. No test names and no tool output
+     such as `not ok` here. Every new or changed test belongs to a row.
+  3. **The raw output, unchanged, in a collapsed `<details>` block at the bottom of the answer:** for each row, the
+     tests that failed and their failure messages in a fenced block, or the link to the GitHub Actions run.
 - **Results as they are.** The validation answers quote the exact commands and results, and name every check that
   did not run and why (README, *The implementer*, rule 4). "Passed" is never written for a check that was skipped
   or not run (§1, *What a summary says*).

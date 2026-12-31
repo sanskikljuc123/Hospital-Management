@@ -423,6 +423,15 @@ class TemplateTests(unittest.TestCase):
         pasted = covered.replace("Yes, R-076", "Yes, R-076:\n  ```\n  Failed RecordTests\n  ```")
         self.assertEqual(check_pr_template.check(pasted), [])
 
+    def test_the_form_in_the_template_answers_the_red_evidence_questions(self):
+        # The form a person copies out of the template's comment (QUALITY_GATES §2, Red evidence).
+        form = re.search(r"^  \*\*Do the tests catch a mistake\?\*\*.*?^  </details>$", TEMPLATE, re.S | re.M)
+        self.assertIsNotNone(form, "the template no longer holds the form")
+        for part in ("| What we broke | What would go wrong | Did a test fail? |", "<details>", "```"):
+            self.assertIn(part, form[0])
+        self.assertEqual(check_pr_template.check(answered("Red evidence per test", f"\n\n{form[0]}\n")), [])
+        self.assertEqual(check_pr_template.check(answered("Risk set to `Covered`?", f"Yes, R-076\n\n{form[0]}\n")), [])
+
     def test_any_answer_but_no_needs_red_evidence(self):
         for answer in ("R-076: yes", "R-076", "Covered: R-076"):
             with self.subTest(answer):

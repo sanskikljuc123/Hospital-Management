@@ -305,7 +305,9 @@ Rules for an AI implementer:
    options and their consequences. A recommendation is allowed, but it is labelled as one, and the person's
    answer is recorded in RISK_REGISTER §4 with the date.
 4. **Results are reported as they are.** Failing tests, skipped steps and anything not verified are stated
-   in the PR; a test is never weakened to make it pass (AI rule 4 applies to the implementer too).
+   in the PR; a test is never weakened to make it pass (AI rule 4 applies to the implementer too). The proof that the
+   tests catch a mistake is written in plain words, with the raw output collapsed below it
+   ([QUALITY_GATES §2](QUALITY_GATES.md#2-pull-request-checklist), *Red evidence*).
 5. **Work is visible.** The PR says which agents ran and what they found.
 6. **Limits are enforced where possible.** [.claude/settings.json](../../.claude/settings.json) denies
    force pushes, direct pushes to `master` and `git reset --hard`, and asks the person before every commit,

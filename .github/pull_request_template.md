@@ -17,9 +17,28 @@
 - **Assertion rules** (TEST_STRATEGY §4): the new and changed tests follow them — exceptions, each with its
   `// Assertion rule N exception` comment, and why:
 - **Red evidence per test** (rule 21, TEST_STRATEGY §4):
-  <!-- For each new or changed test: what was broken (the control it names; for a fixed bug, the code before the fix) and
-  the failure message, as pasted output in a fenced block, or a GitHub Actions run link. Break it by hand and restore it;
-  nothing is stored. The nightly job "Tests that caught no mutant" keeps checking the unit tests. For a
+  <!-- Plain words first, raw output last (QUALITY_GATES §2, Red evidence). Copy this form out of the comment:
+
+  **Do the tests catch a mistake?** Yes: we broke the code on purpose, and the tests failed each time.
+
+  | What we broke | What would go wrong | Did a test fail? |
+  |---|---|---|
+  | Accepted a missing report | A failed check would look like a pass | Yes, 1 of 11 |
+
+  After restoring the code, all tests pass.
+
+  <details><summary>Raw output</summary>
+
+  Row 1, `name of the test that failed`:
+
+  ```
+  the failure message as printed, or a GitHub Actions run link instead of this block
+  ```
+
+  </details>
+
+  One row per break: the control the test names or, for a fixed bug, the code before the fix. Every new or changed test
+  belongs to a row. Break it by hand and restore it; nothing is stored. The nightly job "Tests that caught no mutant" keeps checking the unit tests. For a
   refusal, the reason it asserts (detail, field or empty body) and what shows that nothing changed. "Not applicable –
   <why>" when no test changes. -->
 - **New or changed lines without a test that fails when they break?** No / Yes — which (G9 checks the nine areas of
