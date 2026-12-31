@@ -5,6 +5,7 @@ scripted results, or subprocess.run by a scripted output.
 """
 import contextlib
 import io
+import json
 import os
 import pathlib
 import subprocess
@@ -24,7 +25,7 @@ class TwoStepCases:
     in_first_step = ""  # the full name of a test the first step runs
     only_whole_suite = ""  # the full name of a test only the whole suite runs
 
-    def run_main(self, results, *args):
+    def run_main(self, results, *args, kills=""):
         """Runs main() on a temporary file with scripted run_tests results; KeyboardInterrupt as a result is raised,
         and a list is a kill by the tests it names ("killed" alone: by one only the whole suite runs).
         Returns the exit code (None when interrupted), the calls as (filter, file bytes), the original and the final
@@ -47,7 +48,7 @@ class TwoStepCases:
 
             with mock.patch.object(self.script, "run_tests", run_tests), \
                     mock.patch.object(self.script, "ROOT", pathlib.Path(folder)), \
-                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(output):
+                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": "", "MUTATION_KILLS": kills}), contextlib.redirect_stdout(output):
                 try:
                     code = self.script.main([str(path), *args])
                 except KeyboardInterrupt:
@@ -113,6 +114,17 @@ class TwoStepCases:
                           f"{self.mutant_ids[2]}: error (first step)"], lines)
         self.assertIn(" 1 mutant(s) needed the whole suite.", output,
                       "only mutants that reached the whole suite count")
+
+    def test_the_tests_that_caught_a_mutant_are_written_to_the_kills_file(self):
+        # Killed by the first step, by the whole suite, and a survivor, which no test caught.
+        with tempfile.TemporaryDirectory() as folder:
+            kills = pathlib.Path(folder) / "kills.jsonl"
+            self.run_main([*GREEN, [self.in_first_step, self.in_first_step], "survived",
+                           [self.in_first_step, self.only_whole_suite], "survived", "survived"], kills=str(kills))
+            found = [json.loads(line) for line in kills.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(self.mutant_ids[0], [self.in_first_step]),
+                          (self.mutant_ids[1], sorted([self.in_first_step, self.only_whole_suite]))],
+                         [(entry["mutant"].split(" ")[1], entry["killedBy"]) for entry in found])
 
     def test_run_tests_builds_the_exact_command(self):
         passed = subprocess.CompletedProcess([], 0, "Passed!  - Failed:     0, Passed:   302, Skipped: 0", "")

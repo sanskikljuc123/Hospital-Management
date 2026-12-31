@@ -106,7 +106,6 @@ public class RecordLinkedCorrectionTests : IAsyncLifetime
     // A-006: the doctor documents the visit while a nurse marks it NoShow, at the same moment. Each request checks
     // the other's rule ("not NoShow" / "no record") before the other has saved, so both could pass. Whatever the
     // timing, the visit must end documented or NoShow, never both. Repeated because one pair rarely collides.
-    // Break exception: only the count of stored records changed, read from the database instead of a nurse's list, which the care team now limits (Q-140); the assertions are as before.
     [Fact]
     [Trait("Risk", "R-053")]
     [Trait("Scenario", "F-07.5")]

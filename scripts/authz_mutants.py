@@ -40,9 +40,11 @@ Usage:
   ... --part <k>/<n>            with either: only part k of n of the mutants, so n jobs share them (mutation.yml); every
                                 mutant is in exactly one part, and a stale acceptance fails every part. A part
                                 without a mutant runs no test, not even the baselines
-Writes a Markdown summary to $GITHUB_STEP_SUMMARY when it is set. Changes the controller files while it runs and
+Writes a Markdown summary to $GITHUB_STEP_SUMMARY when it is set, and the tests that caught each mutant to
+$MUTATION_KILLS (one JSON object per line, for scripts/idle_tests.py) when that is set. Changes the controller files while it runs and
 restores them; run it in a clean checkout.
 """
+import json
 import os
 import pathlib
 import re
@@ -180,18 +182,30 @@ def run_tests(selection=None):
     return "error", tail, []
 
 
-def judge():
+def record_kill(name, failed):
+    """Appends the tests that caught mutant `name` to $MUTATION_KILLS, for scripts/idle_tests.py. The first step stops
+    before the rest of the suite, so a test it does not run is never listed for a mutant the first step killed."""
+    if os.environ.get("MUTATION_KILLS"):
+        with open(os.environ["MUTATION_KILLS"], "a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"mutant": name, "killedBy": sorted(set(failed))}) + "\n")
+
+
+def judge(name):
     """(status, result lines, deciding step) of the mutant that is in the file now. The first step can only confirm a
     kill; when all its tests pass, the whole suite decides, so 'survived' always means that every API test passed. A test
     that passed in the first step and fails in the whole suite is unstable on this mutant and proves nothing, so
     without another failed test the result is an error, never a kill: no test gets two chances to kill by accident."""
-    status, tail, _ = run_tests(FIRST_STEP)
+    status, tail, failed = run_tests(FIRST_STEP)
     if status != "survived":
+        if status == "killed":
+            record_kill(name, failed)
         return status, tail, "first step"
     status, tail, failed = run_tests()
     if status == "killed" and not any(OUTSIDE_FIRST_STEP.match(name) for name in failed):
         names = ", ".join(failed) or "no test name in the output"
         return "error", f"Passed in the first step, failed in the whole suite: {names}", "whole suite"
+    if status == "killed":
+        record_kill(name, failed)
     return status, tail, "whole suite"
 
 
@@ -261,7 +275,7 @@ def main(argv):
             continue
         try:
             path.write_bytes(mutated.encode("utf-8"))
-            status, tail, step = judge()
+            status, tail, step = judge(name)
         finally:
             path.write_bytes(original_bytes)
         whole_suite += step == "whole suite"

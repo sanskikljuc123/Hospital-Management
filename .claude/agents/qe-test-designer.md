@@ -49,9 +49,8 @@ Read these and follow them throughout:
      exception says which rule and why, so the comment can go into the code.
 3. **Check that each test fails for its own reason** (rule 21). For every test give:
    - **The break**: the change to exactly the control the test names (a removed check, a replaced policy, a
-     filter that returns everything) that must make it fail, and the failure message it must then print. For a
-     unit, API or component test, write it as a draft break for `tests/breaks/` (format at the top of
-     `scripts/red_evidence.py`): the exact `find` and `replace`, the tests and the `expect_message`. Prefer replacing
+     filter that returns everything) that must make it fail, and the failure message it must then print. Give
+     the exact line and what replaces it, so the implementer can try it once and restore it. Prefer replacing
      the control with the nearest wrong rule to deleting it.
    - **The other path**: which other check, validation or empty data could give the same status or result, and how
      the test rules it out (the `detail` it asserts, the empty body of a role refusal, a second identity).
@@ -64,8 +63,8 @@ Read these and follow them throughout:
 6. **For an uncovered risk or a surviving mutant:** name the missing assertion or input that would have
    caught it, at which level. Surviving mutants come from the Stryker report (TEST_STRATEGY §11); a mutant
    listed there as accepted needs no test.
-   Every new or changed line in the eight G9 areas of TEST_STRATEGY §11 (`backend/Services/`, `backend/api/Auth/`,
-   `frontend-web/src/`, the `[Authorize]` attributes of controllers, `backend/api/Infrastructure/`, the row locks of
+   Every new or changed line in the nine G9 areas of TEST_STRATEGY §11 (`backend/Services/`, `backend/api/Auth/`,
+   `frontend-web/src/`, the controllers and `Program.cs`, their `[Authorize]` attributes, `backend/api/Infrastructure/`, the row locks of
    `backend/Data/`, the validation attributes of DTOs in `backend/Domain/Dtos/`) needs a test that would fail if the
    line broke: **every new branch and every boundary**
    (`<` vs `<=` at the exact value), or the pull request's mutation check (G9) fails. Compare with literal

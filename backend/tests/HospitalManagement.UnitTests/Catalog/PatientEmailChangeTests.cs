@@ -58,7 +58,6 @@ public sealed class PatientEmailChangeTests : IDisposable
 
     // ---------- F-02.10: only Admin changes the email ----------
 
-    // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
     [Theory]
     [InlineData("Nurse", "ana.other@hospital.test")]
     [InlineData("Nurse", "ana@hospital.tes")]               // one character short: any difference counts
@@ -97,7 +96,6 @@ public sealed class PatientEmailChangeTests : IDisposable
         Assert.Equal(("Patient.Updated", """{"ChangedFields":["LastName"]}"""), (entry.Action, entry.Details));
     }
 
-    // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
     [Theory]
     [InlineData("Admin")]
     [Trait("Risk", "R-082")]
@@ -183,7 +181,6 @@ public sealed class PatientEmailChangeTests : IDisposable
 
     // ---------- F-02.11: a linked patient's email stays until the link is removed ----------
 
-    // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
     [Theory]
     [InlineData("Admin")]
     [Trait("Risk", "R-008")]

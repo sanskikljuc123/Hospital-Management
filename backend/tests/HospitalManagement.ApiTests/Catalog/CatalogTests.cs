@@ -235,7 +235,6 @@ public class CatalogTests : IAsyncLifetime
 
     // Q-094 4 reversed the old expectation (409 for any record): a record no longer blocks, it stays with the archived
     // patient. Rule 5 still holds for the record: it is unchanged.
-    // Break exception: only the reader of the record changed, to a member of the patient's care team (Q-140); the assertions are as before and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-019")]
     [Trait("Risk", "R-044")]
@@ -326,7 +325,6 @@ public class CatalogTests : IAsyncLifetime
         Assert.Equal(["Patient.Created"], audit.EnumerateArray().Select(e => e.GetProperty("action").GetString()));
     }
 
-    // Break exception: only the doctor data changed, which now needs the required email and employee number (Q-147); the assertions are unchanged and their breaks still apply.
     [Theory]
     [InlineData("serviceIds")]
     [InlineData("departmentId")]

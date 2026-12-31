@@ -1,7 +1,7 @@
 # Business Flows and Scenarios
 
 The real-life journeys through the hospital, each with the edge cases and negative scenarios that must not
-be missed. This is the source for E2E scenarios (phase 4) and for the "what could go wrong" step of every
+be missed. This is the source for E2E scenarios and for the "what could go wrong" step of every
 change. Risks are in [RISK_REGISTER.md](RISK_REGISTER.md); access rules in
 [SECURITY_TESTING.md](SECURITY_TESTING.md).
 

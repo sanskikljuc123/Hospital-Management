@@ -88,7 +88,7 @@ public sealed class CatalogRulesTests : IDisposable
 
         var result = await Departments.UpdateAsync(id, new DepartmentDto { Name = "Surgery" });
 
-        Assert.Equal((ResultStatus.Ok, (string?)null), (result.Status, result.Error));
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
         Assert.Equal("Surgery", (await _db.Departments.AsNoTracking().SingleAsync(d => d.Id == id)).Name);
     }
 

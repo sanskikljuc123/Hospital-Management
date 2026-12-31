@@ -167,7 +167,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(new[] { "Team" }, await AddendaTextsAsync(_nurse, id));
     }
 
-    // Break exception: the role check is the ClinicalStaff policy on the action, which authz_mutants.py removes and loosens role by role (G10).
     [Theory]
     [InlineData("Patient")]
     [InlineData("Admin")]
@@ -228,7 +227,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(new[] { "First", "Second" }, await AddendaTextsAsync(_patient, id));
     }
 
-    // Break exception: no code routes PUT or DELETE on an addendum; a break would have to add an endpoint, not change a line.
     [Fact]
     [Trait("Risk", "R-146")]
     [Trait("Scenario", "F-20.1")]
@@ -326,7 +324,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(new[] { allowed }, await RequestIdsOfRecordAsync(othersRecord));
     }
 
-    // Break exception: the role check is the PatientOnly policy, which authz_mutants.py removes and loosens role by role (G10).
     [Theory]
     [InlineData("Doctor")]
     [InlineData("Nurse")]
@@ -352,7 +349,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(new[] { allowed }, await RequestIdsOfRecordAsync(id));
     }
 
-    // Break exception: the service's check (B-0556) and the unique index (B-0577) each give this 409 alone, as for drafts (Q-158).
     [Fact]
     [Trait("Risk", "R-149")]
     [Trait("Scenario", "F-20.10")]
@@ -389,7 +385,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(1, await InsertAsync("Withdrawn"));
     }
 
-    // Break exception: both the service's check and the unique index give this 409 alone (as Q-158 for drafts).
     [Fact]
     [Trait("Risk", "R-149")]
     [Trait("Scenario", "F-20.10")]
@@ -492,7 +487,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal("Open", (await StoredRequestAsync(requestId)).Status);
     }
 
-    // Break exception: the request's row lock and the "still open" check each give this invariant alone (as R-056 for drafts).
     [Fact]
     [Trait("Risk", "R-149")]
     [Trait("Scenario", "F-20.14")]
@@ -546,7 +540,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(audit, await _data.AuditActionsAsync("MedicalRecord", recordId));
     }
 
-    // Break exception: the role check is the DoctorOnly policy, which authz_mutants.py removes and loosens role by role (G10).
     [Theory]
     [InlineData("Nurse")]
     [InlineData("Patient")]
@@ -584,7 +577,6 @@ public class CorrectionTests : IAsyncLifetime
         Assert.Equal(("Withdrawn", null, null, null), await StoredRequestAsync(requestId));
     }
 
-    // Break exception: the role check is the PatientOnly policy, which authz_mutants.py removes and loosens role by role (G10).
     [Theory]
     [InlineData("Doctor")]
     [InlineData("Nurse")]

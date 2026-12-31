@@ -327,7 +327,6 @@ public class UserAutoLinkTests : IAsyncLifetime
             (await _data.AuditActionsAsync("User", userId)).Take(3).ToArray());
     }
 
-    // Break exception: the unit test Sync_DoctorAutoLinkSaveFails_StaysUnlinkedWithoutAudit breaks the rollback of a failed doctor link (B-0399); here it is the same control over PostgreSQL, where no single line holds the rollback.
     [Fact]
     [Trait("Risk", "R-134")]
     [Trait("Risk", "R-013")]
