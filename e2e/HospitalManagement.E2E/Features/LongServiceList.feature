@@ -1,7 +1,7 @@
 @R-037 @F-15.16
 Feature: The Services page lists every service in one table
   The API returns every service in one answer (R-037) and the page shows them all, without pages, in a table that
-  scrolls. The time the page takes is written to the test output; no limit is set yet (UI_TEST_DESIGN UI-BND-09).
+  scrolls. The table is there within 10 seconds, so a page that freezes fails (UI_TEST_DESIGN UI-BND-09, Q-199).
   The services are synthetic and deleted after the scenario (BUSINESS_FLOWS §4).
 
   To repeat by hand: as amelia.hart create 500 services "E2E bulk <tag> 001" … "E2E bulk <tag> 500" with
