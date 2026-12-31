@@ -39,6 +39,10 @@ type EditProps = Common & {
   onSubmit: (body: AppointmentUpdate) => Promise<void>;
 };
 
+const NO_OFFERED_SERVICES = "This doctor offers no services";
+const SERVICES_NOT_LOADED = "The services are not loaded";
+const SERVICE_CLEARED = "This doctor does not offer the chosen service. Choose another.";
+
 const fullName = (person: { firstName: string; lastName: string }) => `${person.firstName} ${person.lastName}`;
 const orNull = (text: string | null | undefined) => (text === undefined || text === "" ? null : text);
 
@@ -54,6 +58,13 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
   const bookable = props.doctors.filter(
     (doctor) => doctor.acceptsAppointments !== false || doctor.id === editing?.doctorId,
   );
+  const doctorId = Form.useWatch<number | undefined>("doctorId", form);
+  const [serviceCleared, setServiceCleared] = useState(false);
+  const servicesOf = (id: number | undefined) => props.doctors.find((doctor) => doctor.id === id)?.serviceIds;
+  // Only the doctor's own services (R-139); an appointment keeps the one it has while it stays with its doctor.
+  const offers = (chosenDoctor: number | undefined, serviceId: number) =>
+    servicesOf(chosenDoctor)?.includes(serviceId) ||
+    (chosenDoctor === editing?.doctorId && serviceId === editing?.serviceId);
   const loadedTime = editing ? localParts(editing.scheduledAt) : undefined;
 
   const initialValues: Partial<Values> = editing
@@ -141,13 +152,23 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
           showSearch
           optionFilterProp='label'
           options={bookable.map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
+          onChange={(chosenDoctor: number) => {
+            const chosen = form.getFieldValue("serviceId");
+            const clear = chosen !== undefined && !offers(chosenDoctor, chosen);
+            if (clear) form.setFieldValue("serviceId", undefined);
+            setServiceCleared(clear);
+          }}
         />
       </Form.Item>
-      <Form.Item label='Service' name='serviceId'>
+      <Form.Item label='Service' name='serviceId' extra={serviceCleared ? SERVICE_CLEARED : undefined}>
         <Select
-          disabled={locked}
+          disabled={locked || doctorId === undefined}
           allowClear
-          options={props.services.map((item) => ({ value: item.id, label: item.name }))}
+          onChange={() => setServiceCleared(false)}
+          notFoundContent={servicesOf(doctorId)?.length ? SERVICES_NOT_LOADED : NO_OFFERED_SERVICES}
+          options={props.services
+            .filter((item) => offers(doctorId, item.id))
+            .map((item) => ({ value: item.id, label: item.name }))}
         />
       </Form.Item>
       {/* Local date and time as typed: the page adds that day's offset when it sends them (R-060). */}

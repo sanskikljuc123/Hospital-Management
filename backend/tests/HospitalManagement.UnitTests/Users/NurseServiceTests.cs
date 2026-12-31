@@ -238,6 +238,55 @@ public sealed class NurseServiceTests : IDisposable
         Assert.Equal<(int?, DateTime?)>((null, null), (after.AssignedDepartmentId, after.AssignmentEndsAt));
     }
 
+    /// <summary>An assignment that starts in an hour, stored directly: AssignAsync always starts one at once.</summary>
+    private async Task<(DateTime StartsAt, DateTime EndsAt)> AddLaterAssignmentAsync()
+    {
+        var (startsAt, endsAt) = (Now.UtcDateTime.AddHours(1), Now.UtcDateTime.AddDays(1));
+        _db.NurseAssignments.Add(new NurseAssignment
+        {
+            NurseId = _nurseId, DepartmentId = _otherDepartment, StartsAt = startsAt, EndsAt = endsAt, CreatedBy = "sub-admin"
+        });
+        await _db.SaveChangesAsync();
+        return (startsAt, endsAt);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.10")]
+    public async Task EndAssignment_BeforeItsStart_IsNotFound_FromItsStartItEnds()
+    {
+        var (startsAt, endsAt) = await AddLaterAssignmentAsync();
+
+        _clock.SetUtcNow(startsAt.AddSeconds(-1));
+        var before = await _service.EndAssignmentAsync(_nurseId);
+        var storedBefore = StoredAssignments().Single();
+        _clock.SetUtcNow(startsAt);
+        var fromTheStart = await _service.EndAssignmentAsync(_nurseId);
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.NotFound, "The nurse has no active assignment"), (before.Status, before.Error));
+        Assert.Equal<(DateTime, DateTime?)>((endsAt, null), (storedBefore.EndsAt, storedBefore.EndedEarlyAt));
+        Assert.True(fromTheStart.Success, fromTheStart.Error);
+        Assert.Equal(startsAt, StoredAssignments().Single().EndedEarlyAt);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-109")]
+    [Trait("Scenario", "F-17.8")]
+    public async Task Nurse_ShowsAnAssignment_OnlyFromItsStart()
+    {
+        var (startsAt, endsAt) = await AddLaterAssignmentAsync();
+
+        _clock.SetUtcNow(startsAt.AddSeconds(-1));
+        var before = (await _service.GetByIdAsync(_nurseId))!;
+        _clock.SetUtcNow(startsAt);
+        var fromTheStart = (await _service.GetByIdAsync(_nurseId))!;
+
+        Assert.Null(before.AssignedDepartmentId);
+        Assert.Null(before.AssignmentEndsAt);
+        Assert.Equal(_otherDepartment, fromTheStart.AssignedDepartmentId);
+        Assert.Equal(endsAt, fromTheStart.AssignmentEndsAt);
+    }
+
     [Fact]
     [Trait("Risk", "R-112")]
     [Trait("Risk", "R-013")]

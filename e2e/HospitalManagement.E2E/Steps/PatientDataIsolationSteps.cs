@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text.Json;
 using HospitalManagement.E2E.Support;
 using Microsoft.Playwright;
@@ -16,48 +15,36 @@ namespace HospitalManagement.E2E.Steps;
 public sealed class PatientDataIsolationSteps
 {
     private const string PatientsPage = "Patients List";
-    private const string OtherDiagnosis = "Another patient's diagnosis"; // ClinicalJourneySteps.OtherPatientRecord
-    private const string OwnDiagnosis = "Seasonal influenza";            // the Background
     private readonly BrowserSession _browser;
     private readonly SignedInUser _signedIn;
-    private readonly ScenarioPatients _patients;
+    private readonly ScenarioPeople _people;
+    private readonly ScenarioCare _care;
     private readonly List<Captured> _captured = new();
     private readonly List<Task> _pending = new();
     private readonly List<(string Page, string[] Requests)> _pages = new();
     private string _page = "";
-    private Person _own = null!, _other = null!;
 
-    public PatientDataIsolationSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPatients patients)
+    public PatientDataIsolationSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioCare care)
     {
         _browser = browser;
         _signedIn = signedIn;
-        _patients = patients;
-    }
-
-    // ---------- Arrange ----------
-
-    [Given("the administrator has noted both patients' id, name and email address through GET \\/api\\/Patient\\/:id")]
-    public async Task NoteBothPatients()
-    {
-        await _signedIn.SignInAsync(Accounts.Admin);
-        using var admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
-        _own = await PersonAsync(admin, _patients.PatientId);
-        _other = await PersonAsync(admin, _patients.OtherPatientId);
+        _people = people;
+        _care = care;
     }
 
     // ---------- Act ----------
 
-    [When("they open each page of their menu, each until the API has answered the requests it makes:")]
-    public async Task OpenEveryMenuPage(DataTable pages)
+    [When("{person} opens each of these pages from the menu and waits for the answers to its requests")]
+    public async Task OpenEveryMenuPage(Person patient, DataTable pages)
     {
         var page = _browser.Page;
-        await _signedIn.ExpectShownAsync(); // the sign-in's token exchange is over before recording (PatientRegistrySteps)
+        await _signedIn.ExpectAsync(patient); // the sign-in's token exchange is over before recording (PatientRegistrySteps)
         Assert.NotEmpty(pages.Rows); // rule 7: the loop below opens at least one page
         page.Response += OnResponse;
         foreach (var row in pages.Rows)
         {
             _page = row["Page"];
-            var requests = row["Requests"].Split(",", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var requests = row["Requests that the page sends"].Split(",", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             _pages.Add((_page, requests));
             var answered = requests.Select(r => page.WaitForResponseAsync(x => IsApi(x.Request) && Name(x.Request) == r)).ToArray();
             await page.GetByRole(AriaRole.Menuitem, new() { Name = _page, Exact = true }).ClickAsync();
@@ -67,13 +54,13 @@ public sealed class PatientDataIsolationSteps
         }
     }
 
-    [When("they also open the Patients page by typing its address, because their menu has no link to it")]
-    public async Task OpenPatientsPage()
+    [When("{person} opens the Patients page by typing its address, because the menu has no link to it")]
+    public async Task OpenPatientsPage(Person patient)
     {
         _page = PatientsPage;
         _pages.Add((PatientsPage, []));
         await _browser.OpenAppAsync("/patient");
-        await _signedIn.ExpectShownAsync();
+        await _signedIn.ExpectAsync(patient);
         await Assertions.Expect(Title).ToHaveTextAsync($"{PatientsPage} Page");
         await _browser.Page.WaitForLoadStateAsync(LoadState.NetworkIdle); // a real load: absence only after it (rule 9)
         _browser.Page.Response -= OnResponse;
@@ -85,58 +72,82 @@ public sealed class PatientDataIsolationSteps
     // ---------- Assert ----------
 
     // An allowlist (rule 4): a page added to the patient's menu fails here until the sweep includes it.
-    [Then("their menu offered exactly the pages of that table, in that order")]
-    public Task MenuOfferedThosePages() =>
-        Assertions.Expect(_browser.Page.GetByRole(AriaRole.Menu).GetByRole(AriaRole.Menuitem))
+    [Then("the menu showed {person} exactly the pages of the table, in that order")]
+    public async Task MenuShowedThosePages(Person patient)
+    {
+        await _signedIn.ExpectAsync(patient);
+        await Assertions.Expect(_browser.Page.GetByRole(AriaRole.Menu).GetByRole(AriaRole.Menuitem))
             .ToHaveTextAsync(_pages.Where(p => p.Page != PatientsPage).Select(p => p.Page).ToArray());
+    }
 
     // Precondition for the checks below (rule 18): every page loaded its data, so a leak had a body to appear in. Exact,
     // so a request a page adds fails here until the table names it, and every new data source is swept.
-    [Then("each page made exactly the API requests of that table, each answered with 200, and the Patients page none")]
-    public void EachPageMadeItsRequests() =>
-        Assert.Equal(
-            _pages.Select(p => $"{p.Page}: [{string.Join(", ", p.Requests.Select(r => r + " 200").Order(StringComparer.Ordinal))}]"),
-            _pages.Select(p => $"{p.Page}: [{string.Join(", ", Snapshot().Where(c => c.Page == p.Page && c.IsApi)
-                .Select(c => $"{c.Request} {c.Status}").Order(StringComparer.Ordinal))}]"));
+    [Then("each page sent exactly the requests of the table, and each was answered \\(200)")]
+    public void EachPageSentItsRequests() => AssertRequests(_pages.Where(p => p.Page != PatientsPage).ToList());
 
-    [Then("every \"patientId\" and \"patientName\" in the browser's network log is the patient's own")]
-    public void OnlyOwnPatientNamed()
+    [Then("the Patients page sent no request")]
+    public void PatientsPageSentNone() => AssertRequests(_pages.Where(p => p.Page == PatientsPage).ToList());
+
+    private void AssertRequests(List<(string Page, string[] Requests)> pages)
     {
-        var ownId = _own.Id.ToString(CultureInfo.InvariantCulture);
-        var named = Snapshot().SelectMany(c => c.Leaves.Where(l => l.Member is "patientId" or "patientName")
-            .Select(l => (Response: c, l.Member, l.Value))).ToList();
-        // Positive control (rules 4, 7, 21): each list that could leak carries the patient's own data, so the search sees it.
-        Assert.Contains(named, n => n.Response.Request == "GET /api/User/me" && n.Member == "patientId" && n.Value == ownId);
-        Assert.Contains(named, n => n.Response.Request == "GET /api/Appointment" && n.Member == "patientName" && n.Value == _own.Name);
-        Assert.Contains(named, n => n.Response.Request == "GET /api/Admission" && n.Member == "patientName" && n.Value == _own.Name);
-        Assert.Contains(named, n => n.Response.Request == "GET /api/MedicalRecord" && n.Member == "patientId" && n.Value == ownId);
-        var foreign = named
-            .Where(n => n.Value != (n.Member == "patientId" ? ownId : _own.Name))
+        Assert.NotEmpty(pages); // rule 7
+        Assert.Equal(
+            pages.Select(p => $"{p.Page}: [{string.Join(", ", p.Requests.Select(r => r + " 200").Order(StringComparer.Ordinal))}]"),
+            pages.Select(p => $"{p.Page}: [{string.Join(", ", Snapshot().Where(c => c.Page == p.Page && c.IsApi)
+                .Select(c => $"{c.Request} {c.Status}").Order(StringComparer.Ordinal))}]"));
+    }
+
+    // The positive control of the two steps below (rules 4, 7, 21): each list that could leak carries the patient's own
+    // data, and the search over parsed strings (rule 17: JSON escapes ') finds the patient's own values.
+    [Then("the answers have the name, number, email address and diagnosis of {person}, so a search of them works")]
+    public void OwnDataFound(Person patient)
+    {
+        var (id, name) = (IdOf(patient), _people.FullName(patient));
+        var named = Named();
+        Assert.Contains(named, n => n.Response.Request == "GET /api/User/me" && n.Member == "patientId" && n.Value == id);
+        Assert.Contains(named, n => n.Response.Request == "GET /api/Appointment" && n.Member == "patientName" && n.Value == name);
+        Assert.Contains(named, n => n.Response.Request == "GET /api/Admission" && n.Member == "patientName" && n.Value == name);
+        Assert.Contains(named, n => n.Response.Request == "GET /api/MedicalRecord" && n.Member == "patientId" && n.Value == id);
+        var searchedFor = SearchedFor(patient).ToArray();
+        Assert.NotEmpty(searchedFor);
+        foreach (var (what, value) in searchedFor)
+            Assert.True(Snapshot().Any(c => c.Contains(value)), $"No answer contains the {what} of {patient}, \"{value}\"");
+    }
+
+    [Then("every patient name and patient number in the answers is that of {person}")]
+    public void OnlyOwnPatientNamed(Person patient)
+    {
+        var (id, name) = (IdOf(patient), _people.FullName(patient));
+        var foreign = Named()
+            .Where(n => n.Value != (n.Member == "patientId" ? id : name))
             .Select(n => $"{n.Response} carries {n.Member} \"{n.Value}\", not the signed-in patient's "
-                       + $"({ownId}, \"{_own.Name}\") (the API's own-patient list scope, R-001, R-002, R-162)")
+                       + $"({id}, \"{name}\") (the API's own-patient list scope, R-001, R-002, R-162)")
             .Distinct().ToArray();
         // Assert.True with the whole list: Assert.Empty would cut each entry before the leaked value (rule 19).
         Assert.True(foreign.Length == 0, string.Join("\n", foreign));
     }
 
-    [Then("no fetch or XHR response in the browser's network log contains the other patient's name, email address or diagnosis")]
-    public void NothingOfTheOtherPatient()
+    [Then("no answer has the name, email address or diagnosis of {person}")]
+    public void NothingOfTheOtherPatient(Person other)
     {
-        var captured = Snapshot();
-        // Positive control (rule 4): the same search over parsed strings (rule 17: JSON escapes ') finds the patient's own values.
-        Assert.Contains(captured, c => c.Strings.Any(s => s.Contains(_own.LastName, StringComparison.Ordinal)));
-        Assert.Contains(captured, c => c.Strings.Any(s => s.Contains(_own.Email, StringComparison.Ordinal)));
-        Assert.Contains(captured, c => c.Strings.Any(s => s.Contains(OwnDiagnosis, StringComparison.Ordinal)));
-        (string What, string Value)[] foreign = [("name", _other.LastName), ("email address", _other.Email), ("diagnosis", OtherDiagnosis)];
-        var leaks = captured.SelectMany(c => foreign
-            .Where(f => c.Strings.Any(s => s.Contains(f.Value, StringComparison.Ordinal)))
-            .Select(f => $"{c} contains the other patient's {f.What} \"{f.Value}\" (patient {_other.Id}; "
+        var leaks = Snapshot().SelectMany(c => SearchedFor(other).Where(f => c.Contains(f.Value))
+            .Select(f => $"{c} contains the {f.What} of {other}, \"{f.Value}\" (patient {IdOf(other)}; "
                        + "the API's own-patient list scope, R-001, R-002, R-162)"))
             .Distinct().ToArray();
         Assert.True(leaks.Length == 0, string.Join("\n", leaks)); // the whole list, as above (rule 19)
     }
 
     // ---------- Helpers ----------
+
+    private string IdOf(Person patient) => _people.PatientId(patient).ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>What a leak would show: the last name, which carries the scenario's code, the email address and the diagnosis.</summary>
+    private (string What, string Value)[] SearchedFor(Person patient) =>
+        [("name", _people.LastName(patient)), ("email address", _people.Email(patient)), ("diagnosis", _care.Diagnoses[patient])];
+
+    private List<(Captured Response, string Member, string Value)> Named() =>
+        Snapshot().SelectMany(c => c.Leaves.Where(l => l.Member is "patientId" or "patientName")
+            .Select(l => (Response: c, l.Member, l.Value))).ToList();
 
     private ILocator Title => _browser.Page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Heading, new() { Level = 4 });
 
@@ -149,16 +160,6 @@ public sealed class PatientDataIsolationSteps
         r.Url.StartsWith(E2EConfig.ApiUrl + "/api/", StringComparison.Ordinal) && r.Method != "OPTIONS";
 
     private static string Name(IRequest r) => $"{r.Method} {new Uri(r.Url).AbsolutePath}";
-
-    private static async Task<Person> PersonAsync(HospitalApi admin, int id)
-    {
-        var (status, p) = await admin.GetAsync($"/api/Patient/{id}");
-        Assert.Equal(HttpStatusCode.OK, status); // rule 18: the patient exists and staff may read it
-        var last = p.GetProperty("lastName").GetString()!;
-        // Assertion rule 2 exception: no document fixes the format of patientName, so it is taken from the API's own
-        // mapping ("first last", AppointmentService.ToDto); the positive control in OnlyOwnPatientNamed fails if it changes.
-        return new(id, $"{p.GetProperty("firstName").GetString()} {last}", last, p.GetProperty("email").GetString()!);
-    }
 
     private void OnResponse(object? sender, IResponse response)
     {
@@ -201,12 +202,10 @@ public sealed class PatientDataIsolationSteps
         _ => [(member, e.ToString())],
     };
 
-    private sealed record Person(int Id, string Name, string LastName, string Email);
-
     /// <summary>ToString leaves out the body so a failure stays readable (rule 19).</summary>
     private sealed record Captured(string Page, bool IsApi, string Request, int Status, (string Member, string Value)[] Leaves)
     {
-        public IEnumerable<string> Strings => Leaves.Select(l => l.Value);
+        public bool Contains(string text) => Leaves.Any(l => l.Value.Contains(text, StringComparison.Ordinal));
         public override string ToString() => $"{Page}: {Request} {Status}";
     }
 }

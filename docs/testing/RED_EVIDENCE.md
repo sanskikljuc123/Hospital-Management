@@ -528,6 +528,11 @@ R-061: G4 (g) refuses a new `GetProperty("detail")` in an API test beyond the fi
 
 ## 2026-12-24: the catalogue actions of each role and the refused deletes, end to end (R-005, R-019, R-060, R-062, R-067), local; G7 in CI pending
 
+The scenario names below are those of that day. The scenarios of `CatalogueRoleActions.feature` were reworded on 2026-12-31: "A nurse
+adds and edits patients …" is now "A nurse sees the buttons for adding and editing patients, but not for deleting them", "A doctor sees only View …"
+is "A doctor sees no button for changing doctors, services or patients", and "A patient sees only View …" is "A patient sees no
+button for changing doctors or services".
+
 Evidence for the E2E scenarios of `CatalogueRoleActions.feature` and `CatalogueRefusals.feature` and the new
 São Paulo example of `CatalogueEditing.feature` (UI_TEST_DESIGN Q-m); nothing here changes a status. G11 does not run
 E2E breaks, so each break below was applied alone to a local stack and the scenarios of its feature were run, the file

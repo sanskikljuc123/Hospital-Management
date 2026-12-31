@@ -16,6 +16,7 @@ namespace HospitalManagement.E2E.Steps;
 public sealed class CatalogueEditingSteps : IDisposable
 {
     private readonly BrowserSession _browser;
+    private readonly SignedInUser _signedIn;
     private readonly List<string> _createdPaths = new(); // deleted in reverse order after the scenario
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private HospitalApi? _admin;
@@ -25,7 +26,11 @@ public sealed class CatalogueEditingSteps : IDisposable
     private string _newValue = "";
     private IResponse? _lastWrite;
 
-    public CatalogueEditingSteps(BrowserSession browser) => _browser = browser;
+    public CatalogueEditingSteps(BrowserSession browser, SignedInUser signedIn)
+    {
+        _browser = browser;
+        _signedIn = signedIn;
+    }
 
     /// <summary>
     /// The token the administrator's browser holds, taken once by the Background. Other step classes of a feature with
@@ -34,12 +39,15 @@ public sealed class CatalogueEditingSteps : IDisposable
     /// </summary>
     public HospitalApi Admin => _admin ?? throw new InvalidOperationException("The administrator is not signed in.");
     private string LastName => $"E2E-{_tag}";
-    private string ServiceName => $"E2E service {_tag}";
+
+    /// <summary>The service of "a service with a department", for the step classes that use it.</summary>
+    public string ServiceName => $"E2E service {_tag}";
+    public int ServiceId => _serviceId;
 
     [Given("the administrator has signed in to the web application through the Keycloak login page")]
     public async Task AdministratorSignedIn()
     {
-        await _browser.SignInFromStartAsync(Accounts.Admin, E2EConfig.UsersPassword);
+        await _signedIn.SignInAsync(Person.Administrator);
         _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
     }
 
