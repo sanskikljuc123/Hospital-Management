@@ -62,8 +62,8 @@ def jobs_for(*changed):
     return json.loads(re.search(r"^parts=(.*)$", run.output, re.M).group(1))
 
 
-class BaseCommit(unittest.TestCase):
-    """The base is the master this pull request was merged into, not the older one the event names."""
+class MergedRepository:
+    """A real repository with a pull request merged into a master that moved since it was opened."""
 
     def git(self, *args):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c",
@@ -90,6 +90,10 @@ class BaseCommit(unittest.TestCase):
         self.git("checkout", "-q", "master")
         self.newer_master = self.commit("theirs.txt")
         self.git("merge", "-q", "--no-ff", "-m", "merge", "feature")
+
+
+class BaseCommit(MergedRepository, unittest.TestCase):
+    """The base is the master this pull request was merged into, not the older one the event names."""
 
     def base(self, **env):
         output = self.repo.parent / "output"
@@ -140,6 +144,44 @@ class BaseCommit(unittest.TestCase):
         for name in ("changes", "changed-code-parts"):
             with self.subTest(name):
                 self.assertRegex(job(name), r"      - uses: actions/checkout@\S+ # \S+\n        with:\n          fetch-depth: 0\b")
+
+
+class CheckedContent(MergedRepository, unittest.TestCase):
+    """The name of a content holds its files and its base, and only a push asks whether it was checked (Q-222)."""
+
+    def content(self, event, answer="", code=0):
+        folder = pathlib.Path(tempfile.mkdtemp(dir=self.repo.parent))
+        calls, output = folder / "calls", folder / "output"
+        write(folder / "python3", f'#!/usr/bin/env bash\necho "$@" >> "{calls.as_posix()}"\nprintf "%s" "{answer}"\nexit {code}\n')
+        output.write_text("", encoding="utf-8")
+        run = subprocess.run([bash(), "-e", "-c", step_script(MUTATION, "- id: content")], cwd=self.repo, text=True,
+                             capture_output=True, env={**self.environment, "PATH": f"{folder}{os.pathsep}{os.environ['PATH']}",
+                                                       "GITHUB_OUTPUT": output.as_posix(), "EVENT": event, "BASE": "abc"})
+        self.assertEqual(0, run.returncode, run.stderr)
+        return output.read_text(encoding="utf-8"), calls.read_text(encoding="utf-8") if calls.exists() else ""
+
+    def test_a_push_asks_for_the_merged_head_and_a_pull_request_does_not(self):
+        name = f"mutation-passed-{self.git('rev-parse', 'HEAD^{tree}')}-abc"
+        self.assertEqual((f"name={name}\n", ""), self.content("pull_request"))
+        self.assertEqual((f"name={name}\nchecked=https://x/1\n", f"-I scripts/checked_content.py {name} {self.head}\n"),
+                         self.content("push", "https://x/1"))
+
+    def test_a_script_that_fails_leaves_everything_to_run(self):
+        self.assertIn("\nchecked=\n", self.content("push", code=1)[0])
+
+    def test_a_push_without_a_merge_asks_without_a_head(self):
+        self.commit("direct.txt")
+        output, calls = self.content("push")
+        self.assertIn("\nchecked=\n", output)
+        self.assertRegex(calls, r"^-I scripts/checked_content\.py mutation-passed-\w+-abc \n$")
+
+    def test_the_changes_are_read_unless_this_content_was_checked(self):
+        text = job("changes")
+        self.assertIn("      - id: diff\n        if: steps.content.outputs.checked == ''\n", text)
+        self.assertIn("      checked: ${{ steps.content.outputs.checked }}\n", text)
+        self.assertIn("      content: ${{ steps.content.outputs.name }}\n", text)
+        self.assertIn("          BASE: ${{ steps.base.outputs.sha }}\n", text)
+        self.assertIn("      CHECKED: ${{ needs.changes.outputs.checked }}\n", job("changed-code"))
 
 
 class JobsOfAChange(unittest.TestCase):
@@ -237,6 +279,21 @@ class RequiredCheck(unittest.TestCase):
                                      ('["data"]', "success", {}), ('["data"]', "skipped", {})):
             with self.subTest(parts=parts, result=result, areas=areas):
                 self.assertEqual(1, self.passed(parts, result, **areas).code)
+
+    def test_content_a_pull_request_passed_with_needs_no_part_but_any_other_state_fails(self):
+        url = "https://github.com/o/r/actions/runs/1"
+        self.assertEqual(0, self.passed("", "skipped", CHECKED=url).code)
+        for parts, result, env in (("", "skipped", {}), ("", "failure", {"CHECKED": url}), ("", "success", {"CHECKED": url}),
+                                   ('["data"]', "skipped", {"CHECKED": url}), ("", "skipped", {"CHECKED": url, "DATA": "true"})):
+            with self.subTest(parts=parts, result=result, env=env):
+                self.assertEqual(1, self.passed(parts, result, **env).code)
+
+    def test_only_a_pull_request_whose_parts_passed_writes_down_its_content(self):
+        text = job("changed-code")
+        condition = "        if: github.event_name == 'pull_request' && needs.changes.outputs.parts != '[]'\n"
+        self.assertEqual(2, text.count(condition), "without always(), so not after a failed step")
+        self.assertLess(text.index("- name: Every part passed"), text.index(condition))
+        self.assertIn("          name: ${{ needs.changes.outputs.content }}\n", text)
 
     def test_a_part_that_did_not_finish_is_named_as_not_verified(self):
         self.assertIn("so its mutants are not verified.", self.passed('["data"]', "cancelled", DATA="true").summary)
