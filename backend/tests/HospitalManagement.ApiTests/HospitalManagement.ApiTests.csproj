@@ -34,8 +34,6 @@
     <ProjectReference Include="..\..\api\api.csproj" />
     <!-- Direct, so Stryker.NET can mutate the row locks of backend/Data against these tests (stryker-config.data.json). -->
     <ProjectReference Include="..\..\Data\Data.csproj" />
-    <!-- Direct, so Stryker.NET can mutate the services against these tests (scripts/changed_tests.py). -->
-    <ProjectReference Include="..\..\Services\Services.csproj" />
   </ItemGroup>
 
   <ItemGroup>

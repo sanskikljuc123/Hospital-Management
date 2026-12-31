@@ -134,10 +134,10 @@ class Run(unittest.TestCase):
             git("commit", "-qm", "base")
             path.write_text(new_source, encoding="utf-8")
 
-            def run_stryker(checkout, project, target, tests, _, mutate=None):
+            def run_stryker(checkout, project, target, tests, _):
                 at_base = checkout != root
                 self.assertEqual(SOURCE if at_base else new_source, (checkout / FILE).read_text(encoding="utf-8"))
-                calls.append(("base" if at_base else "now", target, tests, *([mutate] if mutate else [])))
+                calls.append(("base" if at_base else "now", target, tests))
                 return reports[calls[-1][0]] if target == "Services.csproj" else {"files": {}}
             with mock.patch.object(changed_tests, "ROOT", root), mock.patch.object(changed_tests, "run_stryker", run_stryker), \
                     mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(output):
@@ -162,34 +162,6 @@ class Run(unittest.TestCase):
         self.assertEqual((0, ["now", "now"]), (code, [c[0] for c in calls]))
         self.assertIn("**Ran no mutated code (1)**\n\n- `VisitTests.New_Works`", output)
         self.assertNotIn("still noticed.\n", output)
-
-    def test_the_services_are_broken_for_changed_api_tests_only_and_then_only_where_they_noticed(self):
-        added = SOURCE.replace("    // a comment\n", "    [Fact]\n    public void New_Works() => Assert.Null(null);\n\n")
-        new, close = "VisitTests.New_Works", "VisitTests.Close_Works"
-        noticed = report(("Audit();", ";", "Killed", ["Close_Works"], ["Close_Works"]), ("a > b", "a < b", "Survived", ["Close_Works"], []))
-        unnoticed = report(("a > b", "a < b", "Survived", ["Close_Works"], []))
-        with mock.patch.object(changed_tests, "TARGETS", {"UnitTests": changed_tests.TARGETS["ApiTests"]}), \
-                mock.patch.object(changed_tests, "ONLY_CHANGED", {("UnitTests", "Services.csproj")}), \
-                mock.patch.object(changed_tests, "noticed_places", lambda r: ["place"] if r is noticed else []):
-            self.assertEqual([("now", "api.csproj", [new])], self.run_main(added, {})[1])
-            changed = added.replace("Audits);", "Audit);")
-            api = [("base", "api.csproj", [close]), ("now", "api.csproj", [new, close])]
-            self.assertEqual([("base", "Services.csproj", [close]), ("now", "Services.csproj", [close], ["place"]), *api],
-                             self.run_main(changed, {"base": noticed, "now": noticed})[1])
-            self.assertEqual([("base", "Services.csproj", [close]), *api], self.run_main(changed, {"base": unnoticed})[1])
-        self.assertEqual({("ApiTests", "Services.csproj")}, changed_tests.ONLY_CHANGED)
-
-    def test_the_places_are_the_characters_of_the_noticed_breaks_or_the_whole_changed_file(self):
-        found = report(("Audit();", ";", "Killed", ["C"], ["C"]), ("a > b", "a < b", "Survived", ["C"], []))
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(changed_tests, "ROOT", pathlib.Path(folder)):
-            path = pathlib.Path(folder) / "backend/Services/S.cs"
-            path.parent.mkdir(parents=True)
-            self.assertEqual([], changed_tests.noticed_places(found), "a deleted file has nothing left to break")
-            path.write_text(CODE, encoding="utf-8", newline="")
-            start = CODE.index("Audit();")
-            self.assertEqual([f"**/S.cs{{{start}..{start + 8}}}"], changed_tests.noticed_places(found))
-            path.write_text(CODE + "\n", encoding="utf-8", newline="")
-            self.assertEqual(["**/S.cs"], changed_tests.noticed_places(found))
 
     def test_no_test_to_check_runs_nothing_and_says_so(self):
         for source in (SOURCE.replace("// a comment", "// b"), SOURCE.replace("Check(), ", "Check2(), ")):

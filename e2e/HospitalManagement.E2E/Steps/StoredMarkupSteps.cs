@@ -8,29 +8,32 @@ namespace HospitalManagement.E2E.Steps;
 
 /// <summary>
 /// Stored HTML and script on the catalogue pages (UI_TEST_DESIGN UI-SEC-01, R-023). The administrator's real token,
-/// taken from the browser by the Background (CatalogueEditingSteps), creates, checks and removes the data.
+/// taken from the browser, creates, checks and removes the data.
 /// </summary>
 [Binding]
 public sealed class StoredMarkupSteps
 {
     private readonly BrowserSession _browser;
-    private readonly CatalogueEditingSteps _background;
+    private readonly SignedInUser _signedIn;
+    private readonly ScenarioApis _apis;
     private readonly BrowserLog _log;
-    private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
+    private readonly string _tag;
     private readonly List<string> _createdPaths = new();
     private readonly List<string> _shown = new();
 
-    public StoredMarkupSteps(BrowserSession browser, CatalogueEditingSteps background, BrowserLog log)
+    public StoredMarkupSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioApis apis, BrowserLog log)
     {
         _browser = browser;
-        _background = background;
+        _signedIn = signedIn;
+        _tag = people.Code;
+        _apis = apis;
         _log = log;
     }
 
     private static readonly string[] AppFontOrigins = { "https://fonts.googleapis.com", "https://fonts.gstatic.com" };
     private static readonly string[] ControlDialog = { "alert: e2e control" };
 
-    private HospitalApi Admin => _background.Admin;
+    private HospitalApi Admin => _apis.Of(Person.Administrator);
 
     /// <summary>Every row of the scenario carries it, so a row is found even when its payload rendered as HTML.</summary>
     private string Tag => $"XSS {_tag}";
@@ -38,17 +41,23 @@ public sealed class StoredMarkupSteps
     private const string ForeignControl = "http://e2e-control.invalid";
     private string ControlImage => $"/e2e-control-{_tag}.png";
 
-    private string ServiceName => $"{Tag} <img src=x onerror=alert(1)>";
-    private string ServiceDescription => $"{Tag} <script>alert(2)</script>";
-    private const string DoctorFirstName = "<img src=x onerror=alert(3)>";
-    private string DoctorLastName => $"{Tag} <script>alert(4)</script>";
-    private const string DoctorAddress = "<img src=x onerror=alert(5)> 1 Test Street";
-    private const string PatientFirstName = "<img src=x onerror=alert(6)>";
-    private string PatientLastName => $"{Tag} <script>alert(7)</script>";
+    /// <summary>What the text of the scenario says, "service name" → the text to type, with the tag in place of "...".</summary>
+    private Dictionary<string, string> _texts = new();
+    private readonly List<(string Text, string? Stored)> _stored = new();
 
-    [Given("a service, a doctor with that service and a patient whose text fields hold HTML and script, stored by the API as typed")]
-    public async Task Created()
+    private string ServiceName => _texts["service name"];
+    private string ServiceDescription => _texts["service description"];
+    private string DoctorFirstName => _texts["doctor first name"];
+    private string DoctorLastName => _texts["doctor last name"];
+    private string DoctorAddress => _texts["doctor address"];
+    private string PatientFirstName => _texts["patient first name"];
+    private string PatientLastName => _texts["patient last name"];
+
+    [Given("{person} has created a service, a doctor who offers it and a patient with these texts")]
+    public async Task Created(Person administrator, DataTable table)
     {
+        Assert.Equal(Person.Administrator, administrator);
+        _texts = table.Rows.ToDictionary(r => $"{r["record"]} {r["field"]}", r => r["text"].Replace("...", Tag, StringComparison.Ordinal));
         // The patient's own service, with a plain name: deleting the patient archives it, and a service an archived
         // patient uses is kept on purpose (Q-094), like the one CatalogueEditingSteps leaves.
         var patientServiceId = await CreateAsync("/api/Service", new { name = $"E2E patient service {_tag}", description = "E2E" });
@@ -66,53 +75,62 @@ public sealed class StoredMarkupSteps
         var service = await GetAsync($"/api/Service/{serviceId}");
         var doctor = await GetAsync($"/api/Doctor/{doctorId}");
         var patient = await GetAsync($"/api/Patient/{patientId}");
-        // Precondition (rule 18): the API stored each value as typed, so what the page shows is the page's doing.
-        Assert.Equal(
-            new[] { ServiceName, ServiceDescription, DoctorFirstName, DoctorLastName, DoctorAddress, PatientFirstName, PatientLastName },
-            new[]
-            {
-                Text(service, "name"), Text(service, "description"), Text(doctor, "firstName"), Text(doctor, "lastName"),
-                Text(doctor, "address"), Text(patient, "firstName"), Text(patient, "lastName"),
-            });
+        _stored.AddRange([
+            (ServiceName, Text(service, "name")), (ServiceDescription, Text(service, "description")),
+            (DoctorFirstName, Text(doctor, "firstName")), (DoctorLastName, Text(doctor, "lastName")), (DoctorAddress, Text(doctor, "address")),
+            (PatientFirstName, Text(patient, "firstName")), (PatientLastName, Text(patient, "lastName")),
+        ]);
     }
 
-    [When("the administrator opens the Services, Doctors and Patients pages by typing their addresses and clicks View on each record")]
-    public async Task ViewAll()
+    // Precondition (rule 18): the API stored each value as typed, so what the page shows is the page's doing.
+    [Given("the server has stored each text exactly as typed")]
+    public void StoredAsTyped()
     {
+        Assert.Equal(_texts.Count, _stored.Count); // every text of the table was sent and read back
+        Assert.Equal(_stored.Select(s => s.Text), _stored.Select(s => s.Stored));
+    }
+
+    [When("{person} opens the Services, Doctors and Patients pages and clicks \"View\" next to each record")]
+    public async Task ViewAll(Person administrator)
+    {
+        await _signedIn.ExpectAsync(administrator);
         await ViewAsync("Services", CataloguePage.Services(_browser.Page));
         await ViewAsync("Doctors", CataloguePage.Doctors(_browser.Page));
         await ViewAsync("Patients", CataloguePage.Patients(_browser.Page));
     }
 
-    [Then("the browser loaded no image and called no site but the web application, the API, Keycloak and the app's font stylesheet")]
-    public async Task NoImageNoOtherSite()
+    // The positive control of the three steps below (rule 4): the log does see images, sites and message boxes. The image
+    // is answered like the payloads' "x" (the frontend serves both) and awaited, so every payload image of the last View
+    // has been answered too.
+    [When("the test itself loads an image, contacts an unknown site and opens a message box, to show that they are recorded")]
+    public async Task OwnImageSiteAndMessageBox()
     {
-        // The test's own image, answered like the payloads' "x" (the frontend serves both), and a call to a site on no
-        // list. Awaited, so every payload image of the last View has been answered too before the message box step.
         await _browser.Page.EvaluateAsync(
             "src => new Promise(done => { const i = new Image(); i.onload = i.onerror = done; i.src = src; })", ControlImage);
         await _browser.Page.EvaluateAsync($"() => fetch('{ForeignControl}/e2e').catch(() => null)");
-        var requests = _log.Requests.Where(r => r.Url.StartsWith("http", StringComparison.Ordinal)).ToArray();
-        // Positive control (rule 4): the test's own image is the only one, so the log does see images.
-        Assert.Equal(new[] { ControlImage }, requests.Where(r => r.ResourceType == "image").Select(r => new Uri(r.Url).AbsolutePath));
+        await _browser.Page.EvaluateAsync("() => alert('e2e control')");
+    }
+
+    private IRequest[] Requests => _log.Requests.Where(r => r.Url.StartsWith("http", StringComparison.Ordinal)).ToArray();
+
+    [Then("the only image that was loaded is the one of the test")]
+    public void OnlyOwnImage() =>
+        Assert.Equal(new[] { ControlImage }, Requests.Where(r => r.ResourceType == "image").Select(r => new Uri(r.Url).AbsolutePath));
+
+    [Then("the only unknown site that was contacted is the one of the test")]
+    public void OnlyOwnSite()
+    {
         // The app's own font stylesheet is the one other site (styles/typography/headings.css imports Google Fonts,
         // UI_TEST_DESIGN UI-SEC-06); it is listed by name, so any other site still fails.
         var known = new[] { E2EConfig.FrontendUrl, E2EConfig.ApiUrl, E2EConfig.KeycloakUrl }.Select(Origin)
             .Concat(AppFontOrigins).ToHashSet();
-        // Positive control (rule 4): the test's own call to an unknown site is the only one off the list.
-        Assert.Equal(new[] { ForeignControl }, requests.Select(r => Origin(r.Url)).Where(o => !known.Contains(o)).Distinct());
+        Assert.Equal(new[] { ForeignControl }, Requests.Select(r => Origin(r.Url)).Where(o => !known.Contains(o)).Distinct());
     }
 
-    [Then("no message box opened")]
-    public async Task NoMessageBox()
-    {
-        await _browser.Page.EvaluateAsync("() => alert('e2e control')");
-        // Positive control (rule 4): the log records a message box the test itself opens after the views, so an
-        // empty log is not a blind one.
-        Assert.Equal(ControlDialog, _log.Dialogs);
-    }
+    [Then("the only message box that opened is the one of the test")]
+    public void OnlyOwnMessageBox() => Assert.Equal(ControlDialog, _log.Dialogs);
 
-    [Then("each list and each View shows every one of these values exactly as typed")]
+    [Then("each list and each \"View\" shows each text exactly as typed")]
     public void ShownAsTyped()
     {
         var expected = new[]

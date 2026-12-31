@@ -20,7 +20,8 @@ lets in one more value is the one a missing boundary test lets through (TEST_STR
 phone number's own attribute (E164Phone) is left out, with every attribute on it (test owner, Q-143 5): its format
 rule is the attribute itself.
 
-First the API tests run once on the unchanged code and must pass, then the tests of the first step on their own. Then,
+First the tests of the first step run once on the unchanged code and must pass; the whole suite must too, before it judges
+its first mutant (not needed when the first step kills every one, Q-222). Then,
 for each mutant, it builds and runs the API tests in two steps, as scripts/authz_mutants.py, and restores the file byte
 for byte (also after Ctrl+C, a cancelled job or an error):
 
@@ -206,17 +207,43 @@ def record_kill(name, failed):
             handle.write(json.dumps({"mutant": name, "killedBy": sorted(set(failed))}) + "\n")
 
 
-def judge(name):
-    """(status, result lines, deciding step) of the mutant that is in the file now. The first step can only confirm a
+class BaselineFailed(Exception):
+    """The API tests do not pass on the unchanged code, so the whole suite can judge no mutant."""
+
+
+def whole_suite_baseline(done):
+    """Runs the whole suite on the unchanged code, once for all mutants (`done` remembers it), before it first judges one."""
+    if done:
+        return
+    status, tail, _ = run_tests()
+    print(f"Baseline (unchanged code): {status}", flush=True)
+    if status != "survived":
+        raise BaselineFailed(tail)
+    done.append(status)
+
+
+def run_on(path, mutated, selection=None):
+    """run_tests() with `mutated` in the file, which has its original bytes again afterwards, whatever happens."""
+    original = path.read_bytes()
+    try:
+        path.write_bytes(mutated.encode("utf-8"))
+        return run_tests(selection)
+    finally:
+        path.write_bytes(original)
+
+
+def judge(name, path, mutated, baselines):
+    """(status, result lines, deciding step) of one mutant of the file `path`. The first step can only confirm a
     kill; when all its tests pass, the whole suite decides, so 'survived' always means that every API test passed. A test
     that passed in the first step and fails in the whole suite is unstable on this mutant and proves nothing, so
     without another failed test the result is an error, never a kill: no test gets two chances to kill by accident."""
-    status, tail, failed = run_tests(FIRST_STEP)
+    status, tail, failed = run_on(path, mutated, FIRST_STEP)
     if status != "survived":
         if status == "killed":
             record_kill(name, failed)
         return status, tail, "first step"
-    status, tail, failed = run_tests()
+    whole_suite_baseline(baselines)
+    status, tail, failed = run_on(path, mutated)
     if status == "killed" and not any(OUTSIDE_FIRST_STEP.match(name) for name in failed):
         names = ", ".join(failed) or "no test name in the output"
         return "error", f"Passed in the first step, failed in the whole suite: {names}", "whole suite"
@@ -251,7 +278,7 @@ def main(argv):
     named = [ROOT / a for a in args if a != "--list"]
     files = named or sorted(DTOS.glob("*.cs"))
 
-    rows, failed, whole_suite = [], False, 0
+    rows, failed, whole_suite, baselines = [], False, 0, []
     for path in files:
         original = path.read_text(encoding="utf-8")
         for index, stale in stale_acceptances(original, mutants(original)):
@@ -265,11 +292,7 @@ def main(argv):
         print("No validation attribute found, so nothing was verified.")
         return 1
     if chosen and not listing:  # without a mutant there is nothing a baseline could vouch for
-        status, tail, _ = run_tests()
-        print(f"Baseline (unchanged code): {status}", flush=True)
-        if status != "survived":
-            print("The API tests must pass on the unchanged code before mutants can be judged:\n" + tail)
-            return 1
+        # The whole suite has its own baseline, run only when a mutant needs it (whole_suite_baseline).
         # Tests that fail when they run without the others would count every mutant as killed.
         status, tail, _ = run_tests(FIRST_STEP)
         print(f"Baseline of the first step (unchanged code): {status}", flush=True)
@@ -278,9 +301,8 @@ def main(argv):
                   "before mutants can be judged:\n" + tail)
             return 1
     for path, index, mutant_id, mutated in chosen:
-        original_bytes = path.read_bytes()
         name = f"{path.relative_to(ROOT).as_posix()}:{index + 1} {mutant_id}"
-        reason = accepted(original_bytes.decode("utf-8"), index).get(mutant_id)
+        reason = accepted(path.read_bytes().decode("utf-8"), index).get(mutant_id)
         if listing:
             print(name + (f" (accepted: {reason})" if reason else ""))
             continue
@@ -288,10 +310,10 @@ def main(argv):
             rows.append((name, "accepted", reason))
             continue
         try:
-            path.write_bytes(mutated.encode("utf-8"))
-            status, tail, step = judge(name)
-        finally:
-            path.write_bytes(original_bytes)
+            status, tail, step = judge(name, path, mutated, baselines)
+        except BaselineFailed as error:
+            print(f"The API tests must pass on the unchanged code before the whole suite can judge {name}:\n{error}")
+            return 1
         whole_suite += step == "whole suite"
         print(f"{name}: {status} ({step})", flush=True)
         rows.append((name, status, tail.replace("\n", " ")[:200]))

@@ -212,11 +212,11 @@ waiting.
 required check as *Skipped* and counts it as passed, so the job that decided writes why to its job summary:
 `Does this change reach the E2E stack?` says "not run (not applicable)" with the reason and how to run the journeys
 anyway (the label `e2e`), or which changed files make them run; `Mutation testing of changed code` says "not
-applicable" when no mutation-tested code changed, and the job of an area that ran but left no report says so. When the jobs run
+applicable" when no mutation-tested code changed, "not run again" with the pull request's run when a merge holds exactly the content that passed there (Q-222), and the job of an area that ran but left no report says so. When the jobs run
 is unchanged. `Pull request template (G8)` lists each item as passed, failed, not applicable or not checked, with the next
 step when one failed. `scripts/verify.sh` ends with every local step as passed, failed or not run with the reason, says
 "Partially verified" after `--no-frontend`, names G7–G10 as not run locally, and gives one next step on a failure.
-Tests: `scripts/tests/test_change_summaries_workflow.py`, `test_mutation_parts_workflow.py`, `test_pr_template_workflow.py`, `test_verify_script.py`.
+Tests: `scripts/tests/test_change_summaries_workflow.py`, `test_mutation_parts_workflow.py`, `test_checked_content.py`, `test_pr_template_workflow.py`, `test_verify_script.py`.
 
 ### Accepted exceptions
 
@@ -233,7 +233,7 @@ open pull request up to date after each merge (a new CI round each time, E2E inc
 **What is accepted:** two pull requests that each pass every gate can still break `master` together, because nobody
 tests their combination before the second one merges. Dependabot opens several pull requests at once, so this
 happens even with one maintainer. **What still catches it:** CI, E2E and mutation run again on every merge commit on
-`master` (each in a concurrency group of its own, so none is cancelled), and a failure there is handled as in §4.
+`master` (mutation only when the content differs from what the pull request passed with, Q-222; each in a concurrency group of its own, so none is cancelled), and a failure there is handled as in §4.
 **To lower the risk without the setting:** merge pull requests that change the same files one after another, and
 update the second one before merging it. **The exception ends** when a second maintainer joins, or when a failure on
 `master` comes from two pull requests that were green on their own; then *Require branches to be up to date* is

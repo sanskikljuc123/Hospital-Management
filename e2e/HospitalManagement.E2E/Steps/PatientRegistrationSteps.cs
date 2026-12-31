@@ -15,12 +15,17 @@ namespace HospitalManagement.E2E.Steps;
 public sealed class PatientRegistrationSteps : IDisposable
 {
     private readonly BrowserSession _browser;
+    private readonly SignedInUser _signedIn;
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly List<(string Method, string Path, int Status)> _patientWrites = new();
     private HospitalApi? _admin;
     private int _serviceId;
 
-    public PatientRegistrationSteps(BrowserSession browser) => _browser = browser;
+    public PatientRegistrationSteps(BrowserSession browser, SignedInUser signedIn)
+    {
+        _browser = browser;
+        _signedIn = signedIn;
+    }
 
     private string ServiceName => $"E2E service {_tag}";
     private string Name => $"E2E Double {_tag}";
@@ -29,8 +34,7 @@ public sealed class PatientRegistrationSteps : IDisposable
     [Given("a service patients can be registered to")]
     public async Task AServiceExists()
     {
-        await _browser.Page.Context.ClearCookiesAsync();
-        await _browser.SignInFromStartAsync(Accounts.Admin, E2EConfig.UsersPassword);
+        await _signedIn.SignInAsync(Person.Administrator);
         _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
         var (status, service) = await _admin.PostAsync("/api/Service", new { name = ServiceName, description = "E2E" });
         Assert.Equal(HttpStatusCode.Created, status);

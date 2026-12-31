@@ -15,8 +15,8 @@ A test counts as changed when its attributes, its body, or a helper method of th
 comments do not count. A test that is gone, or has a new name, is listed by scripts/removed_tests.py. Not seen: a change in a helper of another file, in a constructor or a field, or in a break
 Stryker.NET does not make (the text of a message, a number, an attribute; TEST_STRATEGY §11). Property tests are left
 out, as in every other mutation run, and named. A break "not any more" may still be noticed by a test the pull request
-does not touch: the list is for the person who reviews the tests. An API test takes seconds per break and runs hundreds
-in the services, so the services are broken only for changed API tests, not for new ones.
+does not touch: the list is for the person who reviews the tests. The services are not broken for
+API tests: that took 40 of 54 minutes for one test (measured on 2026-12-31).
 
 Usage: python3 -I scripts/changed_tests.py <base commit> <UnitTests|ApiTests> [--list]     (--list: the tests, nothing run)
 Report only: exit code 0 whatever it finds, 1 when something could not be run or read, because then nothing was
@@ -38,16 +38,13 @@ from removed_tests import CLASS, CSHARP_ATTRIBUTE, METHOD  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TESTS = "backend/tests/HospitalManagement."
-SERVICES = ["**/*.cs", "!**/ServiceCollectionExtensions.cs"]
 # Test project -> the projects to break, with the files. Start-up code is left out: every API test runs it.
 TARGETS = {
-    "UnitTests": {"Services.csproj": SERVICES,
+    "UnitTests": {"Services.csproj": ["**/*.cs", "!**/ServiceCollectionExtensions.cs"],
                   "api.csproj": ["**/Auth/PatientAccessPolicy.cs", "**/Infrastructure/*.cs",
                                  "!**/Infrastructure/DatabaseInitializer.cs", "!**/Infrastructure/SwaggerExtensions.cs"]},
-    "ApiTests": {"Services.csproj": SERVICES,
-                 "api.csproj": ["**/Controllers/*.cs", "**/Auth/PatientAccessPolicy.cs"]},
+    "ApiTests": {"api.csproj": ["**/Controllers/*.cs", "**/Auth/PatientAccessPolicy.cs"]},
 }
-ONLY_CHANGED = {("ApiTests", "Services.csproj")}  # too slow for new tests as well (measured 2026-12-31)
 PROPERTY = re.compile(r'"Category"\s*,\s*"Property"')
 NOTICED = {"Killed", "Timeout"}
 UNNOTICED = {"Survived", "NoCoverage"}
@@ -120,19 +117,19 @@ def changed_files(base, project):
             {n: (ROOT / n).read_text(encoding="utf-8-sig") for n in names if (ROOT / n).is_file()})
 
 
-def configuration(project, target, tests, mutate=None):
+def configuration(project, target, tests):
     return {"stryker-config": {
-        "project": target, "test-projects": [f"HospitalManagement.{project}.csproj"], "mutate": mutate or TARGETS[project][target],
+        "project": target, "test-projects": [f"HospitalManagement.{project}.csproj"], "mutate": TARGETS[project][target],
         "test-case-filter": "|".join(f"FullyQualifiedName~.{test}" for test in tests),
         "ignore-mutations": ["string"], "ignore-methods": ["*.LogInformation", "*.LogWarning", "*.LogError"],
         "reporters": ["json"], "thresholds": {"high": 95, "low": 90, "break": 0}, "concurrency": 2, "disable-bail": True}}
 
 
-def run_stryker(checkout, project, target, tests, folder, mutate=None):
+def run_stryker(checkout, project, target, tests, folder):
     """The report of one run with only `tests`; anything but a report stops the script."""
     folder.mkdir(parents=True)
     config = folder / "config.json"
-    config.write_text(json.dumps(configuration(project, target, tests, mutate)), encoding="utf-8")
+    config.write_text(json.dumps(configuration(project, target, tests)), encoding="utf-8")
     result = subprocess.run(["dotnet", "tool", "run", "dotnet-stryker", "--config-file", str(config), "--output", str(folder)],
                             cwd=checkout / f"{TESTS}{project}", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     report = folder / "reports" / "mutation-report.json"
@@ -140,29 +137,6 @@ def run_stryker(checkout, project, target, tests, folder, mutate=None):
         print(result.stdout[-4000:])
         raise SystemExit(f"changed_tests: Stryker.NET could not judge {target} with {project}, so nothing was checked.")
     return json.loads(report.read_text(encoding="utf-8"))
-
-
-def noticed_places(report):
-    """`mutate` patterns of only the breaks a test noticed: their characters, or the whole file when it is not the same any
-    more. A second run then repeats those instead of all."""
-    patterns = []
-    for path, file in sorted(report["files"].items()):
-        name, source = "backend/" + short(path), file["source"]
-        starts = [0]
-        for line in source.splitlines(keepends=True):
-            starts.append(starts[-1] + len(line))
-        spans = sorted({tuple(starts[m["location"][end]["line"] - 1] + m["location"][end]["column"] - 1 for end in ("start", "end"))
-                        for m in file["mutants"] if m["status"] in NOTICED})
-        now = ROOT / name
-        if spans and now.is_file():
-            with now.open(encoding="utf-8-sig", newline="") as handle:
-                same = handle.read() == source
-            patterns.append(f"**/{name.split('/', 2)[2]}" + ("".join(f"{{{a}..{b}}}" for a, b in spans) if same else ""))
-    return patterns
-
-
-def short(path):
-    return path.replace("\\", "/").split("/backend/")[-1]
 
 
 def excerpt(source, location):
@@ -181,7 +155,7 @@ def read_report(report):
              for file in (report.get("testFiles") or {}).values() for test in file.get("tests", [])}
     mutants, tests, seen = {}, {}, {}
     for path, file in sorted(report["files"].items()):
-        path = short(path)
+        path = path.replace("\\", "/").split("/backend/")[-1]
         for mutant in sorted(file["mutants"], key=lambda m: (m["location"]["start"]["line"], m["location"]["start"]["column"])):
             same = (path, mutant["mutatorName"], excerpt(file["source"], mutant["location"]), mutant.get("replacement"))
             seen[same] = seen.get(same, 0) + 1
@@ -262,15 +236,9 @@ def main(argv):
             if changed:
                 git("worktree", "add", "--detach", str(old), base)
             for target in TARGETS[project]:
-                places, now = None, new + changed
                 if changed:
-                    earlier = run_stryker(old, project, target, changed, folder / "before" / target)
-                    before.update(read_report(earlier)[0])
-                if (project, target) in ONLY_CHANGED:
-                    places, now = noticed_places(earlier) if changed else [], changed
-                    if not places:
-                        continue
-                mutants, caught = read_report(run_stryker(ROOT, project, target, now, folder / "now" / target, places))
+                    before.update(read_report(run_stryker(old, project, target, changed, folder / "before" / target))[0])
+                mutants, caught = read_report(run_stryker(ROOT, project, target, new + changed, folder / "now" / target))
                 after.update(mutants)
                 for test, noticed in caught.items():
                     tests[test] = tests.get(test, False) or noticed
