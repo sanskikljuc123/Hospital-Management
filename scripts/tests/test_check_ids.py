@@ -141,7 +141,7 @@ class FilesReadTest(unittest.TestCase):
         read = {
             "docs/testing/README.md": True,
             "docs/images/make_testing_flow.py": False,
-            ".claude/agents/qe-reviewer.md": True,
+            ".claude/agents/qa-reviewer.md": True,
             ".claude/skills/evidence-rules/SKILL.md": True,
             "frontend-web/src/pages/Patients.test.tsx": True,
             "frontend-web/src/api/client.test.ts": True,
@@ -164,7 +164,7 @@ class FilesReadTest(unittest.TestCase):
             root = pathlib.Path(directory)
             for path in check_ids.FILES:
                 write(root / path)
-            samples = ["docs/testing/README.md", ".claude/agents/qe-reviewer.md",
+            samples = ["docs/testing/README.md", ".claude/agents/qa-reviewer.md",
                        ".claude/skills/evidence-rules/SKILL.md", "backend/tests/A/ATests.cs",
                        "e2e/Features/F.feature", "frontend-web/src/test/setup.ts", "frontend-web/src/pages/P.tsx"]
             for path in samples:

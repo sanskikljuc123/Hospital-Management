@@ -80,7 +80,7 @@ can be bypassed; **Auto** = are violations detected automatically; **Exec.** = e
 | E12 | G6 gitleaks on files + PR commits | `ci.yml` secrets job, required | Yes | History before the PR is out of scope (documented) | Yes | Same |
 | E13 | G7 E2E on every PR that reaches the stack; fail-safe | `e2e.yml`, required | Yes | `docs/`, `*.md`, `.claude/` etc. are skip-listed | Yes | PR + push + nightly runs |
 | E14 | G9 no surviving mutant on a changed line (in scope) | `mutation.yml` `changed-code`, required; fails closed | Yes | `// Stryker disable once` (0 in tree) | Yes | Green on every PR |
-| E15 | qe-analyst / qe-test-designer are read-only | `tools: Read, Grep, Glob` frontmatter | Yes | Editing the agent file (CODEOWNERS) | n/a | — |
+| E15 | qa-analyst / qa-test-designer are read-only | `tools: Read, Grep, Glob` frontmatter | Yes | Editing the agent file (CODEOWNERS) | n/a | — |
 | E16 | No secrets in the AI review comment (R-075) | two-job design + `post` grep + `test_assertion_review_workflow.py` | Yes | — | Yes | Unit-tested only (see U1) |
 | E17 | Actions pinned to commit SHA, images to digest | Present in every workflow; Dependabot keeps them current | Partly | New unpinned `uses:` is not caught (see GA-20) | No | All current refs pinned |
 
@@ -96,7 +96,7 @@ can be bypassed; **Auto** = are violations detected automatically; **Exec.** = e
 | P6 | Dependency updates (QUALITY_GATES §1 *Dependencies*) | Weekly version PRs (Dependabot PRs #25–#62 merged) | Alerts and security updates disabled | GA-02 |
 | P7 | Implementer limits (README → The implementer, rule 6) | `settings.json` deny/ask on `Bash(git …)` prefixes | The `PowerShell` tool in this Windows session is not covered; prefix rules bypassable | GA-08 |
 | P8 | AI rule 5: no secrets to agents, "enforced" | `Read(./.env)` and similar; `Bash(cat .env*)` | `head`, `type`, `Get-Content`, `grep` of `.env`; the PowerShell tool | GA-08 |
-| P9 | AI rule 1: qe-reviewer Bash limited by a hook | Hook logic unit-tested in CI | Never exercised in a live agent run (R-073 evidence); `dotnet test` runs branch code | GA-17 |
+| P9 | AI rule 1: qa-reviewer Bash limited by a hook | Hook logic unit-tested in CI | Never exercised in a live agent run (R-073 evidence); `dotnet test` runs branch code | GA-17 |
 | P10 | Flaky detection (QUALITY_GATES §3) | Nightly 3× unit/API, fails when an outcome changes | Component and E2E never repeated; fixed order (Q-042, Q-044 open) | GA-13 |
 | P11 | Nightly mutation ≥ 90 % (TEST_STRATEGY §11) | 4 services + access policy, `break: 90` | Frontend whole-file score never measured; other services outside the nightly scope | GA-12 |
 | P12 | G9 scope (CLAUDE.md, QUALITY_GATES G9) | `backend/Services/`, `PatientAccessPolicy.cs`, `frontend-web/src` | The rest of `backend/api/Auth/`, controllers, middleware, exception handler, `TransactionalWriteFilter` | GA-07 |
@@ -119,14 +119,14 @@ can be bypassed; **Auto** = are violations detected automatically; **Exec.** = e
 | D7 | Test naming `Method_Condition_Expected` (TEST_STRATEGY §4 rule 1) | No check | GA-22 |
 | D8 | Security tests tagged `Category=Security` (SECURITY_TESTING intro) | No check (8 files carry it) | GA-22 |
 | D9 | Data exposure: error bodies and logs contain no token or other patient's data (SECURITY_TESTING §6, R-017) | R-017 is Proposed with no test; no log assertion exists | GA-15 |
-| D10 | Workflow steps 2, 4, 6: analyst → designer → reviewer (README → How the work flows) | No artifact kept; 15 of 57 human PRs mention a `qe-` agent (11 of them from #64 on) | GA-09 |
+| D10 | Workflow steps 2, 4, 6: analyst → designer → reviewer (README → How the work flows) | No artifact kept; 15 of 57 human PRs mention a `qa-` agent (11 of them from #64 on) | GA-09 |
 | D11 | Implementer rule 5: "The PR says which agents ran" | As D10 | GA-09 |
 | D12 | Assumptions re-checked by their date (RISK_REGISTER §3) | No check; A-007 has a condition ("Wave 3"), not a date | GA-23 |
 | D13 | Analyzer suppressions carry a reason, scoped (QUALITY_GATES G1) | Not checked; `#pragma warning disable` in `AppHost.cs:10` is outside the two allowed mechanisms | GA-22 |
 | D14 | Fixed Config risks stay fixed: R-027 (password grant off), R-029 (Swagger/seed off in prod compose), R-043 (reset off) | No Config-level check exists. Only R-043 has a UI assertion (`SignIn.feature`) | GA-12b |
 | D15 | Leaked secret is rotated (SECURITY_TESTING §8, R-030) | No record that the old `sa` password was rotated | GA-24 |
 | D16 | Security finding handling (SECURITY_TESTING §9) | Template-based, no tracking | — (covered by GA-09) |
-| D17 | Agent output labelled Fact/Assumption/Question (evidence-rules) | Checked only by another agent (qe-reviewer V1–V2) when someone asks | Unenforceable for automation; accept |
+| D17 | Agent output labelled Fact/Assumption/Question (evidence-rules) | Checked only by another agent (qa-reviewer V1–V2) when someone asks | Unenforceable for automation; accept |
 
 ### 2.4 Unused
 
@@ -282,7 +282,7 @@ Severity is the impact if the gap is exploited or simply happens. Priority: **P1
 
 ### GA-09 — Workflow steps 2/4/6 and "work is visible" leave no record
 - **Source:** README *How the work flows*; implementer rules 1 and 5; G8 ("template's test section is filled in").
-- **Finding:** Agent output is never stored. 15 of 57 human PRs mention a `qe-` agent, 11 of them from #64 on.
+- **Finding:** Agent output is never stored. 15 of 57 human PRs mention a `qa-` agent, 11 of them from #64 on.
   11 human PRs (#48–#57, #63) have no template section at all, and nothing caught that.
 - **Risk:** A required process cannot be proven to have happened. Audit and traceability rely on memory.
 - **Severity:** Medium.
@@ -380,13 +380,13 @@ Severity is the impact if the gap is exploited or simply happens. Priority: **P1
 ### GA-16 — The SECURITY_TESTING §2 table can drift from `AuthorizationMatrix.cs`
 - **Source:** SECURITY_TESTING §2 ("a single table in code that mirrors this matrix").
 - **Finding:** The code matrix is tied to the controllers, but nothing compares the document with it.
-- **Risk:** Agents and people read the document (qe-analyst step 3) and act on a wrong rule.
+- **Risk:** Agents and people read the document (qa-analyst step 3) and act on a wrong rule.
 - **Severity:** Low–Medium.
 - **Fix / automate:** A script, or a unit test, that parses the Markdown table and `AuthorizationMatrix.cs` and compares
   endpoint × role → expected. Add it to G4.
 - **Priority:** P3.
 
-### GA-17 — The qe-reviewer Bash hook has never run in a live agent session
+### GA-17 — The qa-reviewer Bash hook has never run in a live agent session
 - **Source:** README AI rule 1; R-073.
 - **Finding:** The hook is unit-tested, but R-073 records "Not yet tried in a live agent run". Allowed commands
   (`dotnet test`, gate scripts) execute the branch's own code. That is documented, but it means the allowlist limits
@@ -394,7 +394,7 @@ Severity is the impact if the gap is exploited or simply happens. Priority: **P1
 - **Risk:** The control may not load in practice (frontmatter hook support, folder trust). It also offers no protection
   against a malicious branch.
 - **Severity:** Low (local, single user).
-- **Fix:** Run one live smoke: ask qe-reviewer to run `git status`, expect a deny, and record the result in R-073.
+- **Fix:** Run one live smoke: ask qa-reviewer to run `git status`, expect a deny, and record the result in R-073.
 - **Priority:** P3.
 
 ### GA-18 — E2E does not exercise the production compose file
@@ -408,7 +408,7 @@ Severity is the impact if the gap is exploited or simply happens. Priority: **P1
 - **Priority:** P3.
 
 ### GA-19 — ARCHITECTURE D-8 (outbox, audit on every write) is review-only
-- **Source:** ARCHITECTURE §11 D-8, D-16; qe-reviewer mode 1 item 5.
+- **Source:** ARCHITECTURE §11 D-8, D-16; qa-reviewer mode 1 item 5.
 - **Finding:** `ArchitectureRulesTests` enforces D-9 and part of D-16. Nothing fails when a service calls a gateway
   directly or changes data without `LogAsync`.
 - **Severity:** Medium.
@@ -465,7 +465,7 @@ Severity is the impact if the gap is exploited or simply happens. Priority: **P1
 
   | # | Statement | Contradicted by |
   |---|---|---|
-  | a | README AI rule 1: agents never "run in CI" | `assertion-review.yml` runs qe-reviewer in CI |
+  | a | README AI rule 1: agents never "run in CI" | `assertion-review.yml` runs qa-reviewer in CI |
   | b | QUALITY_GATES: mutation runs on every merge commit on master | `mutation.yml` triggers (GA-12) |
   | c | `codeql.yml`: the ruleset blocks high alerts | Ruleset, QUALITY_GATES (GA-03) |
   | d | ARCHITECTURE D-6 and D-7 **Open** (Q-008, Q-006) | Q-006 and Q-008 answered 2026-11-20 |
@@ -483,7 +483,7 @@ Severity is the impact if the gap is exploited or simply happens. Priority: **P1
   `Rated` and `Accepted (§5)`.
 - **Automate:** A small "consistency" script: an ARCHITECTURE decision citing a Q whose answer has a date must not be
   `Open`; a register row whose evidence says "no … yet" while its status is Covered is flagged; workflow header claims
-  are compared with triggers. Some judgement stays with qe-reviewer V7.
+  are compared with triggers. Some judgement stays with qa-reviewer V7.
 - **Priority:** P2.
 
 ---
@@ -504,6 +504,6 @@ status changes in GA-25 and GA-10, and whether to set the API key (GA-03b).
 - The content of `BUSINESS_FLOWS.md`, `UI_TEST_DESIGN.md` §6–§10 and `ARCHITECTURE.md` was read selectively, for rules
   and statuses, not line by line.
 - No test was run, and no gate script was run except two read-only counting scripts that reuse the gate's own parsers.
-- Whether each tagged test actually proves its risk was not judged (that is G8 / qe-reviewer work).
+- Whether each tagged test actually proves its risk was not judged (that is G8 / qa-reviewer work).
 - GA-08's claim about shell reads of `.env` is an Assumption until tested in this Claude Code version.
 - Keycloak realm settings beyond the three flags in GA-12b, and the `frontend-web` runtime, were not audited.

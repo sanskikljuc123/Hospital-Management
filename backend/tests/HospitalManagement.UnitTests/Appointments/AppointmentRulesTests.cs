@@ -565,7 +565,7 @@ public sealed class AppointmentRulesTests : IDisposable
         Assert.Equal(ResultStatus.Conflict, result.Status);
     }
 
-    // ---------- R-053: a documented visit cannot become a no-show (designed by qe-test-designer) ----------
+    // ---------- R-053: a documented visit cannot become a no-show (designed by qa-test-designer) ----------
 
     private async Task AddRecordAsync(int? appointmentId)
     {
