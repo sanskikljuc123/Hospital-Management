@@ -19,7 +19,7 @@ namespace Services.UserService
         Task<int?> GetCurrentDoctorIdAsync(CancellationToken cancellationToken = default);
         Task<IReadOnlyList<UserDto>> GetAllAsync(CancellationToken cancellationToken = default);
         Task<UserDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
-        Task<ServiceResult<UserDto>> SetActiveAsync(int id, bool isActive, CancellationToken cancellationToken = default);
+        Task<ServiceResult<UserStatusResultDto>> SetActiveAsync(int id, bool isActive, CancellationToken cancellationToken = default);
         Task<ServiceResult<UserDto>> LinkAsync(int id, UserLinkDto link, CancellationToken cancellationToken = default);
     }
 }

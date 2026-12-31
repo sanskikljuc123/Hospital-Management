@@ -62,6 +62,15 @@ public sealed class AppointmentTestBed : IDisposable
         return result.Value!;
     }
 
+    /// <summary>Gives the doctor an account, or changes the one they have; the doctors of the bed start without one.</summary>
+    public void SetAccount(int doctorId, bool isActive, string role = Domain.Constants.Roles.Doctor)
+    {
+        var doctor = Db.Doctors.Include(d => d.User).Single(d => d.Id == doctorId);
+        doctor.User ??= new User { KeycloakId = $"sub-{doctorId}", UserName = $"doctor.{doctorId}", CreatedAt = Now.UtcDateTime };
+        (doctor.User.IsActive, doctor.User.Role) = (isActive, role);
+        Db.SaveChanges();
+    }
+
     public static AppointmentUpdateDto UpdateOf(AppointmentDto a, AppointmentStatus status) => new()
     {
         Version = a.Version, DoctorId = a.DoctorId, ServiceId = a.ServiceId, ScheduledAt = a.ScheduledAt,

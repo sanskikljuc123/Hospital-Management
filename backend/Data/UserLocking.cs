@@ -28,5 +28,16 @@ namespace Data
                 .ToListAsync(cancellationToken);
             return rows.SingleOrDefault();
         }
+
+        /// <summary>
+        /// Holds back a change of this user's row until the transaction ends, such as a deactivation (R-174), but not other
+        /// holders: bookings with one doctor do not wait for each other. Read what is needed after it.
+        /// </summary>
+        public static async Task LockUserForShareAsync(this ApplicationDbContext context, int id, CancellationToken cancellationToken)
+        {
+            if (!context.Database.IsRelational()) return;
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM \"Users\" WHERE \"Id\" = {id} FOR SHARE", cancellationToken);
+        }
     }
 }

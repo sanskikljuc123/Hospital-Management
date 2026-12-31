@@ -1,0 +1,18 @@
+{
+  "id": "B-1733",
+  "control": "A visit with an inactive doctor cannot be confirmed (Q-219)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "else if (dto.Status == AppointmentStatus.Confirmed &&",
+  "replace": "else if (false && dto.Status == AppointmentStatus.Confirmed &&",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "InactiveDoctorTests.Appointment_ForAnInactiveDoctor_IsConflictWithTheReason_AndChangesNothing",
+      "row": "confirm"
+    }
+  ],
+  "expect_message": "This doctor takes no new"
+}

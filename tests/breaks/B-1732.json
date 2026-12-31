@@ -1,0 +1,18 @@
+{
+  "id": "B-1732",
+  "control": "An existing visit cannot be moved with an inactive doctor (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "            if (await IsInactiveAsync(await DoctorAccountAsync(doctorId, cancellationToken), cancellationToken))\n                return ServiceResult<AppointmentDto>.Conflict(DoctorTakesNoAppointments);\n",
+  "replace": "            if (appointmentId == null && await IsInactiveAsync(await DoctorAccountAsync(doctorId, cancellationToken), cancellationToken))\n                return ServiceResult<AppointmentDto>.Conflict(DoctorTakesNoAppointments);\n",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "InactiveDoctorTests.Appointment_ForAnInactiveDoctor_IsConflictWithTheReason_AndChangesNothing",
+      "row": "move the time"
+    }
+  ],
+  "expect_message": "This doctor takes no new"
+}

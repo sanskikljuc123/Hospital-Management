@@ -10,7 +10,8 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// R-048: bookings that arrive at the same moment. The service checks "is the slot free?" and then inserts; two
 /// requests can both pass the check before either inserts. Only the database can decide between them, so this
 /// runs against real PostgreSQL with requests in parallel (BUSINESS_FLOWS F-03.9). R-089: one patient's bookings at
-/// the same moment are counted under the patient's row lock, so the limit of 3 upcoming holds (F-03.15).
+/// the same moment are counted under the patient's row lock, so the limit of 3 upcoming holds (F-03.15). R-174: a booking
+/// and the doctor's deactivation at the same moment (F-12.6).
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Reliability")]
@@ -120,5 +121,131 @@ public class ConcurrentBookingTests : IAsyncLifetime
         using var admin = _data.Admin; // rule 20: three stored, not four
         Assert.Equal(3, (await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment?patientId={patientId}", TestData.Json)).GetArrayLength());
         foreach (var r in responses) r.Dispose();
+    }
+
+    // ---------- A booking and the doctor's deactivation at the same moment (F-12.6) ----------
+
+    private const string DoctorTakesNoAppointments = "This doctor takes no new appointments. Choose another doctor.";
+    private static readonly TimeSpan QueueTimeout = TimeSpan.FromSeconds(30);
+
+    private static object BookingOf(int patientId, int doctorId) => new
+    {
+        patientId, doctorId, durationMinutes = 30,
+        scheduledAt = DateTime.UtcNow.Date.AddDays(12).AddHours(9).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture)
+    };
+
+    /// <summary>A client whose sign-in is already recorded, so its next request takes only the locks under test.</summary>
+    private async Task<HttpClient> SignedInAsync(TestUser user)
+    {
+        var client = _factory.ClientFor(user);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/User/me")).StatusCode); // setup (rule 18)
+        return client;
+    }
+
+    private static Task<HttpResponseMessage> DeactivateAsync(HttpClient admin, int userId) =>
+        admin.PutAsJsonAsync($"/api/User/{userId}/status", new { isActive = false }, TestData.Json);
+
+    private static async Task<int> CountedAsync(HttpResponseMessage status)
+    {
+        Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+        return (await status.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("futureAppointments").GetInt32();
+    }
+
+    private async Task<int> StoredVisitsAsync(int patientId)
+    {
+        using var admin = _data.Admin;
+        return (await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment?patientId={patientId}", TestData.Json)).GetArrayLength();
+    }
+
+    [Fact]
+    [Trait("Risk", "R-055")]
+    [Trait("Risk", "R-174")]
+    [Trait("Scenario", "F-12.6")]
+    public async Task PostAppointment_DeactivationArrivesWhileItIsSaved_Returns201_AndIsCounted()
+    {
+        var (doctor, doctorId) = await _data.LinkedDoctorAsync();
+        var userId = await _data.ProvisionAsync(doctor);
+        var patientId = await _data.CreatePatientAsync();
+        using var admin = await SignedInAsync(_data.AdminUser);
+        using var nurse = await SignedInAsync(TestUser.Nurse());
+
+        HttpResponseMessage booked, status;
+        // The insert refers to the doctor's row, so it waits here after the booking has checked the account.
+        await using (var locked = await RowLockHolder.LockDoctorAsync(_connectionString, doctorId))
+        {
+            var booking = nurse.PostAsJsonAsync("/api/Appointment", BookingOf(patientId, doctorId), TestData.Json);
+            await RowLocks.WaitUntilWaitingAsync(_connectionString, locked.ProcessId, 1, QueueTimeout, "the booking to wait at its insert");
+            var deactivation = DeactivateAsync(admin, userId);
+            await RowLocks.WaitUntilWaitingAsync(_connectionString, locked.ProcessId, 2, QueueTimeout, "the deactivation to queue behind the booking");
+            await locked.ReleaseAsync();
+            (booked, status) = (await booking, await deactivation);
+        }
+
+        Assert.Equal(HttpStatusCode.Created, booked.StatusCode);
+        Assert.Equal(1, await CountedAsync(status));
+        Assert.Equal(1, await StoredVisitsAsync(patientId));
+        booked.Dispose();
+        status.Dispose();
+    }
+
+    [Fact]
+    [Trait("Risk", "R-055")]
+    [Trait("Risk", "R-174")]
+    [Trait("Scenario", "F-12.6")]
+    public async Task PostAppointment_QueuedBehindTheDeactivation_Returns409_AndStoresNothing()
+    {
+        var (doctor, doctorId) = await _data.LinkedDoctorAsync();
+        var userId = await _data.ProvisionAsync(doctor);
+        var patientId = await _data.CreatePatientAsync();
+        using var admin = await SignedInAsync(_data.AdminUser);
+        using var nurse = await SignedInAsync(TestUser.Nurse());
+
+        HttpResponseMessage booked, status;
+        await using (var locked = await RowLockHolder.LockUserAsync(_connectionString, userId))
+        {
+            var deactivation = DeactivateAsync(admin, userId);
+            await RowLocks.WaitUntilWaitingAsync(_connectionString, locked.ProcessId, 1, QueueTimeout, "the deactivation to wait on the account");
+            var booking = nurse.PostAsJsonAsync("/api/Appointment", BookingOf(patientId, doctorId), TestData.Json);
+            await RowLocks.WaitUntilWaitingAsync(_connectionString, locked.ProcessId, 2, QueueTimeout, "the booking to queue behind the deactivation");
+            await locked.ReleaseAsync();
+            (booked, status) = (await booking, await deactivation);
+        }
+
+        Assert.Equal(0, await CountedAsync(status));
+        await ErrorBody.AssertRefusedAsync(booked, HttpStatusCode.Conflict, DoctorTakesNoAppointments);
+        Assert.Equal((0, 0), (await StoredVisitsAsync(patientId), await _data.NotificationCountAsync(patientId)));
+        booked.Dispose();
+        status.Dispose();
+    }
+
+    [Fact]
+    [Trait("Risk", "R-055")]
+    [Trait("Risk", "R-007")]
+    [Trait("Risk", "R-174")]
+    [Trait("Scenario", "F-12.6")]
+    public async Task PostAppointment_DoctorDeactivatedDuringTheirOwnRequest_Returns409_AndStoresNothing()
+    {
+        var (doctor, doctorId) = await _data.LinkedDoctorAsync();
+        var userId = await _data.ProvisionAsync(doctor);
+        var patientId = await _data.CreatePatientAsync();
+        using var admin = await SignedInAsync(_data.AdminUser);
+        // A new session: the request itself reads the account, still active, before it books.
+        using var own = _factory.CreateClient();
+        own.DefaultRequestHeaders.Authorization = new("Bearer", TestTokenIssuer.Issue(doctor, sessionId: "session-2"));
+
+        HttpResponseMessage booked;
+        await using (var locked = await RowLockHolder.LockPatientAsync(_connectionString, patientId))
+        {
+            var booking = own.PostAsJsonAsync("/api/Appointment", BookingOf(patientId, doctorId), TestData.Json);
+            await RowLocks.WaitUntilWaitingAsync(_connectionString, locked.ProcessId, 1, QueueTimeout, "the booking to wait on the patient");
+            using var status = await DeactivateAsync(admin, userId);
+            Assert.Equal(0, await CountedAsync(status));
+            await locked.ReleaseAsync();
+            booked = await booking;
+        }
+
+        await ErrorBody.AssertRefusedAsync(booked, HttpStatusCode.Conflict, DoctorTakesNoAppointments);
+        Assert.Equal((0, 0), (await StoredVisitsAsync(patientId), await _data.NotificationCountAsync(patientId)));
+        booked.Dispose();
     }
 }

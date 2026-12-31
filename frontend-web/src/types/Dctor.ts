@@ -8,6 +8,8 @@ export type Doctor = {
   address?: string | null;
   departmentId?: number | null;
   serviceIds?: number[];
+  /** False while the doctor takes no new appointments; the API gives no reason (R-055). */
+  acceptsAppointments?: boolean;
   /**
    * HR data, sent to administrators only and left out for every other role (Q-147 1). The email is stored in lower
    * case; both are missing on an older profile that has none yet.

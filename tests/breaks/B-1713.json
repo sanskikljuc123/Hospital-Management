@@ -5,8 +5,8 @@
     "R-050"
   ],
   "file": "backend/api/Controllers/AppointmentController.cs",
-  "find": "from, to, open, cancellationToken",
-  "replace": "from, to, false, cancellationToken",
+  "find": "from, to, open, doctorInactive",
+  "replace": "from, to, false, doctorInactive",
   "level": "api",
   "tests": [
     {

@@ -185,6 +185,8 @@ Design decisions worth knowing:
 - **Deactivation is local.** `PUT /api/User/{id}/status` blocks a user in this API within the same
   instance immediately. Other API instances honour it within 5 minutes (per-instance cache). The Keycloak
   account stays usable for other applications; disable it in Keycloak to block sign-in entirely.
+  Only the deactivation here stops new appointments with a doctor (RISK_REGISTER Q-219); disabling the Keycloak account
+  does not.
 
 The full role matrix is at the end of [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md).
 

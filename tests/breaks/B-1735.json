@@ -1,0 +1,15 @@
+{
+  "id": "B-1735",
+  "control": "A doctor with an active account takes appointments (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "u => u.Id == accountId && !u.IsActive, cancellationToken",
+  "replace": "u => u.Id == accountId, cancellationToken",
+  "level": "unit",
+  "tests": [
+    "InactiveDoctorTests.Appointment_ForADoctorWithAnActiveAccount_IsAccepted"
+  ],
+  "expect_message": "Expected: Tuple (Ok"
+}

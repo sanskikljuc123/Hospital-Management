@@ -6,8 +6,8 @@
     "R-064"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "if (latestCount.current === request) setUnclosedCount(count);",
-  "replace": "setUnclosedCount(count);",
+  "find": "if (latestCount.current[list] === request) setCounts",
+  "replace": "setCounts",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > UnclosedCount_LateAnswer_KeepsTheNewerCount"

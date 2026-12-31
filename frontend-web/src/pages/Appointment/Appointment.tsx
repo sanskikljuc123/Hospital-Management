@@ -14,8 +14,8 @@ import {
   cancelAppointment,
   correctAppointmentStatus,
   fetchAppointment,
+  fetchAppointmentCount,
   fetchAppointments,
-  fetchUnclosedCount,
   selectAppointmentError,
   selectAppointments,
   selectAppointmentStatus,
@@ -42,6 +42,20 @@ type Own =
   { state: "not needed" } | { state: "loading" } | { state: "unlinked" } | { state: "linked"; patientId: number };
 /** "…" until the first answer, so a number not known yet never reads as 0 (R-050). */
 type Count = number | "…" | "unavailable";
+/**
+ * What staff still have to do, each a list with its count: visits from before today that nobody closed (R-050, Q-218) and
+ * future ones of a doctor who takes no appointments any more (R-055, Q-219). The filters are read at each request, so
+ * "now" is never the moment the page was opened.
+ */
+const toDo = {
+  unclosed: { title: "Unclosed appointments", filter: () => ({ open: true, from: undefined, to: endOfYesterday() }) },
+  reassign: {
+    title: "Appointments to reassign",
+    filter: () => ({ open: true, doctorInactive: true, from: new Date().toISOString(), to: undefined }),
+  },
+} satisfies Record<string, { title: string; filter: () => AppointmentFilter }>;
+type ToDo = keyof typeof toDo;
+const toDoLists = Object.keys(toDo) as ToDo[];
 type Drawer = { mode: "create" } | { mode: "edit"; appointment: Appointment } | undefined;
 
 const AppointmentPage: React.FC = () => {
@@ -62,19 +76,20 @@ const AppointmentPage: React.FC = () => {
   const [filters, setFilters] = useState<Filters>({ fromDay: today() });
   const [drawer, setDrawer] = useState<Drawer>();
   const [correcting, setCorrecting] = useState<Appointment>();
-  // Visits from before today that nobody closed: staff see how many there are and can list them (R-050, Q-218).
-  const [unclosedView, setUnclosedView] = useState(false);
-  const [unclosedCount, setUnclosedCount] = useState<Count>("…");
-  const latestCount = useRef<unknown>();
-  const loadCount = () => {
-    const request = store.dispatch(fetchUnclosedCount(endOfYesterday()));
-    latestCount.current = request;
-    // An answer to an older request is dropped, so a late one never wins (R-064).
-    const show = (count: Count) => {
-      if (latestCount.current === request) setUnclosedCount(count);
-    };
-    request.unwrap().then(show, () => show("unavailable"));
-  };
+  // The list staff work through instead of the normal one, and how many are left in each.
+  const [view, setView] = useState<ToDo>();
+  const [counts, setCounts] = useState<Record<ToDo, Count>>({ unclosed: "…", reassign: "…" });
+  const latestCount = useRef<Partial<Record<ToDo, unknown>>>({});
+  const loadCounts = () =>
+    toDoLists.forEach((list) => {
+      const request = store.dispatch(fetchAppointmentCount(toDo[list].filter()));
+      latestCount.current[list] = request;
+      // An answer to an older request is dropped, so a late one never wins (R-064).
+      const show = (count: Count) => {
+        if (latestCount.current[list] === request) setCounts((former) => ({ ...former, [list]: count }));
+      };
+      request.unwrap().then(show, () => show("unavailable"));
+    });
 
   // Stryker disable ArrayDeclaration: the effect's empty dependency list runs it once; a constant one ("Stryker was
   // here") does the same, so that mutant is equivalent.
@@ -89,7 +104,7 @@ const AppointmentPage: React.FC = () => {
     store.dispatch(fetchDoctors());
     store.dispatch(fetchServices());
     if (staffLists) store.dispatch(fetchPatients());
-    if (staffLists) loadCount();
+    if (staffLists) loadCounts();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per page visit: the roles come from the token the page opened with
   }, []);
   // Stryker restore ArrayDeclaration
@@ -100,21 +115,25 @@ const AppointmentPage: React.FC = () => {
       ...(actions.listOwnOnly ? {} : { patientId: filters.patientId, doctorId: filters.doctorId }),
       from: filters.fromDay ? startOfDay(filters.fromDay) : undefined,
       to: filters.toDay ? endOfDay(filters.toDay) : undefined,
-      ...(unclosedView && { open: true, from: undefined, to: endOfYesterday() }),
     }),
-    [filters, actions.listOwnOnly, unclosedView],
+    [filters, actions.listOwnOnly],
   );
   const loadList = () =>
     // A list that cannot be loaded says so, here and below the filters (R-064).
     store
-      .dispatch(fetchAppointments(query))
+      .dispatch(fetchAppointments({ ...query, ...(view && toDo[view].filter()) }))
       .unwrap()
       .catch((reason: string) => message.error(reason));
   const listReady = own.state === "not needed" || own.state === "linked";
   useEffect(() => {
     if (listReady) loadList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadList reads only `query`, which is listed
-  }, [query, listReady]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadList reads only `query` and `view`, which are listed
+  }, [query, view, listReady]);
+  /** After a change: it leaves the list of what is still to do; the normal list keeps the row. */
+  const refresh = () => {
+    if (view) loadList();
+    if (staffLists) loadCounts();
+  };
 
   if (own.state === "unlinked") return <p>{UNLINKED_PATIENT}</p>;
 
@@ -130,12 +149,16 @@ const AppointmentPage: React.FC = () => {
       .then((current) => setDrawer({ mode: "edit", appointment: current }))
       .catch((reason: string) => message.error(reason));
 
-  const cancel = (id: number) =>
-    store
-      .dispatch(cancelAppointment(id))
-      .unwrap()
-      .then(() => message.success("Appointment cancelled"))
-      .catch((reason: string) => message.error(reason));
+  const cancel = async (id: number) => {
+    try {
+      await store.dispatch(cancelAppointment(id)).unwrap();
+      message.success("Appointment cancelled");
+    } catch (reason) {
+      message.error(reason as string);
+    }
+    // Also after a refusal: a colleague may have closed it meanwhile.
+    refresh();
+  };
 
   const columns: TableProps<Appointment>["columns"] = [
     { title: "Time", key: "time", render: (_, row) => formatLocal(row.scheduledAt) },
@@ -185,15 +208,17 @@ const AppointmentPage: React.FC = () => {
     <div className='service-container'>
       <div className='service-container--header'>
         <Title level={4}>Appointments</Title>
-        {staffLists && (
-          <Button
-            onClick={() => {
-              setUnclosedView(true);
-              loadCount();
-            }}
-          >{`Unclosed appointments (${unclosedCount})`}</Button>
-        )}
-        {unclosedView && <Button onClick={() => setUnclosedView(false)}>Back to the appointment list</Button>}
+        {staffLists &&
+          toDoLists.map((list) => (
+            <Button
+              key={list}
+              onClick={() => {
+                setView(list);
+                loadCounts();
+              }}
+            >{`${toDo[list].title} (${counts[list]})`}</Button>
+          ))}
+        {view && <Button onClick={() => setView(undefined)}>Back to the appointment list</Button>}
         {/* A user who books only for themselves needs their patient id first (Q-102 2). */}
         {actions.book && listReady && (
           <Button type='primary' icon={<HiOutlinePlus />} onClick={() => setDrawer({ mode: "create" })}>
@@ -205,7 +230,7 @@ const AppointmentPage: React.FC = () => {
         name='filters'
         layout='inline'
         initialValues={filters}
-        // Only the changed field: the dates are not on the form while the unclosed visits are listed, and stay as they were.
+        // Only the changed field: the dates are not on the form while a list of what is still to do is shown, and stay as they were.
         onValuesChange={(changed: Filters) => setFilters((former) => ({ ...former, ...changed }))}
         className='appointments--filters'
       >
@@ -231,7 +256,7 @@ const AppointmentPage: React.FC = () => {
             </Form.Item>
           </>
         )}
-        {!unclosedView && (
+        {!view && (
           <>
             <Form.Item label='From' name='fromDay'>
               <Input type='date' />
@@ -287,9 +312,7 @@ const AppointmentPage: React.FC = () => {
               onSubmit={async (body) => {
                 try {
                   await store.dispatch(updateAppointment({ id: drawer.appointment.id, body })).unwrap();
-                  // A closed visit leaves the list of unclosed ones; the normal list keeps the row.
-                  if (unclosedView) loadList();
-                  loadCount();
+                  refresh();
                   message.success("Appointment saved");
                   setDrawer(undefined);
                 } catch (failure) {
@@ -298,7 +321,7 @@ const AppointmentPage: React.FC = () => {
                   // Changed meanwhile (409, R-088): the list shows what the API holds now; the form keeps the input.
                   if (refusal.status === 409) {
                     loadList();
-                    loadCount();
+                    loadCounts();
                   }
                 }
               }}

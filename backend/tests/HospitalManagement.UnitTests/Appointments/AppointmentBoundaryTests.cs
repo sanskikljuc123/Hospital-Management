@@ -224,6 +224,25 @@ public sealed class AppointmentBoundaryTests : IDisposable
             (await _bed.Service.GetAllAsync(open: true)).Select(a => a.Status).ToArray());
     }
 
+    [Fact]
+    [Trait("Risk", "R-055")]
+    [Trait("Scenario", "F-12.2")]
+    public async Task List_DoctorInactive_KeepsOnlyDoctorsWithADeactivatedAccount()
+    {
+        var noAccount = await _bed.BookAsync(At(1, 9));
+        var ofOther = await _bed.BookAsync(At(2, 9), doctorId: _bed.OtherDoctorId);
+
+        // Positive control (rule 4): without the filter both are listed.
+        Assert.Equal(new[] { noAccount.Id, ofOther.Id }, Ids(await _bed.Service.GetAllAsync()));
+        Assert.Empty(await _bed.Service.GetAllAsync(doctorInactive: true));
+        _bed.SetAccount(_bed.OtherDoctorId, isActive: true);
+        Assert.Empty(await _bed.Service.GetAllAsync(doctorInactive: true));
+        _bed.SetAccount(_bed.OtherDoctorId, isActive: false, Roles.Patient);
+        Assert.Equal(new[] { ofOther.Id }, Ids(await _bed.Service.GetAllAsync(doctorInactive: true)));
+        _bed.SetAccount(_bed.OtherDoctorId, isActive: false);
+        Assert.Equal(new[] { ofOther.Id }, Ids(await _bed.Service.GetAllAsync(doctorInactive: true)));
+    }
+
     private static int[] Ids(IEnumerable<AppointmentDto> list) => list.Select(a => a.Id).ToArray();
 
     // ---------- Delete ----------

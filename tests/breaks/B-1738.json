@@ -1,0 +1,18 @@
+{
+  "id": "B-1738",
+  "control": "A visit can be given to an active doctor with Confirmed selected (Q-219)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "else if (dto.Status == AppointmentStatus.Confirmed &&",
+  "replace": "if (dto.Status == AppointmentStatus.Confirmed &&",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "InactiveDoctorTests.Appointment_OfAnInactiveDoctor_CanStillBeClosedOrGivenAway",
+      "row": "give away"
+    }
+  ],
+  "expect_message": "Expected: Tuple (Ok"
+}

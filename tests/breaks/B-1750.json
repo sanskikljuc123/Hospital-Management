@@ -1,0 +1,18 @@
+{
+  "id": "B-1750",
+  "control": "A doctor without an account takes appointments (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/DoctorService/DoctorServiceImp.cs",
+  "find": "d.User == null || d.User.IsActive",
+  "replace": "d.User != null && d.User.IsActive",
+  "level": "unit",
+  "tests": [
+    {
+      "test": "DoctorServiceTests.Doctors_AcceptsAppointments_IsFalseOnlyForADeactivatedAccount",
+      "row": "no account"
+    }
+  ],
+  "expect_message": "Assert.Equal() Failure"
+}

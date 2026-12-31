@@ -33,6 +33,7 @@ export const doctor = {
   address: "7 Test Street",
   departmentId: 1,
   serviceIds: [1],
+  acceptsAppointments: true,
 };
 export const patient = {
   id: 31,
@@ -108,16 +109,19 @@ const reply = (rows: Listed, query: URLSearchParams) =>
   typeof rows === "function" ? rows(query) : HttpResponse.json(rows);
 
 /**
- * The lists the page loads; `unclosed` answers the requests with `open=true` (R-050). `me` is answered only when a test passes it: staff never ask (the page asks only for a
+ * The lists the page loads; `unclosed` answers the requests with `open=true` (R-050), `reassign` those
+ * that also have `doctorInactive=true` (R-055). `me` is answered only when a test passes it: staff never ask (the page asks only for a
  * patient without a staff role), so an unexpected call fails the test (setup.ts, onUnhandledRequest).
  */
 export function answer({
   list,
   unclosed = [],
+  reassign = [],
   me: patientId,
 }: {
   list: Listed;
   unclosed?: Listed;
+  reassign?: Listed;
   me?: number | null;
 }) {
   server.use(
@@ -125,6 +129,7 @@ export function answer({
     http.get(`${API}/Patient`, () => HttpResponse.json([patient])),
     http.get(`${API}/Appointment`, ({ request }) => {
       const query = new URL(request.url).searchParams;
+      if (query.get("doctorInactive") === "true") return reply(reassign, query);
       return reply(query.get("open") === "true" ? unclosed : list, query);
     }),
     ...(patientId === undefined ? [] : [http.get(`${API}/User/me`, () => HttpResponse.json(meDto(patientId)))]),
@@ -151,9 +156,12 @@ const appointmentQueries = (requests: string[]) =>
     .filter((request) => request.startsWith("GET /api/Appointment?") || request === "GET /api/Appointment")
     .map((request) => Object.fromEntries(new URLSearchParams(request.split("?")[1] ?? "")));
 
-/** The normal list's requests; those with `open` are in unclosedQueries, so no request is out of sight. */
+/** The normal list's requests; those with `open` are in unclosedQueries or reassignQueries, so no request is out of sight. */
 export const listQueries = (requests: string[]) => appointmentQueries(requests).filter((query) => !("open" in query));
-export const unclosedQueries = (requests: string[]) => appointmentQueries(requests).filter((query) => "open" in query);
+export const unclosedQueries = (requests: string[]) =>
+  appointmentQueries(requests).filter((query) => "open" in query && !("doctorInactive" in query));
+export const reassignQueries = (requests: string[]) =>
+  appointmentQueries(requests).filter((query) => "doctorInactive" in query);
 
 /** Awaits every thunk the page dispatched, so an absence can be asserted (rule 9). */
 export function trackDispatches() {
