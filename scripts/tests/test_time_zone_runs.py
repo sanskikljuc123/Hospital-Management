@@ -39,7 +39,7 @@ def dotnet_test_steps(name):
 class TimeZoneOfTheTestRuns(unittest.TestCase):
     def test_every_dotnet_test_step_sets_the_zone(self):
         # The number of steps per workflow, so a renamed command that the pattern no longer finds fails here (rule 4).
-        expected = {"ci.yml": 2, "flaky.yml": 3, "smoke.yml": 2, "mutation.yml": 16}
+        expected = {"ci.yml": 2, "flaky.yml": 3, "smoke.yml": 2, "mutation.yml": 18}
         for name, count in expected.items():
             steps = dotnet_test_steps(name)
             with self.subTest(workflow=name):
@@ -73,11 +73,6 @@ class TimeZoneOfTheTestRuns(unittest.TestCase):
         check = text.index("[TimeZoneInfo]::Local.BaseUtcOffset -eq [TimeSpan]::Zero")
         self.assertLess(check, text.index("verify.sh') @args"), "the zone is checked before verify.sh runs")
         self.assertIn("throw \"This machine's time zone", text[check:])
-
-    def test_red_evidence_runs_dotnet_in_the_zone(self):
-        # The run itself is tested in test_red_evidence.TimeZone; here only that the constant is the same zone.
-        text = (ROOT / "scripts" / "red_evidence.py").read_text(encoding="utf-8")
-        self.assertIn('DOTNET_TIME_ZONE = "Europe/Sarajevo"', text)
 
 
 if __name__ == "__main__":

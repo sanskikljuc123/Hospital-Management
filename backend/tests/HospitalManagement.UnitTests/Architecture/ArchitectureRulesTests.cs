@@ -100,7 +100,6 @@ public class ArchitectureRulesTests
     /// database (SaveChangesAsync, itself or through a private helper of its class) calls IAuditService.LogAsync, itself
     /// or through such a helper; whatever its name or return type. A LogAsync in one branch only is not seen (known limit).
     /// </summary>
-    // Break exception: only the expected count changed, for the admission write this PR adds (the correction of a transfer); the offenders check is unchanged, and AdmissionServiceTests asserts its audit entry.
     [Fact]
     [Trait("Risk", "R-013")]
     public void ServiceWrites_AreAudited()

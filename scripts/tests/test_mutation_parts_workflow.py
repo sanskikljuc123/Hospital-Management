@@ -30,10 +30,11 @@ AREAS = (("backend/Services/PatientService.cs", ["services", *RULES]),
          ("backend/api/Infrastructure/TransactionalWriteFilter.cs", ["infrastructure"]),
          ("backend/Data/NurseLocking.cs", ["data"]),
          ("frontend-web/src/App.tsx", ["frontend"]),
-         ("backend/api/Controllers/UserController.cs", CONTROLLERS),
+         ("backend/api/Controllers/UserController.cs", ["endpoints", *CONTROLLERS]),
          ("backend/Domain/Dtos/NurseDtos.cs", DTOS),
          ("backend/Domain/Constants/PatientRules.cs", RULES))
-VARIABLES = ("SERVICES", "API", "AUTH", "FRONTEND", "CONTROLLERS", "INFRASTRUCTURE", "DATA", "DTOS", "RULES")
+VARIABLES = ("SERVICES", "API", "AUTH", "FRONTEND", "CONTROLLERS", "INFRASTRUCTURE", "DATA", "ENDPOINTS", "DTOS",
+             "RULES")
 UNSET = dict.fromkeys(VARIABLES, "")
 
 
