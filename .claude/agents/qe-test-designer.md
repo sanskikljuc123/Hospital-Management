@@ -45,6 +45,13 @@ Read these and follow them throughout:
    - Include the negative cases: wrong identity, missing ID, other patient's ID, boundary values.
    - When a rule lists several items (fields, statuses, roles, conditions), each item gets its own case or `[Theory]`
      row in which only that item differs, so removing any one of them from the rule makes a test fail.
+   - Every number in a rule (a length, a limit, a count, a time) gets a case at the exact value and one just past it
+     (assertion rule 6), so moving the number by one makes a test fail.
+   - Every row lock a rule takes (`Find…ForUpdateAsync`) gets an API test with two requests at the same moment: the
+     second waits, then sees what the first stored (assertion rule 20). When either may come first, both orders are cases.
+   - Every security setting (allowed origins, token checks, sign-in and session settings, security headers) gets a case
+     in which what it must refuse is refused, next to one in which what it allows passes. Mutation testing changes
+     conditions and numbers, not which setting was chosen, so only this case shows that one was loosened.
    - Every assertion follows the assertion rules in TEST_STRATEGY §4 (rules 1–21). A design that needs an
      exception says which rule and why, so the comment can go into the code.
 3. **Check that each test fails for its own reason** (rule 21). For every test give:

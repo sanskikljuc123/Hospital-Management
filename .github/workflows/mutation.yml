@@ -16,8 +16,8 @@
 #   component tests), the [Authorize] attributes of the changed controllers in backend/api/Controllers
 #   (scripts/authz_mutants.py, API tests; it fails on any surviving mutant of those attributes), backend/api/Infrastructure
 #   and the row locks of backend/Data (Stryker.NET, API and unit tests) and the validation attributes of the changed
-#   DTOs in backend/Domain/Dtos (scripts/validation_mutants.py, API tests). On the changed lines of the services and of
-#   backend/Domain/Constants also the rule mutants Stryker.NET does not make (scripts/rule_mutants.py). Fails when a mutant on a line the pull
+#   DTOs in backend/Domain/Dtos (scripts/validation_mutants.py, API tests). On the changed lines of the services,
+#   backend/Domain/Constants and backend/api/{Controllers,Auth,Infrastructure} also the rule mutants Stryker.NET does not make (scripts/rule_mutants.py). Fails when a mutant on a line the pull
 #   request changed goes undetected (scripts/mutation_summary.py), so new code arrives with tests that would notice
 #   it break, while old survivors elsewhere in a file never block. Each changed area runs in a job of its own, the
 #   attribute scripts in several; the check is the last job, `Mutation testing of changed code`, which passes only when
@@ -151,7 +151,7 @@ jobs:
           # The changed lines of the business rules, for the mutants Stryker.NET does not make (scripts/rule_mutants.py):
           # one operand of a condition, a number, a lock. When only the script or this workflow changed, one small service
           # with every kind of mutant shows that it still works.
-          rules="$(echo "$changed" | grep -E '^backend/(Services/.*|Domain/Constants/[^/]+)\.cs$' | tr '\n' ' ' || true)"
+          rules="$(echo "$changed" | grep -E '^backend/(Services/.*|(Domain/Constants|api/(Controllers|Auth|Infrastructure))/[^/]+)\.cs$' | tr '\n' ' ' || true)"
           if [ -n "$rules" ]; then
             rules="$rules--changed-since $BASE_SHA"
           elif echo "$changed" | grep -Eq '^scripts/(rule|validation)_mutants\.py$|\.github/workflows/mutation\.yml$'; then
@@ -652,8 +652,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-  # Every rule mutant of backend/Services and backend/Domain/Constants (scripts/rule_mutants.py): one operand of a condition
-  # dropped, a constant moved by one, a row lock taken out. Report only: a survivor of older code is listed, not a failed
+  # Every rule mutant of the services, the constants and the API's code (scripts/rule_mutants.py): one operand of a condition
+  # or value of a pattern dropped, a number moved by one, a row lock taken out. Report only: a survivor of older code is listed, not a failed
   # night, and G9 gates the changed lines. A mutant that could not be run does fail.
   rule-mutants:
     name: Rule mutants, part ${{ matrix.part }}
@@ -663,7 +663,7 @@ jobs:
     strategy:
       fail-fast: false  # a failed part must not hide what the others find
       matrix:
-        part: [1, 2, 3, 4, 5, 6]  # 1 to n without a gap: n is the number of jobs (strategy.job-total)
+        part: [1, 2, 3, 4, 5, 6, 7, 8]  # 1 to n without a gap: n is the number of jobs (strategy.job-total)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

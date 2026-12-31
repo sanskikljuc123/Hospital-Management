@@ -70,7 +70,10 @@ Check and report each item:
    (`backend/Services/`, `backend/api/Auth/`, `frontend-web/src/` outside the tests, the controllers and `Program.cs`, their `[Authorize]`
    attributes, `backend/api/Infrastructure/`, the row locks of `backend/Data/`, the validation attributes of DTOs in
    `backend/Domain/Dtos/`) with no test that would fail if the line broke — the pull request's check `Mutation testing of changed code` fails then. Also a new
-   `Stryker disable` comment: its reason must show the mutant is truly equivalent, not just inconvenient.
+   `Stryker disable` or `Rule mutant accepted` comment: its reason must show the mutant is truly equivalent, not just
+   inconvenient. For each rule the change adds or edits, name the test for every item it lists, both sides of every
+   number, two requests at once for every row lock, and the refused case of every security setting (qe-test-designer,
+   step 2); one that has no test is a finding, also where no mutation run looks.
 9. **Frontend and the API contract (R-061):** a changed route, method, query parameter or field in
    `frontend-web/src/` or in a controller without the matching change in `contracts/openapi.json`; a component test
    that mocks an answer the contract does not allow; a new or changed frontend behavior without a component test
