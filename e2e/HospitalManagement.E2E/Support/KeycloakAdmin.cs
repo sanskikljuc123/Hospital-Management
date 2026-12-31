@@ -7,7 +7,7 @@ namespace HospitalManagement.E2E.Support;
 
 /// <summary>
 /// Creates and deletes temporary Keycloak users: one without a hospital role (BUSINESS_FLOWS F-01.6) and a patient
-/// whose email matches their patient record (R-008, Q-070). Uses the Keycloak
+/// whose email matches their patient record (R-008, Q-070). Also ends a session (F-13.2). Uses the Keycloak
 /// admin API of the master realm; the hospital realm itself allows no password grant (R-027).
 /// </summary>
 public sealed class KeycloakAdmin : IDisposable

@@ -16,7 +16,7 @@ public static class E2EConfig
         ?? throw new InvalidOperationException(
             "Set E2E_USERS_PASSWORD (or DEV_USERS_PASSWORD) to the sample users' password of the running stack.");
 
-    /// <summary>Keycloak admin, used only to create and delete a temporary user without a hospital role.</summary>
+    /// <summary>Keycloak admin, used only by KeycloakAdmin: temporary users, and ending a session.</summary>
     public static string KeycloakAdmin => Env("E2E_KEYCLOAK_ADMIN") ?? Env("KEYCLOAK_ADMIN") ?? "admin";
     public static string KeycloakAdminPassword => Env("E2E_KEYCLOAK_ADMIN_PASSWORD") ?? Env("KEYCLOAK_ADMIN_PASSWORD")
         ?? throw new InvalidOperationException("Set E2E_KEYCLOAK_ADMIN_PASSWORD (or KEYCLOAK_ADMIN_PASSWORD).");

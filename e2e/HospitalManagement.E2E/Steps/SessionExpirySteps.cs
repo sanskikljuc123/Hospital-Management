@@ -44,6 +44,10 @@ public sealed class SessionExpirySteps
         await Assertions.Expect(page.Field("Description")).ToHaveValueAsync(OldDescription);
         await page.Field("Description").FillAsync(_typed);
         await _browser.Page.WaitForLoadStateAsync(LoadState.NetworkIdle); // the page's own calls are done
+        // Positive control (rule 4) of the check on the sign-in page: the same search finds both texts here.
+        var shown = await PageContentAsync();
+        Assert.Contains(_catalogue.ServiceName, shown, StringComparison.Ordinal);
+        Assert.Contains(_typed, shown, StringComparison.Ordinal);
 
         _tokens = Parse(await _log.LastTokenAnswerAsync());
         _answersBefore = _log.TokenStatuses.Count;
@@ -61,12 +65,13 @@ public sealed class SessionExpirySteps
     {
         var lifetime = _tokens.GetProperty("expires_in").GetInt32();
         Assert.Equal(900, lifetime); // the 15 minutes the feature states (realm file)
-        // Not FastForwardAsync: a timer of the page that is running at that moment can set the clock back (Playwright 1.48).
-        await _browser.Page.Clock.SetSystemTimeAsync(DateTime.UtcNow.AddSeconds(lifetime + 60));
-        // Precondition (rule 18): the application's clock is past the end of the token it holds, by about a minute.
         var token = _tokens.GetProperty("access_token").GetString()!.Split('.')[1];
         var expires = Parse(Base64Url.DecodeFromChars(token)).GetProperty("exp").GetInt64();
-        Assert.InRange(await _browser.Page.EvaluateAsync<long>("() => Math.floor(Date.now() / 1000)") - expires, 55, 90);
+        // Not FastForwardAsync: a timer of the page that is running at that moment can set the clock back (Playwright 1.48).
+        await _browser.Page.Clock.SetSystemTimeAsync(DateTimeOffset.FromUnixTimeSeconds(expires + 60).UtcDateTime);
+        // Precondition (rule 18): the application's clock is a minute past the end of the token it holds, and runs on;
+        // reading it takes at most the 15 seconds a Playwright call may take.
+        Assert.InRange(await _browser.Page.EvaluateAsync<long>("() => Math.floor(Date.now() / 1000)") - expires, 60, 75);
         _requestsBefore = _log.Requests.Count;
     }
 
@@ -90,7 +95,9 @@ public sealed class SessionExpirySteps
     public void SavedInPlace()
     {
         Assert.Equal((int)HttpStatusCode.OK, _save!.Status);
-        Assert.Empty(_log.Requests.Skip(_requestsBefore).Where(r => r.IsNavigationRequest).Select(r => new Uri(r.Url).AbsolutePath));
+        // Positive control (rule 4): the same filter finds the page's own opening, before the clock moved.
+        Assert.Contains("/service", Navigations(_log.Requests.Take(_requestsBefore)));
+        Assert.Empty(Navigations(_log.Requests.Skip(_requestsBefore)));
         Assert.Equal(E2EConfig.FrontendUrl + "/service", _browser.Page.Url);
     }
 
@@ -111,16 +118,17 @@ public sealed class SessionExpirySteps
             ["grant_type"] = "refresh_token", ["client_id"] = "hospital-web",
             ["refresh_token"] = _tokens.GetProperty("refresh_token").GetString()!
         });
-        var answer = Parse(await (await http.PostAsync(BrowserLog.TokenEndpoint, form)).Content.ReadAsStringAsync());
+        var response = await http.PostAsync(BrowserLog.TokenEndpoint, form);
+        var answer = Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(reason, answer.GetProperty("error_description").GetString());
     }
 
     [Then("the sign-in page shows neither the service nor the typed description")]
     public async Task NoDataShown()
     {
-        var html = await _browser.Page.ContentAsync();
-        Assert.DoesNotContain(_catalogue.ServiceName, html, StringComparison.Ordinal);
-        Assert.DoesNotContain(_typed, html, StringComparison.Ordinal);
+        var shown = await PageContentAsync();
+        Assert.DoesNotContain(_catalogue.ServiceName, shown, StringComparison.Ordinal);
+        Assert.DoesNotContain(_typed, shown, StringComparison.Ordinal);
     }
 
     [Then("GET \\/api\\/Service\\/:id shows the typed description")]
@@ -135,6 +143,13 @@ public sealed class SessionExpirySteps
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Equal(description, service.GetProperty("description").GetString());
     }
+
+    /// <summary>The page's HTML and what its fields hold; typed text is in a field's value, not in the HTML.</summary>
+    private Task<string> PageContentAsync() => _browser.Page.EvaluateAsync<string>(
+        "() => [document.documentElement.outerHTML, ...[...document.querySelectorAll('input, textarea')].map(f => f.value)].join('\\n')");
+
+    private static string[] Navigations(IEnumerable<IRequest> requests) =>
+        requests.Where(r => r.IsNavigationRequest).Select(r => new Uri(r.Url).AbsolutePath).ToArray();
 
     /// <summary>The token exchanges and API calls since the clock moved, in order; a CORS preflight is no call.</summary>
     private string[] CallsSinceTheClockMoved() => _log.Requests.Skip(_requestsBefore)
