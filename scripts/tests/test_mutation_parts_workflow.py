@@ -18,6 +18,8 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from bash_support import ROOT, bash, make_stubs, run_bash, step_script, write  # noqa: E402
+sys.path.insert(0, str(ROOT / "scripts"))
+import rule_mutants  # noqa: E402
 
 MUTATION = (ROOT / ".github" / "workflows" / "mutation.yml").read_text(encoding="utf-8")
 CONTROLLERS = ["controllers 1/3", "controllers 2/3", "controllers 3/3"]
@@ -25,12 +27,12 @@ DTOS = ["dtos 1/5", "dtos 2/5", "dtos 3/5", "dtos 4/5", "dtos 5/5"]
 RULES = ["rules 1/3", "rules 2/3", "rules 3/3"]
 # One changed file of each area, and the jobs it needs.
 AREAS = (("backend/Services/PatientService.cs", ["services", *RULES]),
-         ("backend/api/Auth/PatientAccessPolicy.cs", ["api"]),
-         ("backend/api/Auth/UserSyncMiddleware.cs", ["auth"]),
-         ("backend/api/Infrastructure/TransactionalWriteFilter.cs", ["infrastructure"]),
+         ("backend/api/Auth/PatientAccessPolicy.cs", ["api", *RULES]),
+         ("backend/api/Auth/UserSyncMiddleware.cs", ["auth", *RULES]),
+         ("backend/api/Infrastructure/TransactionalWriteFilter.cs", ["infrastructure", *RULES]),
          ("backend/Data/NurseLocking.cs", ["data"]),
          ("frontend-web/src/App.tsx", ["frontend"]),
-         ("backend/api/Controllers/UserController.cs", ["endpoints", *CONTROLLERS]),
+         ("backend/api/Controllers/UserController.cs", ["endpoints", *CONTROLLERS, *RULES]),
          ("backend/Domain/Dtos/NurseDtos.cs", DTOS),
          ("backend/Domain/Constants/PatientRules.cs", RULES))
 VARIABLES = ("SERVICES", "API", "AUTH", "FRONTEND", "CONTROLLERS", "INFRASTRUCTURE", "DATA", "ENDPOINTS", "DTOS",
@@ -209,6 +211,16 @@ class JobsOfAChange(unittest.TestCase):
                          rules(service, constants, "backend/Domain/Dtos/UserDtos.cs", "scripts/rule_mutants.py"))
         self.assertEqual("backend/Services/NurseService/NurseService.cs", rules("scripts/rule_mutants.py"))
         self.assertEqual("", rules("backend/Domain/Entities/Nurse.cs"))
+        api = [f"backend/api/{name}.cs" for name in ("Controllers/UserController", "Auth/Policies", "Infrastructure/OutboxDispatcher")]
+        self.assertEqual(f"{' '.join(api)} --changed-since base", rules(*api))
+        self.assertEqual("", rules("backend/api/Program.cs"))
+
+    def test_every_file_the_script_mutates_at_night_is_mutated_when_a_pull_request_changes_it(self):
+        files = sorted(path.relative_to(ROOT).as_posix() for pattern in rule_mutants.SCOPE for path in ROOT.glob(pattern)
+                       if not {"bin", "obj"} & set(path.parts))
+        self.assertGreater(len(files), 40, "the real files were read")
+        run = run_step("- id: diff", BASE_SHA="base", STUB_CHANGED="".join(f"{f}\n" for f in files))
+        self.assertEqual(files, re.search(r"^rules=(.*) --changed-since base$", run.output, re.M).group(1).split(" "))
 
     def test_each_job_gets_the_variable_of_its_own_area_only(self):
         # The conditions are read from the workflow, so a mistyped name leaves its job without an area.

@@ -297,7 +297,7 @@ Playwright version, and system packages are installed only if the browser report
 policy drops below 90 %, when that of `backend/api/Auth/`, `backend/api/Infrastructure/` or the row locks of
 `backend/Data/` drops below 80 %, and when a mutant of an authorization attribute in any controller or of a validation
 attribute in any DTO survives (jobs *Authorization attribute mutants* and *Validation attribute mutants*,
-TEST_STRATEGY §11). The whole frontend and the rule mutants of the services are mutated nightly too, report only: a score
+TEST_STRATEGY §11). The whole frontend and the rule mutants (services, constants, `backend/api/`) are mutated nightly too, report only: a score
 or a survivor there never fails the run (Q-143; TEST_STRATEGY §11, *Rule mutants*). A failure there means tests stopped noticing broken
 rules; it is handled like a failure on `master` (§4).
 

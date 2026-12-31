@@ -21,8 +21,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import rule_mutants  # noqa: E402
 
 ENTITIES = {"Patient": "Patient", "EmergencyAccess": "EmergencyAccessGrant"}
-SAMPLE = "class S\n{\n    bool M() => a == 1 || b == 2;\n    const int Max = 3;\n}\n"
-IDS = ["operand removed `a == 1`", "operand removed `b == 2`", "constant +1 `const int Max = 3;`", "constant -1 `const int Max = 3;`"]
+SAMPLE = "class S\n{\n    bool M() => a == x || b == y;\n    const int Max = 3;\n}\n"
+IDS = ["operand removed `a == x`", "operand removed `b == y`", "constant +1 `const int Max = 3;`", "constant -1 `const int Max = 3;`"]
 
 
 def results(text):
@@ -32,7 +32,8 @@ def results(text):
 
 class Operands(unittest.TestCase):
     def changed(self, expression):
-        return [m.text[len("x = "):-1] for m in rule_mutants.mutants(f"x = {expression};", ENTITIES)]
+        return [m.text[len("x = "):-1] for m in rule_mutants.mutants(f"x = {expression};", ENTITIES)
+                if m.id.startswith("operand")]
 
     def test_each_operand_of_a_chain_is_dropped_alone_with_its_operator(self):
         self.assertEqual(["b != 2 || c != 3", "a != 1 || c != 3", "a != 1 || b != 2"], self.changed("a != 1 || b != 2 || c != 3"))
@@ -48,7 +49,7 @@ class Operands(unittest.TestCase):
         self.assertEqual(["n?.P == 1 ? c : d", "a ? c : d"], self.changed("a || n?.P == 1 ? c : d"))
         self.assertEqual(["F(p, b)", "F(p, a)"], self.changed("F(p, a || b)"))
         for statement, expected in (("return a && b;", ["return b;", "return a;"]),
-                                    ("if (x) y = a >= 1 && b <= 2;", ["if (x) y = b <= 2;", "if (x) y = a >= 1;"])):
+                                    ("if (x) y = a >= m && b <= n;", ["if (x) y = b <= n;", "if (x) y = a >= m;"])):
             with self.subTest(statement):
                 self.assertEqual(expected, list(results(statement).values()))
 
@@ -75,7 +76,25 @@ class ConstantsAndLocks(unittest.TestCase):
                          results("private const int Max = 480;"))
         text = "public static readonly TimeSpan Duration = TimeSpan.FromHours(24);"
         self.assertEqual([text.replace("24", "25"), text.replace("24", "23")], list(results(text).values()))
-        self.assertEqual({}, results('const string A = "1"; int b = 2; const int C = D;'))
+        self.assertEqual({}, results('const string A = "1"; const int C = D;'))
+
+    def test_a_number_in_an_expression_moves_one_up_and_one_down_and_is_named_by_its_place(self):
+        line = "var size = Math.Clamp(size, 1, 200);"
+        self.assertEqual({f"number +1 at 29 `{line}`": line.replace("1,", "2,"), f"number -1 at 29 `{line}`": line.replace("1,", "0,"),
+                          f"number +1 at 32 `{line}`": line.replace("200", "201"), f"number -1 at 32 `{line}`": line.replace("200", "199")},
+                         {name: text.strip() for name, text in results(f"    {line}\n").items()})
+
+    def test_zero_decimals_names_attributes_and_text_are_no_numbers_to_move(self):
+        self.assertEqual({}, results('[Range(5, 480)]\n[HttpGet("{id}"), Cost(3)]\nvar a0 = b1.C2 == 0 ? 1.5m : x10; // 7\nvar s = "8";'))
+
+    def test_each_alternative_of_a_pattern_is_dropped_alone(self):
+        def changed(text):
+            return [m.text for m in rule_mutants.mutants(text, ENTITIES) if m.id.startswith("alternative")]
+        self.assertEqual(["s is S.B or S.C;", "s is S.A or S.C;", "s is S.A or S.B;"], changed("s is S.A or S.B or S.C;"))
+        self.assertEqual(["if (s is not (B)) x();", "if (s is not (A)) x();"], changed("if (s is not (A or B)) x();"))
+        self.assertEqual(["n is < 5;", "n is >= 1;"], changed("n is >= 1 and < 5;"))
+        self.assertEqual(["(C, D) => true,", "(A, B) => true,"], changed("(A, B) or (C, D) => true,"))
+        self.assertEqual([], changed('// A or B\nvar s = "A or B"; var order = or1 + b;'))
 
     def test_a_lock_becomes_the_same_read_without_it_and_is_judged_by_the_api_tests(self):
         found = rule_mutants.mutants("var g = await _context.FindEmergencyAccessForUpdateAsync(F(a, b), token);", ENTITIES)
@@ -99,6 +118,7 @@ class Repository(unittest.TestCase):
         # The fourth, the allowed origins of Program.cs, is one line with a test of its own (CorsTests).
         for expected in ("operand removed `appointment.ServiceId != dto.ServiceId`", "constant -1 `const int MaxDurationMinutes = 480;`"):
             self.assertIn(expected, found)
+        self.assertIn("alternative removed `AppointmentStatus.NoShow`", found)
         self.assertIn("lock removed `FindPatientForUpdateAsync(appointment.PatientId, cancellationToken)`", found)
 
     def test_every_lock_call_and_every_constant_of_the_services_has_its_mutants(self):

@@ -1,5 +1,8 @@
 using System.Net;
 using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace HospitalManagement.ApiTests.Security;
 
@@ -82,6 +85,19 @@ public class TokenValidationTests
             "Bearer " + TestTokenIssuer.Issue(TestUser.Admin(), notBefore: now.AddHours(-1), expires: now.AddSeconds(-10)));
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(ProtectedPath)).StatusCode);
+    }
+
+    /// <summary>
+    /// The exact 30 s between the two rows above, read from the running API's options: a request at 29, 30 or 31 s would
+    /// depend on how fast the machine is. That the API applies the options is what the rows at 10 s and 60 s show.
+    /// </summary>
+    [Fact]
+    public void RunningApi_AllowsExactly30SecondsOfClockSkew()
+    {
+        var options = _factory.Services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(JwtBearerDefaults.AuthenticationScheme);
+
+        Assert.Equal((true, new TimeSpan(0, 0, 30)),
+            (options.TokenValidationParameters.ValidateLifetime, options.TokenValidationParameters.ClockSkew));
     }
 
     private static string RemoveSignature(string token) => token[..(token.LastIndexOf('.') + 1)];

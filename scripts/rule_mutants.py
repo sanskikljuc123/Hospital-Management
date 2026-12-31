@@ -4,12 +4,14 @@
 Stryker.NET turns `a || b || c` into `a && b && c` and removes some statements, but it never drops one operand of a
 condition, moves a number, or takes the lock out of `await _context.FindPatientForUpdateAsync(...)`. A rule that lists
 four fields could lose one of them and every gate stayed green. This script makes those mutants itself, one at a time,
-in backend/Services/**/*.cs and backend/Domain/Constants/*.cs:
+in the services, the constants, and the controllers, `Auth/` and `Infrastructure/` of the API:
 
   operand removed    one operand of a chain of `||` or `&&` is dropped, with its operator
                      (not a null check of a value a later operand reads: without it the code
                      can only throw, or, in SQL, answers the same)
   constant +1, -1    the whole number of a `const int` or of a `static readonly TimeSpan` (TimeSpan.FromHours(24))
+  number +1, -1      any other whole number in an expression but 0, `at` its place in the line: `Math.Clamp(size, 1, 200)`
+  alternative removed  one value of a pattern `is A or B`, or one side of `> 1 and < 5`
   lock removed       Find<Entity>ForUpdateAsync(id, token) becomes the same read without FOR UPDATE
 
 Each mutant is judged in up to three steps, the cheapest first; the first step with a failed test kills it, and it
@@ -52,7 +54,8 @@ from mutation_summary import changed_lines  # noqa: E402
 from validation_mutants import _terminated, part_argument, record_kill  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCOPE = ("backend/Services/**/*.cs", "backend/Domain/Constants/*.cs")
+SCOPE = ("backend/Services/**/*.cs", "backend/Domain/Constants/*.cs", "backend/api/Controllers/*.cs", "backend/api/Auth/*.cs",
+         "backend/api/Infrastructure/*.cs")
 LOCKS = ("backend/Data/*Locking.cs", "backend/Services/Common/*Locking.cs")
 UNIT, API = "backend/tests/HospitalManagement.UnitTests", "backend/tests/HospitalManagement.ApiTests"
 # Step name -> arguments of `dotnet test`. Together the steps run every unit and API test exactly once.
@@ -65,6 +68,11 @@ LOCK_METHOD = re.compile(r"Task<(\w+)\?>\s+Find(\w+)ForUpdateAsync\(")
 CONSTANT = re.compile(r"\bconst\s+int\s+\w+\s*=\s*(\d+)\s*;"
                       r"|\bstatic\s+readonly\s+TimeSpan\s+\w+\s*=\s*TimeSpan\.From\w+\(\s*(\d+)\s*\)\s*;")
 ACCEPTED = re.compile(r"//\s*Rule mutant accepted:\s*(?P<id>[\w +-]+ `[^`]+`)\s*:\s*(?P<reason>.*)$")
+# One side of a pattern `is A or B`, `> 1 and < 5`, `(A, B) or (C, D) =>`: a value, a comparison or a bracket.
+SIDE = r"(?:not\s+)?(?:[<>]=?\s*)?(?:-?[\w.]*\w|\((?:[^()]|\([^()]*\))*\))"
+ALTERNATIVES = re.compile(rf"(?<![\w.]){SIDE}(?:\s+(?:or|and)\s+{SIDE})+(?![\w.])")
+# A whole number inside an expression. Not 0: it says "none" or "empty", and Stryker.NET mutates its comparisons.
+NUMBER = re.compile(r"(?<![\w.])[1-9]\d*(?![\w.])")
 # Comments, raw, verbatim and ordinary strings, and characters: their text is no code.
 NOT_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|\$*"{3,}.*?"{3,}|(?:\$@|@\$|@)"(?:[^"]|"")*"|\$?"(?:\\.|[^"\\\n])*"|'
                       r"'(?:\\.|[^'\\\n])+'", re.S)
@@ -155,6 +163,27 @@ def mutants(text, entities):
         for delta in (1, -1):
             add(f"constant {delta:+d}", *match.span(), *match.span(group), str(int(match.group(group)) + delta),
                 ("unit", "api", "property"))
+    constants = [match.span() for match in CONSTANT.finditer(code)]
+    for match in NUMBER.finditer(code):
+        line_start = code.rfind("\n", 0, match.start()) + 1
+        if any(a <= match.start() < b for a, b in constants) or code[line_start:].lstrip().startswith("["):
+            continue  # a constant has its own mutants; the numbers of attributes are those of validation_mutants.py
+        line_end = (code + "\n").index("\n", match.end())
+        first = line_start + len(code[line_start:]) - len(code[line_start:].lstrip())
+        for delta in (1, -1):
+            # The place in the line, so two equal numbers of one line are two mutants.
+            add(f"number {delta:+d} at {match.start() - first + 1}", first, line_end, *match.span(), str(int(match.group()) + delta),
+                ("unit", "api", "property"))
+    for match in ALTERNATIVES.finditer(code):
+        sides, at = [], match.start()
+        while at < match.end():
+            side = re.compile(SIDE).match(code, at)
+            sides.append(side.span())
+            joint = re.compile(r"\s+(?:or|and)\s+").match(code, side.end())
+            at = joint.end() if joint and joint.end() < match.end() else match.end()
+        for i, (start, end) in enumerate(sides):
+            cut = (start, sides[i + 1][0]) if i + 1 < len(sides) else (sides[i - 1][1], end)
+            add("alternative removed", start, end, *cut, "", ("unit", "api", "property"))
     for match in LOCK_CALL.finditer(code):
         if LOCK_METHOD.search(code[max(0, match.start() - 60):match.end()]):
             continue  # the lock method itself, which Stryker.NET mutates (G9, row locks)
