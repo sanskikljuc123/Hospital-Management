@@ -29,82 +29,85 @@ STYLE = {  # fill, stroke, title colour, text colour
 
 # The single source of truth for every picture: (who, lane, title, two-line detail, one-line summary).
 STEPS = [
-    (NEUTRAL, PERSON, "Input", ("A requirement, code change,", "new endpoint or a finding"),
+    (NEUTRAL, PERSON, "Input", ("New requirement, code change, new endpoint", "or reported finding"),
      "Requirement, change, endpoint or finding"),
-    (AI, AI, "Analyse · qa-analyst", ("Criteria, risks, abuse cases, combinations;", "re-checks earlier decisions"),
-     "Criteria, risks, abuse cases; re-checks"),
-    (PERSON, PERSON, "Decide · product & test owner", ("Confirm the expected behaviour, rate the", "risk; no code while a question is open"),
-     "Behaviour, risk; no open question"),
-    (AI, AI, "Design tests · qa-test-designer", ("Lowest level that proves the risk;", "an undecided case goes back to step 3"),
-     "Lowest level; undecided case back to 3"),
-    (PERSON, PERSON, "Implement · developer", ("Code + tests tagged with the risk ID;", "scripts/verify.sh, branch smoke on push"),
-     "Code + risk-tagged tests; verify.sh, smoke"),
-    (AI, AI, "Review · qa-reviewer", ("Weakened or missing tests, auth changes;", "proof that each new test can fail"),
-     "Weakened tests, auth; new tests can fail"),
-    (CI, CI, "Pull request gates · CI", ("G1 build + lint · G2 unit · G3 API · G4–G6", "G7 E2E · G9 mutation · G10 CodeQL"),
-     "G1–G6 · G7 E2E · G9 mutation · G10"),
-    (PERSON, PERSON, "Merge · code owner", ("Reviews the change and the pictures from", "trying it; merges on green required checks (G8)"),
-     "Merges when required checks are green (G8)"),
-    (PERSON, PERSON, "Covered · test owner", ("Asked in the PR that solves the risk;", "then G4 fails if its last test disappears"),
-     "Asked in the solving PR; G4 keeps the test"),
-    (CI, CI, "Monitor · CI", ("Nightly mutation (≥ 90 %), idle tests, flaky and", "E2E runs; weekly CodeQL and Dependabot"),
-     "Nightly mutation, flaky; weekly CodeQL"),
+    (AI, AI, "Analyse · qa-analyst", ("Proposes acceptance criteria and risks;", "re-checks earlier decisions"),
+     "Proposes acceptance criteria and risks"),
+    (PERSON, PERSON, "Decide · product & test owner", ("Confirm expected behaviour and risk ratings;", "no code while a blocking question is open"),
+     "Confirm expected behaviour and risk ratings"),
+    (AI, AI, "Design tests · qa-test-designer", ("Selects the lowest effective test level; Gherkin", "wording is accepted before its step code"),
+     "Gherkin wording is accepted before its code"),
+    (PERSON, PERSON, "Implement · developer", ("Writes code and tests linked to risk IDs;", "runs the local checks (scripts/verify.sh)"),
+     "Code, risk-linked tests and local checks"),
+    (AI, AI, "Review · qa-reviewer", ("Reviews test quality and security coverage;", "checks the evidence that new tests can fail"),
+     "Reviews test quality and security coverage"),
+    (CI, CI, "Pull request gates · CI", ("Build, tests, risk coverage, security, mutation;", "reports changed tests that detect less"),
+     "Required checks and changed-test report"),
+    (PERSON, PERSON, "Merge · code owner", ("Reviews the change and its evidence; merges", "when all required checks pass"),
+     "Merges when all required checks pass"),
+    (PERSON, PERSON, "Covered · test owner", ("Confirms the risk status from test evidence;", "G4 then protects the linked tests"),
+     "Confirms the risk status from test evidence"),
+    (CI, CI, "Monitor · CI", ("Nightly mutation, end-to-end and flaky-test runs;", "weekly CodeQL and dependency updates"),
+     "Nightly test runs, weekly security scan"),
 ]
 # The detailed picture: what each step is responsible for, in the order of STEPS. "# " starts a group heading.
 DUTIES = [
     # 1 Input
-    ("New requirement", "Change to existing behaviour", "New or changed endpoint", "Bug or audit finding",
-     "Failed CI or nightly run", "Surviving mutant", "Open risk in the register"),
+    ("New requirement", "Change to existing behaviour", "New or changed endpoint", "Defect or audit finding",
+     "Failed CI or nightly run", "Code fault that no test detected (surviving mutant)", "Open risk in the register"),
     # 2 Analyse
-    ("Acceptance criteria to confirm", "Gaps and contradictions in docs and code", "Unexpected combinations",
-     "Proposed risks with ratings", "Security gaps: roles, ownership, exposure",
-     "Abuse cases for Critical and High risks", "Questions with options and consequences",
-     "Assumptions, and what was not covered", "What is left out, and who will notice",
-     "Draft text for the risk register", "Re-check of earlier decisions"),
+    ("Propose acceptance criteria", "Identify gaps and contradictions in documents and code",
+     "Check interactions with existing features", "Propose risks and ratings",
+     "Identify security gaps: roles, ownership, data exposure", "Describe abuse cases for Critical and High risks",
+     "Raise questions with options and consequences", "State assumptions and areas not covered",
+     "List exclusions and who they affect", "Draft risk register updates", "Re-check earlier decisions"),
     # 3 Decide
-    ("Confirm or correct the criteria", "Answer the blocking questions", "Rate each risk",
-     "Accept a risk with reason and end date", "Accept or reject assumptions"),
+    ("Confirm or correct the acceptance criteria", "Answer blocking questions", "Set risk ratings",
+     "Accept a risk with a reason and an end date or condition", "Confirm or reject assumptions"),
     # 4 Design tests
-    ("Lowest level that proves the risk, and why", "Test cases: identity, steps, expected result",
-     "What each test proves, in one sentence", "Link to risk and business scenario",
-     "Negative cases and boundary values", "Exact status and stored state", "The break that must make it fail",
-     "Rule out other paths to the same result", "Show first that the data exists",
-     "A test for a surviving mutant", "Smallest test that reproduces a failure",
-     "Draft test code and Gherkin on request", "Risks left for later, and why",
-     "Undecided case: back to step 3"),
+    ("Select the lowest effective test level and justify it", "Specify identity, steps and expected result",
+     "State what each test proves", "Link each test to a risk and a business scenario",
+     "Cover negative cases and boundary values", "Check the exact status and the stored data",
+     "Define the fault each test must detect", "Rule out false passes",
+     "Cover surviving mutants and reproduce failures", "Draft Gherkin and test code on request",
+     "Submit Gherkin wording to the product owner before step code is written",
+     "Return undecided cases to step 3", "List risks left for later, with reasons"),
     # 5 Implement
-    ("Ask, do not guess", "Code and tests on a feature branch", "Tests tagged with the risk ID",
-     "See every new test fail once", "Never weaken a test to make it pass", "Run builds, tests and gate scripts",
-     "Run the agents, pass their output on whole", "Update the docs after the review",
-     "Fill in the PR template", "Try a user-facing change in a real browser", "Report failures and skipped steps",
-     "Ask for the status of a solved risk"),
+    ("Ask instead of assuming", "Work on a feature branch", "Link each test to a risk ID",
+     "Confirm that each new test can fail", "Never weaken a test to make it pass", "Run builds, tests and gate scripts",
+     "Pass agent output on in full", "Check user-facing changes in a real browser",
+     "Update the documentation after the review", "Complete the PR template", "Report failures and skipped steps",
+     "Request a status decision for each resolved risk"),
     # 6 Review
-    ("# Reviews a change", "Removed, skipped or weakened tests", "Missing risk and scenario tags",
-     "Access changes without security tests", "New endpoints missing from the matrix", "Architecture rules",
-     "Touched risks without a test or a status", "Test independence and determinism",
-     "Changed lines no test would catch", "API contract and frontend mocks",
-     "Lint or CodeQL silenced without a reason", "Assertion rules, proof each test can fail",
-     "# Explains a failure", "Product, test or environment defect", "Likely causes and one next step",
-     "# Checks the other agents", "Citations, scope and hard rules"),
+    ("# Change review", "Removed, skipped or weakened tests", "Missing risk and scenario links",
+     "Access changes without security tests", "New endpoints missing from the access matrix",
+     "Architecture rule violations", "Affected risks without a test or status", "Test independence and determinism",
+     "Changed lines without an effective test", "API contract and frontend mocks",
+     "Suppressed warnings without a reason", "Assertion rules and evidence that tests can fail",
+     "Gherkin scenarios that are unclear without the code",
+     "# Failure analysis", "Product, test or environment defect", "Likely causes and one next step",
+     "# Agent output validation", "Citations, scope and mandatory rules"),
     # 7 Pull request gates
-    ("G1 build, lint, audits", "G2 unit and component tests", "G3 API tests and API contract",
-     "G4 risks covered, docs and IDs valid, assertion rules, safe configuration", "G5 no silent skips",
-     "G6 secret scan", "G7 end-to-end tests", "G8 PR template filled in", "G9 mutation of changed code",
-     "G10 CodeQL"),
+    ("# Gates", "G1 Build, lint and package audit", "G2 Unit and component tests", "G3 API tests and API contract",
+     "G4 Risk coverage, test rules, documents and configuration", "G5 No unexplained skipped tests", "G6 Secret scan",
+     "G7 End-to-end tests", "G8 Completed PR template", "G9 Mutation testing of changed code",
+     "G10 Static analysis (CodeQL)",
+     "# Report only, does not block", "Faults that changed C# tests no longer detect"),
     # 8 Merge
-    ("Review the change", "Look at the pictures and findings from trying it", "Check the PR template answers (G8)",
-     "Approve or refuse accepted mutants", "Merge, or send it back"),
+    ("Review the code changes", "Review screenshots and findings from the browser check",
+     "Verify the PR template answers (G8)", "Approve or reject mutation testing exceptions",
+     "Review the changed-test report", "Merge, or request changes"),
     # 9 Covered
-    ("Asked in the PR that solves the risk", "Check the red evidence",
-     "Set Covered or Closed, or accept the risk", "Partly solved: the risk stays open"),
+    ("Review the evidence that the test can fail", "Set the status to Covered or Closed, or accept the risk",
+     "Record the decision before the merge", "Keep partly resolved risks open"),
     # 10 Monitor
-    ("Nightly mutation of the full scope", "Tests that caught no mutant", "Nightly end-to-end tests",
-     "Repeated runs to find flaky tests", "Shuffled test order", "Property tests with a new seed",
-     "Weekly CodeQL", "Dependabot updates", "An issue for a failed nightly run"),
+    ("# Nightly", "Mutation testing of the full scope", "Tests that detected no fault", "End-to-end tests",
+     "Repeated runs to detect flaky tests", "Randomised test order", "Property tests with a new seed",
+     "Automatic issue for a failed run", "# Weekly", "Static analysis (CodeQL)", "Dependency updates (Dependabot)"),
 ]
 # Who acts, where the detailed picture says more than the title in STEPS.
 ACTORS = {"": "what starts the flow", "developer": "a person, or AI working for one"}
-LOOP_NOTE = "A failure in 7 or 10 goes back to 2"
+LOOP_NOTE = "A failure in step 7 or 10 returns to step 2"
 TITLE = "Hospital Management: how a change is tested"
 
 CSS = """html,body{margin:0;background:#fff}body{font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif}
@@ -233,7 +236,7 @@ li{font-size:15px;line-height:1.3;margin-bottom:8px}.group{list-style:none;margi
 
 def detailed():
     """One box per step with everything it is responsible for: 1–5 in the top row, 6–10 in the bottom row."""
-    w, h = 1800, 1330
+    w, h = 1800, 1440
     boxes = []
     for i, ((who, _, title, _, _), duties) in enumerate(zip(STEPS, DUTIES, strict=True)):
         fill, stroke, tcol, scol = STYLE[who]

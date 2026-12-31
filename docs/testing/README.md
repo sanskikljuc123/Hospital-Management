@@ -116,14 +116,13 @@ for what belongs where.
 
 ![The ten steps of the testing flow at a glance](../images/testing-flow-overview.png)
 
-The same steps as three lanes, by who acts:
+The same steps, grouped by who acts:
 
 ![The testing flow as three lanes: AI agents advise, people decide, CI checks automatically](../images/testing-flow-lanes.png)
 
 The pictures are drawn by `docs/images/make_testing_flow.py` from one list of steps, which also draws the detailed
 picture in the root [Readme](../../Readme.md), with what each step is responsible for; change a step there and run the
-script again. The agents are named `qa-` for
-quality assurance.
+script again. The prefix `qa-` in the agents' names stands for quality assurance.
 
 | # | Step | Who | What happens |
 |---|---|---|---|
@@ -133,10 +132,10 @@ quality assurance.
 | 4 | Design tests | `qa-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. **A case the design finds undecided goes back to step 3 before any code that depends on it is written**; smaller questions go together, each with a recommendation, so the person can confirm them in one answer. |
 | 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`, following [Making a change](#making-a-change). `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
 | 6 | Review | `qa-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
-| 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
-| 8 | Merge | Code owner | Reviews the change, for a user-facing function also the pictures and findings from trying it ([The implementer](#the-implementer), rule 8), and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
+| 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. A report that never blocks the merge lists the faults that changed C# tests no longer detect ([TEST_STRATEGY §10](TEST_STRATEGY.md#10-what-makes-a-test-done)). |
+| 8 | Merge | Code owner | Reviews the change, for a user-facing function also the screenshots and findings from the browser check ([The implementer](#the-implementer), rule 8), and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
 | 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. The implementer asks for it in the pull request that solves the risk, whatever its rating ([The implementer](#the-implementer), rule 7). |
-| 10 | Monitor | CI | Nightly mutation testing of whole files (score at least 90 %), repeated runs that find flaky tests, nightly E2E, weekly CodeQL; Dependabot proposes updates weekly. |
+| 10 | Monitor | CI | Every night: mutation testing of whole files (minimum score 90 % for the core services and the access policy, 80 % for the other scored areas), a list of tests that detected no fault, repeated runs that find flaky tests, runs in random test order, property tests with a new seed, and E2E; a failed run opens an issue. Every week: CodeQL, and Dependabot proposes updates. |
 
 A failure in step 7 or 10 starts the loop again at step 2. The reviewer also validates the analyst's and the test
 designer's output, so no agent checks its own work, and no CI gate calls an AI agent.
