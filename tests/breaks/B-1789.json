@@ -1,0 +1,15 @@
+{
+  "id": "B-1789",
+  "control": "Another doctor clears a service they do not offer (R-139)",
+  "risks": [
+    "R-139"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "if (clear) form.setFieldValue(\"serviceId\", undefined);",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_DoctorChanged_ClearsAServiceTheyDoNotOffer_AndSaysWhy"
+  ],
+  "expect_message": "to deeply equal [ null ]"
+}

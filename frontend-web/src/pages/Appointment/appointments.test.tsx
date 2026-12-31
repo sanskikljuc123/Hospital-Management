@@ -2022,3 +2022,148 @@ describe("appointments of deactivated doctors are counted and listed for staff @
     expect(await openOptions()).toEqual(["Test Doctor", "Test Departed"]);
   });
 });
+
+// RISK_REGISTER R-139: the form offers only what the chosen doctor offers. Service 1 is "Test Service A", 2 "Test Service B".
+describe("the form offers only the chosen doctor's services @R-139", () => {
+  const CLEARED = "This doctor does not offer the chosen service. Choose another.";
+  const SURGEON = { ...doctor, id: 8, lastName: "Surgeon", serviceIds: [2] };
+  const GENERALIST = { ...doctor, id: 9, lastName: "Generalist", serviceIds: [1, 2] };
+  const NEWCOMER = { ...doctor, id: 10, lastName: "Newcomer", serviceIds: [] };
+  const withDoctors = () =>
+    server.use(http.get(`${API}/doctor`, () => HttpResponse.json([doctor, SURGEON, GENERALIST, NEWCOMER])));
+
+  const openBooking = async (role: HospitalRole, me?: number) => {
+    fixClock();
+    signedInAs([role]);
+    answer({ list: [], me });
+    withDoctors();
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await user.click(await screen.findByRole("button", { name: "Book an appointment" }));
+    await settled();
+    return user;
+  };
+  /** The service id of every booking the API receives. */
+  const recordBookedServices = () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${API}/Appointment`, async ({ request }) => {
+        sent.push(((await request.json()) as { serviceId: unknown }).serviceId);
+        return HttpResponse.json(appointment(70, "2027-04-01T07:00:00Z", "Scheduled"), { status: 201 });
+      }),
+    );
+    return sent;
+  };
+  const book = async (user: User) => {
+    await user.type(screen.getByLabelText("Date"), "2027-04-01");
+    await user.type(screen.getByLabelText("Time"), "09:00");
+    await user.click(screen.getByRole("button", { name: "Book" }));
+    expect(await screen.findByText(BOOKED)).toBeInTheDocument();
+  };
+  /** Opens the edit form of `stored` once the doctors and services are loaded. */
+  const openStored = async (stored: Dto) => {
+    fixClock();
+    signedInAs(["Nurse"]);
+    answer({ list: [stored] });
+    withDoctors();
+    const bodies = answerEdit(stored, (body) => ({ ...stored, ...body, version: 2 }) as Dto);
+    const settled = trackDispatches();
+    const { user } = renderWithStore(<Appointment />);
+    await openEdit(user, stored.id);
+    await settled();
+    return { user, bodies };
+  };
+
+  const choices: { role: HospitalRole; me?: number; chosen: string; offered: string[] }[] = [
+    { role: "Nurse", chosen: "Test Doctor", offered: ["Test Service A"] },
+    { role: "Patient", me: 31, chosen: "Test Surgeon", offered: ["Test Service B"] },
+  ];
+  it.each(choices)(
+    "BookAppointment_ServiceField_IsLockedUntilADoctorIsChosen_ThenOffersOnlyTheirServices ($role, $chosen)",
+    async ({ role, me, chosen, offered }) => {
+      const user = await openBooking(role, me);
+      expect(screen.getByLabelText("Service")).toBeDisabled();
+
+      await choose(user, "Doctor", chosen);
+      expect(screen.getByLabelText("Service")).toBeEnabled();
+      await user.click(screen.getByLabelText("Service"));
+
+      expect(openOptions()).toEqual(offered);
+    },
+  );
+
+  const empties: { why: string; chosen: string; loaded: boolean; text: string }[] = [
+    { why: "the doctor offers none", chosen: "Test Newcomer", loaded: true, text: "This doctor offers no services" },
+    { why: "the list did not load", chosen: "Test Doctor", loaded: false, text: "The services are not loaded" },
+  ];
+  it.each(empties)("BookAppointment_NoServiceToChoose_SaysWhy ($why)", async ({ chosen, loaded, text }) => {
+    if (!loaded) server.use(http.get(`${API}/Service`, () => new HttpResponse(null, { status: 500 })));
+    const user = await openBooking("Nurse");
+    await choose(user, "Doctor", chosen);
+
+    await user.click(screen.getByLabelText("Service"));
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(openOptions()).toEqual([]); // positive control: the test above finds options the same way (rule 4)
+  });
+
+  it("BookAppointment_DoctorChanged_ClearsAServiceTheyDoNotOffer_AndSaysWhy", async () => {
+    const sent = recordBookedServices();
+    const user = await openBooking("Patient", 31);
+    await choose(user, "Doctor", "Test Doctor");
+    await choose(user, "Service", "Test Service A");
+
+    await choose(user, "Doctor", "Test Surgeon");
+    expect(await screen.findByText(CLEARED)).toBeInTheDocument();
+    await choose(user, "Doctor", "Test Doctor"); // going back does not bring the service back by itself
+    await book(user);
+
+    expect(sent).toEqual([null]);
+  });
+
+  it("BookAppointment_DoctorChanged_KeepsAServiceTheyOffer", async () => {
+    const sent = recordBookedServices();
+    const user = await openBooking("Patient", 31);
+    await choose(user, "Doctor", "Test Doctor");
+    await choose(user, "Service", "Test Service A");
+
+    await choose(user, "Doctor", "Test Generalist");
+    const shown = screen.queryByText(CLEARED)?.textContent ?? null; // positive control: the test above finds it
+    await book(user);
+
+    expect({ shown, sent }).toEqual({ shown: null, sent: [1] });
+  });
+
+  it("EditAppointment_StoredServiceNoLongerOffered_IsKept", async () => {
+    const stored = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", {
+      serviceId: 2,
+      serviceName: "Test Service B",
+    });
+    const { user, bodies } = await openStored(stored); // Test Doctor offers only service 1
+
+    await user.click(screen.getByLabelText("Service"));
+    expect(openOptions()).toEqual(["Test Service A", "Test Service B"]);
+    await chooseRadio(user, "Confirmed");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(bodies.map(({ doctorId, serviceId, status }) => ({ doctorId, serviceId, status }))).toEqual([
+      { doctorId: 7, serviceId: 2, status: "Confirmed" },
+    ]);
+  });
+
+  it("EditAppointment_GivenToAnotherDoctor_DoesNotCarryTheStoredServiceAlong", async () => {
+    const { user, bodies } = await openStored(appointment(51, "2027-03-08T08:00:00Z", "Scheduled"));
+
+    await choose(user, "Doctor", "Test Surgeon");
+    expect(await screen.findByText(CLEARED)).toBeInTheDocument();
+    await user.click(screen.getByLabelText("Service"));
+    expect(openOptions()).toEqual(["Test Service B"]);
+    await user.click(screen.getByTitle("Test Service B"));
+    await waitFor(() => expect(screen.queryByText(CLEARED)).not.toBeInTheDocument()); // the reason goes once a service is chosen
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(bodies.map(({ doctorId, serviceId }) => ({ doctorId, serviceId }))).toEqual([{ doctorId: 8, serviceId: 2 }]);
+  });
+});

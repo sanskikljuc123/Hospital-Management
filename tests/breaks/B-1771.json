@@ -1,0 +1,15 @@
+{
+  "id": "B-1771",
+  "control": "A visit can be moved with the doctor and service it has (R-139)",
+  "risks": [
+    "R-139"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "\n                && !await _context.Appointments.AnyAsync(a => a.Id == appointmentId && a.DoctorId == doctorId && a.ServiceId == serviceId, cancellationToken)",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "ServiceNotOfferedTests.Move_KeptServiceNoLongerOffered_IsStored"
+  ],
+  "expect_message": "This doctor does not offer this service"
+}

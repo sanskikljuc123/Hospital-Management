@@ -1,0 +1,15 @@
+{
+  "id": "B-1792",
+  "control": "The edit form still offers the stored service its doctor stopped offering (R-139)",
+  "risks": [
+    "R-139"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": " ||\n    (chosenDoctor === editing?.doctorId && serviceId === editing?.serviceId)",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_StoredServiceNoLongerOffered_IsKept"
+  ],
+  "expect_message": "to deeply equal"
+}

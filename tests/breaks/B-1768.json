@@ -1,0 +1,23 @@
+{
+  "id": "B-1768",
+  "control": "Another appointment with the same doctor and service lets nothing through (R-139)",
+  "risks": [
+    "R-139"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a => a.Id == appointmentId && a.DoctorId == doctorId && a.ServiceId == serviceId",
+  "replace": "a => a.DoctorId == doctorId && a.ServiceId == serviceId",
+  "level": "unit",
+  "tests": [
+    "ServiceNotOfferedTests.Book_ServiceTheDoctorDoesNotOffer_IsConflictWithTheReason_AndCreatesNothing",
+    {
+      "test": "ServiceNotOfferedTests.Change_ToAServiceTheDoctorDoesNotOffer_IsConflictWithTheReason_AndChangesNothing",
+      "row": "change the service"
+    },
+    {
+      "test": "ServiceNotOfferedTests.Change_ToAServiceTheDoctorDoesNotOffer_IsConflictWithTheReason_AndChangesNothing",
+      "row": "give to the doctor"
+    }
+  ],
+  "expect_message": "This doctor does not offer this service"
+}

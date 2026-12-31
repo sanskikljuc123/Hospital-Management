@@ -1,0 +1,15 @@
+{
+  "id": "B-1785",
+  "control": "The form lists only the chosen doctor's services (R-139)",
+  "risks": [
+    "R-139"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "\n            .filter((item) => offers(doctorId, item.id))",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_ServiceField_IsLockedUntilADoctorIsChosen_ThenOffersOnlyTheirServices ($role, $chosen)"
+  ],
+  "expect_message": "to deeply equal"
+}

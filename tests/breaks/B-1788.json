@@ -1,0 +1,15 @@
+{
+  "id": "B-1788",
+  "control": "A service list that did not load is not said to be empty (R-139)",
+  "risks": [
+    "R-139"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "servicesOf(doctorId).length === 0 ? NO_OFFERED_SERVICES : SERVICES_NOT_LOADED",
+  "replace": "NO_OFFERED_SERVICES",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > BookAppointment_NoServiceToChoose_SaysWhy ($why)"
+  ],
+  "expect_message": "Unable to find an element with the text: The services are not loaded"
+}

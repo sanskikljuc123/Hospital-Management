@@ -1,0 +1,15 @@
+{
+  "id": "B-1793",
+  "control": "The reason for a cleared service goes once a service is chosen (R-139)",
+  "risks": [
+    "R-139"
+  ],
+  "file": "frontend-web/src/pages/Appointment/AppointmentForm.tsx",
+  "find": "onChange={() => setServiceCleared(false)}",
+  "replace": "",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > EditAppointment_GivenToAnotherDoctor_DoesNotCarryTheStoredServiceAlong"
+  ],
+  "expect_message": "expected document not to contain element"
+}
