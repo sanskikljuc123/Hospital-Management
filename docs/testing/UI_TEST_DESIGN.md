@@ -330,7 +330,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | R-037 | UI-BND-09 | Comp, E2E | E2E passes locally with 500 services (`LongServiceList.feature`, 2026-12-25; time written, no limit set); the component test `CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls` shows that each catalogue table keeps every row in one scrolling table (`catalogueTables.test.tsx`) |
 | R-044 | UI-BND-04 | Comp, E2E | passes (`PatientForm.test.tsx`; the API and database rule in `PatientModelTests`, `PatientModelMigrationTests`) |
 | R-049 | UI-CON-01 | Comp, E2E | component test passes for the patient form since 2026-12-01 (`patientRegistration.test.tsx`, requests counted); `PatientRegistration.feature` written, not run yet (G7) |
-| R-052 | UI-ST-09 | E2E | not tested |
+| R-052 | UI-ST-09 | E2E | not tested; the risk is accepted (RISK_REGISTER §5) |
 
 ### B. Edge-case coverage by page
 
