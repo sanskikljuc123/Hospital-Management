@@ -170,6 +170,48 @@ public sealed class TestData
         return (await response.Content.ReadFromJsonAsync<JsonElement>(Json)).GetProperty("id").GetInt32();
     }
 
+    /// <summary>A PUT /api/Doctor body with every field as it is now, but in the department given (null: no department).</summary>
+    public async Task<object> DoctorInDepartmentAsync(int doctorId, int? departmentId)
+    {
+        using var admin = Admin;
+        var doctor = await admin.GetFromJsonAsync<JsonElement>($"/api/Doctor/{doctorId}", Json);
+        return new
+        {
+            firstName = doctor.GetProperty("firstName").GetString(),
+            lastName = doctor.GetProperty("lastName").GetString(),
+            birthday = doctor.GetProperty("birthday").GetString(),
+            address = doctor.GetProperty("address").GetString(),
+            departmentId,
+            serviceIds = doctor.GetProperty("serviceIds"),
+            email = doctor.GetProperty("email").GetString(),
+            employeeNumber = doctor.GetProperty("employeeNumber").GetString()
+        };
+    }
+
+    /// <summary>The administrator moves a doctor to another department, or to none; asserts 200 (rule 18).</summary>
+    public async Task MoveDoctorAsync(int doctorId, int? departmentId)
+    {
+        using var admin = Admin;
+        using var response = await admin.PutAsJsonAsync($"/api/Doctor/{doctorId}", await DoctorInDepartmentAsync(doctorId, departmentId), Json);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"the doctor must be moved, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+    }
+
+    /// <summary>The administrator moves a nurse to another department, or to none; asserts 200 (rule 18).</summary>
+    public async Task MoveNurseAsync(int nurseId, int? departmentId)
+    {
+        using var admin = Admin;
+        var nurse = await admin.GetFromJsonAsync<JsonElement>($"/api/Nurse/{nurseId}", Json);
+        using var response = await admin.PutAsJsonAsync($"/api/Nurse/{nurseId}", new
+        {
+            firstName = nurse.GetProperty("firstName").GetString(),
+            lastName = nurse.GetProperty("lastName").GetString(),
+            departmentId,
+            email = nurse.GetProperty("email").GetString(),
+            employeeNumber = nurse.GetProperty("employeeNumber").GetString()
+        }, Json);
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"the nurse must be moved, got {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+    }
+
     /// <summary>A nurse account linked to a new nurse profile in <paramref name="departmentId"/> with the account's email.</summary>
     public async Task<(TestUser User, int NurseId)> LinkedNurseAsync(int? departmentId)
     {
