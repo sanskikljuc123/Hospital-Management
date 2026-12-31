@@ -115,7 +115,7 @@ A property test runs at the level the rule needs, as any other test, and adds to
 | Formatting | `dotnet format whitespace` with `.editorconfig`; Prettier with `frontend-web/.prettierrc.json` (G1) |
 | Code analysis | .NET analyzers, rule set `10.0-recommended`, every warning an error (`Directory.Build.props`, G1) |
 | Static analysis | CodeQL, C# and TypeScript (`.github/workflows/codeql.yml`, G10) |
-| Red evidence | The break catalog `tests/breaks/`, run by `scripts/red_evidence.py` (`.github/workflows/red-evidence.yml`, G11, §10) |
+| Red evidence | The mutation runs (§11), read per test by `scripts/idle_tests.py` (§10) |
 | Secret scanning | gitleaks in CI |
 
 ## 4. Project layout and conventions
@@ -197,7 +197,7 @@ after it. A deviation without that comment is a finding.
 | 18 | **Precondition guards** | Before asserting that something did not happen, assert that the act took the path the test is about (the request was refused with the expected status, the data was set up as assumed). | `RejectedChange_SendsNoNotification` never checked that the booking was refused. |
 | 19 | **Failure diagnostics** | Prefer assertions that print expected and actual (`Equal`, `Single`, `Contains`) over `Assert.True(bool)`; every `Assert.True` / `False` gets a message saying what was expected. A failure must be triageable from the log alone (QUALITY_GATES §3). | |
 | 20 | **Concurrency invariants** | In a race or parallel test, assert the invariant on the stored state after all requests have finished (exactly one booking, record XOR NoShow), not only the status codes. | A race test that trusted 201/409 without reading what was saved. |
-| 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the break is a file in `tests/breaks/`, and a part of the `Red evidence` run (G11) saw the test fail on it with the expected message (unit, API and component tests; an E2E step's break and failure are still in the pull request); (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
+| 21 | **Fails for its own reason** | Be shown to fail on a break of exactly the control the test names, with a failure message that names that control, and show the setup is real before the act. Concretely: (a) red evidence **per test, not per risk** (§10): the author has seen the test fail on such a break, and the mutation runs keep checking that it catches one (an E2E step's break and failure are in the pull request); (b) a refusal asserts its reason (the `detail`, the field in `errors`, or the empty body of a role or ownership refusal, Q-073), never the status alone, so a refusal by another check fails the test; (c) whatever the test expects to be refused, hidden or unchanged is first shown to exist and to be reachable by a caller who is allowed (positive control, rule 4), and setup helpers assert their own status (rule 18). | The matrix checked only 403 for a nurse editing a record: with `DoctorOnly` removed, the controller's "not linked to a doctor profile" 403 kept it green (R-074, #100). |
 
 ### Property tests
 
@@ -209,8 +209,8 @@ patient with mixed statuses and departments, a doctor who moved, an assignment a
 the care team (`backend/tests/HospitalManagement.ApiTests/PropertyBased/`, R-107 … R-111, R-158). Every property also keeps
 the assertion rules above, and these, against R-113 (a property that passes for the wrong reason):
 
-1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts, the risk and scenario traits
-   and red evidence see a property as any other test. No `[Property]` attribute.
+1. **Wrapped in `[Fact]` or `[Theory]`**, calling `PropertyRun.Check`: the gate scripts and the risk and scenario traits
+   see a property as any other test. No `[Property]` attribute.
 2. **The expected answer is written down when the world is built**, from the requirement (`Link` and
    `CareTeamWorlds.InTeam` from Q-140, Q-177 and Q-186), never computed from the generated rows: a second copy of the production rule
    would pass with the same mistake (rule 2). Rules that need no expected answer compare two answers of the system
@@ -223,7 +223,7 @@ the assertion rules above, and these, against R-113 (a property that passes for 
 4. **One rule per property and caller kind**, as `[Theory]` rows: no `if` on "in the team ? 200 : 403" (rule 15).
    A property that asserts an absence also asserts, in the same world, that the same query finds the team's own case
    (rule 4), and P4 and P5 end with a control change that must change exactly one answer.
-5. **Seed:** `HM_PROPERTY_SEED`, default `20261210`. Pull requests and G11 always replay the same cases (Stryker leaves
+5. **Seed:** `HM_PROPERTY_SEED`, default `20261210`. Pull requests always replay the same cases (Stryker leaves
    the properties out with `test-case-filter`, because they would run again for every mutant); the
    nightly job `property-seeds` (`flaky.yml`) picks a new seed and writes it to the log and the job summary. A
    failure names the seed and the command that repeats it, and prints the original and the shrunk world through the
@@ -303,7 +303,7 @@ must produce the same shape, and the test host must trust only the test key.
 - **No order dependence:** every test is independent of every other test (*Test independence* below).
 - **No network** outside the containers the test starts.
 - **Fixed time zone:** the unit and API tests run with `TZ=Europe/Sarajevo` in CI (`ci.yml`, `flaky.yml`, `smoke.yml`), in the
-  mutation runs, in `scripts/verify.sh` and in the .NET runs of `scripts/red_evidence.py`, so a time that is relabelled
+  mutation runs, and in `scripts/verify.sh`, so a time that is relabelled
   instead of converted to UTC fails (R-051, R-109, Q-175). The four time tests fail on a host in UTC (`OutsideUtc.Require`),
   and `scripts/verify.ps1` stops on a Windows machine without a UTC offset, where `TZ` is not read. The component tests
   set their own zone (`render.tsx`).
@@ -492,30 +492,31 @@ How they run:
 
 A test is done when it is tagged with its risk, follows the assertion rules (§4, *Assertion rules*), fails when
 the behavior is broken (checked by breaking the control it names, for each test and not once per risk, assertion
-rule 21: its break is in `tests/breaks/` and G11 ran it), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
+rule 21, below), passes reliably, and the risk's row in [RISK_REGISTER.md](RISK_REGISTER.md)
 names it. The check that it fails is not taken on trust: the pull request that sets a risk to `Covered` links
 the run where the test failed (red evidence, QUALITY_GATES §2). For the risks set to `Covered` before that rule, the
 breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.md).
 
-**The break catalog (G11, since 2026-12-08).** One JSON file per break in `tests/breaks/` (`B-0001.json`): the
-control it removes, its risks, the file, the code text it finds (exactly once; whitespace is loosened, so
-reformatting the file does not stale the break) and what replaces it, the level (`unit`, `api` or `component`), the
-tests that must fail and the text their failure message must contain. The format is described at the top of
-`scripts/red_evidence.py`. The script runs the named tests on the unchanged code (they must pass), applies the
-break, runs them again (each must fail with that message) and restores the file. On a pull request it runs the
-breaks the pull request adds or changes, those that name a test it adds or changes and those whose `file` it
-changes (each once; the summary says why it was selected), and it requires every unit,
-API or component test the pull request adds or changes to be named by a break, or to carry `// Break exception:
-<reason>` directly above it, which the code owner approves in review (Q-099). Nightly it runs every break, so an old
-test that stops protecting its control shows up, also when a pull request weakened it through a file that is not the
-break's `file` (a policy, a shared helper). Since 2026-12-24 six parallel jobs share the breaks (`--part k/n`: every
-break is in exactly one part and is judged as before), because one job no longer finished them within two hours; the
-check `Red evidence (G11)` is a last job that passes only when every part passed. A break should replace the control with the nearest wrong rule (a
-role check by an ownership check, an exact detail by another detail), not only delete it: a deleted check is often
-refused again by another one, which is the false positive rule 21 is about. Not covered yet: E2E steps and
-scenarios, whose breaks need the whole stack. The first nine breaks are taken from the red evidence above and from
-#100. The back-fill for the existing unit and API tests of the Critical and High risks is `B-1001` and
-up (Q-099 (4), RED_EVIDENCE.md 2026-12-08); a new break takes the next free number.
+**Who proves it, without anyone writing breaks by hand (Q-220, since 2026-12-30).** Mutation testing (§11) breaks the
+code by itself:
+
+- **Each pull request:** G9 breaks the changed lines; a break no test notices blocks the merge.
+- **Each night:** the job *Tests that caught no mutant* (`mutation.yml`, `scripts/idle_tests.py`) reads the night's
+  mutation reports the other way round and lists the **idle** tests: they ran mutated code and never failed. An idle
+  unit test fails the run and so gets an issue (QUALITY_GATES §3); accept one that is right as it is with
+  `// Idle test accepted: <reason>` above its attributes. API and component tests are listed only: their runs stop at
+  the first test that fails, so a listed test may be sound. A test *not reached* runs no mutated code; nothing is
+  known about it from mutation.
+- **A fixed bug:** its new test is run on the code from before the fix and must fail there; the failure is pasted in the
+  pull request.
+
+What this does not see, and `qe-reviewer` looks at instead: a weak new test before the next night; the message a test
+fails with (rule 21 (b)); and controls no tool breaks: a number inside an expression, a field that is not stored, the migrations, the
+sample data, the Keycloak realm.
+
+Until 2026-12-30 every test had a break written by hand (`tests/breaks/B-xxxx.json`, 1,532 of them, gate G11). The
+catalog was retired because it grew with every test and repeated what the mutation runs do. The `B-xxxx` numbers in RISK_REGISTER
+and RED_EVIDENCE are history: the files are in git, last on `master` before pull request #202.
 
 ## 11. Mutation testing
 
@@ -529,9 +530,10 @@ some unit test fails. A change that no test notices is a test that is missing.
 | Run locally | `dotnet tool restore`, then `dotnet tool run dotnet-stryker --concurrency 2` in that folder (about 25 minutes; report in `StrykerOutput/`) |
 | CI | `.github/workflows/mutation.yml`: every service, the access policy and the rest of `backend/api/Auth/` in full nightly (03:00 UTC) and on demand; HTML report as an artifact. Each newer area has a job of its own, so the 75 minutes of that job stay for the services (R-121): *infrastructure and row locks* (about 10 minutes locally), *Validation attribute mutants* in four parts and the frontend in six shards (below). On every pull request, and again on every merge to `master` against the commit before it: only what it changed (G9, below) |
 | Threshold | The run fails below **90 %** (`break`); the rest of `backend/api/Auth/` below **80 %** for now: its first run on 2026-11-27 scored 82.61 % (34 killed, 4 timeout, 2 survived, 6 without coverage, below; the three `KeycloakOptions` mutants time out, which Stryker counts as detected), and the threshold is raised to 90 % once those have tests; infrastructure and row locks below **80 %** from the first night (Q-143 1; both scored 100 % locally on 2026-12-14, after the tests below); the frontend never fails on its score (report only, Q-143 4) |
-| Authorization attributes | Stryker.NET does not mutate attributes, and the controllers are outside its scope. `scripts/authz_mutants.py` does it: every `[Authorize]` with a policy or roles in `backend/api/Controllers/` is removed (`removed`), lets in one role it refuses (`role+:<role>`, one mutant per refused role, so each refused role needs its own test; on a method only the roles its class lets in, since ASP.NET Core requires both attributes) and, on a class, loses one role (`role-:<role>`), one mutant at a time in two steps, after a baseline run of each step on the unchanged code that must pass: first `AuthorizationMatrixTests` alone, whose failure kills the mutant, then, only when the matrix passes, the whole API suite, whose result decides (when only tests that passed in the first step fail there, the result is an error, not a kill). So a mutant survives only when every API test passed on it; a mutant that survives fails the run, and the output names the step that decided each one. Nightly and on demand for every controller (job *Authorization attribute mutants*, 145 mutants on 2026-12-23, 3 of them accepted; the matrix step took 25–40 s locally for six of them, against about 2 minutes for the whole suite in CI); on every pull request for the controllers it changes (G9); a pull request that changes only the API tests or `Domain/Constants/Roles.cs` is checked by the nightly run, not by G9. A bare `[Authorize]` is not mutated: the fallback policy is the same policy. An equivalent mutant is accepted with `// Authorization mutant accepted: <id> : <reason>` directly above the attribute, reviewed in the diff (Q-099) |
+| Controllers and `Program.cs` | Since 2026-12-30 (Q-220) their code is mutated against the API tests: `backend/tests/HospitalManagement.ApiTests/stryker-config.endpoints.json`, a nightly job of its own and G9 for the changed files. |
+| Authorization attributes | Stryker.NET does not mutate attributes. `scripts/authz_mutants.py` does it: every `[Authorize]` with a policy or roles in `backend/api/Controllers/` is removed (`removed`), lets in one role it refuses (`role+:<role>`, one mutant per refused role, so each refused role needs its own test; on a method only the roles its class lets in, since ASP.NET Core requires both attributes) and, on a class, loses one role (`role-:<role>`), one mutant at a time in two steps, after a baseline run of each step on the unchanged code that must pass: first `AuthorizationMatrixTests` alone, whose failure kills the mutant, then, only when the matrix passes, the whole API suite, whose result decides (when only tests that passed in the first step fail there, the result is an error, not a kill). So a mutant survives only when every API test passed on it; a mutant that survives fails the run, and the output names the step that decided each one. Nightly and on demand for every controller (job *Authorization attribute mutants*, 145 mutants on 2026-12-23, 3 of them accepted; the matrix step took 25–40 s locally for six of them, against about 2 minutes for the whole suite in CI); on every pull request for the controllers it changes (G9); a pull request that changes only the API tests or `Domain/Constants/Roles.cs` is checked by the nightly run, not by G9. A bare `[Authorize]` is not mutated: the fallback policy is the same policy. An equivalent mutant is accepted with `// Authorization mutant accepted: <id> : <reason>` directly above the attribute, reviewed in the diff (Q-099) |
 | Validation attributes | Stryker.NET does not mutate attributes either. `scripts/validation_mutants.py` removes each `Required` (also with `ErrorMessage`), `Range`, `MaxLength`, `MinLength`, `StringLength` and `EmailAddress` of `backend/Domain/Dtos/` (`removed:<Attribute>`) and moves each bound by one in the direction that lets one more value in (`max+1:<Attribute>`, `min-1:<Attribute>`; not an upper bound of `int.MaxValue`), one mutant at a time in two steps with a baseline each, as `authz_mutants.py` (R-119, R-120): first every API test but the property tests (as Stryker, Q-141 6), then the whole suite when those pass. The phone number's line (`E164Phone`) is left out with every attribute on it (Q-143 5). Nightly (jobs *Validation attribute mutants, part 1* to *4*, which share the mutants with `--part k/n`, every mutant in exactly one: 132 on 2026-12-24, a little over two minutes each; Q-191) and for the DTOs a pull request changes (G9); a mutant that survives fails the run. First run, locally on 2026-12-14: all 75 killed by the existing API tests. An equivalent one (the service refuses the same value with the same answer) is accepted with `// Validation mutant accepted: <id> : <reason>` directly above the attribute line |
-| Rule mutants | Stryker.NET turns `a \|\| b \|\| c` into `a && b && c`, but never drops one operand, moves a number or takes a row lock out, so a rule could lose one of the fields it lists and every gate stayed green (R-074). `scripts/rule_mutants.py` makes those mutants in `backend/Services/` and `backend/Domain/Constants/`: `operand removed` (each operand of a `\|\|` or `&&` chain in turn; not a null check of what a later operand reads, without which the code only throws or, in SQL, answers the same), `constant +1` and `constant -1` (the number of a `const int` or a `static readonly TimeSpan`) and `lock removed` (`Find…ForUpdateAsync` becomes the same read without `FOR UPDATE`). One at a time, the cheapest tests first: unit (not for a lock, which the in-memory database does not have), API, property tests; the first failing step kills, and a mutant survives only when all of them passed. Each step runs once on the unchanged code before it judges. A mutant the compiler refuses, or one stopped by the time limit (an endless loop), counts as noticed and is listed apart. On a pull request only the changed lines, and a survivor fails G9; nightly every mutant in six parts (*Rule mutants, part 1* to *6*), **report only**: a survivor of older code is listed, only a mutant that could not be run fails the night. An equivalent one is accepted with ``// Rule mutant accepted: <kind> `<text>` : <reason>`` directly above its line. Not covered: patterns (`x is A or B`), numbers written inside an expression, `Program.cs` and the controllers |
+| Rule mutants | Stryker.NET turns `a \|\| b \|\| c` into `a && b && c`, but never drops one operand, moves a number or takes a row lock out, so a rule could lose one of the fields it lists and every gate stayed green (R-074). `scripts/rule_mutants.py` makes those mutants in `backend/Services/` and `backend/Domain/Constants/`: `operand removed` (each operand of a `\|\|` or `&&` chain in turn; not a null check of what a later operand reads, without which the code only throws or, in SQL, answers the same), `constant +1` and `constant -1` (the number of a `const int` or a `static readonly TimeSpan`) and `lock removed` (`Find…ForUpdateAsync` becomes the same read without `FOR UPDATE`). One at a time, the cheapest tests first: unit (not for a lock, which the in-memory database does not have), API, property tests; the first failing step kills, and a mutant survives only when all of them passed. Each step runs once on the unchanged code before it judges. A mutant the compiler refuses, or one stopped by the time limit (an endless loop), counts as noticed and is listed apart. On a pull request only the changed lines, and a survivor fails G9; nightly every mutant in six parts (*Rule mutants, part 1* to *6*), **report only**: a survivor of older code is listed, only a mutant that could not be run fails the night. An equivalent one is accepted with ``// Rule mutant accepted: <kind> `<text>` : <reason>`` directly above its line. Not covered: patterns (`x is A or B`), numbers written inside an expression or in a controller |
 | Frontend, nightly | StrykerJS over every file `stryker.config.mjs` mutates (2,247 mutants on 2026-12-14), **report only** (Q-143 4): `break: null`, and the job summary says so, so its score is never read as a pass (R-079). Six shards in parallel, each file in the shard its path's checksum gives (a new file moves no other); each shard keeps StrykerJS's `--incremental` result in the Actions cache, so a night re-tests only mutants whose code or tests changed and stays within the hour (Q-143 4). The first night is a full run, about 35 minutes per shard by estimate; the first run of the component tests may take 15 minutes (`dryRunTimeoutMinutes`; the default 5 stopped a shard on 2026-12-24); a shard over 60 minutes is stopped as `cancelled`, which the nightly issue reports (R-121) |
 | SDK | Pinned to 10.0.x in `global.json`. The GitHub runner also has a newer SDK preinstalled; built with it, the VSTest that Stryker 4.16 ships aborts test discovery (`NullReferenceException` in `GetTestHostPath`, 0 tests found), while `dotnet test` itself still works. The same pin keeps local and CI builds on one SDK |
 
@@ -543,14 +545,15 @@ of its own, side by side; the attribute scripts share the mutants of the changed
 five (DTOs), and `scripts/rule_mutants.py` its mutants between three, with `--part k/n`, every mutant in exactly one, and a part without a mutant runs no test. The last job,
 `Mutation testing of changed code`, passes only when every one of them passed.
 
-On every pull request the jobs mutate only what the pull request changed, in eight areas: the files changed in
+On every pull request the jobs mutate only what the pull request changed, in nine areas: the files changed in
 `backend/Services/` (`--since`), `PatientAccessPolicy.cs` when it changed
 (`--since`, unit tests), the other files of `backend/api/Auth/` when they changed (`--since`, API tests, with
 `stryker-config.auth.json`; minutes per file, because a mutant of start-up code is covered by every API test), and the
 changed lines of `frontend-web/src/` outside the tests (StrykerJS gets them as
 line ranges such as src/a.tsx:10-18, and runs the component tests), and the `[Authorize]` attributes of the changed
 controllers in `backend/api/Controllers/` (`scripts/authz_mutants.py`, API tests, every mutant of those attributes
-must be killed or accepted; see *Authorization attributes* above), the changed files of `backend/api/Infrastructure/` and
+must be killed or accepted; see *Authorization attributes* above), the rest of the changed controllers and `Program.cs` (`--since`, API tests,
+Q-220), the changed files of `backend/api/Infrastructure/` and
 the changed row locks of `backend/Data/` (`--since`, API and unit tests, Q-143 2 and 3) and the validation attributes
 of the changed DTOs in `backend/Domain/Dtos/` (`scripts/validation_mutants.py`, see *Validation attributes* above). The changed
 lines of the services and of `backend/Domain/Constants/` also get the *Rule mutants* above. StrykerJS runs in place, not in a sandbox copy,

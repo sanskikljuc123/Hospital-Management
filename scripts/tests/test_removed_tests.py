@@ -125,7 +125,7 @@ class ParserTests(unittest.TestCase):
     def test_out_of_scope_files_are_not_read(self):
         self.assertEqual([removed_tests.kind_of(path) for path in (
             CS, "e2e/HospitalManagement.E2E/Steps/BookingSteps.cs", FEATURE, COMPONENT, "frontend-web/src/a.test.ts",
-            "scripts/tests/test_red_evidence.py", ".claude/hooks/secret-files.test.mjs", "backend/api/BookingTests.cs",
+            "scripts/tests/test_idle_tests.py", ".claude/hooks/secret-files.test.mjs", "backend/api/BookingTests.cs",
             "frontend-web/src/pages/Appointment/appointments.tsx",
         )], ["C#", "C#", "Gherkin", "Component", "Component", None, None, None, None])
 

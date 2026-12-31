@@ -6,6 +6,9 @@ tests that failed on it. New `Covered` risks link their red evidence in the pull
 is the back-fill (governance audit GA-10). It also takes evidence for risks that are not `Covered` (Q-048), in dated
 sections of their own below the back-fill; such evidence changes no status.
 
+**History since 2026-12-30 (Q-220):** the numbers `B-xxxx`, `scripts/red_evidence.py` and G11 below belong to the break
+catalog, which is gone; its files are in git, last on `master` before pull request #202. How a test is proved now: TEST_STRATEGY §10.
+
 **How it was run (2026-11-30):** one break at a time in the production code the risk row's Evidence cell names;
 `dotnet build backend/backend.sln -c Release`; `dotnet test backend/backend.sln --no-build -c Release --filter "Risk=R-xxx"`, so exactly the tests that carry the risk ran; the file restored with `git checkout` before the next break. Every break below made
 at least one of the risk's own tests fail. Five first attempts did not compile (an `if (false)` is unreachable code, an

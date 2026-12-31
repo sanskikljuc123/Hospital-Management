@@ -7,7 +7,6 @@ namespace HospitalManagement.ApiTests.Infrastructure;
 /// </summary>
 public class PropertySeedTests
 {
-    // Break exception: tests the test infrastructure (seed parsing); no production control to break.
     [Theory]
     [InlineData(null, 20261210)]
     [InlineData(" ", 20261210)]
@@ -19,7 +18,6 @@ public class PropertySeedTests
         Assert.Equal(expected, PropertyRun.ParseSeed(raw));
     }
 
-    // Break exception: tests the test infrastructure (seed parsing); no production control to break.
     [Theory]
     [InlineData("x")]
     [InlineData("1.5")]

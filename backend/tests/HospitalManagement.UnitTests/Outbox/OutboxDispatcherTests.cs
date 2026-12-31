@@ -61,7 +61,8 @@ public sealed class OutboxDispatcherTests : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _dispatcher.StopAsync(CancellationToken.None);
+        using var deadline = new CancellationTokenSource(Deadline); // a loop that ignores the stop must not hang the run
+        await _dispatcher.StopAsync(deadline.Token);
         _dispatcher.Dispose();
         await _services.DisposeAsync();
         _metrics.Dispose();
@@ -135,11 +136,15 @@ public sealed class OutboxDispatcherTests : IAsyncDisposable
         await WithinDeadline(_handler.WaitForAsync(1, Deadline));
     }
 
+    // Idle test accepted: it fails when the timer ignores the stop (WaitForNextTickAsync without its token), and no mutation tool makes that change
     [Fact]
     [Trait("Risk", "R-042")]
     public async Task Stop_EndsTheLoop_WithoutAnError()
     {
+        await EnqueueAsync(1);
         await _dispatcher.StartAsync(CancellationToken.None);
+        // Stopped before its first pass, the loop never starts, and the test passes even when the loop ignores the stop.
+        await WithinDeadline(_handler.WaitForAsync(1, Deadline));
 
         await _dispatcher.StopAsync(CancellationToken.None).WaitAsync(Deadline);
 
@@ -175,7 +180,8 @@ public sealed class OutboxDispatcherTests : IAsyncDisposable
         }
         finally
         {
-            await dispatcher.StopAsync(CancellationToken.None);
+            using var deadline = new CancellationTokenSource(Deadline);
+            await dispatcher.StopAsync(deadline.Token);
         }
 
         Assert.Empty(_errors.Entries);

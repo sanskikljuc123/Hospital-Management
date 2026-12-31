@@ -365,7 +365,6 @@ describe("patients and administrators are never offered emergency access @R-154"
 });
 
 describe("the reason stays in the request body @R-152", () => {
-  // Break exception: the page puts the reason nowhere but the request body, so there is no line to break; the test guards against one (Q-171).
   it("EmergencyReason_NeverInTheUrlStorageOrTitle", async () => {
     const marker = "reasonmarker31";
     const requests = recordRequests();

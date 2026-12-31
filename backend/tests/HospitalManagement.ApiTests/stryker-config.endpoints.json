@@ -1,0 +1,16 @@
+{
+  "stryker-config": {
+    "project": "api.csproj",
+    "test-projects": [ "HospitalManagement.ApiTests.csproj" ],
+    "mutate": [
+      "**/Controllers/*.cs",
+      "**/Program.cs"
+    ],
+    "test-case-filter": "Category!=Property",
+    "ignore-mutations": [ "string" ],
+    "ignore-methods": [ "*.LogInformation", "*.LogWarning", "*.LogError" ],
+    "reporters": [ "progress", "html", "json" ],
+    "thresholds": { "high": 95, "low": 90, "break": 80 },
+    "concurrency": 2
+  }
+}

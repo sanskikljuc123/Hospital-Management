@@ -233,7 +233,6 @@ describe("PatientForm @R-059", () => {
 
 // RISK_REGISTER Q-073, Q-078, Q-081: on edit only a user holding Admin changes the email; on create everyone types it.
 describe("the email on the patient form follows the user's roles @R-067", () => {
-  // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
   it.each<{ roles: HospitalRole[] }>([{ roles: ["Nurse"] }])(
     "$roles sees the stored email read-only when editing and sends it unchanged",
     async ({ roles }) => {
@@ -262,7 +261,6 @@ describe("the email on the patient form follows the user's roles @R-067", () => 
     },
   );
 
-  // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
   it.each<{ roles: HospitalRole[] }>([{ roles: ["Admin"] }])(
     "$roles may change the email when editing",
     async ({ roles }) => {
@@ -551,8 +549,8 @@ describe("PatientForm date of birth limits @R-044 @R-060 @R-061", () => {
   );
 
   // Assertion rule 21 exception: the zone is not checked inside the test, because StrykerJS runs in a worker thread
-  // where TZ does not change (render.tsx), and such a check would fail there. Break B-0180 shows in G11 that the zone
-  // takes effect: with the local date as today, this test and the next fail.
+  // where TZ does not change (render.tsx), and such a check would fail there. The zone takes
+  // effect: with the local date as today, this test and the next were seen failing (break B-0180, 2026-12-30).
   it("PatientSave_LocalDateAheadOfUtc_LocalTodayIsRefused", async () => {
     await inTimeZone("Europe/Sarajevo", async () => {
       fixClockAt("2026-12-09T23:30:00Z"); // 00:30 on 10 December in Sarajevo (UTC+1 in winter)
@@ -563,8 +561,8 @@ describe("PatientForm date of birth limits @R-044 @R-060 @R-061", () => {
     });
   });
 
-  // Assertion rule 21 exception: the zone is not checked inside the test, for the reason above (StrykerJS worker
-  // thread); break B-0180 shows in G11 that the zone takes effect.
+  // Assertion rule 21 exception: the zone is not checked inside the test, for the reasons above (StrykerJS worker
+  // thread; seen failing on break B-0180).
   it("PatientSave_UtcDateAheadOfLocal_UtcTodayIsSent", async () => {
     await inTimeZone("America/New_York", async () => {
       fixClockAt("2026-12-10T01:00:00Z"); // 20:00 on 9 December in New York (UTC-5 in winter)

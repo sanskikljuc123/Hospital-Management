@@ -412,7 +412,6 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal(new[] { "User.Linked", "User.Linked" }, _audit.Actions.ToArray());
     }
 
-    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     // A deliberate pin of R-083 (rule 11, RISK_REGISTER Q-091): today a link request that leaves out the patient id
     // removes the account's patient link (API_ENDPOINTS: `null` clears a link). If the product owner decides otherwise,
     // this test must change with the code.
@@ -442,7 +441,6 @@ public sealed class UserServiceTests : IDisposable
     // Q-066. A literal, not UserService.EmailMismatch (rule 2).
     private const string Mismatch = "The account's email does not match the patient's email.";
 
-    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Theory]
     [InlineData("someone.else@hospital.test")] // another person
     [InlineData("ana.link@hospital.tes")]      // one character short
@@ -624,7 +622,6 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal(new[] { AuditActions.UserActivated }, _audit.Actions.ToArray());
     }
 
-    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-008")]
     [Trait("Scenario", "F-01.5")]
@@ -1232,7 +1229,6 @@ public sealed class UserServiceTests : IDisposable
         Assert.Equal(userId, StoredUserIdOfDoctor(doctor.Id));
     }
 
-    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-001")]
     [Trait("Risk", "R-010")]
@@ -1312,7 +1308,6 @@ public sealed class UserServiceTests : IDisposable
             (me!.UserName, string.Join(",", me.DepartmentIds.Select(id => id == own.Id ? "own" : id == other.Id ? "assigned" : "unknown"))));
     }
 
-    // Break exception: only the setup changed: a new doctor link needs a Doctor account with the profile's email (Q-147); the assertions are unchanged and their breaks still apply.
     [Fact]
     [Trait("Risk", "R-021")]
     public async Task CurrentDoctorAndPatientIds_FollowTheLink()

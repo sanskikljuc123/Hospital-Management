@@ -7,6 +7,7 @@
     "ignore-methods": [ "*.LogInformation", "*.LogWarning", "*.LogError" ],
     "reporters": [ "progress", "html", "json" ],
     "thresholds": { "high": 95, "low": 90, "break": 90 },
-    "concurrency": 4
+    "concurrency": 4,
+    "disable-bail": true
   }
 }

@@ -7,6 +7,7 @@ Risk: R-074, R-079
 """
 import contextlib
 import io
+import json
 import os
 import pathlib
 import subprocess
@@ -95,7 +96,7 @@ class Repository(unittest.TestCase):
     def test_the_four_rules_no_gate_noticed_have_their_mutant(self):
         path = rule_mutants.ROOT / "backend/Services/AppointmentService/AppointmentService.cs"
         found = [m.id for m in rule_mutants.mutants(path.read_text(encoding="utf-8"), rule_mutants.lock_entities())]
-        # The fourth, the allowed origins of Program.cs, is one line with a test of its own (CorsTests, B-1784).
+        # The fourth, the allowed origins of Program.cs, is one line with a test of its own (CorsTests).
         for expected in ("operand removed `appointment.ServiceId != dto.ServiceId`", "constant -1 `const int MaxDurationMinutes = 480;`"):
             self.assertIn(expected, found)
         self.assertIn("lock removed `FindPatientForUpdateAsync(appointment.PatientId, cancellationToken)`", found)
@@ -115,7 +116,7 @@ class Repository(unittest.TestCase):
 
 
 class Run(unittest.TestCase):
-    def run_main(self, outcomes, *args, source=SAMPLE, changed=None):
+    def run_main(self, outcomes, *args, source=SAMPLE, changed=None, kills=""):
         """main() on a temporary file; outcomes: the results of run_step in order. Returns code, [(step, bytes)], output."""
         with tempfile.TemporaryDirectory() as folder:
             path = pathlib.Path(folder) / "Sample.cs"
@@ -129,10 +130,10 @@ class Run(unittest.TestCase):
                 result = remaining.pop(0) if remaining else "error"
                 if result is KeyboardInterrupt:
                     raise KeyboardInterrupt
-                return result, "detail"
+                return result, "HospitalManagement.UnitTests.X.T1, HospitalManagement.UnitTests.X.T2" if result == "killed" else "detail"
             with mock.patch.object(rule_mutants, "run_step", run_step), mock.patch.object(rule_mutants, "ROOT", pathlib.Path(folder)), \
                     mock.patch.object(rule_mutants, "changed_lines", lambda base, p: {"base": changed}[base]), \
-                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(output):
+                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": "", "MUTATION_KILLS": kills}), contextlib.redirect_stdout(output):
                 try:
                     code = rule_mutants.main([str(path), *args])
                 except KeyboardInterrupt:
@@ -162,6 +163,16 @@ class Run(unittest.TestCase):
         code, steps, mutated, output = self.run_main(["survived", "killed", "killed", "compiler", "killed"])
         self.assertEqual((0, ["unit"] * 5, [False] + [True] * 4), (code, steps, mutated))
         self.assertIn("3 killed, 0 survived, 1 refused by the compiler, 0 stopped by the time limit, 0 could not be run, 0 accepted, of 4 mutant(s)", output)
+
+    def test_the_tests_that_killed_a_mutant_are_recorded_and_a_survivor_is_not(self):
+        with tempfile.TemporaryDirectory() as folder:
+            kills = pathlib.Path(folder) / "kills.jsonl"
+            _, _, _, output = self.run_main(["survived", "killed"], "--part", "1/4", kills=str(kills))
+            self.run_main(["survived"] * 6, "--part", "2/4", kills=str(kills))
+            self.assertEqual([{"mutant": f"Sample.cs:3 {IDS[0]}",
+                               "killedBy": ["HospitalManagement.UnitTests.X.T1", "HospitalManagement.UnitTests.X.T2"]}],
+                             [json.loads(line) for line in kills.read_text(encoding="utf-8").splitlines()])
+        self.assertIn(f"Sample.cs:3 {IDS[0]}: killed unit X.T1, X.T2\n", output)
 
     def test_a_failed_baseline_stops_the_run_before_any_mutant(self):
         for status in ("killed", "error", "compiler"):
@@ -225,7 +236,7 @@ class Steps(unittest.TestCase):
             with self.subTest(output):
                 self.assertEqual(expected, self.step(code, output)[0][0])
 
-        self.assertEqual("X.T1, X.T2", self.step(1, failed)[0][1], "every failed test, once")
+        self.assertEqual("HospitalManagement.ApiTests.X.T1, HospitalManagement.ApiTests.X.T2", self.step(1, failed)[0][1], "every failed test, once")
 
     def test_a_run_over_its_limit_is_stopped_with_everything_it_started(self):
         # The real Popen: a process that starts another, as `dotnet test` starts its test host. The one it started holds

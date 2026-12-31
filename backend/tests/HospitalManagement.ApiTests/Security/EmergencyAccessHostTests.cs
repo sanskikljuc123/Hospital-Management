@@ -135,7 +135,6 @@ public class EmergencyAccessHostTests : IAsyncLifetime
         Assert.Equal(EmptyForbidden, await GetAsync(_fixture.Factory, _d2, $"/api/MedicalRecord/{_r2}"));
     }
 
-    // Break exception: no code logs the reason today, so there is no line to break; the test guards against one being added (Q-171).
     [Fact]
     [Trait("Risk", "R-152")]
     [Trait("Risk", "R-017")]

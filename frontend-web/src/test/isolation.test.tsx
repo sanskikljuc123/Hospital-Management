@@ -93,7 +93,6 @@ describe("component tests do not inherit state from earlier tests @R-071", { shu
     expect(getHospitalRoles()).toEqual(["Admin"]);
   });
 
-  // Break exception: only arranges the pending answer that the next test releases
   it("ends while a single service is still loading", async () => {
     late = hold("/service/71", () => HttpResponse.json(lateService(71)));
     void store.dispatch(getServiceById(71)); // no request-ID guard in the slice, unlike the list
@@ -119,7 +118,6 @@ describe("component tests do not inherit state from earlier tests @R-071", { shu
     );
   });
 
-  // Break exception: only arranges the pending failure that the next test releases
   it("ends while the service list and a single service are still loading", async () => {
     late = hold("/Service", failure("Late list failure"));
     lateRead = hold("/service/73", failure("Late read failure"));
@@ -150,7 +148,6 @@ describe("component tests do not inherit state from earlier tests @R-071", { shu
     expect(screen.getAllByText("Own list failure")).toHaveLength(2);
   });
 
-  // Break exception: only arranges the contract-breaking answer that the next test releases
   it("ends before its broken mock answers", async () => {
     late = hold("/service/74", () => HttpResponse.json({ ...lateService(74), surprise: true }));
     void store.dispatch(getServiceById(74));
@@ -169,7 +166,6 @@ describe("component tests do not inherit state from earlier tests @R-071", { shu
     expect(await takeProblems(), "the late problem was reported for the running test").toEqual([]);
   });
 
-  // Break exception: only arranges the spy that the next test must not see
   it("replaces the API client's get with a spy", () => {
     vi.spyOn(api, "get").mockResolvedValue({ data: [] });
 
