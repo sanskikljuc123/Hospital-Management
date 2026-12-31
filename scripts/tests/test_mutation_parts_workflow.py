@@ -22,16 +22,18 @@ from bash_support import ROOT, bash, make_stubs, run_bash, step_script, write  #
 MUTATION = (ROOT / ".github" / "workflows" / "mutation.yml").read_text(encoding="utf-8")
 CONTROLLERS = ["controllers 1/3", "controllers 2/3", "controllers 3/3"]
 DTOS = ["dtos 1/5", "dtos 2/5", "dtos 3/5", "dtos 4/5", "dtos 5/5"]
+RULES = ["rules 1/3", "rules 2/3", "rules 3/3"]
 # One changed file of each area, and the jobs it needs.
-AREAS = (("backend/Services/PatientService.cs", ["services"]),
+AREAS = (("backend/Services/PatientService.cs", ["services", *RULES]),
          ("backend/api/Auth/PatientAccessPolicy.cs", ["api"]),
          ("backend/api/Auth/UserSyncMiddleware.cs", ["auth"]),
          ("backend/api/Infrastructure/TransactionalWriteFilter.cs", ["infrastructure"]),
          ("backend/Data/NurseLocking.cs", ["data"]),
          ("frontend-web/src/App.tsx", ["frontend"]),
          ("backend/api/Controllers/UserController.cs", CONTROLLERS),
-         ("backend/Domain/Dtos/NurseDtos.cs", DTOS))
-VARIABLES = ("SERVICES", "API", "AUTH", "FRONTEND", "CONTROLLERS", "INFRASTRUCTURE", "DATA", "DTOS")
+         ("backend/Domain/Dtos/NurseDtos.cs", DTOS),
+         ("backend/Domain/Constants/PatientRules.cs", RULES))
+VARIABLES = ("SERVICES", "API", "AUTH", "FRONTEND", "CONTROLLERS", "INFRASTRUCTURE", "DATA", "DTOS", "RULES")
 UNSET = dict.fromkeys(VARIABLES, "")
 
 
@@ -144,14 +146,26 @@ class JobsOfAChange(unittest.TestCase):
         for changed, expected in AREAS:
             with self.subTest(changed):
                 self.assertEqual(expected, jobs_for(changed))
-        self.assertEqual(sorted(sum((expected for _, expected in AREAS), [])), sorted(jobs_for(*(f for f, _ in AREAS))))
+        self.assertEqual(sorted({part for _, expected in AREAS for part in expected}), sorted(jobs_for(*(f for f, _ in AREAS))))
 
     def test_a_change_outside_the_areas_gets_no_job(self):
         self.assertEqual([], jobs_for("docs/x.md"))
 
     def test_a_script_alone_gets_the_jobs_of_its_sample_file(self):
         self.assertEqual(CONTROLLERS, jobs_for("scripts/authz_mutants.py"))
-        self.assertEqual(DTOS, jobs_for("scripts/validation_mutants.py"))
+        self.assertEqual(DTOS + RULES, jobs_for("scripts/validation_mutants.py"), "rule_mutants.py uses it")
+        self.assertEqual(RULES, jobs_for("scripts/rule_mutants.py"))
+
+    def test_rule_mutants_get_the_changed_files_and_the_base_or_one_whole_sample(self):
+        def rules(*changed):
+            run = run_step("- id: diff", BASE_SHA="base", STUB_CHANGED="".join(f"{f}\n" for f in changed))
+            self.assertEqual(0, run.code, run.stderr)
+            return re.search(r"^rules=(.*)$", run.output, re.M).group(1)
+        service, constants = "backend/Services/UserService/UserService.cs", "backend/Domain/Constants/PatientRules.cs"
+        self.assertEqual(f"{service} {constants} --changed-since base",
+                         rules(service, constants, "backend/Domain/Dtos/UserDtos.cs", "scripts/rule_mutants.py"))
+        self.assertEqual("backend/Services/NurseService/NurseService.cs", rules("scripts/rule_mutants.py"))
+        self.assertEqual("", rules("backend/Domain/Entities/Nurse.cs"))
 
     def test_each_job_gets_the_variable_of_its_own_area_only(self):
         # The conditions are read from the workflow, so a mistyped name leaves its job without an area.
@@ -185,7 +199,7 @@ class JobsOfAChange(unittest.TestCase):
     def test_the_attribute_scripts_get_the_part_of_their_job(self):
         text = job("changed-code-parts")
         self.assertIn("      PART: ${{ matrix.part }}\n", text)
-        for script, files in (("authz", "$CONTROLLERS"), ("validation", "$DTOS")):
+        for script, files in (("authz", "$CONTROLLERS"), ("validation", "$DTOS"), ("rule", "$RULES")):
             self.assertIn(f'        run: python3 -I scripts/{script}_mutants.py {files} --part "${{PART#* }}"\n', text)
         self.assertEqual("2/3", subprocess.run([bash(), "-c", 'PART="controllers 2/3"; printf %s "${PART#* }"'],
                                                capture_output=True, text=True).stdout)

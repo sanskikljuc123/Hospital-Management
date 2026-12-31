@@ -1,0 +1,16 @@
+{
+  "id": "B-1780",
+  "control": "A visit that has started keeps its service (F-05.7)",
+  "risks": [
+    "R-053",
+    "R-014"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "|| appointment.ServiceId != dto.ServiceId",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.ChangeOnlyTheServiceOrTheDuration_AfterTheStart_IsConflict_AndNothingChanges"
+  ],
+  "expect_message": "(Conflict, \"An appointment that has started"
+}
