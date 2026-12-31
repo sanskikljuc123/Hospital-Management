@@ -2134,7 +2134,7 @@ describe("the form offers only the chosen doctor's services @R-139", () => {
     expect({ shown, sent }).toEqual({ shown: null, sent: [1] });
   });
 
-  it("EditAppointment_StoredServiceNoLongerOffered_IsKept", async () => {
+  it("EditAppointment_StoredServiceNoLongerOffered_IsKept @R-179", async () => {
     const stored = appointment(51, "2027-03-08T08:00:00Z", "Scheduled", {
       serviceId: 2,
       serviceName: "Test Service B",
