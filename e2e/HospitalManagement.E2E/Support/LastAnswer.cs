@@ -13,6 +13,7 @@ public sealed class LastAnswer
 {
     private (HttpStatusCode Status, string Body, Action<JsonElement> CheckAccepted)? _answer;
 
+    /// <summary>Keeps the answer for the step that says whether the request is accepted or refused.</summary>
     /// <param name="answer">The status and the raw body.</param>
     /// <param name="checkAccepted">Checks that an accepted answer has what was asked for, not just any body (rule 1).</param>
     public void Set((HttpStatusCode Status, string Body) answer, Action<JsonElement> checkAccepted) =>
