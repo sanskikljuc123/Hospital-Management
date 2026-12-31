@@ -30,7 +30,6 @@ public sealed class StoredMarkupSteps
         _log = log;
     }
 
-    private static readonly string[] AppFontOrigins = { "https://fonts.googleapis.com", "https://fonts.gstatic.com" };
     private static readonly string[] ControlDialog = { "alert: e2e control" };
 
     private HospitalApi Admin => _apis.Of(Person.Administrator);
@@ -99,6 +98,17 @@ public sealed class StoredMarkupSteps
         await ViewAsync("Patients", CataloguePage.Patients(_browser.Page));
     }
 
+    [Then("the font of the page's text loads")]
+    public async Task FontLoads()
+    {
+        // Before the check of the sites contacted, so the font's own request is among them: a font that loads from nowhere
+        // would contact no other site either (Q-200).
+        var loaded = await _browser.Page.EvaluateAsync<string[]>(
+            "async () => (await document.fonts.load('16px ' + getComputedStyle(document.body).fontFamily)).map(f => f.family + ' ' + f.status)");
+        var font = Assert.Single(loaded);
+        Assert.Equal("Inter Variable loaded", font.Replace("\"", "", StringComparison.Ordinal));
+    }
+
     // The positive control of the three steps below (rule 4): the log does see images, sites and message boxes. The image
     // is answered like the payloads' "x" (the frontend serves both) and awaited, so every payload image of the last View
     // has been answered too.
@@ -120,10 +130,7 @@ public sealed class StoredMarkupSteps
     [Then("the only unknown site that was contacted is the one of the test")]
     public void OnlyOwnSite()
     {
-        // The app's own font stylesheet is the one other site (styles/typography/headings.css imports Google Fonts,
-        // UI_TEST_DESIGN UI-SEC-06); it is listed by name, so any other site still fails.
-        var known = new[] { E2EConfig.FrontendUrl, E2EConfig.ApiUrl, E2EConfig.KeycloakUrl }.Select(Origin)
-            .Concat(AppFontOrigins).ToHashSet();
+        var known = new[] { E2EConfig.FrontendUrl, E2EConfig.ApiUrl, E2EConfig.KeycloakUrl }.Select(Origin).ToHashSet();
         Assert.Equal(new[] { ForeignControl }, Requests.Select(r => Origin(r.Url)).Where(o => !known.Contains(o)).Distinct());
     }
 
