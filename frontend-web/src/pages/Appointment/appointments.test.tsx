@@ -2083,6 +2083,7 @@ describe("the form offers only the chosen doctor's services @R-139", () => {
     async ({ role, me, chosen, offered }) => {
       const user = await openBooking(role, me);
       expect(screen.getByLabelText("Service")).toBeDisabled();
+      expect(screen.queryByText(CLEARED)).not.toBeInTheDocument(); // nothing is cleared yet
 
       await choose(user, "Doctor", chosen);
       expect(screen.getByLabelText("Service")).toBeEnabled();
@@ -2140,6 +2141,8 @@ describe("the form offers only the chosen doctor's services @R-139", () => {
       serviceId: 2,
       serviceName: "Test Service B",
     });
+    const unrelated = { ...services[0], id: 3, name: "Test Service C" }; // neither stored nor offered
+    server.use(http.get(`${API}/Service`, () => HttpResponse.json([...services, unrelated])));
     const { user, bodies } = await openStored(stored); // Test Doctor offers only service 1
 
     await user.click(screen.getByLabelText("Service"));
