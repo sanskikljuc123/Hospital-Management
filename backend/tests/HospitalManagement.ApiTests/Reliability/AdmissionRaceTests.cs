@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using HospitalManagement.ApiTests.Infrastructure;
@@ -11,7 +12,7 @@ namespace HospitalManagement.ApiTests.Reliability;
 /// decides on, so the second one waits and then sees the first: one open stay per patient, one end per stay, no open stay of
 /// an archived patient or in a deleted department (BUSINESS_FLOWS F-22.3, F-22.6, F-22.11, F-22.15, F-22.16, F-22.23). Real PostgreSQL. The requests
 /// are queued one by one behind a row the test holds, so the first is known; each test reads what was stored (rule 20).
-/// Departments X and Y have one doctor each.
+/// Departments X and Y have one doctor each; a race that deletes one of them first moves its doctor away (R-096).
 /// </summary>
 [Collection(ApiCollection.Name)]
 [Trait("Category", "Reliability")]
@@ -23,6 +24,8 @@ public class AdmissionRaceTests : IAsyncLifetime
     private const string NotOpen = "This admission is already discharged or cancelled";
     private const string NotDischarged = "Only a discharged admission can be reopened";
     private const string DepartmentOpen = "The department has an open admission and cannot be deleted";
+    private const string DepartmentUsed = "The department still has doctors, nurses or services. Move them to another department, "
+        + "and end temporary assignments to it, before deleting it.";
 
     private readonly ApiFixture _fixture;
     private readonly TestData _data;
@@ -265,6 +268,7 @@ public class AdmissionRaceTests : IAsyncLifetime
     public async Task TransferAndDeletingTheNewDepartment_AtOnce_TheFirstWins(bool transferFirst)
     {
         var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId, DateTime.UtcNow.AddHours(-1));
+        await _data.MoveDoctorAsync(_doctorYId, transferFirst ? _y : null);
         var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _y);
 
         await (transferFirst
@@ -329,24 +333,57 @@ public class AdmissionRaceTests : IAsyncLifetime
 
     [Theory]
     [InlineData(true)]
-    [InlineData(false)] // then both are allowed, as for any discharged stay (Q-212)
+    [InlineData(false)] // then Y has a doctor and cannot be deleted (R-096, changes that part of Q-212)
     [Trait("Risk", "R-160")]
+    [Trait("Risk", "R-096")]
     [Trait("Scenario", "F-22.23")]
     [Trait("Scenario", "F-22.15")]
-    public async Task LateTransferAndDeletingTheNewDepartment_AtOnce_NoTransferToADeletedOne(bool deleteFirst)
+    public async Task LateTransferAndDeletingTheNewDepartment_AtOnce_TheFirstWins(bool deleteFirst)
     {
         var id = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+        await _data.MoveDoctorAsync(_doctorYId, deleteFirst ? null : _y);
         var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _y);
 
         await (deleteFirst
             ? RunInOrderAsync(held, DeleteY, HttpStatusCode.NoContent, LateTransferToY(id), HttpStatusCode.BadRequest, $"Department with ID {_y} not found")
-            : RunBothInOrderAsync(held, LateTransferToY(id), HttpStatusCode.OK, DeleteY, HttpStatusCode.NoContent));
+            : RunInOrderAsync(held, LateTransferToY(id), HttpStatusCode.OK, DeleteY, HttpStatusCode.Conflict, DepartmentUsed));
 
         Assert.Equal((id, "Discharged", deleteFirst ? _x : _y), Assert.Single(await _data.StaysInDbAsync(_patient)));
         Assert.Equal(deleteFirst
             ? new[] { "Admission.Discharged", "Admission.Created" }
             : new[] { "Admission.Transferred", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
-        Assert.Equal(new[] { "Department.Deleted", "Department.Created" }, await _data.AuditActionsAsync("Department", _y));
+        Assert.Equal(deleteFirst ? new[] { "Department.Deleted", "Department.Created" } : new[] { "Department.Created" },
+            await _data.AuditActionsAsync("Department", _y));
+    }
+
+    // The save locks nothing itself: the foreign key makes it wait on the department's row. A nurse, a service and an
+    // assignment have the same foreign key, so one of the four is enough.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-096")]
+    [Trait("Scenario", "F-15.7")]
+    public async Task DoctorMoveAndDepartmentDelete_AtOnce_TheFirstWins(bool moveFirst)
+    {
+        var z = await _data.CreateDepartmentAsync();
+        var doctorId = await _data.CreateDoctorAsync();
+        var move = new Request(_data.AdminUser, HttpMethod.Put, $"/api/Doctor/{doctorId}",
+            await _data.DoctorInDepartmentAsync(doctorId, z), "moving the doctor to Z");
+        var delete = new Request(_data.AdminUser, HttpMethod.Delete, $"/api/Department/{z}", null, "deleting department Z");
+        var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, z);
+
+        await (moveFirst
+            ? RunInOrderAsync(held, move, HttpStatusCode.OK, delete, HttpStatusCode.Conflict, DepartmentUsed)
+            : RunInOrderAsync(held, delete, HttpStatusCode.NoContent, move, HttpStatusCode.Conflict,
+                "The record is referenced by other data or violates a uniqueness rule."));
+
+        using var admin = _data.Admin;
+        var doctor = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/Doctor/{doctorId}", TestData.Json);
+        Assert.Equal(moveFirst ? z.ToString(CultureInfo.InvariantCulture) : "null", doctor.GetProperty("departmentId").GetRawText());
+        Assert.Equal(moveFirst ? new[] { "Doctor.Updated", "Doctor.Created" } : new[] { "Doctor.Created" },
+            await _data.AuditActionsAsync("Doctor", doctorId));
+        Assert.Equal(moveFirst ? new[] { "Department.Created" } : new[] { "Department.Deleted", "Department.Created" },
+            await _data.AuditActionsAsync("Department", z));
     }
 
     [Theory]
@@ -458,6 +495,7 @@ public class AdmissionRaceTests : IAsyncLifetime
     {
         var id = await _data.AdmitAsync(_doctorX, _patient, _x, _doctorXId, DateTime.UtcNow.AddHours(-1));
         await _data.TransferAsync(_doctorX, id, _y, _doctorYId);
+        await _data.MoveDoctorAsync(_doctorXId, correctionFirst ? _x : null);
         var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _x);
 
         await (correctionFirst
@@ -524,6 +562,7 @@ public class AdmissionRaceTests : IAsyncLifetime
     [Trait("Scenario", "F-22.15")]
     public async Task AdmissionAndDepartmentDelete_AtOnce_TheFirstWins(bool admissionFirst)
     {
+        await _data.MoveDoctorAsync(_doctorXId, admissionFirst ? _x : null);
         var held = await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _x);
 
         await (admissionFirst
@@ -544,6 +583,7 @@ public class AdmissionRaceTests : IAsyncLifetime
     public async Task DepartmentDeleteThenReopening_AtOnce_TheStayStaysDischarged()
     {
         var stay = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+        await _data.MoveDoctorAsync(_doctorXId, null);
 
         await RunInOrderAsync(await RowLockHolder.LockDepartmentAsync(_fixture.ConnectionString, _x),
             DeleteX, HttpStatusCode.NoContent, Reopen(stay), HttpStatusCode.Conflict, "The department of this admission no longer exists");

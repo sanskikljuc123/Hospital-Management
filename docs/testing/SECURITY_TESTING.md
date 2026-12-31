@@ -183,7 +183,7 @@ Two departments X and Y: doctor D1 and nurse NX work in X, doctor D2 and nurse N
 | A doctor of X without an own appointment with P amends P's draft | 200, a new revision with that doctor as editor |
 | A doctor books an appointment for P, then cancels it | P's records open while it is booked; the booking is audited with the doctor; an empty 403 after the cancel |
 | D1 moves to Y; a booking after the move | P's earlier visits stay in X (NX reads, NY does not); the new booking is in Y |
-| A department is deleted | Its nurses lose access; its doctors keep their own patients |
+| A department is deleted, after its staff were moved (Q-222) | Its former nurses have no access; its former doctors keep their own patients |
 | NY is assigned to X, then the assignment is ended early | NY reads P's records while assigned; an empty 403 at once after the end; `Nurse.Assigned`, `Nurse.AssignmentEnded` audited |
 | An assignment without a department or end, an end without a time zone, in the past or 15 days away, a second while one is active | 400 with the field or reason; 409; nothing stored |
 | The patient and P's appointments, read by NY | 200: the patient registry and appointments stay open to all staff (Q-139 5) |
