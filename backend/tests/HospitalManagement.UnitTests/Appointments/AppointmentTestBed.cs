@@ -52,14 +52,27 @@ public sealed class AppointmentTestBed : IDisposable
     public static DateTime At(int daysFromNow, int hour, int minute = 0) =>
         Now.UtcDateTime.Date.AddDays(daysFromNow).AddHours(hour).AddMinutes(minute);
 
-    public async Task<AppointmentDto> BookAsync(DateTime start, int durationMinutes = 30, int? doctorId = null)
+    public async Task<AppointmentDto> BookAsync(DateTime start, int durationMinutes = 30, int? doctorId = null, int? serviceId = null)
     {
         var result = await Service.CreateAsync(new AppointmentCreateDto
         {
-            PatientId = PatientId, DoctorId = doctorId ?? DoctorId, ScheduledAt = start, DurationMinutes = durationMinutes
+            PatientId = PatientId, DoctorId = doctorId ?? DoctorId, ServiceId = serviceId, ScheduledAt = start, DurationMinutes = durationMinutes
         });
         Assert.True(result.Success, result.Error);
         return result.Value!;
+    }
+
+    /// <summary>The doctor offers the service from now on; the doctors of the bed start without services (R-139).</summary>
+    public void Offer(int doctorId, int serviceId)
+    {
+        Db.DoctorServices.Add(new DoctorService { DoctorId = doctorId, ServiceId = serviceId });
+        Db.SaveChanges();
+    }
+
+    public void StopOffering(int doctorId, int serviceId)
+    {
+        Db.DoctorServices.Remove(Db.DoctorServices.Single(ds => ds.DoctorId == doctorId && ds.ServiceId == serviceId));
+        Db.SaveChanges();
     }
 
     /// <summary>Gives the doctor an account, or changes the one they have; the doctors of the bed start without one.</summary>
