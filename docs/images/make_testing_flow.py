@@ -35,15 +35,15 @@ STEPS = [
      "Criteria, risks, abuse cases; re-checks"),
     (PERSON, PERSON, "Decide · product & test owner", ("Confirm the expected behaviour, rate the", "risk; no code while a question is open"),
      "Behaviour, risk; no open question"),
-    (AI, AI, "Design tests · qe-test-designer", ("Lowest level that proves the risk:", "unit, API or end-to-end"),
-     "Lowest level that proves the risk"),
+    (AI, AI, "Design tests · qe-test-designer", ("Lowest level that proves the risk;", "an undecided case goes back to step 3"),
+     "Lowest level; undecided case back to 3"),
     (PERSON, PERSON, "Implement · developer", ("Code + tests tagged with the risk ID;", "scripts/verify.sh, branch smoke on push"),
      "Code + risk-tagged tests; verify.sh, smoke"),
     (AI, AI, "Review · qe-reviewer", ("Weakened or missing tests, auth changes;", "proof that each new test can fail"),
      "Weakened tests, auth; new tests can fail"),
     (CI, CI, "Pull request gates · CI", ("G1 build + lint · G2 unit · G3 API · G4–G6", "G7 E2E · G9 mutation · G10 CodeQL"),
      "G1–G6 · G7 E2E · G9 mutation · G10"),
-    (PERSON, PERSON, "Merge · code owner", ("Reviews the change and merges it", "when every required check is green (G8)"),
+    (PERSON, PERSON, "Merge · code owner", ("Reviews the change and the pictures from", "trying it; merges on green required checks (G8)"),
      "Merges when required checks are green (G8)"),
     (PERSON, PERSON, "Covered · test owner", ("Asked in the PR that solves the risk;", "then G4 fails if its last test disappears"),
      "Asked in the solving PR; G4 keeps the test"),
@@ -70,12 +70,14 @@ DUTIES = [
      "Negative cases and boundary values", "Exact status and stored state", "The break that must make it fail",
      "Rule out other paths to the same result", "Show first that the data exists",
      "A test for a surviving mutant", "Smallest test that reproduces a failure",
-     "Draft test code and Gherkin on request", "Risks left for later, and why"),
+     "Draft test code and Gherkin on request", "Risks left for later, and why",
+     "Undecided case: back to step 3"),
     # 5 Implement
     ("Ask, do not guess", "Code and tests on a feature branch", "Tests tagged with the risk ID",
      "See every new test fail once", "Never weaken a test to make it pass", "Run builds, tests and gate scripts",
      "Run the agents, pass their output on whole", "Update the docs after the review",
-     "Fill in the PR template", "Report failures and skipped steps", "Ask for the status of a solved risk"),
+     "Fill in the PR template", "Try a user-facing change in a real browser", "Report failures and skipped steps",
+     "Ask for the status of a solved risk"),
     # 6 Review
     ("# Reviews a change", "Removed, skipped or weakened tests", "Missing risk and scenario tags",
      "Access changes without security tests", "New endpoints missing from the matrix", "Architecture rules",
@@ -90,8 +92,8 @@ DUTIES = [
      "G6 secret scan", "G7 end-to-end tests", "G8 PR template filled in", "G9 mutation of changed code",
      "G10 CodeQL"),
     # 8 Merge
-    ("Review the change", "Check the PR template answers (G8)", "Approve or refuse accepted mutants",
-     "Merge, or send it back"),
+    ("Review the change", "Look at the pictures and findings from trying it", "Check the PR template answers (G8)",
+     "Approve or refuse accepted mutants", "Merge, or send it back"),
     # 9 Covered
     ("Asked in the PR that solves the risk", "Check the red evidence",
      "Set Covered or Closed, or accept the risk", "Partly solved: the risk stays open"),
@@ -231,7 +233,7 @@ li{font-size:15px;line-height:1.3;margin-bottom:8px}.group{list-style:none;margi
 
 def detailed():
     """One box per step with everything it is responsible for: 1–5 in the top row, 6–10 in the bottom row."""
-    w, h = 1800, 1290
+    w, h = 1800, 1330
     boxes = []
     for i, ((who, _, title, _, _), duties) in enumerate(zip(STEPS, DUTIES, strict=True)):
         fill, stroke, tcol, scol = STYLE[who]
