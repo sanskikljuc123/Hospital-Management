@@ -243,8 +243,8 @@ Steps: sign in, work, token refresh, sign out. API ✅ · UI ✅
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-13.1 | Work longer than the access-token lifetime | Token refreshed silently before the call | R-006 |
-| F-13.2 | Refresh token expired or revoked | Back to the login page, no data shown | R-006 |
+| F-13.1 | Work longer than the access-token lifetime | Token refreshed silently before the call | R-181 |
+| F-13.2 | Refresh token expired or revoked | Back to the login page, no data shown | R-181 |
 | F-13.3 | Sign out | Keycloak session ended; back button shows no data | R-006 |
 | F-13.4 | Password grant attempted against the token endpoint | 400 `unauthorized_client` | R-027 |
 | F-13.5 | Signed in, a script on the page reads `localStorage`, `sessionStorage` and `document.cookie` | No access, refresh or ID token and nothing shaped like a token in any of them; keycloak-js keeps them in memory | R-023 |

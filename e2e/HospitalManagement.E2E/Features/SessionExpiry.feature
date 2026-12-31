@@ -1,4 +1,4 @@
-@R-006 @F-13
+@R-181 @F-13
 Feature: Working past the end of the sign-in
   An access token lasts 15 minutes (accessTokenLifespan in the realm file). After that the web application gets a new one
   from Keycloak without the user noticing, as long as the Keycloak session lives; when it has ended, the user is sent
