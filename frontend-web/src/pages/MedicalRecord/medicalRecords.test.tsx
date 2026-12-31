@@ -31,7 +31,7 @@ import {
 import { namesakes, openOptions } from "../../test/admissionTestKit";
 import { formatLocal } from "../Appointment/localTime";
 
-// The Medical records page (RISK_REGISTER Q-106 … Q-113; design: qe-test-designer, 2026-12-08). Expected values are
+// The Medical records page (RISK_REGISTER Q-106 … Q-113; design: qa-test-designer, 2026-12-08). Expected values are
 // literals (assertion rule 2): the texts from Q-108, the API's messages from MedicalRecordController.cs. The clock is
 // fixed at 2027-03-01T08:00:00Z where time matters (appointmentTestKit.ts).
 const CHOOSE = "Choose a patient to see their medical records.";

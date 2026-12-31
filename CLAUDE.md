@@ -6,8 +6,8 @@ This file is loaded by every Claude Code session here. It only points at the rul
   what you may do, what only a person decides (Questions, risk ratings and statuses, merges, repository settings),
   verbatim hand-offs, one step at a time, results reported as they are.
 - **The workflow** for a new feature, endpoint or fix is the ten steps in
-  [docs/testing/README.md → How the work flows](docs/testing/README.md#how-the-work-flows): `qe-analyst` →
-  product owner and test owner decide → `qe-test-designer` → implement → `qe-reviewer` → CI gates → merge. No
+  [docs/testing/README.md → How the work flows](docs/testing/README.md#how-the-work-flows): `qa-analyst` →
+  product owner and test owner decide → `qa-test-designer` → implement → `qa-reviewer` → CI gates → merge. No
   implementation while an acceptance criterion is unconfirmed or a blocking question is open.
 - **Making a change** (read first, ask rather than guess, smallest complete change, update the owning document in
   place): [docs/testing/README.md → Making a change](docs/testing/README.md#making-a-change).

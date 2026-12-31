@@ -165,7 +165,7 @@ class ExceptionComments(unittest.TestCase):
 
 
 class ReviewFindingsOfPR74(unittest.TestCase):
-    """Cases qe-reviewer found in the first version of the script: misses (C3-C7) and false alarms (C8)."""
+    """Cases qa-reviewer found in the first version of the script: misses (C3-C7) and false alarms (C8)."""
 
     # ---------- misses ----------
     def test_multi_line_if_condition(self):

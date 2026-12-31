@@ -1,4 +1,4 @@
-// Risk: R-073 (gate G4 f): the hook keeps qe-reviewer to its listed Bash commands.
+// Risk: R-073 (gate G4 f): the hook keeps qa-reviewer to its listed Bash commands.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -39,7 +39,7 @@ test("the reviewer may run the listed test and gate commands", () => {
     "python3 -I scripts/check_pr_template.py",
     "py -3 -I scripts/suppression_changes.py origin/master",
   ]) {
-    assert.equal(isAllowed("qe-reviewer", command), true, command);
+    assert.equal(isAllowed("qa-reviewer", command), true, command);
   }
 });
 
@@ -70,45 +70,45 @@ test("unlisted commands and shell tricks are refused", () => {
     "rm -rf backend",
     "",
   ]) {
-    assert.equal(isAllowed("qe-reviewer", command), false, JSON.stringify(command));
+    assert.equal(isAllowed("qa-reviewer", command), false, JSON.stringify(command));
   }
-  assert.equal(isAllowed("qe-reviewer", undefined), false);
+  assert.equal(isAllowed("qa-reviewer", undefined), false);
 });
 
 test("no other agent may run anything", () => {
-  for (const agent of ["qe-analyst", "qe-test-designer", "Explore", "toString", undefined]) {
+  for (const agent of ["qa-analyst", "qa-test-designer", "Explore", "toString", undefined]) {
     assert.equal(isAllowed(agent, "py -3 -I scripts/register_changes.py origin/master"), false, String(agent));
     assert.equal(isAllowed(agent, "dotnet test backend/backend.sln"), false, String(agent));
   }
 });
 
 test("a listed command goes on to the session's permission rules; the hook never approves", () => {
-  assert.equal(decide("qe-reviewer", JSON.parse(bash("dotnet test backend/backend.sln"))), null);
+  assert.equal(decide("qa-reviewer", JSON.parse(bash("dotnet test backend/backend.sln"))), null);
 });
 
 test("the hook refuses when another agent calls it", () => {
   const decision = decide(
-    "qe-reviewer",
+    "qa-reviewer",
     JSON.parse(bash("dotnet test backend/backend.sln", { agent_type: "Explore" })),
   );
   assert.equal(decision.hookSpecificOutput.permissionDecision, "deny");
 });
 
 test("run as a process, the hook denies an unlisted command", () => {
-  const result = runHook("qe-reviewer", bash("git push origin HEAD:master"));
+  const result = runHook("qa-reviewer", bash("git push origin HEAD:master"));
   assert.equal(result.status, 0, result.stderr);
   assert.equal(denied(result), true);
 });
 
 test("run as a process, the hook stays silent for a listed command", () => {
-  const result = runHook("qe-reviewer", bash("dotnet test backend/backend.sln", { agent_type: "qe-reviewer" }));
+  const result = runHook("qa-reviewer", bash("dotnet test backend/backend.sln", { agent_type: "qa-reviewer" }));
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, "");
 });
 
 test("run as a process, the hook blocks (exit 2) when it cannot read its input", () => {
   for (const input of ["", "not json"]) {
-    const result = runHook("qe-reviewer", input);
+    const result = runHook("qa-reviewer", input);
     assert.equal(result.status, 2, JSON.stringify(input));
     assert.match(result.stderr, /Blocked/);
   }
@@ -116,7 +116,7 @@ test("run as a process, the hook blocks (exit 2) when it cannot read its input",
 
 test("run as a process, the hook denies input without a command", () => {
   for (const input of ["null", '"x"', "{}"]) {
-    const result = runHook("qe-reviewer", input);
+    const result = runHook("qa-reviewer", input);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(denied(result), true, input);
   }
@@ -133,7 +133,7 @@ test("run as a process, the hook blocks (exit 2) when its policy module cannot b
   try {
     const lonelyHook = join(folder, "restrict-agent-bash.mjs");
     copyFileSync(hook, lonelyHook);
-    const result = runHook("qe-reviewer", bash("git push origin HEAD:master"), lonelyHook);
+    const result = runHook("qa-reviewer", bash("git push origin HEAD:master"), lonelyHook);
     assert.equal(result.status, 2, result.stderr);
     assert.match(result.stderr, /Blocked/);
   } finally {

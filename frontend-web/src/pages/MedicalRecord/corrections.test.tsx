@@ -31,7 +31,7 @@ import {
 } from "../../test/medicalRecordTestKit";
 
 // Phase D on the Medical records page: addenda on signed records and the patient's correction requests (RISK_REGISTER
-// Q-163 … Q-169; design: qe-test-designer, 2026-12-18). Expected values are literals from the decisions (rule 2).
+// Q-163 … Q-169; design: qa-test-designer, 2026-12-18). Expected values are literals from the decisions (rule 2).
 const TEXT_RULE = "The text can have at most 2000 characters";
 
 const openAs = (roles: HospitalRole[]) => {

@@ -135,7 +135,7 @@ E2E (`CatalogueEditing.feature`, `PatientRegistration.feature`) was not run agai
 | R-062 | The patient drawer closes although the save was refused (`Patient.tsx`) | Vitest, all | 2 failed in `patientRegistration.test.tsx`: the email 409, and correcting it |
 | R-062 | The service drawer closes although the save was refused (`Service.tsx`) | Vitest, all | **None failed: 70 of 70 passed.** No test refuses a service save |
 | R-062 | A refused doctor delete is treated as done, so its row disappears (`doctorSlice.ts`, `deleteDoctor` returns the id on an error) | Vitest, all | **None failed: 70 of 70 passed.** Only the service delete is refused in a test (`catalogueErrors.test.tsx`, 409); no test refuses a doctor or patient delete |
-| R-062 | The service drawer break above, again, after four tests were added to `catalogueErrors.test.tsx` (designed by `qe-test-designer`) | Vitest, all | 2 of 74 failed: "keeps the edit form open with the API's reason when a changed service is refused (400)" and "keeps the new-service form open when the save is refused with an empty 403" |
+| R-062 | The service drawer break above, again, after four tests were added to `catalogueErrors.test.tsx` (designed by `qa-test-designer`) | Vitest, all | 2 of 74 failed: "keeps the edit form open with the API's reason when a changed service is refused (400)" and "keeps the new-service form open when the save is refused with an empty 403" |
 | R-062 | The doctor delete break above, again, with the added tests | Vitest, all | 1 of 74 failed: "shows why a doctor cannot be deleted and keeps the row (409)" |
 | R-062 | A refused patient delete is treated as done, so its row disappears (`patientSlice.ts`, `deletePatient` returns the id on an error), with the added tests | Vitest, all | 1 of 74 failed: "shows why a patient cannot be deleted and keeps the row (409)" |
 | R-062 | A refused doctor delete still removes the row, and the API's reason is shown (`doctorSlice.ts`, the `deleteDoctor.rejected` reducer filters the row out), so only the row check can fail | Vitest, all | 1 of 74 failed: "shows why a doctor cannot be deleted and keeps the row (409)", at the row check after the reason was found (`catalogueErrors.test.tsx:110`): `Unable to find an accessible element with the role "row" and name /11 Test Street/` |
@@ -156,7 +156,7 @@ E2E (`CatalogueEditing.feature`, `PatientRegistration.feature`) was not run agai
 ### Refused patient delete at the API level (R-019, F-02.5)
 
 The component test for a refused patient delete mocks a 409 that no API test proved (F-02.5 was named by no test).
-Two API tests were added to `CatalogTests` (designed by `qe-test-designer`):
+Two API tests were added to `CatalogTests` (designed by `qa-test-designer`):
 `DeletePatient_WithAppointment_Returns409_AndDeletesNothing` and `DeletePatient_WithMedicalRecord_Returns409_AndDeletesNothing`.
 Same clone, with the new `CatalogTests.cs` copied in; control: both passed. Each break applied alone by a Python script
 (exact text replacement), `dotnet build backend/backend.sln -c Release`, then `dotnet test
@@ -498,7 +498,7 @@ of them carry an approved `Break exception`.
 ## 2026-12-21: the findings of 2026-12-08 that no test saw (R-005, R-010, R-020, R-049, R-051, R-061, R-069, R-091, R-109), local, then G11 in CI
 
 Not a status change. The product owner and the test owner accepted every recommendation of the analysis of the findings
-listed under 2026-12-08 (`qe-analyst`, 2026-12-21; decisions in RISK_REGISTER Q-175). All seven still held on
+listed under 2026-12-08 (`qa-analyst`, 2026-12-21; decisions in RISK_REGISTER Q-175). All seven still held on
 `952898e`. Before the time-zone breaks, the whole unit (616) and API (741) suites ran green with `TZ=Europe/Sarajevo`;
 the unit and API tests now run in that zone in CI (`ci.yml`, `flaky.yml`, `smoke.yml`), in the mutation runs
 (`mutation.yml`), in `scripts/verify.sh` and in the .NET runs of `scripts/red_evidence.py`

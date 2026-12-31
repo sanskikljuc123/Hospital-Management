@@ -298,6 +298,6 @@ deleted — git history keeps it.
 
 1. A failing security test, or an agent finding, is recorded as **unrated** using the finding template in
    [QUALITY_GATES.md](QUALITY_GATES.md#6-templates).
-2. `qe-analyst` may propose an Impact and Likelihood; the **test owner** sets the rating.
+2. `qa-analyst` may propose an Impact and Likelihood; the **test owner** sets the rating.
 3. The fix and the test that proves it land in the same pull request.
 4. The test is never changed to match the insecure behavior.

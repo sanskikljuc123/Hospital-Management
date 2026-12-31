@@ -21,7 +21,7 @@ import {
 } from "../../test/appointmentTestKit";
 import { actionNames, answerRecords, correction, findRecordRow, record, signed } from "../../test/medicalRecordTestKit";
 
-// Emergency access on the Medical records page (RISK_REGISTER Q-170 … Q-174; design: qe-test-designer, 2026-12-21).
+// Emergency access on the Medical records page (RISK_REGISTER Q-170 … Q-174; design: qa-test-designer, 2026-12-21).
 // Expected texts are literals (assertion rule 2): the API's messages from EmergencyAccessService.cs and the page's from
 // the decisions. Doctor 8 is not the records' doctor (7). The clock is fixed at 2027-03-01T08:00:00Z.
 const OUTSIDE = "You are not in this patient's care team";

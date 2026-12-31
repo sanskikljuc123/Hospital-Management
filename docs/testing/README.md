@@ -122,17 +122,17 @@ The same steps as three lanes, by who acts:
 
 The pictures are drawn by `docs/images/make_testing_flow.py` from one list of steps, which also draws the detailed
 picture in the root [Readme](../../Readme.md), with what each step is responsible for; change a step there and run the
-script again. The agents are named `qe-` for
-quality engineering.
+script again. The agents are named `qa-` for
+quality assurance.
 
 | # | Step | Who | What happens |
 |---|---|---|---|
 | 1 | Input | A person | A requirement, a code change, a new endpoint or a finding (QUALITY_GATES §6 has the finding template). |
-| 2 | Analyse | `qe-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; crosses each new thing with what already exists, and lists what is left out and the smaller combinations to confirm in one answer; asks only the questions that need a person. Advice only. |
+| 2 | Analyse | `qa-analyst` | Explains the change in plain language and proposes acceptance criteria, risks with ratings, assumptions, abuse cases and security gaps, each with its evidence; crosses each new thing with what already exists, and lists what is left out and the smaller combinations to confirm in one answer; asks only the questions that need a person. Advice only. |
 | 3 | Decide | Product owner, test owner | The product owner confirms or corrects the acceptance criteria and answers each blocking question about business behaviour; the test owner accepts or edits the risks and their ratings in [RISK_REGISTER.md](RISK_REGISTER.md). Each answer is a dated row in [RISK_REGISTER §4](RISK_REGISTER.md#4-open-questions), and confirmed behaviour is a scenario in [BUSINESS_FLOWS §3](BUSINESS_FLOWS.md#3-flows). **Implementation does not start while a criterion is unconfirmed or a blocking question is open**; nobody assumes an answer. Answers given earlier may need a short check before the work starts ([Re-checking earlier decisions](#re-checking-earlier-decisions)). |
-| 4 | Design tests | `qe-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. **The product owner reads each new or substantially changed Gherkin scenario and accepts its wording before its step code is written**; unit, component and API tests do not need this ([TEST_STRATEGY §9](TEST_STRATEGY.md#9-end-to-end-approach)). **A case the design finds undecided goes back to step 3 before any code that depends on it is written**; smaller questions go together, each with a recommendation, so the person can confirm them in one answer. |
+| 4 | Design tests | `qa-test-designer` | Picks the lowest level that can prove each risk (unit, API or E2E) and says why, states in one plain sentence what each test proves and which risk and scenario it traces to, and drafts test cases, Gherkin and code as text for the developer. **The product owner reads each new or substantially changed Gherkin scenario and accepts its wording before its step code is written**; unit, component and API tests do not need this ([TEST_STRATEGY §9](TEST_STRATEGY.md#9-end-to-end-approach)). **A case the design finds undecided goes back to step 3 before any code that depends on it is written**; smaller questions go together, each with a recommendation, so the person can confirm them in one answer. |
 | 5 | Implement | Developer | Writes the code and the tests, each tagged `[Trait("Risk", "R-xxx")]`, following [Making a change](#making-a-change). `scripts/verify.sh` runs the CI gates locally; branch smoke checks run on every push. |
-| 6 | Review | `qe-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
+| 6 | Review | `qa-reviewer` | Looks for removed, skipped or weakened tests, missing risk tags and auth changes without security tests, and checks the other agents' output. Reports a plain summary, required fixes apart from optional suggestions, the decisions left to a person and the exact commands it ran. Advice only. The [PR template](../../.github/pull_request_template.md) asks for the plain summary, the accepted behaviour, the evidence, the exact validation results and what is still open. |
 | 7 | Pull request gates | CI | Every gate in [QUALITY_GATES.md §1](QUALITY_GATES.md#1-gates) (the list is kept there only): build, lint and audits, unit, component and API tests, risk coverage, skips, secrets, E2E, mutation of the changed lines, static analysis. |
 | 8 | Merge | Code owner | Reviews the change, for a user-facing function also the pictures and findings from trying it ([The implementer](#the-implementer), rule 8), and merges it once every required check is green and the template is answered (G8; which checks GitHub requires is in [QUALITY_GATES §1](QUALITY_GATES.md#1-gates), *Enforcement on GitHub*). |
 | 9 | Covered | Test owner | Sets the risk to `Covered` when a passing test proves it; from then on G4 fails if that test disappears. The implementer asks for it in the pull request that solves the risk, whatever its rating ([The implementer](#the-implementer), rule 7). |
@@ -142,14 +142,14 @@ A failure in step 7 or 10 starts the loop again at step 2. The reviewer also val
 designer's output, so no agent checks its own work, and no CI gate calls an AI agent.
 
 **A claim the reviewer finds wrong or unsupported goes back to the agent that wrote it.** That agent corrects it, adds
-the evidence or labels it an *Assumption*, and `qe-reviewer` checks that claim again, not the whole output. Until then
+the evidence or labels it an *Assumption*, and `qa-reviewer` checks that claim again, not the whole output. Until then
 no test design or code relies on it. When the two still disagree, or the answer is a decision about behaviour, risk or
 process, it goes to a person as a Question (step 3).
 
 ### Re-checking earlier decisions
 
 Decided by the test owner on 2026-12-24. Before work starts on a package (a part of the work planned as one unit)
-whose questions were answered earlier, `qe-analyst` checks what has changed since and whether the decisions still
+whose questions were answered earlier, `qa-analyst` checks what has changed since and whether the decisions still
 hold. It is a short check, not a new analysis.
 
 - **When:** the answers are from an earlier day, something merged since touches the package or what its decisions
@@ -262,7 +262,7 @@ That contradiction became question **Q-017**; the test owner answered "follow F-
 
 1. **Agents do not change anything.** They read code and documents. They never edit files, commit, push, approve a
    pull request, change a risk rating or run in CI. One exception, decided by the test owner on 2026-11-27:
-   `qe-reviewer` may run commands to check a claim, and only these: the .NET test projects (`dotnet test`, also
+   `qa-reviewer` may run commands to check a claim, and only these: the .NET test projects (`dotnet test`, also
    for one class or test), the component tests, the gate scripts with `-I` and their unit tests, and the hook's own
    tests. A hook denies every other Bash command, and has limits of its own:
    [How these limits are enforced](#how-these-limits-are-enforced).
@@ -327,7 +327,7 @@ Rules for an AI implementer:
 
 Details of three rules above; open this when a command is refused or you change a hook.
 
-**The commands of `qe-reviewer` (AI rule 1).** A hook in its frontmatter denies every other Bash command
+**The commands of `qa-reviewer` (AI rule 1).** A hook in its frontmatter denies every other Bash command
 (`.claude/hooks/restrict-agent-bash.mjs`, list in `.claude/hooks/agent-bash-policy.mjs`, tests in
 `.claude/hooks/restrict-agent-bash.test.mjs`).
 
@@ -358,19 +358,19 @@ sets out to get around them; branch protection on GitHub is the control that hol
 
 | Item | File | Purpose |
 |---|---|---|
-| Agent `qe-analyst` | [.claude/agents/qe-analyst.md](../../.claude/agents/qe-analyst.md) | Requirements → acceptance criteria, gaps, risks, abuse cases, security gaps |
-| Agent `qe-test-designer` | [.claude/agents/qe-test-designer.md](../../.claude/agents/qe-test-designer.md) | Criteria and risks → test cases at the right level, Gherkin, draft code |
-| Agent `qe-reviewer` | [.claude/agents/qe-reviewer.md](../../.claude/agents/qe-reviewer.md) | Change review, failure triage, validation of other agents' output |
+| Agent `qa-analyst` | [.claude/agents/qa-analyst.md](../../.claude/agents/qa-analyst.md) | Requirements → acceptance criteria, gaps, risks, abuse cases, security gaps |
+| Agent `qa-test-designer` | [.claude/agents/qa-test-designer.md](../../.claude/agents/qa-test-designer.md) | Criteria and risks → test cases at the right level, Gherkin, draft code |
+| Agent `qa-reviewer` | [.claude/agents/qa-reviewer.md](../../.claude/agents/qa-reviewer.md) | Change review, failure triage, validation of other agents' output |
 | Skill `risk-model` | [.claude/skills/risk-model/SKILL.md](../../.claude/skills/risk-model/SKILL.md) | How an agent applies the risk model |
 | Skill `evidence-rules` | [.claude/skills/evidence-rules/SKILL.md](../../.claude/skills/evidence-rules/SKILL.md) | How every agent cites evidence and formats its output |
 
 Examples of use in Claude Code:
 
 ```
-Use qe-analyst on POST /api/Appointment.
-Use qe-test-designer for R-001 and R-004.
-Use qe-reviewer on the current diff.
-Use qe-reviewer to triage this failing test: <paste output>.
+Use qa-analyst on POST /api/Appointment.
+Use qa-test-designer for R-001 and R-004.
+Use qa-reviewer on the current diff.
+Use qa-reviewer to triage this failing test: <paste output>.
 ```
 
 ## Roles
@@ -383,6 +383,6 @@ Use qe-reviewer to triage this failing test: <paste output>.
 | Implementer | A person, or an AI coding session working for one | Writes the change within the limits in [The implementer](#the-implementer). An AI implementer is never the author of record: the person it works for is, and that person confirms the PR template. |
 | Code owner | Listed in CODEOWNERS | Reviews and merges pull requests. Cannot be an agent. |
 
-One person may hold several roles; today the repository owner holds all of them. The agents (`qe-analyst`,
-`qe-test-designer`, `qe-reviewer`) and CI only propose, explain and check: none of them confirms behaviour, rates
+One person may hold several roles; today the repository owner holds all of them. The agents (`qa-analyst`,
+`qa-test-designer`, `qa-reviewer`) and CI only propose, explain and check: none of them confirms behaviour, rates
 a risk, sets a status or merges.

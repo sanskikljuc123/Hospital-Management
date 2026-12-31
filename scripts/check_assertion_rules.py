@@ -2,7 +2,7 @@
 """Quality gate G4 (g): the assertion rules a script can check (docs/testing/TEST_STRATEGY.md §4, Assertion rules).
 
 The 21 rules are mandatory for every test. Most need judgement (is this the business result? is the oracle
-independent?) and are checked in review by qe-reviewer and the code owner. These five show in the text of a test
+independent?) and are checked in review by qa-reviewer and the code owner. These five show in the text of a test
 and are checked here, on every pull request:
 
   rule 7   Assert.All, or a foreach (for...of) with an assertion in it, over a collection with no NotEmpty, Single,
