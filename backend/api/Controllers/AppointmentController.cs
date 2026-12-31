@@ -27,19 +27,23 @@ namespace api.Controllers
 
         /// <summary>
         /// Staff see all appointments (optionally filtered); patients only see their own. <paramref name="open"/> keeps
-        /// only Scheduled and Confirmed ones (R-050).
+        /// only Scheduled and Confirmed ones (R-050); <paramref name="doctorInactive"/>, for staff only, those of a doctor
+        /// who takes no new appointments (R-055).
         /// </summary>
         [HttpGet]
         [ProducesResponseType<IReadOnlyList<AppointmentDto>>(StatusCodes.Status200OK)]
         public async Task<IActionResult> GetAppointments([FromQuery] int? patientId, [FromQuery] int? doctorId,
             [FromQuery] DateTime? from, [FromQuery] DateTime? to, [FromQuery] bool open = false,
+            [FromQuery] bool doctorInactive = false,
             CancellationToken cancellationToken = default)
         {
             var scope = await _access.ListScopeAsync(StaffScope.Staff, cancellationToken);
             if (scope.IsEmpty) return Ok(Array.Empty<AppointmentDto>());
             if (!scope.AllPatients) patientId = scope.OnlyPatientId;
+            // Ignored for a patient, so it says nothing about a doctor's account (R-055).
+            if (!scope.AllPatients) doctorInactive = false;
 
-            return Ok(await _appointments.GetAllAsync(patientId, doctorId, from, to, open, cancellationToken));
+            return Ok(await _appointments.GetAllAsync(patientId, doctorId, from, to, open, doctorInactive, cancellationToken));
         }
 
         [HttpGet("{id}")]

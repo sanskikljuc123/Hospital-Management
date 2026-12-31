@@ -5,8 +5,8 @@
     "R-050"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "(${unclosedCount})",
-  "replace": "(${unclosedView ? appointments.length : unclosedCount})",
+  "find": "(${counts[list]})",
+  "replace": "(${view ? appointments.length : counts[list]})",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > UnclosedView_PatientFilter_NarrowsTheListNotTheCount"

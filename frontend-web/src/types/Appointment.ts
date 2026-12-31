@@ -52,4 +52,6 @@ export type AppointmentFilter = {
   to?: string;
   /** Only Scheduled and Confirmed ones (R-050). */
   open?: boolean;
+  /** Only those of a doctor who takes no new appointments; staff only (R-055). */
+  doctorInactive?: boolean;
 };

@@ -5,7 +5,7 @@
     "R-050"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "{!unclosedView && (",
+  "find": "{!view && (",
   "replace": "{(",
   "level": "component",
   "tests": [

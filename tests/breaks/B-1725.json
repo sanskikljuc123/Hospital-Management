@@ -6,7 +6,7 @@
     "R-088"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "if (refusal.status === 409) {\n                    loadList();\n                    loadCount();",
+  "find": "if (refusal.status === 409) {\n                    loadList();\n                    loadCounts();",
   "replace": "if (refusal.status === 409) {\n                    loadList();",
   "level": "component",
   "tests": [

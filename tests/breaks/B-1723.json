@@ -5,8 +5,8 @@
     "R-050"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": "if (unclosedView) loadList();\n                  loadCount();",
-  "replace": "if (unclosedView) {\n loadList();\n loadCount();\n }",
+  "find": "    if (view) loadList();\n    if (staffLists) loadCounts();",
+  "replace": "    if (view) {\n      loadList();\n      loadCounts();\n    }",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > EditAppointment_SavedInTheNormalView_UpdatesTheCountAndKeepsTheRow"

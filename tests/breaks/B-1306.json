@@ -5,8 +5,8 @@
     "R-062"
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
-  "find": ".then(() => message.success(\"Appointment cancelled\"))\n      .catch((reason: string) => message.error(reason));",
-  "replace": ".then(() => message.success(\"Appointment cancelled\"))\n      .catch(() => message.error(\"Cancel failed\"));",
+  "find": "message.success(\"Appointment cancelled\");\n    } catch (reason) {\n      message.error(reason as string);",
+  "replace": "message.success(\"Appointment cancelled\");\n    } catch (reason) {\n      message.error(\"Cancel failed\");",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > CancelAppointment_Refused409_ShowsReasonAndKeepsTheStatus"

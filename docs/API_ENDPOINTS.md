@@ -49,7 +49,7 @@ tests check their requests and mocks against it (docs/testing/TEST_STRATEGY.md �
 The administrator acts as HR: a doctor profile carries the doctor's official email and employee number, and the
 account with that email and the Doctor role alone is linked to it at the first request of a new sign-in (see Users,
 Q-147). Only an administrator gets the whole `DoctorDto`; every other role gets the directory entry: `id`, `firstName`,
-`lastName`, `departmentId` and `serviceIds`, without the HR data, the birthday and the address (Q-148, Q-151).
+`lastName`, `departmentId`, `serviceIds` and `acceptsAppointments` (false while the doctor's account is deactivated, Q-219), without the HR data, the birthday and the address (Q-148, Q-151).
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
@@ -154,9 +154,9 @@ departments only to an empty database, so a department added there does not reac
 
 | Method | Path | Purpose | Roles | Input | Output |
 |---|---|---|---|---|---|
-| GET | `/api/Appointment` | List appointments | Staff (all); Patient (own only) | Query: `patientId`, `doctorId`, `from`, `to`, `open` (all optional; `patientId` is forced for patients; `open=true` keeps only `Scheduled` and `Confirmed`) | `AppointmentDto[]` |
+| GET | `/api/Appointment` | List appointments | Staff (all); Patient (own only) | Query: `patientId`, `doctorId`, `from`, `to`, `open`, `doctorInactive` (all optional; `patientId` is forced for patients; `open=true` keeps only `Scheduled` and `Confirmed`; `doctorInactive=true` keeps only those of a doctor whose account is deactivated, and is ignored for patients) | `AppointmentDto[]` |
 | GET | `/api/Appointment/{id}` | Get one appointment | Staff; Patient (own only) | – | `AppointmentDto` |
-| POST | `/api/Appointment` | Book an appointment. Must be in the future; 409 if the doctor is busy in that slot. A patient (without a staff role) books only 30 minutes (400 "A patient can book only 30-minute appointments") and at most 3 upcoming visits (409 "You already have 3 upcoming appointments. Cancel one before booking another.") | Staff (any patient); Patient (self only) | `AppointmentCreateDto` | 201 + `AppointmentDto` |
+| POST | `/api/Appointment` | Book an appointment. Must be in the future; 409 if the doctor is busy in that slot or takes no new appointments ("This doctor takes no new appointments. Choose another doctor.", Q-219). A patient (without a staff role) books only 30 minutes (400 "A patient can book only 30-minute appointments") and at most 3 upcoming visits (409 "You already have 3 upcoming appointments. Cancel one before booking another.") | Staff (any patient); Patient (self only) | `AppointmentCreateDto` | 201 + `AppointmentDto` |
 | PUT | `/api/Appointment/{id}` | Reschedule, reassign or change status, following the lifecycle below. `version` is required (400 without it) and must be the stored one (409 "Someone else changed this appointment in the meantime. Reload it and try again." otherwise) | Staff (`Completed`: Doctor only) | `AppointmentUpdateDto` | `AppointmentDto` |
 | POST | `/api/Appointment/{id}/cancel` | Cancel; only a Scheduled or Confirmed appointment that has not started (409 otherwise) | Staff; Patient (own only) | – | `AppointmentDto` |
 | POST | `/api/Appointment/{id}/correct-status` | Correct a final status set by mistake (see *Status corrections*) | Admin | `AppointmentStatusCorrectionDto` | `AppointmentDto` |
@@ -187,6 +187,7 @@ colleague's change unseen (R-088). The version is compared under the appointment
 | `NoShow` only once `scheduledAt` has passed, and never when a medical record is linked to the appointment (the visit is documented). | 409 |
 | Changing `doctorId`, `serviceId`, `scheduledAt` or `durationMinutes` (moving) is allowed only while `Scheduled` or `Confirmed`, only **before** the current `scheduledAt` (a started visit is closed with `Completed` or `NoShow`, not moved), only into the future, and must not be combined with a final status. | 400 (new time in the past), 409 (already started, with final status, or doctor busy) |
 | A doctor never has two overlapping appointments that are not cancelled, also when two bookings or moves arrive at the same moment: the database decides, and every request but one gets the same 409 as a busy slot. A rare 409 "another change … was saved at the same moment" means the same thing: reload and try again. | 409 |
+| A doctor whose account is deactivated takes no new appointments: none is booked or moved with them, given to them, reopened or confirmed. What they have can be cancelled, closed or given to another doctor (Q-219). | 409 |
 | A moved appointment always goes back to `Scheduled` and has to be confirmed again. | – |
 
 ### Status corrections
@@ -198,7 +199,7 @@ A final status set by mistake is not changed with `PUT`. An admin corrects it wi
 |---|---|---|
 | `NoShow` | `Completed` | – (e.g. the patient arrived late and was seen) |
 | `Completed` | `NoShow` | No medical record is linked to the appointment (e.g. the wrong appointment was marked as completed). A documented visit took place and stays `Completed` |
-| `Cancelled` | `Scheduled` | The appointment has not started and the doctor is still free in that slot |
+| `Cancelled` | `Scheduled` | The appointment has not started, the doctor is still free in that slot and still takes appointments |
 
 Any other correction, or a correction of an appointment that is not final, returns 409. Each correction is
 audited as `Appointment.StatusCorrected` with the old status, the new status and the reason, and the
@@ -390,8 +391,8 @@ Passwords and role assignments are managed in the Keycloak admin console, not he
 | GET | `/api/User/me` | The caller's own profile. Like every request, the first one of a new sign-in links a Patient-only account with a verified email to the one active, unlinked patient with the same email (Q-105), unless an admin removed its patient link; a Nurse-only account with a verified email and no nurse link to the unlinked nurse profile with the same email, unless an admin removed its nurse link (Q-146); and a Doctor-only account with a verified email and no doctor or nurse link to the unlinked doctor profile with the same email, unless an admin removed its doctor link (Q-147). `departmentIds`, only here: where the caller works now, a doctor's department or a nurse's own and her active assignment's; empty for others (Q-204) | Any | – | `CurrentUserDto` (`UserDto` with `departmentIds`) |
 | GET | `/api/User` | List users | Admin | – | `UserDto[]` |
 | GET | `/api/User/{id}` | Get one user | Admin | – | `UserDto` |
-| PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself | Admin | `{ "isActive": false }` | `UserDto` |
-| PUT | `/api/User/{id}/link` | Link the account to a doctor, nurse and/or patient record; `null` clears a link. Clearing a patient link stops the patient link at sign-in until a patient is linked here again (Q-105), clearing a nurse link the nurse link until a nurse is linked here again (Q-146), and clearing a doctor link the doctor link until a doctor is linked here again (Q-147). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065), or a nurse link names a nurse whose email differs ("The account's email does not match the nurse's email.", Q-146) or is sent for an account whose role is not Nurse ("Only an account with the Nurse role can be linked to a nurse.", Q-146), or a new doctor link names a doctor whose email differs ("The account's email does not match the doctor's email.", Q-147) or is sent for an account whose role is not Doctor ("Only an account with the Doctor role can be linked to a doctor.", Q-147); emails are compared trimmed, in any letter case | Admin | `{ "doctorId": null, "nurseId": null, "patientId": 1 }` | `UserDto` |
+| PUT | `/api/User/{id}/status` | Activate or deactivate. Deactivated users get 403 on every request. You cannot deactivate yourself. `futureAppointments`, only here: how many appointments of the linked doctor are Scheduled or Confirmed and have not started; staff move or cancel them (R-055) | Admin | `{ "isActive": false }` | `UserStatusResultDto` (`UserDto` with `futureAppointments`) |
+| PUT | `/api/User/{id}/link` | Link the account to a doctor, nurse and/or patient record; `null` clears a link. Clearing a patient link stops the patient link at sign-in until a patient is linked here again (Q-105), clearing a nurse link the nurse link until a nurse is linked here again (Q-146), and clearing a doctor link the doctor link until a doctor is linked here again (Q-147). 409 if the record belongs to another user, or if a patient link names a patient whose email differs from the account's email ("The account's email does not match the patient's email.", Q-065), or a nurse link names a nurse whose email differs ("The account's email does not match the nurse's email.", Q-146) or is sent for an account whose role is not Nurse ("Only an account with the Nurse role can be linked to a nurse.", Q-146), or a new doctor link names a doctor whose email differs ("The account's email does not match the doctor's email.", Q-147) or is sent for an account whose role is not Doctor ("Only an account with the Doctor role can be linked to a doctor.", Q-147), or if the doctor link of a deactivated account would change ("Reactivate the account before changing its doctor link.", Q-219); emails are compared trimmed, in any letter case | Admin | `{ "doctorId": null, "nurseId": null, "patientId": 1 }` | `UserDto` |
 
 Status changes and links are audited.
 

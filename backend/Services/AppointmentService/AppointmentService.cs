@@ -17,6 +17,8 @@ namespace Services.AppointmentService
         public const string PatientDurationOnly = "A patient can book only 30-minute appointments";
         public const string PatientLimitReached =
             "You already have 3 upcoming appointments. Cancel one before booking another.";
+        /// <summary>The 409 detail for a doctor whose account is deactivated; it never names the account (R-055, Q-219).</summary>
+        public const string DoctorTakesNoAppointments = "This doctor takes no new appointments. Choose another doctor.";
         public const string StaleVersion =
             "Someone else changed this appointment in the meantime. Reload it and try again.";
 
@@ -40,7 +42,8 @@ namespace Services.AppointmentService
         private DateTime UtcNow => _time.GetUtcNow().UtcDateTime;
 
         public async Task<IReadOnlyList<AppointmentDto>> GetAllAsync(int? patientId = null, int? doctorId = null,
-            DateTime? from = null, DateTime? to = null, bool open = false, CancellationToken cancellationToken = default)
+            DateTime? from = null, DateTime? to = null, bool open = false, bool doctorInactive = false,
+            CancellationToken cancellationToken = default)
         {
             var query = _context.Appointments.AsNoTracking();
             if (patientId.HasValue) query = query.Where(a => a.PatientId == patientId.Value);
@@ -48,6 +51,7 @@ namespace Services.AppointmentService
             if (from.HasValue) query = query.Where(a => a.ScheduledAt >= from.Value);
             if (to.HasValue) query = query.Where(a => a.ScheduledAt <= to.Value);
             if (open) query = query.Where(a => a.Status == AppointmentStatus.Scheduled || a.Status == AppointmentStatus.Confirmed);
+            if (doctorInactive) query = query.Where(a => a.Doctor!.User != null && !a.Doctor.User.IsActive);
 
             return await Project(query.OrderBy(a => a.ScheduledAt), IsStaff()).ToListAsync(cancellationToken);
         }
@@ -151,6 +155,10 @@ namespace Services.AppointmentService
                 var slotError = await ValidateSlotAsync(id, dto.DoctorId, dto.ServiceId, scheduledAt, dto.DurationMinutes, cancellationToken);
                 if (slotError != null) return slotError;
             }
+            // Nobody is told that a visit with a doctor who takes no appointments is confirmed (Q-219); one confirmed before stays.
+            else if (dto.Status == AppointmentStatus.Confirmed && appointment.Status != AppointmentStatus.Confirmed
+                && await IsInactiveAsync(await DoctorAccountAsync(appointment.DoctorId, cancellationToken), cancellationToken))
+                return ServiceResult<AppointmentDto>.Conflict(DoctorTakesNoAppointments);
 
             // Given to another doctor: the appointment moves to that doctor's department; otherwise it keeps the one it
             // was booked in, even if its doctor has moved since (Q-140 3).
@@ -327,12 +335,31 @@ namespace Services.AppointmentService
         private async Task<int?> DoctorDepartmentAsync(int doctorId, CancellationToken cancellationToken) =>
             await _context.Doctors.Where(d => d.Id == doctorId).Select(d => d.DepartmentId).FirstOrDefaultAsync(cancellationToken);
 
-        /// <summary>Checks the doctor and service exist and the doctor is free for the whole slot.</summary>
+        /// <summary>The account linked to the doctor; null when the doctor has none.</summary>
+        private async Task<int?> DoctorAccountAsync(int doctorId, CancellationToken cancellationToken) =>
+            await _context.Doctors.Where(d => d.Id == doctorId).Select(d => d.UserId).FirstOrDefaultAsync(cancellationToken);
+
+        /// <summary>
+        /// Whether a doctor's account is deactivated; a doctor without an account is not (Q-219). Locked, so a deactivation
+        /// at the same moment either waits and then counts this appointment, or is seen here (R-174).
+        /// </summary>
+        private async Task<bool> IsInactiveAsync(int? accountId, CancellationToken cancellationToken)
+        {
+            if (accountId == null) return false;
+            // Stryker disable once Statement : the in-memory database of the unit tests has no row locks; covered by ConcurrentBookingTests (B-1744)
+            await _context.LockUserForShareAsync(accountId.Value, cancellationToken);
+            // Read in the database: an account this request already tracks keeps the values from before the lock.
+            return await _context.Users.AnyAsync(u => u.Id == accountId && !u.IsActive, cancellationToken);
+        }
+
+        /// <summary>Checks the doctor and service exist, the doctor takes appointments and is free for the whole slot.</summary>
         private async Task<ServiceResult<AppointmentDto>?> ValidateSlotAsync(int? appointmentId, int doctorId, int? serviceId,
             DateTime start, int durationMinutes, CancellationToken cancellationToken)
         {
             if (!await _context.Doctors.AnyAsync(d => d.Id == doctorId, cancellationToken))
                 return ServiceResult<AppointmentDto>.Invalid($"Doctor with ID {doctorId} not found");
+            if (await IsInactiveAsync(await DoctorAccountAsync(doctorId, cancellationToken), cancellationToken))
+                return ServiceResult<AppointmentDto>.Conflict(DoctorTakesNoAppointments);
             if (serviceId.HasValue && !await _context.Services.AnyAsync(s => s.Id == serviceId.Value, cancellationToken))
                 return ServiceResult<AppointmentDto>.Invalid($"Service with ID {serviceId} not found");
 

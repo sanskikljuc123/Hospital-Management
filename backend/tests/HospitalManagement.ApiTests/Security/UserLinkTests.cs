@@ -316,7 +316,8 @@ public class UserLinkTests
 
         Assert.Equal(allowed, FieldsOf(await GetAsync(admin, $"/api/User/{id}")));
         Assert.Equal(allowed, FieldsOf((await GetAsync(admin, "/api/User")).EnumerateArray().Single(u => u.GetProperty("id").GetInt32() == id)));
-        Assert.Equal(allowed, FieldsOf(JsonDocument.Parse(await status.Content.ReadAsStringAsync()).RootElement));
+        Assert.Equal(allowed.Append("futureAppointments").Order(StringComparer.Ordinal), // for the administrator who deactivates (R-055)
+            FieldsOf(JsonDocument.Parse(await status.Content.ReadAsStringAsync()).RootElement));
         Assert.Equal(allowed, FieldsOf(JsonDocument.Parse(await link.Content.ReadAsStringAsync()).RootElement));
         Assert.Equal(allowed.Append("departmentIds").Order(StringComparer.Ordinal), FieldsOf(await GetAsync(own, "/api/User/me"))); // rule 4
     }

@@ -1,0 +1,18 @@
+{
+  "id": "B-1755",
+  "control": "A cancelled visit leaves the list (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "closed it meanwhile.\n    refresh();",
+  "replace": "closed it meanwhile.\n    loadCounts();",
+  "level": "component",
+  "tests": [
+    {
+      "test": "src/pages/Appointment/appointments.test.tsx > ReassignView_AfterAChange_ReloadsTheListAndTheCount ($name)",
+      "row": "cancelled"
+    }
+  ],
+  "expect_message": "to deeply equal"
+}

@@ -50,6 +50,10 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
   const ownOnly = (props as Partial<CreateProps>).ownPatientId !== undefined;
   // A final appointment takes only notes (AppointmentService.cs); its other fields are shown but locked.
   const locked = editing !== undefined && isFinal(editing.status);
+  // A doctor who takes no new appointments is not offered, unless the appointment is already with them (R-055).
+  const bookable = props.doctors.filter(
+    (doctor) => doctor.acceptsAppointments !== false || doctor.id === editing?.doctorId,
+  );
   const loadedTime = editing ? localParts(editing.scheduledAt) : undefined;
 
   const initialValues: Partial<Values> = editing
@@ -136,7 +140,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
           disabled={locked}
           showSearch
           optionFilterProp='label'
-          options={props.doctors.map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
+          options={bookable.map((doctor) => ({ value: doctor.id, label: fullName(doctor) }))}
         />
       </Form.Item>
       <Form.Item label='Service' name='serviceId'>

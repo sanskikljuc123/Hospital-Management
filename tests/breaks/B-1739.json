@@ -1,0 +1,15 @@
+{
+  "id": "B-1739",
+  "control": "A doctor without an account is not inactive (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "a.Doctor!.User != null && !a.Doctor.User.IsActive",
+  "replace": "a.Doctor!.User == null || !a.Doctor.User.IsActive",
+  "level": "unit",
+  "tests": [
+    "AppointmentBoundaryTests.List_DoctorInactive_KeepsOnlyDoctorsWithADeactivatedAccount"
+  ],
+  "expect_message": "Assert.Empty() Failure"
+}

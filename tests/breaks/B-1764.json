@@ -1,0 +1,15 @@
+{
+  "id": "B-1764",
+  "control": "The doctor filter offers every doctor (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
+  "find": "options={doctors.map((doctor)",
+  "replace": "options={doctors.filter((d) => d.acceptsAppointments !== false).map((doctor)",
+  "level": "component",
+  "tests": [
+    "src/pages/Appointment/appointments.test.tsx > DoctorFilter_DoctorWhoTakesNoAppointments_IsStillOffered"
+  ],
+  "expect_message": "to deeply equal"
+}

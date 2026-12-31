@@ -26,6 +26,13 @@ namespace Domain.Dtos
         public IReadOnlyList<int> DepartmentIds { get; set; } = Array.Empty<int>();
     }
 
+    /// <summary>The answer of activating or deactivating an account (R-055).</summary>
+    public class UserStatusResultDto : UserDto
+    {
+        /// <summary>Appointments of the linked doctor that are Scheduled or Confirmed and have not started; 0 without a doctor.</summary>
+        public int FutureAppointments { get; set; }
+    }
+
     /// <summary>Links a login account to a doctor, nurse and/or patient record. Null clears the link.</summary>
     public class UserLinkDto
     {

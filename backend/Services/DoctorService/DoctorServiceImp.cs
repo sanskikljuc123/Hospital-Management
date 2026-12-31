@@ -148,6 +148,7 @@ namespace Services.DoctorService
                 Address = d.Address,
                 DepartmentId = d.DepartmentId,
                 ServiceIds = d.DoctorServices.Select(ds => ds.ServiceId).ToArray(),
+                AcceptsAppointments = d.User == null || d.User.IsActive,
                 // Administrators only: the controller leaves them out for every other role (Q-147 1).
                 Email = d.Email,
                 EmployeeNumber = d.EmployeeNumber,

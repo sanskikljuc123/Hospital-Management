@@ -7,7 +7,7 @@
   ],
   "file": "frontend-web/src/pages/Appointment/Appointment.tsx",
   "find": "{status === \"failed\" ? (",
-  "replace": "{status === \"failed\" && !unclosedView ? (",
+  "replace": "{status === \"failed\" && !view ? (",
   "level": "component",
   "tests": [
     "src/pages/Appointment/appointments.test.tsx > UnclosedAppointments_RequestFails_SaysUnavailableAndTheViewShowsTheError"

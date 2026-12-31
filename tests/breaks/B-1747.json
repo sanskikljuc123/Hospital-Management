@@ -1,0 +1,15 @@
+{
+  "id": "B-1747",
+  "control": "A started visit is not counted (R-055)",
+  "risks": [
+    "R-055"
+  ],
+  "file": "backend/Services/UserService/UserService.cs",
+  "find": "a.DoctorId == doctorId && a.ScheduledAt > now\n                && ",
+  "replace": "a.DoctorId == doctorId\n                && ",
+  "level": "api",
+  "tests": [
+    "InactiveDoctorTests.PutUserStatus_DoctorWithFutureAppointments_Returns200WithTheNumber_AndChangesNoAppointment"
+  ],
+  "expect_message": "Expected: Tuple (False, 2)"
+}

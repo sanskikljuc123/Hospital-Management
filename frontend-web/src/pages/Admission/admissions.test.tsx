@@ -23,6 +23,7 @@ import {
   openOptions,
   rowActionNames,
   stay,
+  stayDoctors,
   tableRows,
   type StayDto,
 } from "../../test/admissionTestKit";
@@ -170,6 +171,28 @@ describe("staff admit a patient to their own department @R-157 @R-166", () => {
         },
       ]);
     });
+  });
+
+  // Taking no new appointments says nothing about a stay: the responsible doctor is any doctor of the department (Q-219).
+  it("Admit_DoctorWhoTakesNoAppointments_IsStillOffered @R-055", async () => {
+    answerAdmissions({ list: [[]], me: [{ doctorId: 7, departmentIds: [2] }] });
+    server.use(
+      http.get(`${API}/doctor`, () =>
+        HttpResponse.json([
+          { ...stayDoctors[2], acceptsAppointments: false },
+          { ...stayDoctors[2], id: 11, lastName: "Doctor D" },
+        ]),
+      ),
+    );
+    const user = openAs("Doctor");
+    await press(user, "Admit a patient");
+    await dialog();
+
+    await user.click(screen.getByLabelText("Department"));
+    await pick(user, "Test Department B");
+    await user.click(screen.getByLabelText("Responsible doctor"));
+
+    expect(openOptions()).toEqual(["Test Doctor B", "Test Doctor D"]);
   });
 
   it("Admit_AsksTheOwnDepartmentsAgain_WhenTheDialogOpens", async () => {

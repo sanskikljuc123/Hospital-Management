@@ -49,6 +49,27 @@ public sealed class DoctorServiceTests : IDisposable
         _db.Nurses.AsNoTracking().OrderBy(n => n.Id).Select(n => new { n.Email, n.EmployeeNumber }).AsEnumerable()
             .Select(n => (n.Email, n.EmployeeNumber)).ToList();
 
+    [Theory]
+    [InlineData("no account", true)]
+    [InlineData("active", true)]
+    [InlineData("deactivated", false)]
+    [InlineData("deactivated, another role", false)]
+    [Trait("Risk", "R-055")]
+    [Trait("Scenario", "F-12.4")]
+    public async Task Doctors_AcceptsAppointments_IsFalseOnlyForADeactivatedAccount(string account, bool expected)
+    {
+        if (account != "no account")
+        {
+            var user = LinkBennett(BennettEmail);
+            user.IsActive = account == "active";
+            user.Role = account.EndsWith("another role", StringComparison.Ordinal) ? Domain.Constants.Roles.Patient : Domain.Constants.Roles.Doctor;
+            await _db.SaveChangesAsync();
+        }
+
+        Assert.Equal(expected, Assert.Single(await _service.GetAllAsync()).AcceptsAppointments);
+        Assert.Equal(expected, (await _service.GetByIdAsync(_doctorId))!.AcceptsAppointments);
+    }
+
     private User LinkBennett(string? accountEmail, string? profileEmail = BennettEmail)
     {
         var account = _db.AddUser("sub-bennett", "bennett.account", email: accountEmail);
