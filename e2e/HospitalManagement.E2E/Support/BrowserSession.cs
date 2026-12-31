@@ -26,8 +26,8 @@ public sealed class BrowserSession
 
     /// <summary>
     /// Fills the real Keycloak login form and waits until the app has read its answer: it shows a name, or "No access"
-    /// for an account without a hospital role (AuthGate). The address alone is waited for only until the browser is
-    /// there (Commit): the page's "load" event says nothing about the sign-in, and a run on 2026-12-31 never got it.
+    /// for an account without a hospital role (AuthGate). It does not use WaitForURLAsync, which also waits for the
+    /// page's "load" event, in this Playwright version even with WaitUntilState.Commit; a run on 2026-12-31 never got it.
     /// </summary>
     public async Task SignInAsync(string username, string password)
     {
@@ -35,9 +35,7 @@ public sealed class BrowserSession
         await KeycloakUsername.FillAsync(username);
         await Page.Locator("#password").FillAsync(password);
         await Page.Locator("#kc-login").ClickAsync();
-        await Page.WaitForURLAsync(url => url.StartsWith(E2EConfig.FrontendUrl, StringComparison.Ordinal),
-            new() { WaitUntil = WaitUntilState.Commit });
-        await Assertions.Expect(SignedInName.Or(Page.GetByText("No access", new() { Exact = true }))).ToBeVisibleAsync();
+        await SignedInName.Or(Page.GetByText("No access", new() { Exact = true })).WaitForAsync();
     }
 
     public async Task SignInFromStartAsync(string username, string password)
