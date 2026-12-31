@@ -98,6 +98,64 @@ public class ConcurrentAppointmentEditTests : IAsyncLifetime
         Assert.Equal(new[] { "Appointment.Updated", "Appointment.Created" }, await _data.AuditActionsAsync("Appointment", id));
     }
 
+    [Fact]
+    [Trait("Risk", "R-088")]
+    [Trait("Risk", "R-014")]
+    [Trait("Scenario", "F-06.3")]
+    public async Task CancelAppointment_TwiceAtOnce_IsDoneOnce_TheSecondGets409()
+    {
+        var patientId = await _data.CreatePatientAsync();
+        var id = await _data.CreateAppointmentAsync(patientId, await _data.CreateDoctorAsync(), daysAhead: 8);
+        using var admin = _data.Admin;
+
+        await AssertDoneOnceAsync(id, patientId, () => admin.PostAsync($"/api/Appointment/{id}/cancel", null),
+            "A Cancelled appointment cannot be cancelled", "Cancelled", "Appointment.Updated");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-088")]
+    [Trait("Risk", "R-022")]
+    [Trait("Scenario", "F-11.1")]
+    public async Task CorrectStatus_TwiceAtOnce_IsDoneOnce_TheSecondGets409()
+    {
+        var patientId = await _data.CreatePatientAsync();
+        var (doctor, doctorId) = await _data.LinkedDoctorAsync();
+        var id = await _data.StartedAppointmentAsync(patientId, doctorId);
+        using var admin = _data.Admin;
+        using var byDoctor = _factory.ClientFor(doctor);
+        var loaded = await byDoctor.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json);
+        using var missed = await byDoctor.PutAsJsonAsync($"/api/Appointment/{id}", TestData.UpdateBody(loaded, "NoShow"), TestData.Json);
+        Assert.Equal(HttpStatusCode.OK, missed.StatusCode); // rule 18
+
+        await AssertDoneOnceAsync(id, patientId, () => admin.PostAsJsonAsync($"/api/Appointment/{id}/correct-status",
+                new { status = "Completed", reason = "The visit took place" }, TestData.Json),
+            "A Completed appointment cannot be corrected to Completed", "Completed", "Appointment.StatusCorrected");
+    }
+
+    /// <summary>
+    /// Sends the same request twice while the test holds the appointment's row. The second looks at the status again after the
+    /// first one's commit, so the action is done, audited and notified once.
+    /// </summary>
+    private async Task AssertDoneOnceAsync(int id, int patientId, Func<Task<HttpResponseMessage>> send, string refusal, string status, string audited)
+    {
+        var auditBefore = await _data.AuditActionsAsync("Appointment", id);
+        var notificationsBefore = await _data.NotificationCountAsync(patientId);
+        await using var locked = await RowLockHolder.LockAppointmentAsync(_fixture.ConnectionString, id);
+        var sending = new[] { send(), send() };
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, locked.ProcessId, 2, TimeSpan.FromSeconds(30), "both requests to wait on the appointment row");
+        await locked.ReleaseAsync();
+        var responses = await Task.WhenAll(sending);
+
+        Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, responses.Select(r => r.StatusCode).Order().ToArray());
+        await ErrorBody.AssertRefusedAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict, refusal);
+        using var admin = _data.Admin;
+        var stored = await admin.GetFromJsonAsync<JsonElement>($"/api/Appointment/{id}", TestData.Json); // rule 20
+        Assert.Equal(status, stored.GetProperty("status").GetString());
+        Assert.Equal(new[] { audited }.Concat(auditBefore).ToArray(), await _data.AuditActionsAsync("Appointment", id));
+        Assert.Equal(notificationsBefore + 1, await _data.NotificationCountAsync(patientId));
+        foreach (var r in responses) r.Dispose();
+    }
+
     // Both requests look first (is the patient archived? has the patient a future appointment?) and then write, so without
     // the patient's lock both would succeed and an archived patient would have a visit again.
     [Theory]

@@ -1,0 +1,15 @@
+{
+  "id": "B-1794",
+  "control": "Reopening a stay locks the stay",
+  "risks": [
+    "R-160"
+  ],
+  "file": "backend/Services/AdmissionService/AdmissionService.cs",
+  "find": "var admission = await _context.FindAdmissionForUpdateAsync(id, cancellationToken);\n            if (admission == null) return NotFound(id);\n            if (admission.Status != AdmissionStatus.Discharged) return ServiceResult<AdmissionDto>.Conflict(NotDischarged)",
+  "replace": "var admission = await _context.Admissions.FindAsync(new object[] { id }, cancellationToken);\n            if (admission == null) return NotFound(id);\n            if (admission.Status != AdmissionStatus.Discharged) return ServiceResult<AdmissionDto>.Conflict(NotDischarged)",
+  "level": "api",
+  "tests": [
+    "AdmissionRaceTests.Reopening_TwiceAtOnce_IsDoneOnce"
+  ],
+  "expect_message": "Expected: Conflict"
+}

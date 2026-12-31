@@ -1,0 +1,15 @@
+{
+  "id": "B-1790",
+  "control": "The reason of a final appointment cannot be changed",
+  "risks": [
+    "R-014"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": " || dto.Reason != appointment.Reason",
+  "replace": "",
+  "level": "unit",
+  "tests": [
+    "AppointmentRulesTests.Update_OnlyTheReasonOfAFinalAppointment_IsConflict_AndNothingChanges"
+  ],
+  "expect_message": "(Conflict, \"A Completed appointment cannot be changed"
+}

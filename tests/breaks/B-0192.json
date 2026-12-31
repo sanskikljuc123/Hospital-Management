@@ -5,8 +5,8 @@
     "R-108"
   ],
   "file": "backend/Services/CareTeamService/CareTeam.cs",
-  "find": "            return a => (a.Status == AppointmentStatus.Scheduled\n                    || a.Status == AppointmentStatus.Confirmed\n                    || a.Status == AppointmentStatus.Completed)\n                && (",
-  "replace": "            return a => (",
+  "find": "            return a => (a.Status == AppointmentStatus.Scheduled\n                    || a.Status == AppointmentStatus.Confirmed\n                    || a.Status == AppointmentStatus.Completed)",
+  "replace": "            return a => (true)",
   "level": "unit",
   "tests": [
     {

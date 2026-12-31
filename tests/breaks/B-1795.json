@@ -1,0 +1,15 @@
+{
+  "id": "B-1795",
+  "control": "Emergency access is active only from its first instant",
+  "risks": [
+    "R-153"
+  ],
+  "file": "backend/Services/EmergencyAccessService/EmergencyAccessService.cs",
+  "find": "g.Holder!.KeycloakId == subject && g.StartsAt <= now && now",
+  "replace": "g.Holder!.KeycloakId == subject && now",
+  "level": "unit",
+  "tests": [
+    "EmergencyAccessServiceTests.ActiveGrant_1MicrosecondBeforeItsFirstInstant_IsNotActive_AndCannotBeEnded"
+  ],
+  "expect_message": "Assert.Null() Failure"
+}

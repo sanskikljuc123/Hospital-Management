@@ -1,0 +1,16 @@
+{
+  "id": "B-1792",
+  "control": "A status correction locks the appointment",
+  "risks": [
+    "R-088",
+    "R-022"
+  ],
+  "file": "backend/Services/AppointmentService/AppointmentService.cs",
+  "find": "var appointment = await _context.FindAppointmentForUpdateAsync(id, cancellationToken);\n            if (appointment == null) return ServiceResult<AppointmentDto>.NotFound($\"Appointment with ID {id} not found\");\n            if (!IsFinal",
+  "replace": "var appointment = await _context.Appointments.FindAsync(new object[] { id }, cancellationToken);\n            if (appointment == null) return ServiceResult<AppointmentDto>.NotFound($\"Appointment with ID {id} not found\");\n            if (!IsFinal",
+  "level": "api",
+  "tests": [
+    "ConcurrentAppointmentEditTests.CorrectStatus_TwiceAtOnce_IsDoneOnce_TheSecondGets409"
+  ],
+  "expect_message": "[OK, Conflict]"
+}
