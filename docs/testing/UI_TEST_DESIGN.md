@@ -4,7 +4,8 @@ A risk-based design for testing the web frontend: what can go wrong for a user, 
 at which level, and what is still unknown. It follows [TEST_STRATEGY.md](TEST_STRATEGY.md) and the
 evidence rules (every statement is a **Fact**, an **Assumption** or a **Question**). Implemented so far:
 UI-HP-04, UI-HP-05, UI-HP-06 and UI-BND-07 in `CatalogueEditing.feature`, UI-NEG-04, UI-NEG-06 and UI-SEC-03 in
-`CatalogueRoleActions.feature`, UI-NEG-02 and UI-NEG-03 in `CatalogueRefusals.feature` (2026-12-24, Q-m); as component tests (§5) UI-DI-02,
+`CatalogueRoleActions.feature`, UI-NEG-02 and UI-NEG-03 in `CatalogueRefusals.feature` (2026-12-24, Q-m), UI-ST-05 and
+the sign-in half of UI-ST-06 in `SessionExpiry.feature` (2026-12-31); as component tests (§5) UI-DI-02,
 UI-BND-07, part of UI-NEG-01 and the component halves of UI-NEG-02, UI-NEG-03, UI-DI-03, UI-NEG-09 and UI-REL-01
 (`catalogueErrors.test.tsx`); the rest is design. Every rating is a
 **proposal** for the test owner ([RISK_REGISTER.md](RISK_REGISTER.md) §1).
@@ -164,8 +165,8 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-ST-02 | Low | Back and forward keep the menu in step | Doctors → Patients → Back | Menu highlights Doctors | `defaultSelectedKeys` set only once (`SideMenu.tsx:36`) — *Assumption* | E2E | P3 |
 | UI-ST-03 | Low | Two tabs | Tab A adds a service; tab B already open | Behavior per Q-f (stale until reload is acceptable if documented); no crash | Crash, duplicate rows | E2E | P3 |
 | UI-ST-04 | High | Signed out, Back shows no data (F-13.3) | Partly in `SignIn.feature` → extend: after sign-out press Back | Login page; no table data in the DOM | Cached data after logout | E2E | P2 |
-| UI-ST-05 | High | Work past the access-token lifetime (F-13.1) | Stack with a short `accessTokenLifespan` (test realm) → wait past it → save | Save succeeds; token refreshed silently | Expired token sent; 401 | E2E | P2 |
-| UI-ST-06 | Low | Session ends while a form is filled (F-13.2) | Short SSO idle in a test realm → fill form → wait → submit | Per Q-e: input kept or a warning before redirect | Silent loss of input (`keycloak.ts:35`) | E2E | P3 |
+| UI-ST-05 | High | Work past the access-token lifetime (F-13.1) | Open a service's edit form → move the browser's clock past the token's lifetime → save | Save succeeds; token refreshed silently | Expired token sent; 401 | E2E (`SessionExpiry.feature`) | P2 |
+| UI-ST-06 | Low | Session ends while a form is filled (F-13.2) | Fill form → end the Keycloak session → move the browser's clock past the token's lifetime → submit | Sign-in page, nothing sent or saved, no data shown (tested); per Q-e: input kept or a warning before redirect (not tested) | Silent loss of input (`keycloak.ts:35`) | E2E (`SessionExpiry.feature`, without Q-e) | P3 |
 | UI-ST-07 | Medium | Close a half-edited form and reopen | Edit → change field → close → Edit again | Original values, not the abandoned edit | Stale form state | Comp | P2 |
 | UI-ST-08 | Medium | Create after Edit starts empty | Edit doctor A → close → Add | Empty form | Values from A leak into the new record | Comp | P2 |
 | UI-ST-09 | Medium | Role removed in Keycloak while signed in (R-052) | Remove role via Keycloak admin → keep working | Documented behavior: access until token expiry (≤ 900 s, realm file) | Access longer than the token lifetime | E2E | P3 |

@@ -149,6 +149,7 @@ namespace Services.AdmissionService
             // A transfer missed until after the discharge is entered on the closed stay, which stays closed (Q-209). The patient's
             // row is locked last, as in an admission, so an archive at the same moment waits or is seen here.
             var discharged = admission.Status == AdmissionStatus.Discharged;
+            // Rule mutant accepted: operand removed `discharged` : a patient with an open stay cannot be archived (PatientServiceImp.ArchiveAsync), so the check never refuses an open stay
             if (discharged && (await _context.FindPatientForUpdateAsync(admission.PatientId, cancellationToken))!.ArchivedAt != null)
                 return ServiceResult<AdmissionDto>.Conflict(PatientRules.Archived);
             var doctorId = dto.ResponsibleDoctorId!.Value;

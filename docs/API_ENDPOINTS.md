@@ -553,4 +553,4 @@ Actions: `User.Login`, `User.Provisioned`, `User.Activated`, `User.Deactivated`,
 Who may call which endpoint, endpoint by endpoint, with the per-record rules (*Own*, *Linked*, *Team*) and the answer for
 a token without a hospital role: [SECURITY_TESTING.md §2](testing/SECURITY_TESTING.md#2-role-by-endpoint-matrix).
 It is kept there only, next to the test that checks it (`AuthorizationMatrix.cs`), so the two cannot drift apart.
-What each sample user can do in the web frontend: the root [Readme](../Readme.md).
+What each sample user can do in the web frontend: [SAMPLE_DATA.md](SAMPLE_DATA.md#what-each-role-can-do).

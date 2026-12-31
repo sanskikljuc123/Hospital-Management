@@ -7,7 +7,7 @@ namespace HospitalManagement.E2E.Support;
 
 /// <summary>
 /// Creates and deletes temporary Keycloak users: one without a hospital role (BUSINESS_FLOWS F-01.6) and a patient
-/// whose email matches their patient record (R-008, Q-070). Uses the Keycloak
+/// whose email matches their patient record (R-008, Q-070). Also ends a session (F-13.2). Uses the Keycloak
 /// admin API of the master realm; the hospital realm itself allows no password grant (R-027).
 /// </summary>
 public sealed class KeycloakAdmin : IDisposable
@@ -56,6 +56,14 @@ public sealed class KeycloakAdmin : IDisposable
     {
         await AuthenticateAsync();
         (await _http.DeleteAsync($"/admin/realms/{E2EConfig.Realm}/users/{id}")).EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Ends one Keycloak session, so its refresh token is refused; the user's other sessions go on.</summary>
+    public async Task EndSessionAsync(string sessionId)
+    {
+        await AuthenticateAsync();
+        // An unknown session is answered with 404, so success also proves the session existed (rule 18).
+        (await _http.DeleteAsync($"/admin/realms/{E2EConfig.Realm}/sessions/{sessionId}")).EnsureSuccessStatusCode();
     }
 
     private async Task AuthenticateAsync()

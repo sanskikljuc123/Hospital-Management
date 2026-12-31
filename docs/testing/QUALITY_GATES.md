@@ -27,7 +27,7 @@ check.
 |---|---|---|
 | (a) | a risk with status `Covered` in [RISK_REGISTER.md](RISK_REGISTER.md) is not named by a test that is not skipped (`[Trait("Risk", "R-xxx")]`) **at the risk's level**: a Unit risk by a unit test, an API risk by an API test, a Component risk by a frontend component test (tag `@R-xxx` in its title or `describe`), an E2E risk by an E2E scenario. An E2E scenario (not run on every PR) cannot keep a Unit or API risk Covered | `scripts/check_test_gates.py` |
 | (b) | a `Risk` trait names a risk that does not exist | `scripts/check_test_gates.py` |
-| (c) | a path, `file:line` or code name cited in `backticks` in the agent and skill files, the testing documents, ARCHITECTURE or API_ENDPOINTS no longer exists (code names: agent and skill files only) | `scripts/check_doc_references.py` |
+| (c) | a path, `file:line` or code name cited in `backticks` in the agent and skill files, the testing documents, docs/README, SAMPLE_DATA, ARCHITECTURE or API_ENDPOINTS no longer exists (code names: agent and skill files only) | `scripts/check_doc_references.py` |
 | (d) | a required check named in §1 is not a job in `.github/workflows/`, or a job with a gate number in its name is not named in this document | `scripts/check_gate_names.py` |
 | (e) | an ID is not defined exactly once in the section that owns it, or a reference to it does not resolve | `scripts/check_ids.py` |
 | (f) | the hook that limits `qe-reviewer` to the listed Bash commands lets another command through, or does not block when the input cannot be read or the list cannot be loaded (README AI rule 1, R-073) | `.claude/hooks/restrict-agent-bash.test.mjs` |
@@ -117,7 +117,7 @@ check V3. Cite pull requests, not branch names: a branch is gone after merge. Fo
 **G4 (e) — every ID is defined once and every reference resolves** (`scripts/check_ids.py`, in the same CI job;
 its own tests are in `scripts/tests/`). The legend in [README.md → Identifiers](README.md#identifiers) says which
 section owns each kind of ID, and how a D-number is read (Q-037). The check reads the testing documents, ARCHITECTURE,
-API_ENDPOINTS, the root Readme, CLAUDE.md, the agent and skill files and every line of the tests (frontend test helpers
+API_ENDPOINTS, docs/README, SAMPLE_DATA, the root Readme, CLAUDE.md, the agent and skill files and every line of the tests (frontend test helpers
 included), so test data must not look like an ID (BUSINESS_FLOWS §4, Q-039); it fails when a file it reads is missing,
 so a rename cannot take a file out of the check. A row elsewhere, such as an accepted risk in RISK_REGISTER §5, is a
 reference, not a definition. It checks that an ID *exists*, not that its state is the same everywhere: a state is

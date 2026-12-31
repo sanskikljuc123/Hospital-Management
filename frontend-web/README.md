@@ -2,7 +2,7 @@
 
 The web frontend of Hospital Management: React 18, TypeScript, Redux Toolkit, antd, Vite, signed in through Keycloak.
 
-- **Run it:** the root [Readme](../Readme.md) → _Setting up the Frontend (Web)_.
+- **Run it:** [Getting started](../Readme.md#getting-started) in the root Readme; its settings: [docs/SAMPLE_DATA.md](../docs/SAMPLE_DATA.md#settings-of-the-web-frontend).
 - **Scripts:** `npm run dev`, `npm run build`, `npm run lint` (ESLint), `npm run format` and
   `npm run format:check` (Prettier), `npm test` (component tests, Vitest),
   `npx stryker run --mutate <files>` (mutation testing; it changes files in place while it runs, so commit or stash

@@ -58,7 +58,8 @@ DECISION_QUALIFIER = re.compile(r"\bARCHITECTURE\s$")  # "ARCHITECTURE D-9": the
 
 # The files that may name an ID, relative to the root. A missing one is a failure, so a rename cannot quietly
 # take a file out of the check.
-FILES = [ARCHITECTURE, pathlib.Path("docs/API_ENDPOINTS.md"), pathlib.Path("Readme.md"), pathlib.Path("CLAUDE.md")]
+FILES = [ARCHITECTURE, pathlib.Path("docs/API_ENDPOINTS.md"), pathlib.Path("docs/README.md"),
+         pathlib.Path("docs/SAMPLE_DATA.md"), pathlib.Path("Readme.md"), pathlib.Path("CLAUDE.md")]
 DIRECTORIES = [TESTING, pathlib.Path(".claude/agents"), pathlib.Path(".claude/skills"), pathlib.Path("backend/tests"),
                pathlib.Path("e2e"), pathlib.Path("frontend-web/src")]
 SKIP_DIRS = {".git", "bin", "obj", "node_modules", "dist", "TestResults", ".vs", "__pycache__", "StrykerOutput",
