@@ -132,7 +132,7 @@ namespace Data
                 // Older profiles without them are NULL, which the unique indexes allow more than once.
                 e.HasIndex(n => n.Email).IsUnique();
                 e.HasIndex(n => n.EmployeeNumber).IsUnique();
-                // As for doctors: a deleted department leaves the nurse without one, so she reaches no record (Q-140 4).
+                // As for doctors. The API deletes no department that still has a nurse (R-096).
                 e.HasOne(n => n.Department).WithMany()
                     .HasForeignKey(n => n.DepartmentId).OnDelete(DeleteBehavior.SetNull);
                 e.HasOne(n => n.User).WithMany()
@@ -145,7 +145,7 @@ namespace Data
                 e.Property(a => a.CreatedBy).HasMaxLength(64);
                 e.HasOne(a => a.Nurse).WithMany(n => n.Assignments)
                     .HasForeignKey(a => a.NurseId).OnDelete(DeleteBehavior.Restrict);
-                // A deleted department ends what the assignment gives at once; the row stays as history.
+                // The API deletes no department with an active assignment (R-096); an ended one stays as history without it.
                 e.HasOne(a => a.Department).WithMany()
                     .HasForeignKey(a => a.DepartmentId).OnDelete(DeleteBehavior.SetNull);
                 e.HasIndex(a => new { a.NurseId, a.EndsAt });

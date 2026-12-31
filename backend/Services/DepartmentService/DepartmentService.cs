@@ -14,21 +14,28 @@ namespace Services.DepartmentService
         Task<DepartmentDto?> GetByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<ServiceResult<DepartmentDto>> CreateAsync(DepartmentDto dto, CancellationToken cancellationToken = default);
         Task<ServiceResult<DepartmentDto>> UpdateAsync(int id, DepartmentDto dto, CancellationToken cancellationToken = default);
-        /// <summary>409 while a patient lies in the department; closed stays keep its number (R-160).</summary>
+        /// <summary>
+        /// 409 while a patient lies in the department (R-160) or it still has doctors, nurses, services or an active
+        /// temporary assignment (R-096); closed stays and appointments keep its number.
+        /// </summary>
         Task<ServiceResult<bool>> DeleteAsync(int id, CancellationToken cancellationToken = default);
     }
 
     public class DepartmentService : IDepartmentService
     {
         public const string HasOpenAdmission = "The department has an open admission and cannot be deleted";
+        public const string StillUsed = "The department still has doctors, nurses or services. Move them to another department, "
+            + "and end temporary assignments to it, before deleting it.";
 
         private readonly ApplicationDbContext _context;
         private readonly IAuditService _audit;
+        private readonly TimeProvider _time;
 
-        public DepartmentService(ApplicationDbContext context, IAuditService audit)
+        public DepartmentService(ApplicationDbContext context, IAuditService audit, TimeProvider time)
         {
             _context = context;
             _audit = audit;
+            _time = time;
         }
 
         public async Task<IReadOnlyList<DepartmentDto>> GetAllAsync(CancellationToken cancellationToken = default) =>
@@ -76,6 +83,13 @@ namespace Services.DepartmentService
             if (department == null) return ServiceResult<bool>.NotFound($"Department with ID {id} not found");
             if (await _context.Admissions.AnyAsync(a => a.DepartmentId == id && a.Status == AdmissionStatus.Admitted, cancellationToken))
                 return ServiceResult<bool>.Conflict(HasOpenAdmission);
+            // After the open stay: moving its doctors away first would leave nobody to discharge the patient (R-096).
+            var now = _time.GetUtcNow().UtcDateTime;
+            if (await _context.Doctors.AnyAsync(d => d.DepartmentId == id, cancellationToken)
+                || await _context.Nurses.AnyAsync(n => n.DepartmentId == id, cancellationToken)
+                || await _context.Services.AnyAsync(s => s.DepartmentId == id, cancellationToken)
+                || await _context.NurseAssignments.AnyAsync(a => a.DepartmentId == id && a.EndsAt > now, cancellationToken))
+                return ServiceResult<bool>.Conflict(StillUsed);
 
             _context.Departments.Remove(department);
             await _context.SaveChangesAsync(cancellationToken);

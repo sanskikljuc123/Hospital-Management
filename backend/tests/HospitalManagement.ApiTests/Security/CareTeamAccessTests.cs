@@ -3,6 +3,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HospitalManagement.ApiTests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace HospitalManagement.ApiTests.Security;
 
@@ -360,17 +362,22 @@ public class CareTeamAccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, newDepartmentAfterBooking.Status);
     }
 
+    // Only an empty department can be deleted (R-096), so its staff are moved first.
     [Fact]
     [Trait("Risk", "R-110")]
+    [Trait("Risk", "R-096")]
     [Trait("Scenario", "F-17.14")]
-    public async Task DeletedDepartment_ItsNursesLoseAccess_ItsDoctorsKeepTheirOwnPatients()
+    [Trait("Scenario", "F-15.7")]
+    public async Task DeletedDepartment_TheVisitKeepsItsNumber_ItsFormerNurseHasNoAccess_ItsFormerDoctorKeepsTheirOwnPatient()
     {
         var departmentZ = await _data.CreateDepartmentAsync();
-        var (doctor, _) = await _data.LinkedDoctorAsync(departmentZ);
-        var (nurse, _) = await _data.LinkedNurseAsync(departmentZ);
+        var (doctor, doctorId) = await _data.LinkedDoctorAsync(departmentZ);
+        var (nurse, nurseId) = await _data.LinkedNurseAsync(departmentZ);
         var patient = await _data.CreatePatientAsync();
         var record = await _data.CreateRecordAsync(doctor, patient, "Department Z");
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(nurse, $"/api/MedicalRecord/{record}")).Status); // rule 4
+        await _data.MoveDoctorAsync(doctorId, null);
+        await _data.MoveNurseAsync(nurseId, _departmentY);
         using var admin = _data.Admin;
 
         using var deleted = await admin.DeleteAsync($"/api/Department/{departmentZ}");
@@ -378,6 +385,10 @@ public class CareTeamAccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, deleted.StatusCode);
         Assert.Equal(EmptyForbidden, await GetAsync(nurse, $"/api/MedicalRecord/{record}"));
         Assert.Equal(HttpStatusCode.OK, (await GetAsync(doctor, $"/api/MedicalRecord/{record}")).Status);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Data.ApplicationDbContext>();
+        Assert.Equal(new int?[] { departmentZ },
+            await db.Appointments.AsNoTracking().Where(a => a.PatientId == patient).Select(a => a.DepartmentId).ToArrayAsync());
     }
 
     [Fact]
