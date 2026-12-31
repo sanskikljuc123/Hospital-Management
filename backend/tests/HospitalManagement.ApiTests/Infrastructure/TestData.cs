@@ -113,7 +113,7 @@ public sealed class TestData
     /// A new doctor profile, in <paramref name="departmentId"/> when one is given, with <paramref name="email"/> (an
     /// account to be linked carries the same one, Q-147) or a unique one, and a unique employee number.
     /// </summary>
-    public async Task<int> CreateDoctorAsync(int? departmentId = null, string? email = null)
+    public async Task<int> CreateDoctorAsync(int? departmentId = null, string? email = null, int[]? serviceIds = null)
     {
         using var admin = Admin;
         var tag = Guid.NewGuid().ToString("N")[..8];
@@ -124,7 +124,7 @@ public sealed class TestData
             birthday = "1980-01-01",
             address = "1 Test Street",
             departmentId,
-            serviceIds = Array.Empty<int>(),
+            serviceIds = serviceIds ?? Array.Empty<int>(),
             email = email ?? $"profile.{tag}@hospital.test",
             employeeNumber = $"TEST-D{tag}"
         }, Json);

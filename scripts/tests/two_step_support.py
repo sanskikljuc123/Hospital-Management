@@ -14,7 +14,8 @@ from unittest import mock
 
 FULL = None  # run_tests() without a filter: the whole API suite
 COMMAND = ["dotnet", "test", "backend/tests/HospitalManagement.ApiTests", "-c", "Release"]
-GREEN = ["survived", "survived"]  # both baselines pass
+GREEN = ["survived"]  # the baseline of the first step passes
+WHOLE_GREEN = ["survived"]  # so does the one of the whole suite, run before it judges its first mutant
 
 
 class TwoStepCases:
@@ -55,17 +56,36 @@ class TwoStepCases:
                     pass
             return code, calls, original, path.read_bytes(), output.getvalue()
 
-    def test_the_whole_suite_must_pass_before_anything_else_runs(self):
+    def test_the_whole_suite_must_pass_on_unchanged_code_before_it_judges_a_mutant(self):
         for baseline in ("killed", "error"):
             with self.subTest(baseline):
-                code, calls, original, _, _ = self.run_main([baseline])
-                self.assertEqual((1, [(FULL, original)]), (code, calls), "the baseline is the whole suite")
+                code, calls, original, final, output = self.run_main([*GREEN, "survived", baseline])
+                self.assertEqual([self.first_step, self.first_step, FULL], [selection for selection, _ in calls],
+                                 "nothing runs after a failed baseline of the whole suite")
+                self.assertNotEqual(original, calls[1][1], "precondition: the first step ran on the mutant")
+                self.assertEqual((1, original, original), (code, calls[2][1], final), "the baseline ran on the original")
+                self.assertIn("before the whole suite can judge Sample.cs:", output)
+                self.assertEqual([], [line for line in output.splitlines() if line.startswith("Sample.cs:")],
+                                 "the mutant gets no verdict")
 
-    def test_the_first_step_must_also_pass_on_unchanged_code(self):
+    def test_the_whole_suite_has_one_baseline_for_all_mutants(self):
+        code, calls, original, _, _ = self.run_main(
+            [*GREEN, "survived", *WHOLE_GREEN, "killed", "survived", "killed", "survived", "killed"])
+        first = self.first_step
+        self.assertEqual((0, [first, first, FULL, FULL, first, FULL, first, FULL]),
+                         (code, [selection for selection, _ in calls]))
+        self.assertEqual([0, 2], [i for i, (_, content) in enumerate(calls) if content == original],
+                         "only the two baselines run on the original")
+
+    def test_the_whole_suite_does_not_run_when_the_first_step_kills_every_mutant(self):
+        code, calls, _, _, _ = self.run_main(GREEN + ["killed"] * 3)
+        self.assertEqual((0, [self.first_step] * 4), (code, [selection for selection, _ in calls]))
+
+    def test_the_first_step_must_pass_on_unchanged_code_before_anything_else_runs(self):
         for baseline in ("killed", "error"):
             with self.subTest(baseline):
-                code, calls, original, _, output = self.run_main(["survived", baseline])
-                self.assertEqual((1, [(FULL, original), (self.first_step, original)]), (code, calls),
+                code, calls, original, _, output = self.run_main([baseline])
+                self.assertEqual((1, [(self.first_step, original)]), (code, calls),
                                  "no mutant may run after a failed first-step baseline")
                 self.assertIn(f"--filter {self.first_step}", output)
 
@@ -85,21 +105,23 @@ class TwoStepCases:
         )
         for results, expected_calls, verdict, expected_code in cases:
             with self.subTest(results):
+                if len(results) == 2:  # the whole suite judges, so its baseline runs between the two steps
+                    results, expected_calls = [results[0], *WHOLE_GREEN, results[1]], [first, FULL, FULL]
                 code, calls, _, _, output = self.run_main(GREEN + results + rest)
                 lines = [line for line in output.splitlines() if line.startswith("Sample.cs:")]
                 self.assertEqual(
-                    ([FULL, first, *expected_calls, first, first], verdict, expected_code),
+                    ([first, *expected_calls, first, first], verdict, expected_code),
                     ([selection for selection, _ in calls], lines[0].split(": ", 1)[1], code),
                     "calls, verdict and exit code")
 
     def test_the_file_stays_mutated_in_both_steps_and_is_restored(self):
-        _, calls, original, final, _ = self.run_main(GREEN + ["survived", "killed", "killed", "killed"])
-        self.assertNotEqual(original, calls[2][1], "the first step judges the mutant")
-        self.assertEqual(calls[2][1], calls[3][1], "the whole suite must judge the mutant, not the original")
+        _, calls, original, final, _ = self.run_main([*GREEN, "survived", *WHOLE_GREEN, "killed", "killed", "killed"])
+        self.assertNotEqual(original, calls[1][1], "the first step judges the mutant")
+        self.assertEqual(calls[1][1], calls[3][1], "the whole suite must judge the mutant, not the original")
         self.assertEqual(original, final)
 
     def test_the_file_is_restored_when_either_step_is_interrupted(self):
-        for results in ([KeyboardInterrupt], ["survived", KeyboardInterrupt]):
+        for results in ([KeyboardInterrupt], ["survived", *WHOLE_GREEN, KeyboardInterrupt]):
             with self.subTest(steps=len(results)):
                 code, calls, original, final, _ = self.run_main(GREEN + results)
                 self.assertIsNone(code, "the interrupt reached the caller")
@@ -108,7 +130,7 @@ class TwoStepCases:
                 self.assertEqual(original, final)
 
     def test_the_output_names_the_deciding_step_and_counts_whole_suite_runs(self):
-        _, _, _, _, output = self.run_main(GREEN + ["killed", "survived", "killed", "error"])
+        _, _, _, _, output = self.run_main([*GREEN, "killed", "survived", *WHOLE_GREEN, "killed", "error"])
         lines = [line.split(" ", 1)[1] for line in output.splitlines() if line.startswith("Sample.cs:")]
         self.assertEqual([f"{self.mutant_ids[0]}: killed (first step)", f"{self.mutant_ids[1]}: killed (whole suite)",
                           f"{self.mutant_ids[2]}: error (first step)"], lines)
@@ -120,7 +142,7 @@ class TwoStepCases:
         with tempfile.TemporaryDirectory() as folder:
             kills = pathlib.Path(folder) / "kills.jsonl"
             self.run_main([*GREEN, [self.in_first_step, self.in_first_step], "survived",
-                           [self.in_first_step, self.only_whole_suite], "survived", "survived"], kills=str(kills))
+                           *WHOLE_GREEN, [self.in_first_step, self.only_whole_suite], "survived", "survived"], kills=str(kills))
             found = [json.loads(line) for line in kills.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([(self.mutant_ids[0], [self.in_first_step]),
                           (self.mutant_ids[1], sorted([self.in_first_step, self.only_whole_suite]))],
@@ -165,11 +187,11 @@ class TwoStepCases:
         self.assertEqual(sorted(self.mutant_ids), sorted(judged))
 
     def test_a_survivor_fails_the_part_that_judges_it(self):
-        self.assertEqual(1, self.run_main([*GREEN, "survived", "survived"], "--part", "2/2")[0])
+        self.assertEqual(1, self.run_main([*GREEN, "survived", *WHOLE_GREEN, "survived"], "--part", "2/2")[0])
         self.assertEqual(0, self.run_main([*GREEN, "killed"], "--part", "2/2")[0], "positive control")
 
     def test_a_part_without_a_mutant_runs_no_test_and_says_so(self):
-        # Positive control: test_a_part_judges_its_own_mutants_and_the_parts_together_judge_them_all runs both baselines.
+        # Positive control: test_a_part_judges_its_own_mutants_and_the_parts_together_judge_them_all runs the first baseline.
         code, calls, _, _, output = self.run_main([], "--part", "4/4")
         self.assertEqual((0, []), (code, calls))
         self.assertIn("Part 4 of 4: 0 of the 3 mutant(s); the other parts judge the rest.", output)

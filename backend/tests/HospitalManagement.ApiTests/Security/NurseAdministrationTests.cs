@@ -15,11 +15,13 @@ namespace HospitalManagement.ApiTests.Security;
 [Trait("Category", "Security")]
 public class NurseAdministrationTests
 {
+    private readonly ApiFixture _fixture;
     private readonly ApiFactory _factory;
     private readonly TestData _data;
 
     public NurseAdministrationTests(ApiFixture fixture)
     {
+        _fixture = fixture;
         _factory = fixture.Factory;
         _data = new TestData(_factory);
     }
@@ -127,6 +129,40 @@ public class NurseAdministrationTests
         var problem = ErrorBody.AssertRevealsNothing(response, await response.Content.ReadAsStringAsync(), HttpStatusCode.NotFound, []);
         Assert.Equal("The nurse has no active assignment", problem.GetProperty("detail").GetString());
         Assert.Equal(new[] { "Nurse.Created" }, await _data.AuditActionsAsync("Nurse", nurseId));
+    }
+
+    [Fact]
+    [Trait("Risk", "R-128")]
+    [Trait("Scenario", "F-17.25")]
+    public async Task UpdateNurse_EmailWhileTheAccountIsBeingLinked_Returns409_AndTheEmailStays()
+    {
+        var account = TestUser.Nurse();
+        var userId = await _data.ProvisionAsync(account);
+        var nurseId = await _data.CreateNurseAsync(await _data.CreateDepartmentAsync(), account.Email);
+        using var admin = _data.Admin;
+        var before = await NurseAsync(nurseId);
+        var body = new
+        {
+            firstName = "Test", lastName = "Nurse", departmentId = before.GetProperty("departmentId").GetInt32(),
+            email = UniqueEmail(), employeeNumber = before.GetProperty("employeeNumber").GetString()
+        };
+
+        HttpResponseMessage response;
+        await using (var linking = await RowLockHolder.LinkNurseUncommittedAsync(_fixture.ConnectionString, nurseId, userId))
+        {
+            var saving = admin.PutAsJsonAsync($"/api/Nurse/{nurseId}", body, TestData.Json);
+            await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, linking.ProcessId, 1, TimeSpan.FromSeconds(30),
+                "the email change to wait on the nurse's row");
+            await linking.ReleaseAsync();
+            response = await saving;
+        }
+
+        await ErrorBody.AssertRefusedAsync(response, HttpStatusCode.Conflict,
+            "The email of a nurse who is linked to an account cannot be changed. Remove the link first.");
+        Assert.Equal(new[] { userId }, await _data.UsersLinkedToNurseAsync(nurseId)); // rule 18: the link was saved first
+        Assert.Equal(account.Email, (await NurseAsync(nurseId)).GetProperty("email").GetString());
+        Assert.Equal(new[] { "Nurse.Created" }, await _data.AuditActionsAsync("Nurse", nurseId));
+        response.Dispose();
     }
 
     [Theory]

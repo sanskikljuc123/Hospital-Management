@@ -34,7 +34,7 @@ public sealed class PatientRegistrySteps : IDisposable
     [Given("another patient is registered")]
     public async Task AnotherPatientRegistered()
     {
-        await _signedIn.SignInAsync(Accounts.Admin);
+        await _signedIn.SignInAsync(Person.Administrator);
         _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
         var (serviceStatus, service) = await _admin.PostAsync("/api/Service", new { name = $"E2E service {_tag}", description = "E2E" });
         Assert.Equal(HttpStatusCode.Created, serviceStatus);

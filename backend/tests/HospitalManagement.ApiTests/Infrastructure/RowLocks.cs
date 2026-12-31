@@ -59,6 +59,19 @@ public sealed class RowLockHolder : IAsyncDisposable
     public static Task<RowLockHolder> DeactivateUserUncommittedAsync(string connectionString, int userId) =>
         LockAsync(connectionString, """UPDATE "Users" SET "IsActive" = false WHERE "Id" = @id RETURNING 1""", userId);
 
+    /// <summary>A nurse profile linked to an account, not saved yet: committed on release (R-128).</summary>
+    public static async Task<RowLockHolder> LinkNurseUncommittedAsync(string connectionString, int nurseId, int userId)
+    {
+        var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        var transaction = await connection.BeginTransactionAsync();
+        await using var link = new NpgsqlCommand("""UPDATE "Nurses" SET "UserId" = @user WHERE "Id" = @id""", connection, transaction);
+        link.Parameters.AddWithValue("id", nurseId);
+        link.Parameters.AddWithValue("user", userId);
+        Assert.Equal(1, await link.ExecuteNonQueryAsync());
+        return new RowLockHolder(connection, transaction);
+    }
+
     /// <summary>An uncommitted profile: inserts of the same Keycloak id wait until it is rolled back.</summary>
     public static async Task<RowLockHolder> InsertUserUncommittedAsync(string connectionString, string keycloakId)
     {
