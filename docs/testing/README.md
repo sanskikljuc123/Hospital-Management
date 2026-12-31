@@ -264,15 +264,8 @@ That contradiction became question **Q-017**; the test owner answered "follow F-
    pull request, change a risk rating or run in CI. One exception, decided by the test owner on 2026-11-27:
    `qe-reviewer` may run commands to check a claim, and only these: the .NET test projects (`dotnet test`, also
    for one class or test), the component tests, the gate scripts with `-I` and their unit tests, and the hook's own
-   tests. A hook in its frontmatter denies every other Bash command (`.claude/hooks/restrict-agent-bash.mjs`, list
-   in `.claude/hooks/agent-bash-policy.mjs`, tests in `.claude/hooks/restrict-agent-bash.test.mjs`).
-   - **What it does not change:** the allowed commands still pass through the session's own permission rules.
-     That is a prompt, unless an allow rule or the permission mode skips it. The hook never approves anything.
-   - **What the commands write:** they build the code (`bin/`, `obj/`, test results), but they do not change
-     source files. They run the code and scripts of the branch under review, including the hook's own list.
-   - **When the hook does not protect:** the hook is skipped if the folder is not trusted in Claude Code, and it
-     cannot block if `node` does not start. The permission rules are then the only check. In every other failure
-     (unreadable input, a missing list, an error in the check) it blocks the command.
+   tests. A hook denies every other Bash command, and has limits of its own:
+   [How these limits are enforced](#how-these-limits-are-enforced).
 2. **People decide.** A person accepts every risk rating, every test and every merge. Code owners review and merge
    pull requests ([.github/CODEOWNERS](../../.github/CODEOWNERS)).
 3. **Agent output is a proposal.** Every statement is labelled *Fact* (with a citation), *Assumption* or
@@ -280,14 +273,8 @@ That contradiction became question **Q-017**; the test owner answered "follow F-
 4. **Agents never weaken a test.** They never propose retries, skips, longer timeouts, broader assertions
    or deleting a failing test as a fix.
 5. **No secrets or real patient data** are given to an agent. Test data is synthetic. This is enforced, not
-   only asked for: [.claude/settings.json](../../.claude/settings.json) denies the Read tool on the local `.env` files
-   and key files and the Edit tool on the two `.env` files, and a PreToolUse hook (`.claude/hooks/deny-secret-files.mjs`, rules in
-   `.claude/hooks/secret-files-policy.mjs`, tests in `.claude/hooks/secret-files.test.mjs`, run in G4 f) denies any
-   Bash or PowerShell command that names one (`cat`, `head`, `Get-Content`, `grep`, a copy), for every Claude session in
-   this repository (risk R-078). The hook blocks when it cannot check; it cannot block if `node` does not start. It
-   sees file *names*: a command that reads a secret file without naming it (a recursive `grep`, `cat *`,
-   `docker compose config`, which prints the resolved `.env` values) is not caught, and a commit message or
-   pull request text that names `.env` is refused too (use `-F <file>` or `--body-file`).
+   only asked for: a session cannot read the local `.env` and key files with the Read tool, and a hook denies a shell
+   command that names one. What the hook cannot catch: [How these limits are enforced](#how-these-limits-are-enforced).
 6. **The implementer is governed too.** The rules above cover the three agents. The session that
    changes code — a person, or an AI coding session such as Claude Code — follows
    [The implementer](#the-implementer) below.
@@ -322,9 +309,8 @@ Rules for an AI implementer:
 5. **Work is visible.** The PR says which agents ran and what they found.
 6. **Limits are enforced where possible.** [.claude/settings.json](../../.claude/settings.json) denies
    force pushes, direct pushes to `master` and `git reset --hard`, and asks the person before every commit,
-   push, merge and rebase, in the Bash and the PowerShell tool alike (a test in `.claude/hooks/secret-files.test.mjs`
-   fails when a Bash rule has no PowerShell twin). These rules match command prefixes, so they guard against mistakes,
-   not against a session that sets out to get around them; branch protection on GitHub is the control that holds.
+   push, merge and rebase, in the Bash and the PowerShell tool alike.
+   What these rules cannot stop: [How these limits are enforced](#how-these-limits-are-enforced).
 7. **The status is asked at once.** Decided by the test owner on 2026-12-24, because solved Medium and Low risks had
    stayed `Proposed` and no gate reports that. When a pull request adds the control or the last missing test of a risk,
    whatever its rating, the implementer asks the test owner in that pull request, before it is merged, whether the risk
@@ -336,6 +322,37 @@ Rules for an AI implementer:
    text, a confusing step, a user who cannot reach the goal. It gives the person who merges the pictures and short
    findings, and that person judges them. Trying it proves nothing and replaces no test. It does not apply to tests,
    documents or a change the user cannot see.
+
+## How these limits are enforced
+
+Details of three rules above; open this when a command is refused or you change a hook.
+
+**The commands of `qe-reviewer` (AI rule 1).** A hook in its frontmatter denies every other Bash command
+(`.claude/hooks/restrict-agent-bash.mjs`, list in `.claude/hooks/agent-bash-policy.mjs`, tests in
+`.claude/hooks/restrict-agent-bash.test.mjs`).
+
+- **What it does not change:** the allowed commands still pass through the session's own permission rules.
+  That is a prompt, unless an allow rule or the permission mode skips it. The hook never approves anything.
+- **What the commands write:** they build the code (`bin/`, `obj/`, test results), but they do not change
+  source files. They run the code and scripts of the branch under review, including the hook's own list.
+- **When the hook does not protect:** the hook is skipped if the folder is not trusted in Claude Code, and it
+  cannot block if `node` does not start. The permission rules are then the only check. In every other failure
+  (unreadable input, a missing list, an error in the check) it blocks the command.
+
+**Secret files (AI rule 5).** [.claude/settings.json](../../.claude/settings.json) denies the Read tool on the local
+`.env` files and key files and the Edit tool on the two `.env` files, and a PreToolUse hook
+(`.claude/hooks/deny-secret-files.mjs`, rules in `.claude/hooks/secret-files-policy.mjs`, tests in
+`.claude/hooks/secret-files.test.mjs`, run in G4 f) denies any Bash or PowerShell command that names one (`cat`,
+`head`, `Get-Content`, `grep`, a copy), for every Claude session in this repository (risk R-078).
+
+- The hook blocks when it cannot check; it cannot block if `node` does not start.
+- It sees file *names*: a command that reads a secret file without naming it (a recursive `grep`, `cat *`,
+  `docker compose config`, which prints the resolved `.env` values) is not caught.
+- A commit message or pull request text that names `.env` is refused too (use `-F <file>` or `--body-file`).
+
+**Git commands (The implementer, rule 6).** A test in `.claude/hooks/secret-files.test.mjs` fails when a Bash rule has
+no PowerShell twin. These rules match command prefixes, so they guard against mistakes, not against a session that
+sets out to get around them; branch protection on GitHub is the control that holds.
 
 ## Agents and skills
 
