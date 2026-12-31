@@ -137,7 +137,7 @@ jobs:
               || echo "$changed" | grep -Eq "$infrastructure_setup"; then echo "infrastructure=true" >> "$GITHUB_OUTPUT"; fi
           data="^(backend/Data/([^/]+Locking|OwnTransaction)\.cs\$|backend/tests/HospitalManagement\.ApiTests/stryker-config\.data\.json\$|$setup)"
           if echo "$changed" | grep -Eq "$data"; then echo "data=true" >> "$GITHUB_OUTPUT"; fi
-          # The code of the controllers and of Program.cs (Q-219), besides the [Authorize] attributes above.
+          # The code of the controllers and of Program.cs (Q-220), besides the [Authorize] attributes above.
           endpoints="^(backend/api/(Controllers/[^/]+|Program)\.cs\$|backend/tests/HospitalManagement\.ApiTests/stryker-config\.endpoints\.json\$|$setup)"
           if echo "$changed" | grep -Eq "$endpoints"; then echo "endpoints=true" >> "$GITHUB_OUTPUT"; fi
           # The DTOs whose validation attributes are mutated (scripts/validation_mutants.py). When only the script or this
@@ -296,7 +296,7 @@ jobs:
           --since:"$BASE_SHA" --break-at 0 --output "$RUNNER_TEMP/stryker-data"
 
       # What the endpoints do besides the attributes: the care-team check before anything else, the answer of each result,
-      # the settings in Program.cs (Q-219).
+      # the settings in Program.cs (Q-220).
       - name: Controllers and Program.cs, Stryker.NET with the API tests
         env:
           TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
@@ -575,7 +575,7 @@ jobs:
           path: backend/tests/HospitalManagement.ApiTests/StrykerOutput/**/reports
           retention-days: 30
 
-  # The code of the controllers and of Program.cs against the API tests (Q-219). Their [Authorize] attributes are the job
+  # The code of the controllers and of Program.cs against the API tests (Q-220). Their [Authorize] attributes are the job
   # *Authorization attribute mutants*.
   stryker-endpoints:
     name: Stryker.NET mutation score, controllers and Program.cs

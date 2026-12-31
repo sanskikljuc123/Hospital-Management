@@ -42,7 +42,7 @@ EXAMPLES = {
     "path/file.cs:line", "file:line", "backend/api/Controllers/X.cs:42", "Method_or_Endpoint_Condition_ExpectedResult",
 }
 # Named on purpose although they are gone: the register records that they were deleted (R-030, Q-009), and the break
-# catalog is the history behind older red evidence (Q-219).
+# catalog is the history behind older red evidence (Q-220).
 DELETED_ON_PURPOSE = {"AppDesktop/", "GestionHopitalSQL/", "tests/breaks/", "tests/breaks/B-1001.json", "B-1077.json",
                       "scripts/red_evidence.py", "red_evidence.py"}
 FILE_SUFFIXES = (".md", ".cs", ".yml", ".yaml", ".json", ".ts", ".tsx", ".py", ".feature", ".csproj", ".sln", ".ps1", ".sh")

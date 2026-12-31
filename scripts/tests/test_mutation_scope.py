@@ -53,7 +53,7 @@ class InfrastructureScope(unittest.TestCase):
         self.assertEqual(["**/*Locking.cs", "**/OwnTransaction.cs"], data["mutate"])
 
     def test_every_controller_and_program_are_mutated(self):
-        endpoints = config("stryker-config.endpoints.json")  # Q-219
+        endpoints = config("stryker-config.endpoints.json")  # Q-220
         self.assertEqual("api.csproj", endpoints["project"])
         self.assertEqual(["**/Controllers/*.cs", "**/Program.cs"], endpoints["mutate"])
 

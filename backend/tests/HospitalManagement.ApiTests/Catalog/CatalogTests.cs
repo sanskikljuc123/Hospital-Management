@@ -22,7 +22,7 @@ public class CatalogTests : IAsyncLifetime
     private static readonly Dictionary<string, string[]> DocumentedFields = new()
     {
         // As a nurse reads it: the directory entry, without birthday and address (Q-148, Q-151).
-        ["/api/Doctor"] = ["id", "firstName", "lastName", "departmentId", "serviceIds"],
+        ["/api/Doctor"] = ["id", "firstName", "lastName", "departmentId", "serviceIds", "acceptsAppointments"],
         ["/api/Patient"] = ["id", "firstName", "lastName", "dateOfBirth", "phone", "email", "serviceId", "serviceName", "archivedAt"],
         ["/api/Service"] = ["id", "name", "description", "departmentId"],
     };

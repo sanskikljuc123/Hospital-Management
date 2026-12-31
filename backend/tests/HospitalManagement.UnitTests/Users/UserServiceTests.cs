@@ -27,7 +27,7 @@ public sealed class UserServiceTests : IDisposable
     private UserService Service => ServiceOf(_db, _caller, _cache);
 
     private UserService ServiceOf(ApplicationDbContext db, FakeCaller caller, IMemoryCache cache) =>
-        new(db, caller, _audit, cache, new CareTeamService(db, caller, _clock));
+        new(db, caller, _audit, cache, new CareTeamService(db, caller, _clock), _clock);
 
     public void Dispose()
     {
@@ -235,6 +235,89 @@ public sealed class UserServiceTests : IDisposable
         await Service.SetActiveAsync(user.Id, true);
 
         Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData("Scheduled", 1, "this doctor", 1)]
+    [InlineData("Confirmed", 1, "this doctor", 1)]
+    [InlineData("Scheduled", 0, "this doctor", 0)] // starts exactly now
+    [InlineData("Scheduled", -1, "this doctor", 0)]
+    [InlineData("Completed", 1, "this doctor", 0)]
+    [InlineData("Cancelled", 1, "this doctor", 0)]
+    [InlineData("NoShow", 1, "this doctor", 0)]
+    [InlineData("Scheduled", 1, "another doctor", 0)]
+    [InlineData("Scheduled", 1, "no doctor profile", 0)]
+    [InlineData("Scheduled", 1, "already inactive", 1)]
+    [Trait("Risk", "R-055")]
+    [Trait("Scenario", "F-12.2")]
+    public async Task Deactivate_ReturnsTheNumberOfTheDoctorsFutureAppointments(string status, int ticksFromNow, string of, int expected)
+    {
+        var account = _db.AddUser("sub-doctor", "doctor.user", isActive: of != "already inactive");
+        var doctor = _db.AddDoctor("Own");
+        doctor.UserId = of == "no doctor profile" ? null : account.Id;
+        var start = TestClock.Now.UtcDateTime.AddTicks(ticksFromNow);
+        _db.Appointments.Add(new Appointment
+        {
+            PatientId = _db.AddPatient(_db.AddService().Id).Id, DoctorId = of == "another doctor" ? _db.AddDoctor("Other").Id : doctor.Id,
+            ScheduledAt = start, DurationMinutes = 30, EndsAt = start.AddMinutes(30), Status = Enum.Parse<AppointmentStatus>(status)
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await Service.SetActiveAsync(account.Id, false);
+
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
+        Assert.Equal(expected, result.Value!.FutureAppointments);
+        Assert.False((await _db.Users.AsNoTracking().SingleAsync()).IsActive, "the account must be stored as inactive");
+    }
+
+    // ---------- The doctor link of a deactivated account (Q-219) ----------
+
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("replace")]
+    [InlineData("add")]
+    [Trait("Risk", "R-055")]
+    [Trait("Risk", "R-131")]
+    [Trait("Risk", "R-173")]
+    [Trait("Scenario", "F-12.5")]
+    public async Task Link_DoctorLinkOfADeactivatedAccountChanged_IsConflict_AndKeepsTheLinks(string change)
+    {
+        var account = _db.AddUser("sub-doctor", "doctor.user", isActive: false, email: "left.doctor@hospital.test");
+        account.Role = Roles.Doctor;
+        var (own, other) = (_db.AddDoctor("Own"), _db.AddDoctor("Other", email: "left.doctor@hospital.test"));
+        own.UserId = change == "add" ? null : account.Id;
+        await _db.SaveChangesAsync();
+
+        var result = await Service.LinkAsync(account.Id, new UserLinkDto { DoctorId = change == "remove" ? null : other.Id });
+
+        Assert.Equal((ResultStatus.Conflict, "Reactivate the account before changing its doctor link."), (result.Status, result.Error));
+        // Rule 5; positive control: Link_DeactivatedAccountWithTheDoctorLinkUnchanged_IsAccepted.
+        Assert.Equal(new[] { change == "add" ? (int?)null : account.Id, null },
+            await _db.Doctors.AsNoTracking().OrderBy(d => d.Id).Select(d => d.UserId).ToArrayAsync());
+        Assert.False((await _db.Users.AsNoTracking().SingleAsync()).DoctorAutoLinkBlocked, "a refused change must not block the link at sign-in");
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Risk", "R-055")]
+    [Trait("Risk", "R-173")]
+    [Trait("Scenario", "F-12.5")]
+    public async Task Link_DeactivatedAccountWithTheDoctorLinkUnchanged_IsAccepted(bool hasDoctor)
+    {
+        var account = _db.AddUser("sub-doctor", "doctor.user", isActive: false, email: "left.doctor@hospital.test");
+        var doctor = _db.AddDoctor("Own");
+        doctor.UserId = hasDoctor ? account.Id : null;
+        var patient = _db.AddPatient(_db.AddService().Id, email: "left.doctor@hospital.test");
+        await _db.SaveChangesAsync();
+        int? doctorId = hasDoctor ? doctor.Id : null;
+
+        var result = await Service.LinkAsync(account.Id, new UserLinkDto { DoctorId = doctorId, PatientId = patient.Id });
+
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
+        Assert.Equal((doctorId, (int?)patient.Id), (result.Value!.DoctorId, result.Value.PatientId));
+        Assert.Equal(new[] { AuditActions.UserLinked }, _audit.Actions.ToArray());
     }
 
     // ---------- Linking (F-01.4, F-01.5) ----------

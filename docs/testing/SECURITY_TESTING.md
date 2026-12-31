@@ -41,7 +41,7 @@ deactivated accounts and for tokens without a hospital role (R-015: `DefaultPoli
 
 | Endpoint | Admin | Doctor | Nurse | Patient | No role | Risks |
 |---|---|---|---|---|---|---|
-| `GET /api/Appointment` | Yes | Yes | Yes | Own (filtered list) | 403 | R-002, R-169 |
+| `GET /api/Appointment` | Yes | Yes | Yes | Own (filtered list) | 403 | R-002, R-169, R-175 |
 | `GET /api/Appointment/{id}` | Yes | Yes | Yes | Own | 403 | R-002, R-004, R-169 |
 | `POST /api/Appointment` | Yes | Yes | Yes | Own (`patientId` must be theirs) | 403 | R-002, R-089 |
 | `PUT /api/Appointment/{id}` | Yes | Yes | Yes | 403 | 403 | R-014, R-088 |
@@ -123,7 +123,7 @@ For every endpoint marked **Own**, test with two linked patients A and B and one
 | A Patient-only account with a verified email signs in, one active, unlinked patient has its email | Linked to that patient only (`UserAutoLinkTests`, Q-105); not with an unverified email, another role as well, or after an admin removed the link |
 | A Nurse-only account with a verified email signs in, one unlinked nurse profile has its email | Linked to that profile only, `User.AutoLinked` audited with the nurse id (`UserAutoLinkTests`, `UserServiceTests`, Q-146); not with an unverified email, another role as well, a profile or account already linked, or after an admin removed the nurse link; an admin link to a profile with another email, or of an account whose role is not Nurse, is 409 |
 | A Doctor-only account with a verified email signs in, one unlinked doctor profile has its email | Linked to that profile only, `User.AutoLinked` audited with the doctor id (`UserAutoLinkTests`, `UserServiceTests`, Q-147); not with an unverified email, another role as well, a doctor or nurse link already, a profile linked to another account, or after an admin removed the doctor link; a new admin link to a profile with another email, or of an account whose role is not Doctor, is 409 |
-| A doctor, nurse or patient reads `GET /api/Doctor` or `GET /api/Doctor/{id}` | Only `id`, `firstName`, `lastName`, `departmentId` and `serviceIds`: no `email`, `employeeNumber`, `linkedUserName`, `birthday` or `address`; only Admin gets them (`DoctorAdministrationTests`, Q-147, Q-148, Q-151, R-132, R-068) |
+| A doctor, nurse or patient reads `GET /api/Doctor` or `GET /api/Doctor/{id}` | Only `id`, `firstName`, `lastName`, `departmentId`, `serviceIds` and `acceptsAppointments`: no `email`, `employeeNumber`, `linkedUserName`, `birthday` or `address`; only Admin gets them (`DoctorAdministrationTests`, Q-147, Q-148, Q-151, R-132, R-068) |
 | A asks for their own cancelled stay (F-22.13) | 403 by id, the same as an unknown one, and not listed; staff see it (`AdmissionTests`, Q-181, R-162) |
 | Staff requests an ID that does not exist | 404 |
 
@@ -253,7 +253,7 @@ Each case must return **401** on a protected endpoint:
 
 A user deactivated through `PUT /api/User/{id}/status` gets **403 "Account deactivated"** on every
 `/api/*` endpoint on their next request, including `GET /api/User/me`, with a token that is otherwise valid. A request whose
-account check is still running at that moment is refused too (F-12.1).
+account check is still running at that moment is refused too (F-12.1). A deactivated doctor takes no new appointments (F-12.2).
 
 ## 6. Data exposure (R-017)
 

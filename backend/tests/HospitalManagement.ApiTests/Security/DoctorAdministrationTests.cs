@@ -22,7 +22,7 @@ public class DoctorAdministrationTests
 
     // What every role but Admin reads about a doctor: a closed list, without the HR fields (Q-147 1) and without the
     // birthday and home address (Q-148, Q-151).
-    private static readonly string[] PublicFields = ["id", "firstName", "lastName", "departmentId", "serviceIds"];
+    private static readonly string[] PublicFields = ["id", "firstName", "lastName", "departmentId", "serviceIds", "acceptsAppointments"];
 
     private readonly ApiFactory _factory;
     private readonly TestData _data;
@@ -195,6 +195,30 @@ public class DoctorAdministrationTests
         { "a nurse", "list" }, { "a nurse", "by id" },
         { "a patient", "list" }, { "a patient", "by id" },
     };
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Nurse")]
+    [InlineData("Patient")]
+    [Trait("Risk", "R-055")]
+    [Trait("Risk", "R-132")]
+    [Trait("Scenario", "F-12.4")]
+    public async Task GetDoctor_AcceptsAppointments_IsTheSameForEveryRole(string role)
+    {
+        var (left, leftId) = await _data.LinkedDoctorAsync();
+        var (_, activeId) = await _data.LinkedDoctorAsync();
+        using var admin = _data.Admin;
+        using var deactivated = await admin.PutAsJsonAsync($"/api/User/{await _data.ProvisionAsync(left)}/status", new { isActive = false }, TestData.Json);
+        Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode); // setup (rule 18)
+        using var client = _factory.ClientFor(TestUser.Create("reader", role));
+
+        var list = (await client.GetFromJsonAsync<JsonElement>("/api/Doctor", TestData.Json)).EnumerateArray()
+            .ToDictionary(d => d.GetProperty("id").GetInt32(), d => d.GetProperty("acceptsAppointments").GetBoolean());
+        var single = await client.GetFromJsonAsync<JsonElement>($"/api/Doctor/{leftId}", TestData.Json);
+
+        Assert.Equal((false, true), (list[leftId], list[activeId]));
+        Assert.False(single.GetProperty("acceptsAppointments").GetBoolean(), "a doctor with a deactivated account takes no appointments");
+    }
 
     [Theory]
     [MemberData(nameof(NonAdminReads))]

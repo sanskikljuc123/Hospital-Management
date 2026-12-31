@@ -48,9 +48,12 @@ namespace api.Controllers
             return user == null ? NotFoundProblem($"User with ID {id} not found") : Ok(user);
         }
 
-        /// <summary>Activates or deactivates an account. Deactivated users get 403 on every request.</summary>
+        /// <summary>
+        /// Activates or deactivates an account. Deactivated users get 403 on every request. The answer says how many future
+        /// appointments the linked doctor still has; staff move or cancel them (R-055).
+        /// </summary>
         [HttpPut("{id}/status")]
-        [ProducesResponseType<UserDto>(StatusCodes.Status200OK)]
+        [ProducesResponseType<UserStatusResultDto>(StatusCodes.Status200OK)]
         [Authorize(Policy = Policies.AdminOnly)]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
         [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]

@@ -306,6 +306,32 @@ public class BolaTests : IAsyncLifetime
     [Fact]
     [Trait("Risk", "R-002")]
     [Trait("Risk", "R-017")]
+    [Trait("Risk", "R-055")]
+    [Trait("Risk", "R-175")]
+    [Trait("Scenario", "F-10.1")]
+    public async Task Patient_ListsAppointmentsOfInactiveDoctors_GetsTheSameOwnList()
+    {
+        var (left, leftId) = await _data.LinkedDoctorAsync();
+        var visit = await _data.CreateAppointmentAsync(_patientAId, leftId, daysAhead: 9);
+        using var admin = _data.Admin;
+        using var deactivated = await admin.PutAsJsonAsync($"/api/User/{await _data.ProvisionAsync(left)}/status", new { isActive = false }, TestData.Json);
+        Assert.Equal(HttpStatusCode.OK, deactivated.StatusCode); // setup (rule 18)
+        using var nurse = _factory.ClientFor(TestUser.Nurse());
+        using var client = _factory.ClientFor(_patientA);
+        // Positive control (rule 21): the filter narrows the same patient's list for staff.
+        Assert.Equal(new[] { visit }, await IdsAsync(nurse, $"/api/Appointment?doctorInactive=true&patientId={_patientAId}"));
+        var own = await IdsAsync(client, "/api/Appointment");
+        Assert.Contains(_appointmentA, own);
+
+        Assert.Equal(own, await IdsAsync(client, "/api/Appointment?doctorInactive=true"));
+    }
+
+    private static async Task<int[]> IdsAsync(HttpClient client, string url) =>
+        (await client.GetFromJsonAsync<JsonElement>(url, TestData.Json)).EnumerateArray().Select(a => a.GetProperty("id").GetInt32()).ToArray();
+
+    [Fact]
+    [Trait("Risk", "R-002")]
+    [Trait("Risk", "R-017")]
     [Trait("Scenario", "F-06.4")]
     public async Task Patient_CancelsAnotherPatientsAppointment_Returns403_AndLeavesItUnchanged()
     {

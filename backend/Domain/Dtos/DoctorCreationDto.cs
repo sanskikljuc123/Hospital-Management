@@ -37,6 +37,8 @@ namespace Domain.Dtos
         public string? Address { get; set; }
         public int? DepartmentId { get; set; }
         public int[] ServiceIds { get; set; } = Array.Empty<int>();
+        /// <summary>False while the doctor's account is deactivated; the reason is not given (R-055, Q-219).</summary>
+        public bool AcceptsAppointments { get; set; }
         /// <summary>Administrators only. Null only on an older profile.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? Email { get; set; }
@@ -54,11 +56,12 @@ namespace Domain.Dtos
         /// </summary>
         public DoctorDirectoryDto WithoutStaffFields() => new()
         {
-            Id = Id, FirstName = FirstName, LastName = LastName, DepartmentId = DepartmentId, ServiceIds = ServiceIds
+            Id = Id, FirstName = FirstName, LastName = LastName, DepartmentId = DepartmentId, ServiceIds = ServiceIds,
+            AcceptsAppointments = AcceptsAppointments
         };
     }
 
-    /// <summary>A doctor in the directory every hospital role reads: name, department and services (Q-151).</summary>
+    /// <summary>A doctor in the directory every hospital role reads: name, department, services and whether they take appointments (Q-151, Q-219).</summary>
     public class DoctorDirectoryDto
     {
         public int Id { get; set; }
@@ -66,5 +69,7 @@ namespace Domain.Dtos
         public string? LastName { get; set; }
         public int? DepartmentId { get; set; }
         public int[] ServiceIds { get; set; } = Array.Empty<int>();
+        /// <summary>False while the doctor's account is deactivated; the reason is not given (R-055, Q-219).</summary>
+        public bool AcceptsAppointments { get; set; }
     }
 }
