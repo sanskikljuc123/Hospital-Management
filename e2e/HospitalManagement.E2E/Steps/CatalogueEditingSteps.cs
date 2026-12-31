@@ -34,7 +34,10 @@ public sealed class CatalogueEditingSteps : IDisposable
     /// </summary>
     public HospitalApi Admin => _admin ?? throw new InvalidOperationException("The administrator is not signed in.");
     private string LastName => $"E2E-{_tag}";
-    private string ServiceName => $"E2E service {_tag}";
+
+    /// <summary>The service of "a service with a department", for the step classes that use it.</summary>
+    public string ServiceName => $"E2E service {_tag}";
+    public int ServiceId => _serviceId;
 
     [Given("the administrator has signed in to the web application through the Keycloak login page")]
     public async Task AdministratorSignedIn()
