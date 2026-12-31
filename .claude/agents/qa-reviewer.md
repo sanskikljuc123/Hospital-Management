@@ -92,7 +92,8 @@ Check and report each item:
    spend the review on the rules that need judgement (1–6, 8–11, 13, 14, 17, 18, 20, 21), and report a rule the script
    checks only when you found a case it missed, as a finding against the script too.
    For rule 21, for every new or changed test: (a) find its red evidence in the pull request
-   and check that the break hits exactly the control the test names, not a neighbour, and that the failure message names
+   (the form is in QUALITY_GATES §2, *Red evidence*: the conclusion and the table must say what the raw output shows, and
+   a missing part is a finding) and check that the break hits exactly the control the test names, not a neighbour, and that the failure message names
    that control; for a fixed bug, that the test failed on the code before the fix; an `// Idle test accepted` is for
    the code owner to approve, so name it in the summary; (b) name at least one other path to the same status or
    result (another check, validation, empty data) and check that the test rules it out; (c) check that what the test
@@ -111,7 +112,7 @@ claims, what is wrong, and what a person must decide. Then these sections:
   (RISK_REGISTER §4) when the analysis did not have the case.
 - **Validation evidence** — each command you ran, exactly as run, with its result quoted (evidence-rules §1);
   then each check you did not run, and why. Never "tests pass" without the command.
-- **Suggested PR-template answers** — the author confirms them.
+- **Suggested PR-template answers** — the author confirms them. Red evidence in the form of QUALITY_GATES §2.
 
 Every finding stays advisory: "required" means a gate or a rule requires it, not that you decide it.
 

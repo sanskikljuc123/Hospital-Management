@@ -58,7 +58,8 @@ Read these and follow them throughout:
    - **The break**: the change to exactly the control the test names (a removed check, a replaced policy, a
      filter that returns everything) that must make it fail, and the failure message it must then print. Give
      the exact line and what replaces it, so the implementer can try it once and restore it. Prefer replacing
-     the control with the nearest wrong rule to deleting it.
+     the control with the nearest wrong rule to deleting it. Add in plain words what would go wrong for the user or
+     the team if nobody noticed it; the pull request's table uses it (QUALITY_GATES §2, *Red evidence*).
    - **The other path**: which other check, validation or empty data could give the same status or result, and how
      the test rules it out (the `detail` it asserts, the empty body of a role refusal, a second identity).
    - **The positive control**: what the test first shows to exist and to be visible to a caller who is allowed.
