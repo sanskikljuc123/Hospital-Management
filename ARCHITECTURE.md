@@ -364,7 +364,7 @@ Rules enforced by the schema:
 - A doctor or patient with appointments, medical records or stays, also a formerly responsible doctor, cannot be deleted (`RESTRICT`); the API returns 409.
 - A service still used by patients cannot be deleted (`RESTRICT`, migration `PatientServiceRestrictDelete`;
   it used to cascade and delete the patients); the API also refuses while doctors offer it, with 409.
-- Deleting a department or user clears the reference instead of deleting dependants (`SET NULL`); deleting a
+- A department is deleted only when no doctor, nurse, service or active temporary assignment is in it (Q-223). Deleting it or a user clears the remaining references, such as ended assignments, instead of deleting dependants (`SET NULL`); deleting a
   service clears it from appointments.
 - All timestamps are `timestamp with time zone` in UTC; a model-wide converter normalises incoming values.
 - A doctor cannot have two appointments whose times overlap, unless one is cancelled: exclusion constraint

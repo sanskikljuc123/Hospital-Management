@@ -1,7 +1,7 @@
 # Do the tests a pull request changes still catch what they caught before? (docs/testing/TEST_STRATEGY.md §10, R-074)
 # G9 breaks the code a pull request changes; this looks at the tests it changes: scripts/changed_tests.py lets
 # Stryker.NET break the code with only those tests running, with the pull request and with the base commit, and lists
-# what is no longer caught. Report only, by decision of the test owner (Q-223): what it finds never fails it, and it is
+# what is no longer caught. Report only, by decision of the test owner (Q-224): what it finds never fails it, and it is
 # not in the ruleset. It is red only when it could not check. A pull request without a changed C# test does not start it.
 name: Changed tests
 

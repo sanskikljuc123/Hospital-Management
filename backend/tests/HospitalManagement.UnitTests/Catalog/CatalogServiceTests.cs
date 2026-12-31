@@ -216,7 +216,7 @@ public sealed class CatalogServiceTests : IDisposable
     [Trait("Risk", "R-013")]
     public async Task Department_DuplicateName_IsConflict_AndChangesAreAudited()
     {
-        var departments = new DepartmentService(_db, _audit);
+        var departments = new DepartmentService(_db, _audit, TestClock.Create());
 
         var first = await departments.CreateAsync(new DepartmentDto { Name = "Cardiology" });
         var duplicate = await departments.CreateAsync(new DepartmentDto { Name = "Cardiology" });
@@ -234,7 +234,7 @@ public sealed class CatalogServiceTests : IDisposable
     [Trait("Scenario", "F-22.15")]
     public async Task DeleteDepartment_WithAnOpenStay_IsConflict_WithClosedStaysOrAnothersOpenStay_IsDeleted()
     {
-        var departments = new DepartmentService(_db, _audit);
+        var departments = new DepartmentService(_db, _audit, TestClock.Create());
         var ward = (await departments.CreateAsync(new DepartmentDto { Name = "Ward" })).Value!.Id;
         var otherWard = (await departments.CreateAsync(new DepartmentDto { Name = "Other ward" })).Value!.Id;
         var stay = new Admission { DepartmentId = ward, Status = AdmissionStatus.Admitted };

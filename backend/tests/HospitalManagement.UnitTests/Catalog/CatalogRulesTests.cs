@@ -25,7 +25,7 @@ public sealed class CatalogRulesTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
-    private DepartmentService Departments => new(_db, _audit);
+    private DepartmentService Departments => new(_db, _audit, TestClock.Create());
     private DoctorServiceImp Doctors => new(_db, _audit);
     private ServiceServiceImp ServiceCatalog => new(_db, _audit);
 
@@ -122,6 +122,119 @@ public sealed class CatalogRulesTests : IDisposable
 
         Assert.Equal(new[] { keep }, await _db.Departments.Select(d => d.Id).ToArrayAsync());
         Assert.Equal((AuditActions.DepartmentDeleted, id.ToString(CultureInfo.InvariantCulture)), (Assert.Single(_audit.Entries).Action, _audit.Entries[0].EntityId));
+    }
+
+    // The decided text (R-096), as a literal (rule 2).
+    private const string StillUsed = "The department still has doctors, nurses or services. Move them to another department, "
+        + "and end temporary assignments to it, before deleting it.";
+
+    /// <summary>One row that uses the department and nothing else; the assigned nurse has no department of her own.</summary>
+    private void Use(string kind, int department, int endsInTicks = 1)
+    {
+        var now = TestClock.Now.UtcDateTime;
+        object row = kind switch
+        {
+            "doctor" => new Doctor { FirstName = "Test", LastName = "Doctor", DepartmentId = department },
+            "nurse" => new Nurse { FirstName = "Test", LastName = "Nurse", DepartmentId = department },
+            "service" => new Service { Name = "EEG", DepartmentId = department },
+            "assignment" => new NurseAssignment
+            {
+                Nurse = new Nurse { FirstName = "Test", LastName = "Assigned" }, DepartmentId = department,
+                StartsAt = now.AddDays(-1), EndsAt = now.AddTicks(endsInTicks)
+            },
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        _db.Add(row);
+        _db.SaveChanges();
+        _db.ChangeTracker.Clear(); // as in a new request
+    }
+
+    /// <summary>The department of every doctor, nurse, service and assignment that has one.</summary>
+    private int[] DepartmentsInUse() => _db.Doctors.Select(d => d.DepartmentId).ToList()
+        .Concat(_db.Nurses.Select(n => n.DepartmentId).ToList())
+        .Concat(_db.Services.Select(s => s.DepartmentId).ToList())
+        .Concat(_db.NurseAssignments.Select(a => a.DepartmentId).ToList())
+        .OfType<int>().ToArray();
+
+    [Theory]
+    [InlineData("doctor")]
+    [InlineData("nurse")]
+    [InlineData("service")]
+    [InlineData("assignment")] // ends one tick from now: still active
+    [Trait("Risk", "R-096")]
+    [Trait("Scenario", "F-15.7")]
+    public async Task DeleteDepartment_UsedByOnlyOneOfThem_IsConflict_AndChangesNothing(string kind)
+    {
+        var id = AddDepartment("Neurology");
+        Use(kind, id);
+
+        var refused = await Departments.DeleteAsync(id);
+
+        Assert.Equal((ResultStatus.Conflict, StillUsed), (refused.Status, refused.Error));
+        Assert.Equal(new[] { id }, await _db.Departments.Select(d => d.Id).ToArrayAsync());
+        Assert.Equal(new[] { id }, DepartmentsInUse());
+        Assert.Empty(_audit.Entries);
+    }
+
+    // Positive control (rule 4): the "assignment" row above, one tick later, is refused.
+    [Theory]
+    [InlineData(0)] // ends exactly now
+    [InlineData(-1)]
+    [Trait("Risk", "R-096")]
+    [Trait("Scenario", "F-15.7")]
+    public async Task DeleteDepartment_WithOnlyAnEndedAssignment_IsDeleted(int endsInTicks)
+    {
+        var id = AddDepartment("Neurology");
+        Use("assignment", id, endsInTicks);
+
+        var deleted = await Departments.DeleteAsync(id);
+
+        Assert.Equal((ResultStatus.Ok, null), (deleted.Status, deleted.Error));
+        Assert.Empty(await _db.Departments.ToListAsync());
+        Assert.Equal(new[] { "Department.Deleted" }, _audit.Actions.ToArray());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-096")]
+    [Trait("Scenario", "F-15.7")]
+    public async Task DeleteDepartment_WhenOnlyAnotherDepartmentIsUsed_IsDeleted()
+    {
+        var id = AddDepartment("Neurology");
+        var other = AddDepartment("Cardiology");
+        Use("doctor", other);
+        Use("nurse", other);
+        Use("service", other);
+        Use("assignment", other);
+
+        var deleted = await Departments.DeleteAsync(id);
+
+        Assert.Equal((ResultStatus.Ok, null), (deleted.Status, deleted.Error));
+        Assert.Equal(new[] { other }, await _db.Departments.Select(d => d.Id).ToArrayAsync());
+        Assert.Equal(new[] { other, other, other, other }, DepartmentsInUse());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-096")]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-15.7")]
+    [Trait("Scenario", "F-22.15")]
+    public async Task DeleteDepartment_WithAnOpenStayAndADoctor_NamesTheStayFirst_ThenTheDoctor()
+    {
+        var id = AddDepartment("Neurology");
+        Use("doctor", id);
+        var stay = new Admission { DepartmentId = id, Status = AdmissionStatus.Admitted };
+        _db.Admissions.Add(stay);
+        _db.SaveChanges();
+
+        var whileAdmitted = await Departments.DeleteAsync(id);
+        stay.Status = AdmissionStatus.Discharged;
+        _db.SaveChanges();
+        var afterDischarge = await Departments.DeleteAsync(id);
+
+        Assert.Equal((ResultStatus.Conflict, "The department has an open admission and cannot be deleted"), (whileAdmitted.Status, whileAdmitted.Error));
+        Assert.Equal((ResultStatus.Conflict, StillUsed), (afterDischarge.Status, afterDischarge.Error));
+        Assert.Equal(new[] { id }, DepartmentsInUse());
+        Assert.Empty(_audit.Entries);
     }
 
     // ---------- Doctors ----------

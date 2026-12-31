@@ -291,7 +291,7 @@ the background while the frontend, the E2E project and Chromium are prepared; th
 Playwright version, and system packages are installed only if the browser reports a missing library.
 
 **What does not gate:** coverage percentage, number of tests, test duration (tracked, not gated), and for now what the
-changed tests of a pull request no longer catch (*Changed tests still catch*, TEST_STRATEGY §10, Q-223).
+changed tests of a pull request no longer catch (*Changed tests still catch*, TEST_STRATEGY §10, Q-224).
 
 **Mutation score of whole files (nightly; per pull request only the changed lines count, G9):**
 `.github/workflows/mutation.yml` fails when the Stryker score of the core services or of the patient access

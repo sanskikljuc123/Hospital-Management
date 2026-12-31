@@ -508,7 +508,7 @@ breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.
 code by itself:
 
 - **Each pull request:** G9 breaks the changed lines; a break no test notices blocks the merge.
-- **Each pull request that changes a C# test (report only, Q-223):** *Changed tests still catch* (`changed-tests.yml`,
+- **Each pull request that changes a C# test (report only, Q-224):** *Changed tests still catch* (`changed-tests.yml`,
   `scripts/changed_tests.py`) breaks the code with only the new and changed unit and API tests running, before and after the
   change, and lists the breaks they caught before and no longer catch, and a new test that caught nothing. It never
   blocks the merge; the reviewer checks that each listed break is meant. API tests are tried on the
