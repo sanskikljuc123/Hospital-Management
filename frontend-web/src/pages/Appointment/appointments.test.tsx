@@ -2086,6 +2086,7 @@ describe("the form offers only the chosen doctor's services @R-139", () => {
 
       await choose(user, "Doctor", chosen);
       expect(screen.getByLabelText("Service")).toBeEnabled();
+      expect(screen.queryByText(CLEARED)).not.toBeInTheDocument(); // no service was chosen, so none was cleared
       await user.click(screen.getByLabelText("Service"));
 
       expect(openOptions()).toEqual(offered);

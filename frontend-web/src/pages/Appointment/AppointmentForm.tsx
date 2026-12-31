@@ -60,10 +60,10 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
   );
   const doctorId = Form.useWatch<number | undefined>("doctorId", form);
   const [serviceCleared, setServiceCleared] = useState(false);
-  const servicesOf = (id: number | undefined) => props.doctors.find((doctor) => doctor.id === id)?.serviceIds ?? [];
+  const servicesOf = (id: number | undefined) => props.doctors.find((doctor) => doctor.id === id)?.serviceIds;
   // Only the doctor's own services (R-139); an appointment keeps the one it has while it stays with its doctor.
   const offers = (chosenDoctor: number | undefined, serviceId: number) =>
-    servicesOf(chosenDoctor).includes(serviceId) ||
+    servicesOf(chosenDoctor)?.includes(serviceId) ||
     (chosenDoctor === editing?.doctorId && serviceId === editing?.serviceId);
   const loadedTime = editing ? localParts(editing.scheduledAt) : undefined;
 
@@ -165,7 +165,7 @@ const AppointmentForm: React.FC<CreateProps | EditProps> = (props) => {
           disabled={locked || doctorId === undefined}
           allowClear
           onChange={() => setServiceCleared(false)}
-          notFoundContent={servicesOf(doctorId).length === 0 ? NO_OFFERED_SERVICES : SERVICES_NOT_LOADED}
+          notFoundContent={servicesOf(doctorId)?.length ? SERVICES_NOT_LOADED : NO_OFFERED_SERVICES}
           options={props.services
             .filter((item) => offers(doctorId, item.id))
             .map((item) => ({ value: item.id, label: item.name }))}
