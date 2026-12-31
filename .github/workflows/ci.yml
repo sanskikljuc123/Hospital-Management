@@ -137,7 +137,7 @@ jobs:
       # Swagger in docker-compose.yml, the compose, Dockerfile and gitleaks images and every action pinned (level Config).
       - name: Configuration fixes stay fixed (G4 k)
         run: python3 -I scripts/check_config.py
-      # The hook that limits qe-reviewer's Bash commands denies what it must and blocks when it cannot check
+      # The hook that limits qa-reviewer's Bash commands denies what it must and blocks when it cannot check
       # (README, AI rule 1). Node is preinstalled on the runner.
       - name: Tests of the agent Bash hook (G4 f)
         run: node --test .claude/hooks/restrict-agent-bash.test.mjs .claude/hooks/secret-files.test.mjs

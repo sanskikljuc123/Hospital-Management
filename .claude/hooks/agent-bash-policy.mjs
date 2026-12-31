@@ -1,4 +1,4 @@
-// Which Bash commands qe-reviewer may run (docs/testing/README.md, AI rule 1). No other agent has Bash, so no
+// Which Bash commands qa-reviewer may run (docs/testing/README.md, AI rule 1). No other agent has Bash, so no
 // other agent is listed: an unknown agent gets nothing. Pure functions only, so the tests can import them without
 // running the hook.
 
@@ -12,7 +12,7 @@ const testProject =
 const testFilter = "(?: --filter (?:FullyQualifiedName|DisplayName)~[A-Za-z0-9_.]+)?";
 
 const commandsByAgent = {
-  "qe-reviewer": [
+  "qa-reviewer": [
     /^npm --prefix frontend-web test$/,
     new RegExp(`^dotnet test ${testProject}${testFilter}$`),
     new RegExp(`^${python} scripts/${gateScripts}(?: ${safeArgument})*$`),

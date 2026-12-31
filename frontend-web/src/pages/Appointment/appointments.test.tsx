@@ -32,7 +32,7 @@ import {
 } from "../../test/appointmentTestKit";
 import { namesakes, openOptions } from "../../test/admissionTestKit";
 
-// The Appointments page (RISK_REGISTER Q-102, Q-103; design: qe-test-designer, 2026-12-07). Expected values are
+// The Appointments page (RISK_REGISTER Q-102, Q-103; design: qa-test-designer, 2026-12-07). Expected values are
 // literals (assertion rule 2): the texts from Q-103, the API's messages from AppointmentService.cs, the 403 text from
 // apiError.ts. The clock is fixed at 2027-03-01T08:00:00Z (appointmentTestKit.ts).
 const BOOKED = "Appointment booked";

@@ -210,7 +210,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Null(await _service.GetHistoryAsync(999));
     }
 
-    // ---------- R-053: only a visit that can have taken place (designed by qe-test-designer) ----------
+    // ---------- R-053: only a visit that can have taken place (designed by qa-test-designer) ----------
 
     private async Task<int> AddAppointmentAsync(AppointmentStatus status, int minutesFromNow, int? doctorId = null,
         int? patientId = null)
@@ -395,7 +395,7 @@ public sealed class MedicalRecordServiceTests : IDisposable
         Assert.Equal((ResultStatus.Ok, "Pneumonia"), (result.Status, _db.MedicalRecords.AsNoTracking().Single().Diagnosis));
     }
 
-    // ---------- Drafts and signing (RISK_REGISTER Q-131 … Q-136; designed by qe-test-designer) ----------
+    // ---------- Drafts and signing (RISK_REGISTER Q-131 … Q-136; designed by qa-test-designer) ----------
 
     private async Task<int> DraftAsync(string? diagnosis = "Flu")
     {

@@ -1,4 +1,4 @@
-// PreToolUse hook for Bash in qe-reviewer's frontmatter: node restrict-agent-bash.mjs <agent name>.
+// PreToolUse hook for Bash in qa-reviewer's frontmatter: node restrict-agent-bash.mjs <agent name>.
 // Reads the hook input from stdin and denies every command that is not on the agent's list (agent-bash-policy.mjs).
 // Fails closed where it can: if the input cannot be read, the policy cannot be loaded or the check throws, it
 // exits 2, which blocks the tool call. It cannot fail closed if `node` itself does not start; the session's
