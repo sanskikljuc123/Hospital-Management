@@ -97,7 +97,7 @@ public sealed class ServiceNotOfferedTests : IDisposable
 
         Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
         var stored = Assert.Single(_bed.Db.Appointments.AsNoTracking());
-        Assert.Equal((doctorId, (int?)null, AppointmentStatus.Scheduled), (stored.DoctorId, stored.ServiceId, stored.Status));
+        Assert.Equal((doctorId, null, AppointmentStatus.Scheduled), (stored.DoctorId, stored.ServiceId, stored.Status));
     }
 
     [Theory]
