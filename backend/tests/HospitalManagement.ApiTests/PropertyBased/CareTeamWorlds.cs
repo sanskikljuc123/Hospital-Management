@@ -413,8 +413,13 @@ public static class CareTeamWorldBuilder
         var a = await world.AddAsync(new Department { Name = "Prop A " + tag }, d => d.Id);
         var b = await world.AddAsync(new Department { Name = "Prop B " + tag }, d => d.Id);
         var c = await world.AddAsync(new Department { Name = "Prop C " + tag }, d => d.Id);
+        // Every doctor offers the world's service, so each visit can be booked with it and given away (R-139).
         Task<int> DoctorAsync(int? department) =>
-            world.AddAsync(new Doctor { FirstName = "Prop", LastName = "Doctor", DepartmentId = department }, d => d.Id);
+            world.AddAsync(new Doctor
+            {
+                FirstName = "Prop", LastName = "Doctor", DepartmentId = department,
+                DoctorServices = new List<DoctorService> { new() { ServiceId = service } }
+            }, d => d.Id);
         return new BuiltStaff(service, a, b, c, CallerDoctorId: null,
             ColleagueInA: await DoctorAsync(a), DoctorInB: await DoctorAsync(b),
             Outsiders: new[] { await DoctorAsync(c), await DoctorAsync(c) }, Mover: await DoctorAsync(c), CallerNurseId: null);
@@ -433,7 +438,8 @@ public static class CareTeamWorldBuilder
                 CallerDoctorId = await world.AddAsync(new Doctor
                 {
                     FirstName = "Prop", LastName = "Caller", UserId = userId,
-                    DepartmentId = caller == CallerKind.DoctorInDepartment ? staff.DepartmentA : null
+                    DepartmentId = caller == CallerKind.DoctorInDepartment ? staff.DepartmentA : null,
+                    DoctorServices = new List<DoctorService> { new() { ServiceId = staff.ServiceId } }
                 }, d => d.Id)
             }
             : staff with

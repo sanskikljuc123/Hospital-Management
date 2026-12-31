@@ -20,6 +20,7 @@ namespace Services.AppointmentService
             "You already have 3 upcoming appointments. Cancel one before booking another.";
         /// <summary>The 409 detail for a doctor whose account is deactivated; it never names the account (R-055, Q-219).</summary>
         public const string DoctorTakesNoAppointments = "This doctor takes no new appointments. Choose another doctor.";
+        public const string ServiceNotOffered = "This doctor does not offer this service. Choose another service or another doctor.";
         public const string StaleVersion =
             "Someone else changed this appointment in the meantime. Reload it and try again.";
 
@@ -353,7 +354,7 @@ namespace Services.AppointmentService
             return await _context.Users.AnyAsync(u => u.Id == accountId && !u.IsActive, cancellationToken);
         }
 
-        /// <summary>Checks the doctor and service exist, the doctor takes appointments and is free for the whole slot.</summary>
+        /// <summary>Checks the doctor and service exist, the doctor takes appointments, offers the service and is free for the whole slot.</summary>
         private async Task<ServiceResult<AppointmentDto>?> ValidateSlotAsync(int? appointmentId, int doctorId, int? serviceId,
             DateTime start, int durationMinutes, CancellationToken cancellationToken)
         {
@@ -363,6 +364,11 @@ namespace Services.AppointmentService
                 return ServiceResult<AppointmentDto>.Conflict(DoctorTakesNoAppointments);
             if (serviceId.HasValue && !await _context.Services.AnyAsync(s => s.Id == serviceId.Value, cancellationToken))
                 return ServiceResult<AppointmentDto>.Invalid($"Service with ID {serviceId} not found");
+            // An appointment keeps the doctor and service it already has, also when the doctor stopped offering it (R-139).
+            if (serviceId.HasValue
+                && !await _context.DoctorServices.AnyAsync(ds => ds.DoctorId == doctorId && ds.ServiceId == serviceId, cancellationToken)
+                && !await _context.Appointments.AnyAsync(a => a.Id == appointmentId && a.DoctorId == doctorId && a.ServiceId == serviceId, cancellationToken))
+                return ServiceResult<AppointmentDto>.Conflict(ServiceNotOffered);
 
             var end = start.AddMinutes(durationMinutes);
             var windowStart = start.AddMinutes(-MaxDurationMinutes);
@@ -371,6 +377,7 @@ namespace Services.AppointmentService
                     && a.Id != appointmentId
                     && a.Status != AppointmentStatus.Cancelled
                     // Stryker disable once Equality : equivalent pre-filter boundary (TEST_STRATEGY §11): an appointment starting exactly MaxDurationMinutes earlier ends at or before start, so the check below drops it (durations are at most MaxDurationMinutes, AppointmentDtos)
+                    // Rule mutant accepted: operand removed `a.ScheduledAt > windowStart` : only a pre-filter; the overlap check below drops every appointment that ended before the start
                     && a.ScheduledAt > windowStart
                     && a.ScheduledAt < end)
                 .Select(a => new { a.ScheduledAt, a.DurationMinutes })

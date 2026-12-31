@@ -30,6 +30,7 @@ namespace Services.CareTeamService
             return a => (a.Status == AppointmentStatus.Scheduled
                     || a.Status == AppointmentStatus.Confirmed
                     || a.Status == AppointmentStatus.Completed)
+                // Rule mutant accepted: operand removed `doctorId != null` : an appointment always has a doctor, so without a doctor profile nothing equals null
                 && ((doctorId != null && a.DoctorId == doctorId)
                     || (a.DepartmentId != null && departmentIds.Contains(a.DepartmentId.Value)));
         }

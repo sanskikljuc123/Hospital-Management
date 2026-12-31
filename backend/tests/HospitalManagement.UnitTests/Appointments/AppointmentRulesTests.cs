@@ -439,6 +439,30 @@ public sealed class AppointmentRulesTests : IDisposable
         Assert.Equal(sentBefore, _bed.Notifications.Sent.Count);
     }
 
+    // Only the reason differs, so no other condition of the final-status check can refuse the change.
+    [Theory]
+    [InlineData(AppointmentStatus.Completed)]
+    [InlineData(AppointmentStatus.NoShow)]
+    [InlineData(AppointmentStatus.Cancelled)]
+    [Trait("Risk", "R-014")]
+    [Trait("Scenario", "F-05.5")]
+    public async Task Update_OnlyTheReasonOfAFinalAppointment_IsConflict_AndNothingChanges(AppointmentStatus final)
+    {
+        var a = await MakeFinalAsync(final);
+        var reasonBefore = a.Reason;
+        var auditBefore = _bed.Audit.Entries.Count;
+        var change = AppointmentTestBed.UpdateOf(a, final);
+        change.Reason = "Another reason";
+        Assert.NotEqual(change.Reason, reasonBefore); // rule 18
+
+        var result = await _bed.Service.UpdateAsync(a.Id, change);
+
+        Assert.Equal((ResultStatus.Conflict, $"A {final} appointment cannot be changed; only its notes can be updated"),
+            (result.Status, result.Error));
+        Assert.Equal(reasonBefore, (await _bed.Db.Appointments.AsNoTracking().SingleAsync(x => x.Id == a.Id)).Reason);
+        Assert.Equal(auditBefore, _bed.Audit.Entries.Count);
+    }
+
     [Fact]
     [Trait("Risk", "R-014")]
     public async Task FinalStatus_NotesCanStillBeAdded()

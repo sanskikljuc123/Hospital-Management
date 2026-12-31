@@ -81,6 +81,19 @@ public sealed class CatalogRulesTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-115")]
+    public async Task Department_RenamedToAFreeName_WhileAnotherDepartmentExists_IsSaved()
+    {
+        AddDepartment("Cardiology");
+        var id = AddDepartment("Neurology");
+
+        var result = await Departments.UpdateAsync(id, new DepartmentDto { Name = "Surgery" });
+
+        Assert.Equal((ResultStatus.Ok, null), (result.Status, result.Error));
+        Assert.Equal("Surgery", (await _db.Departments.AsNoTracking().SingleAsync(d => d.Id == id)).Name);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-115")]
     public async Task Department_RenamedToAnotherDepartmentsName_IsConflict_AndChangesNothing()
     {
         AddDepartment("Cardiology");

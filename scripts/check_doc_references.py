@@ -29,7 +29,8 @@ WORKTREES = ROOT / ".claude" / "worktrees"
 DOCUMENTS = (
     [p for p in (ROOT / ".claude").rglob("*.md") if WORKTREES not in p.parents]
     + list((ROOT / "docs" / "testing").glob("*.md"))
-    + [ROOT / "docs" / "API_ENDPOINTS.md", ROOT / "ARCHITECTURE.md"]
+    + [ROOT / "docs" / name for name in ("README.md", "SAMPLE_DATA.md", "API_ENDPOINTS.md")]
+    + [ROOT / "ARCHITECTURE.md"]
 )
 # Agent and skill files also get their code names checked; elsewhere backticks hold too many plain words.
 # Relative to the root: a checkout that itself lives under a .claude folder (a session worktree) is not an agent file.
