@@ -145,7 +145,6 @@ public class EmergencyAccessTests : IAsyncLifetime
     public Task EmergencyNurse_EveryWrite_GetsTheEmptyOutsider403_AndChangesNothing(string write) =>
         AssertWriteRefusedAsync(_ny, _ny2, write);
 
-    // Break exception: a new record is checked against its visit, never against the patient's care team or an emergency access, so no line ties it to the access; the test guards against one (R-151).
     [Fact]
     [Trait("Risk", "R-151")]
     [Trait("Scenario", "F-21.4")]
@@ -697,7 +696,6 @@ public class EmergencyAccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, linkedAgain.Status); // the grant is still within its 24 hours (rule 4)
     }
 
-    // Break exception: the foreign key of the grant (Restrict, in the migration) keeps the doctor, not a line of code; the test guards against it being relaxed (Q-170, 2026-12-22).
     [Fact]
     [Trait("Risk", "R-155")]
     [Trait("Scenario", "F-21.6")]
@@ -798,7 +796,6 @@ public class EmergencyAccessTests : IAsyncLifetime
         Assert.Equal(before, await SnapshotAsync());
     }
 
-    // Break exception: Q-174 A adds nothing to the patient's view, so no line exists to break; the test fails if a later change shows emergency access to the patient.
     [Fact]
     [Trait("Risk", "R-101")]
     [Trait("Risk", "R-156")]

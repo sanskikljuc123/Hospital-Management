@@ -41,14 +41,14 @@ STEPS = [
      "Code + risk-tagged tests; verify.sh, smoke"),
     (AI, AI, "Review · qe-reviewer", ("Weakened or missing tests, auth changes;", "proof that each new test can fail"),
      "Weakened tests, auth; new tests can fail"),
-    (CI, CI, "Pull request gates · CI", ("G1 build + lint · G2 unit · G3 API · G4–G6", "G7 E2E · G9 mutation · G10 CodeQL · G11 breaks"),
-     "G1–G6 · G7 E2E · G9 mutation · G10 · G11"),
+    (CI, CI, "Pull request gates · CI", ("G1 build + lint · G2 unit · G3 API · G4–G6", "G7 E2E · G9 mutation · G10 CodeQL"),
+     "G1–G6 · G7 E2E · G9 mutation · G10"),
     (PERSON, PERSON, "Merge · code owner", ("Reviews the change and merges it", "when every required check is green (G8)"),
      "Merges when required checks are green (G8)"),
     (PERSON, PERSON, "Covered · test owner", ("Asked in the PR that solves the risk;", "then G4 fails if its last test disappears"),
      "Asked in the solving PR; G4 keeps the test"),
-    (CI, CI, "Monitor · CI", ("Nightly mutation (≥ 90 %), G11, flaky and", "E2E runs; weekly CodeQL and Dependabot"),
-     "Nightly mutation, G11, flaky; weekly CodeQL"),
+    (CI, CI, "Monitor · CI", ("Nightly mutation (≥ 90 %), idle tests, flaky and", "E2E runs; weekly CodeQL and Dependabot"),
+     "Nightly mutation, flaky; weekly CodeQL"),
 ]
 # The detailed picture: what each step is responsible for, in the order of STEPS. "# " starts a group heading.
 DUTIES = [
@@ -73,7 +73,7 @@ DUTIES = [
      "Draft test code and Gherkin on request", "Risks left for later, and why"),
     # 5 Implement
     ("Ask, do not guess", "Code and tests on a feature branch", "Tests tagged with the risk ID",
-     "A break for every new test", "Never weaken a test to make it pass", "Run builds, tests and gate scripts",
+     "See every new test fail once", "Never weaken a test to make it pass", "Run builds, tests and gate scripts",
      "Run the agents, pass their output on whole", "Update the docs after the review",
      "Fill in the PR template", "Report failures and skipped steps", "Ask for the status of a solved risk"),
     # 6 Review
@@ -88,15 +88,15 @@ DUTIES = [
     ("G1 build, lint, audits", "G2 unit and component tests", "G3 API tests and API contract",
      "G4 risks covered, docs and IDs valid, assertion rules, safe configuration", "G5 no silent skips",
      "G6 secret scan", "G7 end-to-end tests", "G8 PR template filled in", "G9 mutation of changed code",
-     "G10 CodeQL", "G11 every break makes its test fail"),
+     "G10 CodeQL"),
     # 8 Merge
-    ("Review the change", "Check the PR template answers (G8)", "Approve or refuse break exceptions",
+    ("Review the change", "Check the PR template answers (G8)", "Approve or refuse accepted mutants",
      "Merge, or send it back"),
     # 9 Covered
     ("Asked in the PR that solves the risk", "Check the red evidence",
      "Set Covered or Closed, or accept the risk", "Partly solved: the risk stays open"),
     # 10 Monitor
-    ("Nightly mutation of the full scope", "Nightly run of every break (G11)", "Nightly end-to-end tests",
+    ("Nightly mutation of the full scope", "Tests that caught no mutant", "Nightly end-to-end tests",
      "Repeated runs to find flaky tests", "Shuffled test order", "Property tests with a new seed",
      "Weekly CodeQL", "Dependabot updates", "An issue for a failed nightly run"),
 ]

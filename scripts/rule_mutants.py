@@ -33,7 +33,8 @@ Usage:
   ... --changed-since <commit>   only mutants on a line added or changed since the commit (G9)
   ... --part <k>/<n>             only part k of n of the mutants, so n jobs share them; every mutant is in exactly one
   ... --report-only              survivors are listed but do not fail the run; an error still does (nightly)
-The log names every test that failed on a mutant, the summary the first ones. Writes a Markdown summary to
+The log names every test that failed on a mutant, the summary the first ones, and the file $MUTATION_KILLS, when it is
+set, each with its full name (scripts/idle_tests.py reads it). Writes a Markdown summary to
 $GITHUB_STEP_SUMMARY when it is set. Changes the source files while it runs and restores
 them byte for byte; run it in a clean checkout.
 """
@@ -48,7 +49,7 @@ import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from mutation_summary import changed_lines  # noqa: E402
-from validation_mutants import _terminated, part_argument  # noqa: E402
+from validation_mutants import _terminated, part_argument, record_kill  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCOPE = ("backend/Services/**/*.cs", "backend/Domain/Constants/*.cs")
@@ -223,7 +224,7 @@ def run_step(step, limit=None):
     if process.returncode == 0 and re.search(r"Passed!.*Failed:\s+0\b", output):
         return "survived", ""
     if process.returncode != 0 and re.search(r"Failed!\s+-\s+Failed:\s+[1-9]", output) and names:
-        return "killed", ", ".join(sorted({".".join(name.split(".")[-2:]) for name in names}))
+        return "killed", ", ".join(sorted(set(names)))
     errors = re.findall(r"error (?:CS|CA|IDE)\d+[^\n\[]*", output)
     if process.returncode != 0 and errors:
         return "compiler", errors[0]
@@ -309,6 +310,9 @@ def main(argv):
             print(name + (f" (accepted: {reason})" if reason else ""))
             continue
         status, step, detail = ("accepted", "", reason) if reason else judge(path, mutant)
+        if status == "killed":
+            record_kill(name, detail.split(", "))
+            detail = ", ".join(".".join(test.split(".")[-2:]) for test in detail.split(", "))
         print(f"{name}: {status} {step} {detail}".rstrip(), flush=True)
         rows.append((name, status, step, detail))
         failed |= status == "error" or (status == "survived" and not report_only)
