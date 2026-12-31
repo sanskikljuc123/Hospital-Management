@@ -321,6 +321,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | R-065 — data reads as a different value (Medium) | UI-HP-08, UI-DI-06, UI-DI-07 | Comp (register level: Component, E2E; no E2E test designed yet) | **fails** (the rest of D-19; D-8 and D-18 fixed) |
 | R-066 — stored value cannot be removed (Medium) | UI-NEG-11 | Comp, E2E | Closed (Q-057); UI-NEG-11 passes (`PatientForm.test.tsx`) |
 | R-067 — actions offered to the wrong role (Medium) | UI-NEG-04, UI-NEG-05, UI-NEG-06, UI-SEC-03 | Comp, E2E | Component tests pass for every catalogue page (`roleVisibility.test.tsx`, `accessMatrix.test.ts`, `patientListAccess.test.tsx`); E2E passes locally for the Doctors, Services and Patients pages (`CatalogueRoleActions.feature`, 2026-12-24) and the patient's Patients page (`PatientRegistry.feature`) |
+| R-181 — the sign-in runs out during work (Medium) | UI-ST-05, UI-ST-06, UI-REL-06 | E2E | UI-ST-05 and the sign-in half of UI-ST-06 pass (`SessionExpiry.feature`, 2026-12-31); UI-REL-06 is not written |
 | new — input lost when the session ends (Low) | UI-ST-06 | E2E | unknown (Q-e) |
 | R-001, R-002, R-003 | UI-NEG-05, UI-SEC-04 | E2E | UI-NEG-05 passes locally (`PatientRegistry.feature`, with a nurse as positive control, 2026-12-01; no Doctor scenario, see the UI-NEG-05 row); UI-SEC-04 passes locally (`PatientDataIsolation.feature`, 2026-12-24), and fails on an appointment list or a record list that is not narrowed to the patient (RED_EVIDENCE 2026-12-24) |
 | R-015 | UI-NEG-08 (`SignIn.feature`) | E2E | passes |
