@@ -8,40 +8,41 @@ using Reqnroll;
 namespace HospitalManagement.E2E.Steps;
 
 /// <summary>
-/// Work past the access token's lifetime (BUSINESS_FLOWS F-13.1, F-13.2). The service and its clean-up belong to
-/// <see cref="CatalogueEditingSteps"/>. No failure message contains a token (BUSINESS_FLOWS §5).
+/// Work past the access token's lifetime (BUSINESS_FLOWS F-13.1, F-13.2). The service belongs to
+/// <see cref="CatalogueDataSteps"/>. No failure message contains a token (BUSINESS_FLOWS §5).
 /// </summary>
 [Binding]
 public sealed class SessionExpirySteps
 {
-    private const string OldDescription = "E2E"; // what "a service with a department" creates
-
     private readonly BrowserSession _browser;
     private readonly BrowserLog _log;
-    private readonly CatalogueEditingSteps _catalogue;
+    private readonly SignedInUser _signedIn;
+    private readonly ScenarioApis _apis;
+    private readonly CatalogueDataSteps _catalogue;
     private readonly string _typed = $"Typed {Guid.NewGuid():N}";
     private JsonElement _tokens; // Keycloak's last answer before the clock moved
     private int _answersBefore, _requestsBefore;
-    private IResponse? _save;
+    private Task<IResponse>? _save;
 
-    public SessionExpirySteps(BrowserSession browser, BrowserLog log, CatalogueEditingSteps catalogue)
+    public SessionExpirySteps(BrowserSession browser, BrowserLog log, SignedInUser signedIn, ScenarioApis apis, CatalogueDataSteps catalogue)
     {
         _browser = browser;
         _log = log;
+        _signedIn = signedIn;
+        _apis = apis;
         _catalogue = catalogue;
     }
 
-    private string ServicePath => $"/api/Service/{_catalogue.ServiceId}";
-
-    [Given("the administrator has opened that service's edit form and typed a new description")]
-    public async Task OpenFormAndType()
+    [Given("{person} has typed a new description of that service into its form on the Services page")]
+    public async Task OpenFormAndType(Person administrator)
     {
+        await _signedIn.ExpectAsync(administrator);
         var page = CataloguePage.Services(_browser.Page);
         await page.OpenAsync();
         // Positive control (rule 4): the page shows the service before the session ends.
         await Assertions.Expect(page.Row(_catalogue.ServiceName)).ToBeVisibleAsync();
         await page.EditAsync(_catalogue.ServiceName);
-        await Assertions.Expect(page.Field("Description")).ToHaveValueAsync(OldDescription);
+        await Assertions.Expect(page.Field("Description")).ToHaveValueAsync(CatalogueDataSteps.ServiceDescription);
         await page.Field("Description").FillAsync(_typed);
         await _browser.Page.WaitForLoadStateAsync(LoadState.NetworkIdle); // the page's own calls are done
         // Positive control (rule 4) of the check on the sign-in page: the same search finds both texts here.
@@ -53,18 +54,18 @@ public sealed class SessionExpirySteps
         _answersBefore = _log.TokenStatuses.Count;
     }
 
-    [Given("an administrator of Keycloak has ended the browser's session")]
-    public async Task EndSession()
+    [Given("the sign-in of {person} has been ended by the hospital")]
+    public async Task EndSession(Person administrator)
     {
         using var keycloak = new KeycloakAdmin();
         await keycloak.EndSessionAsync(_tokens.GetProperty("session_state").GetString()!);
     }
 
-    [When("the access token's lifetime has passed on the browser's clock")]
-    public async Task LifetimePasses()
+    [Given("{int} minutes have passed")]
+    public async Task LifetimePasses(int minutes)
     {
         var lifetime = _tokens.GetProperty("expires_in").GetInt32();
-        Assert.Equal(900, lifetime); // the 15 minutes the feature states (realm file)
+        Assert.Equal(minutes * 60, lifetime); // the feature states the lifetime of the realm file
         var token = _tokens.GetProperty("access_token").GetString()!.Split('.')[1];
         var expires = Parse(Base64Url.DecodeFromChars(token)).GetProperty("exp").GetInt64();
         // Not FastForwardAsync: a timer of the page that is running at that moment can set the clock back (Playwright 1.48).
@@ -75,41 +76,55 @@ public sealed class SessionExpirySteps
         _requestsBefore = _log.Requests.Count;
     }
 
-    [When("the administrator clicks {string} and the API answers")]
-    public async Task Save(string button) => _save = await CataloguePage.Services(_browser.Page).SubmitAsync(button);
+    // The answer is awaited by the scenario that expects the save; the other one expects that nothing is sent.
+    [When("{person} clicks {string}")]
+    public async Task Click(Person administrator, string button)
+    {
+        await _signedIn.ExpectAsync(administrator);
+        _save = _browser.Page.WaitForResponseAsync(r => r.Request.Method == "PUT" && r.Url.StartsWith(E2EConfig.ApiUrl, StringComparison.Ordinal));
+        // Assertion rule 18 exception: only keeps the unread failure of a wait that nobody needs from being reported later.
+        _ = _save.ContinueWith(t => t.Exception, TaskScheduler.Default);
+        await CataloguePage.Services(_browser.Page).ClickAsync(button);
+    }
 
-    [When("the administrator clicks {string}")]
-    public Task Click(string button) => CataloguePage.Services(_browser.Page).ClickAsync(button);
+    [Then("the typed description of the service is stored")]
+    public async Task TypedIsStored()
+    {
+        Assert.Equal((int)HttpStatusCode.OK, (await _save!).Status);
+        await ExpectStoredAsync(_typed);
+    }
 
-    [Then("the browser first exchanged its refresh token for a new access token, once, and then sent one save with the new token")]
+    [Then("the old description of the service is still stored")]
+    public Task OldIsStored() => ExpectStoredAsync(CatalogueDataSteps.ServiceDescription);
+
+    [Then("the browser renewed the sign-in once and then saved once")]
     public async Task RefreshedThenSaved()
     {
         Assert.Equal(new[] { "refresh_token grant", $"PUT /api/service/{_catalogue.ServiceId}" }, CallsSinceTheClockMoved());
         Assert.Equal((int)HttpStatusCode.OK, Assert.Single(_log.TokenStatuses.Skip(_answersBefore)));
         var renewed = Parse(await _log.LastTokenAnswerAsync()).GetProperty("access_token").GetString();
         Assert.True(renewed != _tokens.GetProperty("access_token").GetString(), "Keycloak answered with the old access token");
-        Assert.True(_save!.Request.Headers["authorization"] == $"Bearer {renewed}", "The save did not carry the renewed access token");
+        Assert.True((await _save!).Request.Headers["authorization"] == $"Bearer {renewed}", "The save did not carry the renewed access token");
     }
 
-    [Then("the save was answered with 200 and the browser never left the page")]
-    public void SavedInPlace()
+    [Then("{person} is still on the Services page")]
+    public void SavedInPlace(Person administrator)
     {
-        Assert.Equal((int)HttpStatusCode.OK, _save!.Status);
         // Positive control (rule 4): the same filter finds the page's own opening, before the clock moved.
         Assert.Contains("/service", Navigations(_log.Requests.Take(_requestsBefore)));
         Assert.Empty(Navigations(_log.Requests.Skip(_requestsBefore)));
         Assert.Equal(E2EConfig.FrontendUrl + "/service", _browser.Page.Url);
     }
 
-    [Then("Keycloak refused the one refresh with 400 and the browser sent nothing to the API")]
+    [Then("the browser tried to renew the sign-in once and sent no change to the server")]
     public void RefreshRefused()
     {
         Assert.Equal("refresh_token grant", Assert.Single(CallsSinceTheClockMoved()));
         Assert.Equal((int)HttpStatusCode.BadRequest, Assert.Single(_log.TokenStatuses.Skip(_answersBefore)));
     }
 
-    [Then("Keycloak's reason for that refresh token is {string}")]
-    public async Task RefusalReason(string reason)
+    [Then("the renewal was refused because the sign-in had been ended")]
+    public async Task RefusalReason()
     {
         // Asked again outside the browser, which drops the answer's body when the page leaves for the sign-in page.
         using var http = new HttpClient();
@@ -120,7 +135,7 @@ public sealed class SessionExpirySteps
         });
         var response = await http.PostAsync(BrowserLog.TokenEndpoint, form);
         var answer = Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal(reason, answer.GetProperty("error_description").GetString());
+        Assert.Equal("Session not active", answer.GetProperty("error_description").GetString());
     }
 
     [Then("the sign-in page shows neither the service nor the typed description")]
@@ -131,16 +146,9 @@ public sealed class SessionExpirySteps
         Assert.DoesNotContain(_typed, shown, StringComparison.Ordinal);
     }
 
-    [Then("GET \\/api\\/Service\\/:id shows the typed description")]
-    public Task TypedIsStored() => ExpectStoredAsync(_typed);
-
-    [Then("GET \\/api\\/Service\\/:id shows the description from before the edit")]
-    public Task OldIsStored() => ExpectStoredAsync(OldDescription);
-
     private async Task ExpectStoredAsync(string description)
     {
-        var (status, service) = await _catalogue.Admin.GetAsync(ServicePath);
-        Assert.Equal(HttpStatusCode.OK, status);
+        var service = await _apis.Of(Person.Administrator).ReadExistingAsync(_catalogue.PathOf("service"));
         Assert.Equal(description, service.GetProperty("description").GetString());
     }
 

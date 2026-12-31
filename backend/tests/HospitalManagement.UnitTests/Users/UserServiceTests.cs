@@ -83,7 +83,7 @@ public sealed class UserServiceTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-077")]
-    public async Task ProfileFollowsTheToken()
+    public async Task Sync_NewSessionWithAnotherNameAndRole_UpdatesTheProfile()
     {
         await Service.SyncCurrentUserAsync();
         _caller.UserName = "renamed.user";
@@ -1265,13 +1265,22 @@ public sealed class UserServiceTests : IDisposable
 
     [Fact]
     [Trait("Risk", "R-077")]
-    public async Task CurrentProfileAndUserList()
+    public async Task GetCurrent_ReturnsTheCallersProfile()
     {
-        Assert.Null(await Service.GetCurrentAsync());
+        Assert.Null(await Service.GetCurrentAsync()); // before the first sign-in there is none
         _db.AddUser("sub-b", "b.user");
         _db.AddUser(_caller.Subject!, "a.user");
 
         Assert.Equal("a.user", (await Service.GetCurrentAsync())!.UserName);
+    }
+
+    [Fact]
+    [Trait("Risk", "R-077")]
+    public async Task GetAll_ReturnsEveryUserInOrder()
+    {
+        _db.AddUser("sub-b", "b.user");
+        _db.AddUser(_caller.Subject!, "a.user");
+
         Assert.Equal(new[] { "a.user", "b.user" }, (await Service.GetAllAsync()).Select(u => u.UserName).ToArray());
     }
 
@@ -1434,7 +1443,7 @@ public sealed class UserServiceTests : IDisposable
     [Trait("Risk", "R-008")]
     [Trait("Risk", "R-092")]
     [Trait("Scenario", "F-01.9")]
-    public async Task Sync_NotEligible_DoesNotLink(string notEligibleCase)
+    public async Task Sync_AccountNotAllowedToLink_SignsInWithoutAPatientLink(string notEligibleCase)
     {
         var patient = _db.AddPatient(_db.AddService().Id, email: AutoEmail);
         SignInAsVerifiedPatient();

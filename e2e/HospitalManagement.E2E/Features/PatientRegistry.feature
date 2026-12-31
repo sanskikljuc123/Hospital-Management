@@ -1,42 +1,59 @@
-Feature: A patient sees no other patient on the Patients page
-  The patient registry is for hospital staff (UI_TEST_DESIGN UI-NEG-05). A patient who opens the Patients page
-  receives nothing of another patient, on the page or in any data the browser downloads (R-003), and sees a short
-  explanation instead of the registry (R-067; RISK_REGISTER Q-015, Q-018, Q-019, Q-030). The browser signs in on
-  the real Keycloak page; data is synthetic and created for each scenario (BUSINESS_FLOWS §4).
+Feature: Only hospital staff see the list of patients
+  A patient who opens the Patients page sees a short explanation, and the browser receives nothing of another patient.
 
-  To repeat a scenario by hand: as amelia.hart (Admin), create a service if none exists (POST /api/Service; a patient needs
-  one) and register a patient record with a new email (POST /api/Patient); create a Keycloak account with that same
-  email (verified), the Patient role and a password, and sign in as it once: the first sign-in links it to the record
-  (RISK_REGISTER Q-105).
-  Then create a second patient with a name and email address you will search for. Open the browser's developer tools
-  on the Network tab before you open the Patients page. The Patients menu item is hidden from patients (Q-018), so
-  every scenario reaches the page by typing its address. Only fetch and XHR responses carry data to the page; the
-  HTML, JavaScript and CSS come from the static build.
+  Marko Juric is the other patient, whose data a patient must not see. On the screen a random code follows the name, for
+  example "Marko Juric 4f2a91c0". The nurse stands for the hospital staff. The administrator, the
+  patient and the nurse sign in with the test accounts amelia.hart, lucy.fletcher and emily.carter.
+  The menu has no link to the Patients page for a patient, so everybody opens it by typing its address.
 
   Background:
-    Given a new patient's own Keycloak account is linked to their new patient record at its first sign-in
-    And another patient is registered
+    Given the administrator has registered these people
+      | name        | role    | department | account |
+      | Marko Juric | patient |            | no      |
 
-  @R-003 @F-10.4
-  Scenario: Nothing of another patient reaches a patient's browser on the Patients page
-    Given "the patient" has signed in to the web application through the Keycloak login page
-    When they open the Patients page by typing its address, because their menu has no link to it
-    Then no fetch or XHR response in the browser's network log contains the other patient's name or email address
-    And the page shows nothing of the other patient
-    And GET /api/Patient with their own token is refused with 403, with nothing of the other patient
+  @R-003 @F-10.4 @F-02.1
+  Scenario Outline: Only hospital staff receive the data of another patient on the Patients page
+    Why: the list of patients shows who is treated in the hospital.
+    Fails when: a patient receives the name or email address of Marko Juric, or a nurse does not.
+    The row of the nurse shows that the test finds this data where it is.
 
-  @R-003 @F-02.1
-  Scenario: A nurse on the Patients page receives the other patient
-    Given "emily.carter" has signed in to the web application through the Keycloak login page
-    When they open the Patients page by typing its address
-    Then the browser's network log has one GET /api/Patient whose response contains the other patient's name and email address
-    And the page lists the other patient
-    And GET /api/Patient with their own token answers 200, with the other patient
+    Given a <role> has signed in to the web application
+    When the <role> opens the Patients page by typing its address
+    Then the name and email address of patient "Marko Juric" are <received> by the browser
+    And the name of patient "Marko Juric" is <shown> on the page
+
+    Examples:
+      | role    | received     | shown     |
+      | patient | not received | not shown |
+      | nurse   | received     | shown     |
+
+  @R-003 @F-10.4 @F-02.1
+  Scenario Outline: Only hospital staff may see the list of patients
+    Why: the page of a patient does not ask for the list, but a person could ask the server for it without the page.
+    Fails when: a patient receives the list, or a nurse does not.
+
+    Given a <role> has signed in
+    When the <role> asks for the list of patients
+    Then the request is <answer>
+
+    Examples:
+      | role    | answer   |
+      | patient | refused  |
+      | nurse   | accepted |
 
   @R-067
-  Scenario: A patient sees the explanation instead of the patient registry
-    Given "the patient" has signed in to the web application through the Keycloak login page
-    When they open the Patients page by typing its address, because their menu has no link to it
+  Scenario: A patient sees an explanation instead of the list
+    Why: an empty page would look like a fault.
+    Fails when: the patient sees anything but the explanation, or the browser asks the server for patients.
+
+    Given a patient has signed in to the web application
+    When the patient opens the Patients page by typing its address
     Then the page shows only "The patient list is only available to hospital staff."
     And the page title is "Patients List Page"
-    And the browser's network log shows no request to /api/Patient
+    And the browser did not ask the server for patients
+
+# "accepted" is the code 200 for GET /api/Patient with a list that has Marko Juric. "refused" is 403 without any explanation.
+# UI_TEST_DESIGN UI-NEG-05; RISK_REGISTER Q-015, Q-018, Q-019, Q-030, Q-052. The browser's fetch and XHR answers are searched: only they
+# carry data to the page; the HTML, JavaScript and CSS come from the static build.
+# To repeat by hand: as amelia.hart register a patient (POST /api/Patient), open the browser's developer tools on the
+# Network tab, sign in, and type the address of the Patients page.

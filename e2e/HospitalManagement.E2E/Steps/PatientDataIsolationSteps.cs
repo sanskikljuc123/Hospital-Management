@@ -19,22 +19,53 @@ public sealed class PatientDataIsolationSteps
     private readonly SignedInUser _signedIn;
     private readonly ScenarioPeople _people;
     private readonly ScenarioCare _care;
+    private readonly ScenarioApis _apis;
     private readonly List<Captured> _captured = new();
     private readonly List<Task> _pending = new();
     private readonly List<(string Page, string[] Requests)> _pages = new();
     private string _page = "";
 
-    public PatientDataIsolationSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioCare care)
+    public PatientDataIsolationSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioCare care, ScenarioApis apis)
     {
         _browser = browser;
         _signedIn = signedIn;
         _people = people;
         _care = care;
+        _apis = apis;
+    }
+
+    /// <summary>The words of the table and the request each of them means.</summary>
+    private static readonly Dictionary<string, string> Requests = new()
+    {
+        ["own account"] = "GET /api/User/me",
+        ["doctors"] = "GET /api/doctor",
+        ["departments"] = "GET /api/Department",
+        ["services"] = "GET /api/Service",
+        ["appointments"] = "GET /api/Appointment",
+        ["hospital stays"] = "GET /api/Admission",
+        ["medical records"] = "GET /api/MedicalRecord",
+        ["requests for correction"] = "GET /api/MedicalRecord/correction-requests",
+    };
+
+    // ---------- Arrange ----------
+
+    // Positive control (rule 4) for the patient's pages, which must not show them.
+    [Given("{person} finds both appointments and the hospital stay of {person} in the lists")]
+    public async Task OtherPatientsDataIsThere(Person administrator, Person other)
+    {
+        var api = _apis.Of(administrator);
+        Assert.Equal(2, _care.Appointments[other].Count);
+        Assert.Equal(_care.Appointments[other].Order(), await IdsOfAsync("/api/Appointment"));
+        Assert.Equal([_care.Stays[other]], await IdsOfAsync("/api/Admission"));
+
+        async Task<int[]> IdsOfAsync(string list) => (await api.ReadExistingAsync(list)).EnumerateArray()
+            .Where(x => x.GetProperty("patientId").GetInt32() == _people.PatientId(other))
+            .Select(x => x.GetProperty("id").GetInt32()).Order().ToArray();
     }
 
     // ---------- Act ----------
 
-    [When("{person} opens each of these pages from the menu and waits for the answers to its requests")]
+    [When("{person} opens each of these pages from the menu")]
     public async Task OpenEveryMenuPage(Person patient, DataTable pages)
     {
         var page = _browser.Page;
@@ -44,7 +75,8 @@ public sealed class PatientDataIsolationSteps
         foreach (var row in pages.Rows)
         {
             _page = row["Page"];
-            var requests = row["Requests that the page sends"].Split(",", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var requests = row["Data that the page asks the server for"]
+                .Split(",", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(d => Requests[d]).ToArray();
             _pages.Add((_page, requests));
             var answered = requests.Select(r => page.WaitForResponseAsync(x => IsApi(x.Request) && Name(x.Request) == r)).ToArray();
             await page.GetByRole(AriaRole.Menuitem, new() { Name = _page, Exact = true }).ClickAsync();
@@ -72,7 +104,7 @@ public sealed class PatientDataIsolationSteps
     // ---------- Assert ----------
 
     // An allowlist (rule 4): a page added to the patient's menu fails here until the sweep includes it.
-    [Then("the menu showed {person} exactly the pages of the table, in that order")]
+    [Then("the menu showed {person} exactly the pages of the table")]
     public async Task MenuShowedThosePages(Person patient)
     {
         await _signedIn.ExpectAsync(patient);
@@ -82,10 +114,10 @@ public sealed class PatientDataIsolationSteps
 
     // Precondition for the checks below (rule 18): every page loaded its data, so a leak had a body to appear in. Exact,
     // so a request a page adds fails here until the table names it, and every new data source is swept.
-    [Then("each page sent exactly the requests of the table, and each was answered \\(200)")]
+    [Then("each page asked the server for exactly the data of the table")]
     public void EachPageSentItsRequests() => AssertRequests(_pages.Where(p => p.Page != PatientsPage).ToList());
 
-    [Then("the Patients page sent no request")]
+    [Then("the Patients page asked the server for nothing")]
     public void PatientsPageSentNone() => AssertRequests(_pages.Where(p => p.Page == PatientsPage).ToList());
 
     private void AssertRequests(List<(string Page, string[] Requests)> pages)
@@ -99,7 +131,7 @@ public sealed class PatientDataIsolationSteps
 
     // The positive control of the two steps below (rules 4, 7, 21): each list that could leak carries the patient's own
     // data, and the search over parsed strings (rule 17: JSON escapes ') finds the patient's own values.
-    [Then("the answers have the name, number, email address and diagnosis of {person}, so a search of them works")]
+    [Then("the answers have the name, number, email address and diagnosis of {person}")]
     public void OwnDataFound(Person patient)
     {
         var (id, name) = (IdOf(patient), _people.FullName(patient));

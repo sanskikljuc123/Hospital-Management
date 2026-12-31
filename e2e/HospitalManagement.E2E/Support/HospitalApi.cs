@@ -59,6 +59,22 @@ public sealed class HospitalApi : IDisposable
         return (response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
+    /// <summary>The record or list at <paramref name="path"/>, which must be there.</summary>
+    public async Task<JsonElement> ReadExistingAsync(string path)
+    {
+        var (status, body) = await GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, status);
+        return body;
+    }
+
+    /// <summary>Creates a record that must be accepted, and returns its id.</summary>
+    public async Task<int> CreateAsync(string path, object body)
+    {
+        var (status, created) = await PostAsync(path, body);
+        Assert.Equal(HttpStatusCode.Created, status);
+        return created.GetProperty("id").GetInt32();
+    }
+
     public async Task<HttpStatusCode> DeleteAsync(string path) => (await _http.DeleteAsync(path)).StatusCode;
 
     /// <summary>The answer's body as the raw text, for a refusal whose body must be empty.</summary>

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
 
 namespace HospitalManagement.E2E.Support;
@@ -20,7 +21,10 @@ public sealed class BrowserSession
     /// <summary>Waits until the browser shows the Keycloak sign-in page of the hospital realm.</summary>
     public async Task ExpectSignInPageAsync()
     {
-        await Page.WaitForURLAsync(url => url.StartsWith($"{E2EConfig.KeycloakUrl}/realms/{E2EConfig.Realm}/", StringComparison.Ordinal));
+        // Looks at the address again and again. WaitForURLAsync fails with ERR_ABORTED when a second redirect replaces the
+        // first: after a refused renewal both the app and keycloak-js send the browser to this page.
+        await Assertions.Expect(Page).ToHaveURLAsync(
+            new Regex($"^{Regex.Escape($"{E2EConfig.KeycloakUrl}/realms/{E2EConfig.Realm}/")}"), new() { Timeout = 15_000 });
         await Assertions.Expect(KeycloakUsername).ToBeVisibleAsync();
     }
 

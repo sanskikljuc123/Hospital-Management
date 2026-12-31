@@ -2,65 +2,65 @@
 Feature: A patient's browser receives nothing of another patient
   A page can hide something that the browser has already received, so this test reads everything the server sends to
   the browser while a patient opens every page.
-  The test creates Nina Kovac, Marko Juric, Ana Babic and Luka Peric. On the screen a random code follows their names,
-  for example "Nina Kovac 4f2a91c0". Everybody else is always in the test system.
-  An appointment that "has just started" is booked for three seconds later, because the past cannot be booked.
-  Whether a patient can open the patient record of another patient is checked by PatientRegistry.feature.
+
+  Nina Kovac is the patient who signs in. Marko Juric is another patient, whose data Nina Kovac must not see, and has no
+  account. Doctor Ana Babic treats Nina Kovac and has an appointment with Marko Juric. Doctor Luka Peric treats Marko Juric.
+  An "account" is what a person signs in with. On the screen a random code follows these names, for example "Nina Kovac 4f2a91c0".
+  An appointment that has "just started" is booked for three seconds later, because the past cannot be booked.
+  The administrator signs in with the test account amelia.hart.
+  PatientRegistry.feature checks what a patient receives who asks for the list of all patients.
 
   Background:
-    Given administrator Amelia Hart has signed in
-    And administrator Amelia Hart has created a patient record for Nina Kovac
-    And Nina Kovac has an account with the role "Patient"
-    And the first sign-in of Nina Kovac has connected the account to the patient record
-    And doctor Ana Babic has an account with the role "Doctor"
-    And doctor Ana Babic has signed in once, so that the application knows the account
-    And administrator Amelia Hart has added doctor Ana Babic to the list of doctors, in the "Cardiology" department
-    And administrator Amelia Hart has connected the account of doctor Ana Babic to the entry in the list of doctors
-    And administrator Amelia Hart has booked an appointment for Nina Kovac with doctor Ana Babic that has just started
-    And doctor Ana Babic has written a medical record about it with the diagnosis "Seasonal influenza"
-    And doctor Ana Babic has signed the medical record of Nina Kovac
-    And doctor Luka Peric has an account with the role "Doctor"
-    And doctor Luka Peric has signed in once, so that the application knows the account
-    And administrator Amelia Hart has added doctor Luka Peric to the list of doctors, without a department
-    And administrator Amelia Hart has connected the account of doctor Luka Peric to the entry in the list of doctors
-    And administrator Amelia Hart has created a patient record for Marko Juric
-    And administrator Amelia Hart has booked an appointment for Marko Juric with doctor Luka Peric that has just started
-    And doctor Luka Peric has written a medical record about it with the diagnosis "High blood pressure"
-    And doctor Luka Peric has signed the medical record of Marko Juric
-    And administrator Amelia Hart has booked an appointment for Marko Juric with doctor Ana Babic in 3 weeks
-    And doctor Ana Babic has admitted Marko Juric to the "Cardiology" department and discharged Marko Juric at once
-    And doctor Ana Babic has admitted Nina Kovac to the "Cardiology" department and discharged Nina Kovac at once
+    Given the administrator has registered these people
+      | name        | role    | department | account |
+      | Nina Kovac  | patient |            | yes     |
+      | Marko Juric | patient |            | no      |
+      | Ana Babic   | doctor  | Cardiology | yes     |
+      | Luka Peric  | doctor  |            | yes     |
+    And the administrator has booked these appointments
+      | patient     | doctor     | time         |
+      | Nina Kovac  | Ana Babic  | just started |
+      | Marko Juric | Luka Peric | just started |
+      | Marko Juric | Ana Babic  | in 3 weeks   |
+    And doctors have written these medical records about them
+      | patient     | doctor     | diagnosis           | signed |
+      | Nina Kovac  | Ana Babic  | Seasonal influenza  | yes    |
+      | Marko Juric | Luka Peric | High blood pressure | yes    |
+    And these patients have been admitted to the hospital and discharged
+      | patient     | doctor    | department |
+      | Nina Kovac  | Ana Babic | Cardiology |
+      | Marko Juric | Ana Babic | Cardiology |
 
   @F-10.7
   Scenario: Nothing of another patient reaches a patient's browser on any page
     Why: whoever can read what the browser received can read it all, also what the page does not show.
-    Fails when: the server sends Nina Kovac the name, number, email address or diagnosis of Marko Juric, or a page or a
-    request is added that this test does not know.
+    Fails when: the server sends Nina Kovac the name, number, email address or diagnosis of Marko Juric, or a page or
+    data is added that this test does not know.
 
-    When Nina Kovac signs in to the web application
-    And Nina Kovac opens each of these pages from the menu and waits for the answers to its requests
-      | Page            | Requests that the page sends                                                                                                   |
-      | Home            |                                                                                                                                |
-      | Doctors List    | GET /api/doctor, GET /api/Department, GET /api/Service                                                                         |
-      | Services List   | GET /api/Service, GET /api/Department                                                                                          |
-      | Appointments    | GET /api/User/me, GET /api/doctor, GET /api/Service, GET /api/Appointment                                                      |
-      | Admissions      | GET /api/User/me, GET /api/Admission, GET /api/Department                                                                      |
-      | Medical Records | GET /api/User/me, GET /api/MedicalRecord, GET /api/MedicalRecord/correction-requests, GET /api/Appointment, GET /api/Admission |
-    And Nina Kovac opens the Patients page by typing its address, because the menu has no link to it
-    Then the menu showed Nina Kovac exactly the pages of the table, in that order
-    And each page sent exactly the requests of the table, and each was answered (200)
-    And the Patients page sent no request
-    And the answers have the name, number, email address and diagnosis of Nina Kovac, so a search of them works
-    And every patient name and patient number in the answers is that of Nina Kovac
-    And no answer has the name, email address or diagnosis of Marko Juric
+    Given the administrator finds both appointments and the hospital stay of patient "Marko Juric" in the lists
+    And patient "Nina Kovac" has signed in to the web application
+    When patient "Nina Kovac" opens each of these pages from the menu
+      | Page            | Data that the page asks the server for                                               |
+      | Home            |                                                                                      |
+      | Doctors List    | doctors, departments, services                                                       |
+      | Services List   | services, departments                                                                |
+      | Appointments    | own account, doctors, services, appointments                                         |
+      | Admissions      | own account, hospital stays, departments                                             |
+      | Medical Records | own account, medical records, requests for correction, appointments, hospital stays   |
+    And patient "Nina Kovac" opens the Patients page by typing its address, because the menu has no link to it
+    Then the menu showed patient "Nina Kovac" exactly the pages of the table
+    And each page asked the server for exactly the data of the table
+    And the Patients page asked the server for nothing
+    And the answers have the name, number, email address and diagnosis of patient "Nina Kovac"
+    And every patient name and patient number in the answers is that of patient "Nina Kovac"
+    And no answer has the name, email address or diagnosis of patient "Marko Juric"
 
-    When administrator Amelia Hart asks for the appointments of Marko Juric (GET /api/Appointment?patientId=)
-    Then the list has exactly the two appointments of Marko Juric from the Background
-    When administrator Amelia Hart asks for the list of hospital stays (GET /api/Admission)
-    Then the list has the hospital stay of Marko Juric
-
-# The last four steps show that the appointments and the stay of Marko Juric exist, so their absence from the answers
-# means something (assertion rule 21). Only fetch and XHR answers carry data to the page (RISK_REGISTER Q-093). The patient's
+# The first step shows that the data of Marko Juric exists, and the answers with the data of Nina Kovac show that the search
+# works, so finding nothing means something (assertion rule 21).
+# The data and its request: own account GET /api/User/me, doctors GET /api/doctor, departments GET /api/Department, services
+# GET /api/Service, appointments GET /api/Appointment, hospital stays GET /api/Admission, medical records GET
+# /api/MedicalRecord, requests for correction GET /api/MedicalRecord/correction-requests; each is answered with 200.
+# Only fetch and XHR answers carry data to the page (RISK_REGISTER Q-093). The patient's
 # number is "patientId", the name "patientName" (UI_TEST_DESIGN UI-SEC-04; Patients page: UI-NEG-05).
 # To repeat by hand: prepare the people, appointments and medical records as the end of ClinicalJourney.feature says, admit
 # and discharge both patients (POST /api/Admission, then /api/Admission/:id/discharge), and note both patients' id, name and

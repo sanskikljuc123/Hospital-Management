@@ -528,10 +528,9 @@ R-061: G4 (g) refuses a new `GetProperty("detail")` in an API test beyond the fi
 
 ## 2026-12-24: the catalogue actions of each role and the refused deletes, end to end (R-005, R-019, R-060, R-062, R-067), local; G7 in CI pending
 
-The scenario names below are those of that day. The scenarios of `CatalogueRoleActions.feature` were reworded on 2026-12-31: "A nurse
-adds and edits patients …" is now "A nurse sees the buttons for adding and editing patients, but not for deleting them", "A doctor sees only View …"
-is "A doctor sees no button for changing doctors, services or patients", and "A patient sees only View …" is "A patient sees no
-button for changing doctors or services".
+The scenario names below are those of that day. Since 2026-12-31 the
+scenarios about buttons in `CatalogueRoleActions.feature` are the rows of "The buttons each role sees", and the forced requests the rows of "Changing doctors
+and services without the buttons" and "Archiving a patient without the button".
 
 Evidence for the E2E scenarios of `CatalogueRoleActions.feature` and `CatalogueRefusals.feature` and the new
 São Paulo example of `CatalogueEditing.feature` (UI_TEST_DESIGN Q-m); nothing here changes a status. G11 does not run
@@ -944,3 +943,42 @@ Control on the unchanged code: 84, 33 and 53 tests passed. G11 does not run brea
 | `red_evidence.py`: a test that stays green on its break counts as failed | 4 | `test_a_break_selected_by_its_changed_file_that_stays_green_fails_the_run`: `AssertionError: Lists differ: [('T.A', 'passed on the break')] != [('T.A', 'failed as expected')]` |
 | `red_evidence.py`: a failure with another message counts | 2 | `test_a_test_that_stays_green_skipped_or_fails_for_another_reason_does_not_hold`: `AssertionError: Lists differ: [('T.A', 'wrong reason')] != [('T.A', 'failed as expected')]` |
 | `red_evidence.py`: tests that did not run count | 1 | `test_no_result_or_no_run_is_an_error_never_a_pass`: `AssertionError: Lists differ: [('T.A', 'error')] != [('T.A', 'failed as expected')]` |
+
+## 2026-12-31: every end-to-end scenario after its rewriting (R-074), local
+
+The scenarios of all 13 features were rewritten and split, so each was run against a broken application again; nothing here
+changes a status. The breaks of one row group were applied together to a disposable copy of the API or the web application.
+Control on the unchanged application: all 64 cases passed. "Other cases" of an outline are the ones that must stay green.
+
+| Break | Scenario that failed | Message |
+|---|---|---|
+| `Policies.cs`: `AdminOnly` for every signed-in account (R-005) | "Changing doctors and services without the buttons" and "Archiving a patient without the button", rows doctor, nurse and patient | expected `POST /api/Doctor 403 ""`, was `201`; expected `DELETE /api/Patient/:id 403 ""`, was `204` |
+| `Policies.cs`: `Staff` also for a patient (R-003) | "Only hospital staff may see the list of patients", row patient | expected `(Forbidden, "")`, was `(OK, "[{…")` |
+| `PatientAccessPolicy.cs`: any linked patient passes the ownership check (R-001, R-002) | "A patient cannot book an appointment for another patient"; "Who may open the medical record of Marko Juric", row Nina Kovac | expected `(Forbidden, "")`, was `(Created, …)` and `(OK, …)` |
+| `AppointmentController`: the list is narrowed only when `patientId` is sent (R-002) | "Nothing of another patient reaches a patient's browser on any page" | `GET /api/Appointment 200 carries patientId "5", not the signed-in patient's` |
+| `MedicalRecordController`: the versions without `ClinicalStaff` (R-107) | "Who may read the versions of a medical record", row Nina Kovac | expected `(Forbidden, "")`, was `(OK, "[{…")` |
+| `MedicalRecordService`: a patient's list has drafts (R-101) | "A patient sees what was written about their hospital stay only after a doctor has signed it" | expected `[]`, was one record |
+| `DoctorServiceImp`: an update is not stored (R-059) | "Changing one field keeps every other field", row doctor; "Changing doctors and services without the buttons", row administrator | `expected to contain text 'Changed …'`; `PUT /api/Doctor/:id: not stored` |
+| The link at the first sign-in is not stored (R-008) | "The first sign-in of a patient connects the account to the patient" | expected the patient's id, was `null` |
+| `access.ts`: one wrong action per role (R-067) | "The buttons each role sees", rows administrator/Services, doctor/Doctors, nurse/Patients and patient/Services | for example expected `View, Edit`, was `View, Edit, Delete` |
+| `PatientListUnavailable.tsx`: another text (R-067) | "A patient sees an explanation instead of the list" | was `The patient list is empty.` |
+| `AuthGate.tsx`: an account without a role is let in (R-024) | "An account without a role in the hospital is not let in" | `No access` not visible |
+| `keycloak.ts`: the token is not renewed (R-181) | "After 15 minutes a change is saved without a new sign-in" | expected `refresh_token grant` before the `PUT`, was the `PUT` alone |
+| `keycloak.ts`: no sign-in after a refused renewal (R-181) | "After the hospital has ended the sign-in, nothing is saved or shown" | two calls, the second `PUT /api/service/…` |
+| `keycloak.ts`: sign-out does not end the session (R-006) | "After signing out, the web application asks for the password again" | no sign-in page within 15 seconds |
+| `keycloak.ts`: the refresh token is written to `sessionStorage` (R-023) | "No key of the sign-in is in the browser's storage or in a cookie" | `sessionStorage kept: the refresh_token` |
+| `Admission.tsx`, `admissionRules.ts`: a patient is offered the discharge (R-167) | "A patient sees their own hospital stay but cannot change it" | expected 0 buttons, was 1 |
+| `Admission.tsx`: closing the discharge window discharges (R-166) | "Closing the discharge window does not end the hospital stay" | the discharge button is gone, so it is not focused |
+| `PatientForm.tsx`: no lock while saving (R-049) | "A double click on "Create Patient" registers the person once" | a second `POST /api/Patient`, `409` |
+| `PatientForm.tsx`: an edit sends another phone number (R-059) | "Changing one field keeps every other field", row patient | expected `["lastName"]`, was `["lastName", "phone"]` |
+| `ServiceForm.tsx`: an edit clears the department (R-059) | "Changing one field keeps every other field", row service | expected `["description"]`, was `["departmentId", "description"]` |
+| `DoctorForm.tsx`: the stored birthday read as a time (R-060) | "A birthday is saved as the day that was picked", rows New York and São Paulo | expected `1980-01-02`, was `1980-01-01` |
+| `Service.tsx`: a refused delete says "Delete failed" (R-062) | "A service that a patient still uses cannot be deleted" | the API's message is not visible |
+| `Services.tsx`: the name is rendered as HTML (R-023) | "Code stored for a service, a doctor and a patient is shown exactly as typed" | the cell shows the name without its `<img …>` |
+| `Services.tsx`: 100 rows a page (R-037) | "All 500 services are in one list, and the last one can be reached" | one page control, expected 0 |
+
+Without a break of their own: "A patient books an appointment", "A patient reads their own signed medical record", "A patient
+cannot find out whether a medical record exists", "Every version of a medical record is kept", "A patient who asks for the
+appointments of another patient receives only their own", "Only hospital staff receive the data of another patient on the Patients page", "Each role signs in and sees their own name", "The sign-in page does
+not offer to reset a password", "A patient with a future appointment cannot be archived", "The Admissions page shows a new
+hospital stay to the nurse" and "A hospital stay ends when a doctor confirms the discharge".

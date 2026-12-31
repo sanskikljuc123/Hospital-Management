@@ -183,7 +183,7 @@ after it. A deviation without that comment is a finding.
 | 4 | **Negative assertions can fail** | Give every "absent / empty / not called / not contains" a positive control: the same query or filter shown to find a matching item (in the same test or a named one). Prefer an allowlist of what may appear over a denylist of what may not. | `Assert.All` on a list that was empty because of the bug; a denylist of internal fields that a new field name passes. |
 | 5 | **Error side effects** | On every rejection (4xx, `Invalid`, `Conflict`, `Forbidden`, `NotFound`), assert that nothing the test created changed: stored state, audit entries, outbox messages and notifications. | A refused booking checked only for `Conflict`. |
 | 6 | **Boundaries** | Test a boundary at the exact value and at the nearest value on each side, so `<` and `<=` give different results. | Start time, 10 min overdue, 24 h failed window, 30 s clock skew. |
-| 7 | **Collections** | Assert the exact content (and the order, where the contract defines one) with `Equal` on the sequence, `Single` or `Contains` on the item the test created. `Assert.All` / `every` only after asserting the collection holds the expected item, since it passes on an empty one. | The E2E "A patient sees only their own appointments, even when asking for another patient's", whose list holds the patient's own appointment before "no appointment of anybody but Nina Kovac" is checked. |
+| 7 | **Collections** | Assert the exact content (and the order, where the contract defines one) with `Equal` on the sequence, `Single` or `Contains` on the item the test created. `Assert.All` / `every` only after asserting the collection holds the expected item, since it passes on an empty one. | The E2E "A patient who asks for the appointments of another patient receives only their own", where the list must be exactly the patient's own appointments, so an empty one fails too. |
 | 8 | **Null and empty** | Assert explicitly where the contract says null or empty (an empty 403 body, `lastEditedByDoctorId` null before the first edit), and test null, empty and whitespace inputs that the endpoint accepts. | |
 | 9 | **Async** | Await every task. Wait for a condition with a deadline and a message that says what the loop was doing, never a fixed sleep. Assert an absence only after the work that could produce it has provably finished. | `OutboxDispatcherTests` waits on a signal with a deadline and reports the loop's state. |
 | 10 | **Mock verification** | Let a fake record every argument the behavior depends on (recipient, content, entity ID) and assert them, with an exact count (`Single`, `toHaveBeenCalledTimes(1)`). Assert the calls that must not happen. | An e-mail checked only by subject while other tests' messages were delivered in the same run. |
@@ -436,22 +436,33 @@ Still known:
   patient, a doctor records a diagnosis, a patient cannot see another patient's record. The table below lists them all.
 - **A scenario is understood from its text alone.** Whoever reads a feature file, without the code and without knowing
   the project, can say who acts, what is tested, what is expected, why it matters and whether the test proves it.
-  The first scenario of [Admission.feature](../../e2e/HospitalManagement.E2E/Features/Admission.feature) is the model. Eight rules, for every new or changed
+  The models are [Admission.feature](../../e2e/HospitalManagement.E2E/Features/Admission.feature) for a story with names and
+  [CatalogueRoleActions.feature](../../e2e/HospitalManagement.E2E/Features/CatalogueRoleActions.feature) for a table of roles. Nine rules, for every new or changed
   scenario:
-  1. **Every person has a name.** Staff are always written with their role ("nurse Emily Carter"); a patient is
-     introduced as one by the first steps or a table. Never "the patient", "that doctor" or "they" for a person.
-  2. **One step says one thing.** Several data of one thing go in a table below the step.
-  3. **What a person lacks or may not do is a step of its own**, not a clause inside another step.
-  4. **`Why:` and `Fails when:` stand under every title:** who would be harmed, and what a failure means.
-  5. **One word for one thing.** "Medical record" is what a doctor or nurse writes, "patient record" the person's entry in the registry;
+  1. **A role where the test is about rights, a name where it matters who the person is.** "The nurse" is enough for what
+     a nurse may do; the top of the file names the test account of each role. Where two people have the same role, or the text
+     must tell them apart, each has a name in quotes with the role in front of it (`nurse "Emily Carter"`, `patient "Nina Kovac"`),
+     and the top of the file says who they are and why they are in the test. One column of a table has either
+     only roles or, for every person, the role and the name, never a mix. Never "they" or "that doctor".
+  2. **One scenario checks one rule:** one When and one Then, with an "And" where it needs one. What must be there before is a
+     `Given`, also a control that the test does itself. Only a journey whose parts continue each other may be longer, and its text says so.
+  3. **One step says one thing**, is short, and is reused: `the administrator has registered these people` with a table, not
+     a step for each person. The table holds only what the test needs. The same check for two or more real cases is one `Scenario Outline`
+     with a table of examples; a single case keeps its values in the steps.
+  4. **What a person lacks or may not do is a step of its own**, not a clause inside another step.
+  5. **`Why:` and `Fails when:` stand under every title:** who would be harmed, and what a failure means.
+  6. **One word for one thing.** "Medical record" is what a doctor or nurse writes, "patient record" the person's entry in the registry;
      "appointment" is not also called a visit.
-  6. **Ordinary words first.** The technical proof, such as the request and its status code, goes in brackets at the end of the step.
+  7. **Ordinary words only.** No request, status code, header or network log in a step: it says what the person or the hospital sees
+     ("the patient is registered once"), and the technical proof is a `#` comment at the end of the file.
      A page or button is named only where a person must use it to repeat the step.
-  7. **Nothing happens in the background.** Everything the step code does that affects the result is in the text: the
+  8. **Nothing happens in the background.** Everything the step code does that affects the result is in the text: the
      data it prepares, every check, and every control the test performs itself. The title promises no more than is checked.
      A step that does not take the usual way in says how the person gets there ("by typing its address, because the menu has no link to it").
-  8. **Instructions for repeating the scenario by hand, and R-, Q- and UI- numbers, go to the end of the file** as `#` comments;
+  9. **Instructions for repeating the scenario by hand, and R-, Q- and UI- numbers, go to the end of the file** as `#` comments;
      risk and flow numbers also stay as tags.
+- **The text comes before the code.** The product owner reads a new or substantially changed Gherkin scenario first; its step code is
+  written once they accept the wording. Unit, component and API tests do not need this ([README, step 4](README.md#how-the-work-flows)).
 - **The frontend signs in through Keycloak** (`frontend-web/src/auth/`, since `d96bba1`; A-002 closed).
   Browser journeys start at `http://localhost:3000`, are redirected to the real Keycloak login page and
   sign in as a sample user. Journey steps that check the API itself or prepare data (booking for another patient, amending a record) call the deployed API with the real Keycloak token the frontend sends, captured from the browser's own
@@ -462,19 +473,19 @@ Still known:
 
 | Feature | Scenarios |
 |---|---|
-| `SignIn.feature` | each role signs in and sees its name; no password-reset link; an account without a hospital role sees "No access" and its token gets 403; sign-out ends the Keycloak session |
-| `CatalogueEditing.feature` | in the web application the administrator renames a doctor, renames a patient and changes a service's description, and every field the form does not change stays as stored (R-059); a birthday picked in the UTC+1 and UTC−5 time zones, and on a day without a local midnight (São Paulo, 2018-11-04), is stored and shown as that day (R-060). Browser time zone set per scenario with an `@timezone:` tag |
-| `CatalogueRoleActions.feature` | each role sees exactly the Add, View, Edit and Delete it may use on the Doctors, Services and Patients pages (R-067); a doctor, nurse or patient who sends POST, PUT or DELETE for doctors and services with their own browser token, and a nurse who archives a patient that way, gets 403 with an empty body and nothing changes; the administrator's same requests are accepted and stored (R-005) |
+| `SignIn.feature` | each role signs in and sees its name; no password-reset link; an account without a hospital role sees "No access" and its token gets 403; after signing out the application asks for the sign-in again; the first sign-in of a patient connects the account to the patient with the same email address (R-008) |
+| `CatalogueEditing.feature` | in the web application the administrator changes a doctor's first name, a patient's last name and a service's description, and every other field stays as stored (R-059); a birthday picked in the UTC+1 and UTC−5 time zones, and on a day without a local midnight (São Paulo, 2018-11-04), is stored and shown as that day (R-060). Browser time zone set per example with an `@timezone:` tag |
+| `CatalogueRoleActions.feature` | each role sees exactly the buttons it may use on the Doctors, Services and Patients pages (R-067); every POST, PUT and DELETE for doctors and services, and the archive of a patient, sent without the button: accepted and stored for the administrator, 403 with an empty body and nothing changed for a doctor, a nurse and a patient (R-005) |
 | `CatalogueRefusals.feature` | deleting a service a patient uses, and archiving a patient with a future appointment, show the API's 409 reason on the page and keep the row and the record (R-019, R-062) |
-| `ClinicalJourney.feature` | a patient books and sees only own appointments; cannot book for another patient; the doctor's diagnosis reaches the patient with the linked doctor as author, another patient's and a missing record give 403; the versions of a medical record are shown to a nurse of the department that treats the patient, and refused to a nurse of another department and, on the signed record, to the patient |
+| `ClinicalJourney.feature` | a patient books an appointment; cannot book for another patient; receives only own appointments, also when asking for another patient's; reads the own signed record with its diagnosis and doctor; another patient's record and one that does not exist give the same empty 403; every version of a record is kept, and a nurse of the department that treats the patient reads them, a nurse of another department and the patient do not |
 | `PatientDataIsolation.feature` | a linked patient opens every page they can reach, and no fetch or XHR response names another patient: id, name, email address or diagnosis (UI-SEC-04, R-001, R-002, R-162) |
 | `PatientRegistration.feature` | a double click on "Create Patient" sends one request and registers the person once (R-049) |
-| `PatientRegistry.feature` | a patient who opens the Patients page gets an explanation, and nothing of another patient reaches the browser; a nurse on the same page receives the other patient (R-003, R-067) |
-| `Admission.feature` | on the pages: a nurse admits a patient and records the pulse on the stay, the patient does not see the draft, the doctor adds the diagnosis and signs, and the patient reads the signed record, which does not name the nurse; the patient sees the stay without a button, and it ends only when the doctor confirms the discharge (R-157, R-159, R-101, R-166, R-167) |
+| `PatientRegistry.feature` | nothing of another patient reaches the browser of a patient on the Patients page, and the API refuses the list; a nurse receives it on both ways; the patient sees an explanation instead (R-003, R-067) |
+| `Admission.feature` | on the pages: a nurse admits a patient and records the pulse on the stay, the patient does not see the draft, the doctor adds the diagnosis and signs, and the patient reads the signed record, which does not name the nurse; the nurse sees the new stay; the patient sees it without a button; closing the discharge window changes nothing, and the stay ends when the doctor confirms the discharge (R-157, R-159, R-101, R-166, R-167) |
 | `StoredMarkupShownAsText.feature` | a service, a doctor and a patient whose names, description and address hold HTML and script are shown as typed on the three pages and their View panels; no message box opens, no image loads, no other site is called (R-023) |
 | `TokenNotInBrowserStorage.feature` | after sign-in no access, refresh or ID token is in `localStorage`, `sessionStorage` or `document.cookie`; a token the test writes there is found by the same check (R-023) |
 | `SessionExpiry.feature` | a save after the access token's 15 minutes renews the token first and carries the new one; after the Keycloak session has ended it leads to the sign-in page, and nothing is sent, saved or shown (F-13.1, F-13.2) |
-| `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the time is written, not limited (R-037) |
+| `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the list appears within 10 seconds (R-037) |
 
 How they run:
 

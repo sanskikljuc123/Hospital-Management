@@ -7,67 +7,67 @@ using Reqnroll;
 namespace HospitalManagement.E2E.Steps;
 
 /// <summary>
-/// A long list of services on the Services page (UI_TEST_DESIGN UI-BND-09, R-037). The administrator's real token,
-/// taken from the browser by the Background (CatalogueEditingSteps), creates and removes the services.
+/// A long list of services on the Services page (UI_TEST_DESIGN UI-BND-09, R-037). The administrator's real token
+/// creates and removes the services.
 /// </summary>
 [Binding]
 public sealed class LongServiceListSteps
 {
     private readonly BrowserSession _browser;
-    private readonly CatalogueEditingSteps _background;
+    private readonly ScenarioApis _apis;
     private readonly IReqnrollOutputHelper _output;
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly List<int> _ids = new();
     private string[] _names = Array.Empty<string>();
 
-    public LongServiceListSteps(BrowserSession browser, CatalogueEditingSteps background, IReqnrollOutputHelper output)
+    public LongServiceListSteps(BrowserSession browser, ScenarioApis apis, IReqnrollOutputHelper output)
     {
         _browser = browser;
-        _background = background;
+        _apis = apis;
         _output = output;
     }
 
-    private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
+    private TimeSpan _elapsed;
 
     private string Prefix => $"E2E bulk {_tag}";
 
     private ILocator RowOf(int number) =>
         _browser.Page.GetByRole(AriaRole.Row).Filter(new() { HasText = $"{Prefix} {number:D3}" });
 
-    [Given("{int} services created through the API, numbered from 001")]
-    public async Task Create(int count)
+    [Given("{person} has added {int} services, numbered from 001")]
+    public async Task Create(Person administrator, int count)
     {
         _names = Enumerable.Range(1, count).Select(n => $"{Prefix} {n:D3}").ToArray();
         Assert.NotEmpty(_names); // rule 7: the loop below must have services to create
         foreach (var name in _names)
         {
-            var (status, body) = await _background.Admin.PostAsync("/api/Service", new { name, description = "E2E" });
-            Assert.Equal(HttpStatusCode.Created, status);
-            _ids.Add(body.GetProperty("id").GetInt32());
+            _ids.Add(await _apis.Of(administrator).CreateAsync("/api/Service", new { name, description = "E2E" }));
         }
-        var (listStatus, list) = await _background.Admin.GetAsync("/api/Service");
-        Assert.Equal(HttpStatusCode.OK, listStatus);
+        var list = await _apis.Of(administrator).ReadExistingAsync("/api/Service");
         // Precondition (rule 18): one answer of the API holds them all, so a missing row is the page's doing.
         Assert.Equal(_names, list.EnumerateArray().Select(x => x.GetProperty("name").GetString()!)
             .Where(n => n.StartsWith(Prefix, StringComparison.Ordinal)).Order(StringComparer.Ordinal));
     }
 
-    [When("the administrator opens the Services page by typing its address")]
+    [When("the administrator opens the long list on the Services page")]
     public async Task Open()
     {
         var watch = Stopwatch.StartNew();
         await CataloguePage.Services(_browser.Page).OpenAsync();
         // The first row only: whether all of them are there is the Then step's check, not a wait.
-        // It waits longer than the limit (the default is 5 s), so a slow page fails on the limit below and says its time.
+        // It waits longer than the limit (the default is 5 s), so a slow page fails on the limit of the Then step and says its time.
         await Assertions.Expect(RowOf(1)).ToBeAttachedAsync(new() { Timeout = 15_000 });
         watch.Stop();
         _output.WriteLine($"UI-BND-09: from typing the address to the table on the page: {watch.ElapsedMilliseconds} ms");
-        // A wide limit that catches a freeze, not a small slowdown (RISK_REGISTER Q-199).
-        Assert.True(watch.Elapsed <= TimeLimit,
-            $"The Services page took {watch.ElapsedMilliseconds} ms to show the table, more than {TimeLimit.TotalSeconds} s");
+        _elapsed = watch.Elapsed;
     }
 
-    [Then("the table shows all {int} services, without pages")]
+    // A wide limit that catches a freeze, not a small slowdown (RISK_REGISTER Q-199).
+    [Then("the list appears within {int} seconds")]
+    public void WithinTheLimit(int seconds) => Assert.True(_elapsed <= TimeSpan.FromSeconds(seconds),
+        $"The Services page took {_elapsed.TotalMilliseconds:F0} ms to show the table, more than {seconds} s");
+
+    [Then("the list shows all {int} services on one page")]
     public async Task AllShown(int count)
     {
         // No page control: antd's pager is a list of page numbers, and the page has no other list.
@@ -77,7 +77,7 @@ public sealed class LongServiceListSteps
         Assert.Equal(_names, shown.Select(t => t.Trim()).Order(StringComparer.Ordinal));
     }
 
-    [Then("scrolling the table with the mouse wheel brings the service numbered {int} into view")]
+    [Then("scrolling with the mouse wheel reaches service number {int}")]
     public async Task ScrollToLast(int number)
     {
         var last = RowOf(number);
@@ -141,7 +141,7 @@ public sealed class LongServiceListSteps
         // Assertion rule 18 exception: clean-up of synthetic data; a failure here would hide the scenario's own result.
         var statuses = new List<HttpStatusCode>();
         foreach (var id in _ids)
-            statuses.Add(await _background.Admin.DeleteAsync($"/api/Service/{id}"));
+            statuses.Add(await _apis.Of(Person.Administrator).DeleteAsync($"/api/Service/{id}"));
         var left = statuses.Count(status => status != HttpStatusCode.NoContent);
         // Written, not asserted: services left behind would fill the service pickers of later scenarios.
         if (left > 0) _output.WriteLine($"UI-BND-09 clean-up: {left} of {_ids.Count} services not deleted");
