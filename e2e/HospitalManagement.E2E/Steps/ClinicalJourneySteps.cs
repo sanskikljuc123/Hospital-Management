@@ -268,5 +268,5 @@ public sealed class ClinicalJourneySteps
     /// time on that day works.
     /// </summary>
     private static DateTime FutureSlot(int weeks) =>
-        DateTime.UtcNow.Date.AddDays(7 * weeks).AddHours(9).AddMinutes(Random.Shared.Next(0, 40) * 15.0);
+        DateTime.UtcNow.Date.AddDays(7.0 * weeks).AddHours(9).AddMinutes(Random.Shared.Next(0, 40) * 15.0);
 }
