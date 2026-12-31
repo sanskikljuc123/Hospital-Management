@@ -159,7 +159,7 @@ check.
 | (c) | a path, `file:line` or code name cited in `backticks` in the agent and skill files, the testing documents, docs/README, SAMPLE_DATA, ARCHITECTURE or API_ENDPOINTS no longer exists (code names: agent and skill files only) | `scripts/check_doc_references.py` |
 | (d) | a required check named in §1 is not a job in `.github/workflows/`, or a job with a gate number in its name is not named in this document | `scripts/check_gate_names.py` |
 | (e) | an ID is not defined exactly once in the section that owns it, or a reference to it does not resolve | `scripts/check_ids.py` |
-| (f) | the hook that limits `qe-reviewer` to the listed Bash commands lets another command through, or does not block when the input cannot be read or the list cannot be loaded (README AI rule 1, R-073) | `.claude/hooks/restrict-agent-bash.test.mjs` |
+| (f) | the hook that limits `qa-reviewer` to the listed Bash commands lets another command through, or does not block when the input cannot be read or the list cannot be loaded (README AI rule 1, R-073) | `.claude/hooks/restrict-agent-bash.test.mjs` |
 | (g) | a test breaks one of the assertion rules a script can see in the text (TEST_STRATEGY §4, *Assertion rules*): rules 7, 12, 15, 16 and 19, the simplest case of 13 (no assertion), and in the API and E2E tests the simplest cases of 21, 5, 18 and 16, and in the API tests a new `GetProperty("detail")` beyond the file's count of 2026-12-21 (rule 21, R-061). The exact patterns and known limits are at the top of the script. A finding stands unless the assertion carries an `// Assertion rule N exception: <reason>` comment on its line or directly above it | `scripts/check_assertion_rules.py` (`scripts/tests/test_check_assertion_rules.py`) |
 | (h) | a test names no risk: on the test, its class, a `describe` title in its file (any of them: a known limit), its Gherkin rule or its feature | `scripts/check_test_gates.py` |
 | (i) | a `Critical` or `High` risk is not `Covered`, `Closed` or accepted in RISK_REGISTER §5. Exempt: the risks open when this became a gate (Q-045), a baseline in the script that may only shrink: a baseline risk that is Covered, Closed or accepted is taken off the list in the same pull request, and a test pins the original list, so adding to it shows in the diff. A §5 acceptance counts only with its Reason, Accepted by and Until cells filled in. The script also **lists**, without failing, every `Critical`/`High` risk of level API, Unit or CI that is not `Covered` yet, and every flow scenario no test names (Gap rows left out) | `scripts/check_test_gates.py` |
@@ -247,7 +247,7 @@ test quality — that is G8.
 **G4 (c) — citations still resolve** (`scripts/check_doc_references.py`, in the same CI job). Agents and people
 act on what the documents cite; when code moves, a citation can quietly point at nothing. The check fails when a cited path or file is gone, a cited line is past the end of
 the file, or a code name in an agent or skill file no longer appears in the code. It proves that a citation
-resolves, **not** that the cited line still says the same thing: that stays with the reviewer and qe-reviewer's
+resolves, **not** that the cited line still says the same thing: that stays with the reviewer and qa-reviewer's
 check V3. Cite pull requests, not branch names: a branch is gone after merge. Format examples, routes such as
 `/health`, git-ignored build output and `.env`, and the two legacy folders deleted on purpose are not checked.
 
@@ -335,7 +335,7 @@ which answers `Pull request template (G8)` checks. Two rules behind them:
   did not run and why (README, *The implementer*, rule 4). "Passed" is never written for a check that was skipped
   or not run (§1, *What a summary says*).
 
-`qe-reviewer` can draft answers to these questions; the author confirms them.
+`qa-reviewer` can draft answers to these questions; the author confirms them.
 
 **Register changes are shown, not hidden in the diff.** On every pull request the job *Risk coverage and skips*
 writes a table of each Impact, Likelihood, Severity, Level and Status change in the register, and each added or
@@ -376,7 +376,7 @@ Nothing closes the issue: a person does, once the cause is fixed or the classifi
 1. **Do not re-run to green.** Record the failure with the flaky-test template (§6).
 2. Reproduce: run the test alone and in its collection, 20 times. A test that passes alone and fails only after
    certain other tests breaks the independence rule (TEST_STRATEGY §8): find the test that left the state
-   behind. Use `qe-reviewer` to triage.
+   behind. Use `qa-reviewer` to triage.
 3. If the cause is not fixed within 2 working days, the test owner may **quarantine** it:
    `[Trait("Quarantine", "#123")]` plus `Skip = "Quarantined #123"`. The ticket names an owner.
 4. A quarantined test covering a Critical risk blocks the merge (G4 still requires a passing test).
@@ -387,7 +387,7 @@ deleting the test.
 
 ## 4. Failures on `master`
 
-1. The person who merged last looks first; they may ask `qe-reviewer` to triage the failure output. A failed or
+1. The person who merged last looks first; they may ask `qa-reviewer` to triage the failure output. A failed or
    cancelled scheduled run has an issue already (`nightly-failure`, §3); the classification and the template go there, within 1 working day
    (§3, *Triage of a nightly failure*).
 2. Classify: **product defect**, **test defect**, **environment**, or **unknown**. On a `nightly-failure` issue the
@@ -411,7 +411,7 @@ deleting the test.
 
 ```markdown
 **Finding:** <one sentence>
-**Found by:** <person | qe-analyst | qe-reviewer | test name>
+**Found by:** <person | qa-analyst | qa-reviewer | test name>
 **Evidence:** <file:line, request/response, test output>
 **Expected:** <what the docs or the matrix say>
 **Actual:** <what happens>

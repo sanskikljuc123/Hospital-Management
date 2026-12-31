@@ -56,4 +56,4 @@ so that <harm>. **Must result in:** <status and the state that must not change>.
 
 For each risk, say which **level** (per `docs/testing/TEST_STRATEGY.md` §2) can prove it and what the
 assertion is. Name existing tests that already carry `[Trait("Risk", "R-xxx")]`; otherwise say "none".
-Leave test design detail to `qe-test-designer`.
+Leave test design detail to `qa-test-designer`.

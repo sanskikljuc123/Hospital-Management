@@ -1,6 +1,6 @@
 ---
 name: evidence-rules
-description: How a QE agent cites evidence, labels facts, assumptions and questions, and formats its output for the Hospital Management test project. Use in every qe-analyst, qe-test-designer and qe-reviewer task, and whenever writing a testing finding.
+description: How a QA agent cites evidence, labels facts, assumptions and questions, and formats its output for the Hospital Management test project. Use in every qa-analyst, qa-test-designer and qa-reviewer task, and whenever writing a testing finding.
 ---
 
 # Evidence rules
@@ -23,7 +23,7 @@ Read, in this order, only what the task needs:
 2. `docs/testing/` — the single source of truth for strategy, risks, the security matrix and gates.
 3. `docs/API_ENDPOINTS.md` and `ARCHITECTURE.md` for documented intent.
 4. Input the person gave in the conversation (requirement text, diff, test output).
-5. For `qe-reviewer` only: the output of a command it ran itself (README, AI rule 1), quoted with the exact
+5. For `qa-reviewer` only: the output of a command it ran itself (README, AI rule 1), quoted with the exact
    command line and the lines that matter, so that anyone can run the same command and compare.
 
 Nothing else counts as a source — not memory of other projects, not general best practice presented as

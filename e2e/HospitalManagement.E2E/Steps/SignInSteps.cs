@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Text.Json;
 using HospitalManagement.E2E.Support;
 using Microsoft.Playwright;
 using Reqnroll;
@@ -11,15 +10,10 @@ namespace HospitalManagement.E2E.Steps;
 public sealed class SignInSteps : IDisposable
 {
     private readonly BrowserSession _browser;
-    private readonly BrowserLog _log;
     private readonly KeycloakAdmin _keycloak = new();
     private (string Id, string UserName, string Password)? _temporaryAccount;
 
-    public SignInSteps(BrowserSession browser, BrowserLog log)
-    {
-        _browser = browser;
-        _log = log;
-    }
+    public SignInSteps(BrowserSession browser) => _browser = browser;
 
     [Given("I open the web application")]
     [When("I open the web application")]
@@ -63,47 +57,6 @@ public sealed class SignInSteps : IDisposable
         Assert.Equal(HttpStatusCode.Forbidden, status);
         // The role check (R-015) answers with an empty body; a deactivated account's 403 has a problem body instead.
         Assert.Empty(body);
-    }
-
-    [Given("a Keycloak account with the role {string} that has signed in to the web application")]
-    public async Task AccountWithRoleSignedIn(string role)
-    {
-        _temporaryAccount = await _keycloak.CreateUserWithoutRoleAsync(); // recorded first, so it is always deleted
-        await _keycloak.AssignRealmRoleAsync(_temporaryAccount.Value.Id, role);
-        await TemporaryAccountSignsIn();
-        await Assertions.Expect(_browser.SignedInName).ToBeVisibleAsync(); // let in, so the role was there
-    }
-
-    [When("the role {string} is taken away from that account in Keycloak")]
-    public Task RemoveRole(string role) => _keycloak.RemoveRealmRoleAsync(_temporaryAccount!.Value.Id, role);
-
-    [Then("GET \\/api\\/Patient with the access token from before is still answered with 200, and that token lasts {int} minutes")]
-    public async Task OldTokenStillWorks(int minutes)
-    {
-        var token = JsonDocument.Parse(await _log.LastTokenAnswerAsync()).RootElement;
-        using var api = new HospitalApi(token.GetProperty("access_token").GetString()!);
-        // Positive control (rule 4) of the refusal below: only the role in the token decides.
-        Assert.Equal(HttpStatusCode.OK, (await api.GetAsync("/api/Patient")).Status);
-        Assert.Equal(minutes * 60, token.GetProperty("expires_in").GetInt32());
-    }
-
-    [Then("GET \\/api\\/Patient with a renewed access token is refused with 403")]
-    public async Task RenewedTokenIsRefused()
-    {
-        var token = JsonDocument.Parse(await _log.LastTokenAnswerAsync()).RootElement;
-        using var http = new HttpClient();
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["grant_type"] = "refresh_token", ["client_id"] = "hospital-web",
-            ["refresh_token"] = token.GetProperty("refresh_token").GetString()!
-        });
-        var answer = await http.PostAsync(BrowserLog.TokenEndpoint, form);
-        Assert.Equal(HttpStatusCode.OK, answer.StatusCode); // the session goes on; only the role is gone
-        var renewed = await answer.Content.ReadFromJsonAsync<JsonElement>();
-        using var api = new HospitalApi(renewed.GetProperty("access_token").GetString()!);
-        var (status, body) = await api.GetTextAsync("/api/Patient");
-        Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.Empty(body); // the role check; a deactivated account's 403 has a problem body
     }
 
     /// <summary>

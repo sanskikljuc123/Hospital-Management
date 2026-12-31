@@ -4,7 +4,7 @@
 Agents and people rely on citations in the agent definitions, the skills and the testing documents. When code
 moves, a citation can quietly point at nothing: the agents once cited helpers that had been removed. This script
 fails when a cited path, file, line or code name no longer exists. It checks that a citation *resolves*, not that
-the cited line still says the same thing; reviewers and qe-reviewer (check V3) still read the code.
+the cited line still says the same thing; reviewers and qa-reviewer (check V3) still read the code.
 
 Checked, in `backticks`:
   paths       `backend/api/Auth/` `Support/TestSupport.cs` `Policies.cs`    -> a file or folder with that path, or
