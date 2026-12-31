@@ -58,6 +58,14 @@ public sealed class KeycloakAdmin : IDisposable
         (await _http.DeleteAsync($"/admin/realms/{E2EConfig.Realm}/users/{id}")).EnsureSuccessStatusCode();
     }
 
+    /// <summary>Ends one Keycloak session, so its refresh token is refused; the user's other sessions go on.</summary>
+    public async Task EndSessionAsync(string sessionId)
+    {
+        await AuthenticateAsync();
+        // An unknown session is answered with 404, so success also proves the session existed (rule 18).
+        (await _http.DeleteAsync($"/admin/realms/{E2EConfig.Realm}/sessions/{sessionId}")).EnsureSuccessStatusCode();
+    }
+
     private async Task AuthenticateAsync()
     {
         var response = await _http.PostAsync("/realms/master/protocol/openid-connect/token", new FormUrlEncodedContent(
