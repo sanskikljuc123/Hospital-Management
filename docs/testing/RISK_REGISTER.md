@@ -312,7 +312,7 @@ names that part. `qe-analyst` reads these rows before it finishes an analysis, s
 the next time.
 
 **Find a question.** Search this file for its number, or start from the topic. Each number stands under one topic
-only; the *Affects* column names the risks it touches. A number above Q-222 may not be listed here yet.
+only; the *Affects* column names the risks it touches. A number above Q-223 may not be listed here yet.
 
 - **Where it runs, its data, old projects:** Q-006 to Q-009, Q-128
 - **Roles: who may see and do what:** Q-001, Q-015, Q-017 to Q-031, Q-033 to Q-036, Q-050 to Q-052, Q-092, Q-093,
@@ -327,7 +327,7 @@ only; the *Affects* column names the risks it touches. A number above Q-222 may 
   Q-129, Q-131, Q-133, Q-135, Q-136, Q-138, Q-158 to Q-169
 - **Care team and emergency access:** Q-130, Q-132, Q-139, Q-140, Q-170 to Q-174, Q-186, Q-194, Q-215
 - **Admissions, transfers, discharges:** Q-177 to Q-185, Q-187, Q-188, Q-192, Q-196 to Q-198, Q-204 to Q-213
-- **Doctors, services, departments:** Q-032, Q-116 to Q-127, Q-153 to Q-157
+- **Doctors, services, departments:** Q-032, Q-116 to Q-127, Q-153 to Q-157, Q-223
 - **What a page shows when a list or value is wrong, late or slow:** Q-013, Q-014, Q-043, Q-199
 - **Tests, gates, ratings and the way of working:** Q-037 to Q-042, Q-044 to Q-049, Q-060, Q-063, Q-064, Q-088, Q-090,
   Q-099, Q-141 to Q-145, Q-175, Q-190, Q-191, Q-193, Q-195, Q-201, Q-203, Q-216, Q-220, Q-222
