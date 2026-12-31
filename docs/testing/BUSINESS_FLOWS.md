@@ -139,7 +139,7 @@ Steps: staff change time, doctor, service or duration. API ✅ · UI ✅ (Appoin
 | F-05.2 | Move into the past | 400 | R-018 |
 | F-05.3 | Move onto a busy slot of the new doctor | 409 | R-009 |
 | F-05.4 | Move and set a final status in one request | 409 | R-014 |
-| F-05.5 | Move a final appointment | 409 | R-014 |
+| F-05.5 | Move a final appointment, or change its reason | 409 | R-014 |
 | F-05.6 | Patient tries to reschedule | 403 | R-014 |
 | F-05.7 | Move an appointment (time, doctor, service or duration) at or after its start | 409, unchanged; close it with `Completed` / `NoShow` instead. Otherwise a documented visit could be moved back into the future and cancelled | R-014, R-053 |
 | F-05.8 | Staff change an appointment to a service its doctor does not offer, or give it to a doctor who does not offer its service | 409 as in F-03.17, unchanged. In the form another doctor clears a service they do not offer and the field says why (Q-221) | R-139 |
@@ -153,7 +153,7 @@ Steps: patient (own) or staff cancel before the start. API ✅ · UI ✅ (Appoin
 |---|---|---|---|
 | F-06.1 | Cancel before the start | 200, `Cancelled`, audited, slot free again | R-014 |
 | F-06.2 | Cancel after the start | 409 (use `Completed` / `NoShow`) | R-014 |
-| F-06.3 | Cancel twice | 409 the second time | R-014 |
+| F-06.3 | Cancel twice, also at the same moment | 409 the second time; audited and notified once | R-014 |
 | F-06.4 | Patient cancels another patient's appointment, or an unknown ID | 403 in both cases; target unchanged | R-002, R-004 |
 
 ### F-07 The visit
@@ -219,7 +219,7 @@ Steps: an administrator corrects a final status set by mistake, with a reason. A
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-11.1 | `NoShow` → `Completed` with a reason | 200, audited with old, new and reason | R-022 |
+| F-11.1 | `NoShow` → `Completed` with a reason; sent twice at the same moment | 200, audited with old, new and reason; the second gets 409 and nothing more is audited | R-022 |
 | F-11.2 | Reopen a cancelled appointment before its start, slot still free | 200, `Scheduled` | R-022 |
 | F-11.3 | Reopen after the start, or the slot is taken now | 409 | R-022 |
 | F-11.4 | Reason missing or shorter than 10 characters, counted as typed (Q-062) | 400 | R-022 |
@@ -455,7 +455,7 @@ page, Q-204 … Q-208)
 | F-22.8 | A doctor who has an open draft on the stay starts another, or a nurse starts one for them, also at the same moment; beside another doctor's draft, a deleted draft, a signed record, or a draft of a visit or another stay | 409 "The doctor already has a draft medical record for this admission", exactly one stays; 201 | R-161 |
 | F-22.9 | The doctor named on the record signs it, also after the discharge, after the patient moved or after changing department; the responsible doctor of the moment, or a colleague, tries; a draft is saved after the discharge | 200; 403 "Only the doctor named on the record can sign it", it stays a draft; saved | R-100, R-159 |
 | F-22.10 | The nurse whose department is stored on the record saves, deletes (her own draft) and adds an addendum, also after the patient moved; a nurse of the patient's new department tries; a nurse writes a diagnosis or a treatment | Accepted; 403 with the reason; 403 "A nurse can change only vital signs and notes"; nothing changes | R-140, R-159 |
-| F-22.11 | A doctor of the stay's department discharges, now or at any past time after the admission; another doctor, also a responsible doctor who left the department; a time at or before the admission or the last transfer, or in the future; a stay that is already over, also when a discharge and a cancellation arrive together. An administrator reopens the latest discharge with a reason of 10 to 500 characters; reopens another state, an older stay, or a stay whose department was deleted | 200, `Admission.Discharged`; 403 with the reason; 400; 409 "This admission is already discharged or cancelled", the first end stays. 200, the stay is open again without a discharge time, `Admission.DischargeCorrected` with the earlier time and the reason; 409 with the reason | R-160, R-163 |
+| F-22.11 | A doctor of the stay's department discharges, now or at any past time after the admission; another doctor, also a responsible doctor who left the department; a time at or before the admission or the last transfer, or in the future; a stay that is already over, also when a discharge and a cancellation arrive together. An administrator reopens the latest discharge with a reason of 10 to 500 characters, also twice at the same moment (the second gets 409); reopens another state, an older stay, or a stay whose department was deleted | 200, `Admission.Discharged`; 403 with the reason; 400; 409 "This admission is already discharged or cancelled", the first end stays. 200, the stay is open again without a discharge time, `Admission.DischargeCorrected` with the earlier time and the reason; 409 with the reason | R-160, R-163 |
 | F-22.12 | A nurse writes a draft on a stay, its doctor signs it, the patient reads | The draft is hidden from the patient (empty list, empty 403); the signed record shows the vital signs and the signing doctor, never the nurse (Q-161) | R-101 |
 | F-22.13 | Staff read all stays; a patient reads their own; another patient's, a cancelled or an unknown one | Type, department, dates and responsible doctor, latest first; only their own, without cancelled ones; the same empty 403 for each, and none is listed | R-004, R-162 |
 | F-22.14 | A doctor holding an emergency access admits the patient to their own department; the admission is cancelled before, or after, the 24 hours end | They read and write as the care team, no read audited as an emergency one; the access still counts toward the three; after the cancellation they only read, each read audited, until the 24 hours end; afterwards the empty 403 | R-151, R-155, R-157, R-158 |

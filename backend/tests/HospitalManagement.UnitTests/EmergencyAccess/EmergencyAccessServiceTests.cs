@@ -119,6 +119,25 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         Assert.Equal(grant.Id, await Service.GetActiveGrantIdAsync(_patientId)); // the same grant, linked again (rule 4)
     }
 
+    // The server's clock can be set back after a grant; the access then waits for its first instant again.
+    [Fact]
+    [Trait("Risk", "R-153")]
+    [Trait("Scenario", "F-21.5")]
+    public async Task ActiveGrant_1MicrosecondBeforeItsFirstInstant_IsNotActive_AndCannotBeEnded()
+    {
+        var grant = await GrantAsync();
+        var stored = _db.EmergencyAccessGrants.Single();
+        stored.StartsAt = Start.AddMicroseconds(1);
+        await _db.SaveChangesAsync();
+
+        Assert.Null(await Service.GetActiveGrantIdAsync(_patientId));
+        var ended = await Service.EndAsync(grant.Id);
+        Assert.Equal((ResultStatus.Conflict, AlreadyEnded), (ended.Status, ended.Error));
+
+        _clock.Advance(TimeSpan.FromMicroseconds(1)); // rule 4: from its first instant it is active
+        Assert.Equal(grant.Id, await Service.GetActiveGrantIdAsync(_patientId));
+    }
+
     [Theory]
     [InlineData(Day)]
     [InlineData(Day + 1)]
