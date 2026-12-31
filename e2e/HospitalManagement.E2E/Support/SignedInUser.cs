@@ -48,9 +48,8 @@ public sealed class SignedInUser
     }
 
     /// <summary>
-    /// Waits until the app shows the signed-in person's name. The sign-in returns as soon as the browser is back on the
-    /// app, before the page has exchanged its code for a token with Keycloak; the name appears only once that answer
-    /// was read (AuthGate). It also proves which user the browser is (rule 18).
+    /// Waits until the app shows the signed-in person's name, which appears only once Keycloak's answer was read
+    /// (AuthGate). It proves which user the browser is (rule 18); the sign-in itself waits for any name.
     /// </summary>
     public Task ExpectShownAsync() =>
         Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(
