@@ -113,6 +113,7 @@ API ✅ · UI ✅ (Appointments page, Q-102); a patient picks doctor, service, t
 | F-03.14 | A patient with 3 upcoming visits (Scheduled or Confirmed, start still ahead) books another | 409 "You already have 3 upcoming appointments. Cancel one before booking another.", nothing booked. A cancelled visit, or one that starts now or has started, frees a place; only the patient's own visits count; checked after "archived" and before "doctor busy"; staff are not limited | R-089 |
 | F-03.15 | One patient at 2 upcoming visits sends two bookings at the same moment | Exactly one is saved (201), the other gets the 409 of F-03.14; counted under the patient's row lock, so decided by the database, not by timing | R-089 |
 | F-03.16 | Web page: staff choose one of two patients with the same name, in the filter or the booking form | Each is offered with the date of birth; the list and the booking are for the chosen one; component tests, no scenario test (Q-103 5) | R-166 |
+| F-03.17 | Anyone books a service the chosen doctor does not offer | 409 "This doctor does not offer this service. Choose another service or another doctor."; nothing stored, audited or sent. The form offers only the chosen doctor's services, and none before a doctor is chosen; without a service the booking goes through (Q-221) | R-139 |
 
 ### F-04 Confirmation
 
@@ -141,6 +142,8 @@ Steps: staff change time, doctor, service or duration. API ✅ · UI ✅ (Appoin
 | F-05.5 | Move a final appointment, or change its reason | 409 | R-014 |
 | F-05.6 | Patient tries to reschedule | 403 | R-014 |
 | F-05.7 | Move an appointment (time, doctor, service or duration) at or after its start | 409, unchanged; close it with `Completed` / `NoShow` instead. Otherwise a documented visit could be moved back into the future and cancelled | R-014, R-053 |
+| F-05.8 | Staff change an appointment to a service its doctor does not offer, or give it to a doctor who does not offer its service | 409 as in F-03.17, unchanged. In the form another doctor clears a service they do not offer and the field says why (Q-221) | R-139 |
+| F-05.9 | The doctor stops offering the service of an existing appointment | The appointment keeps it, also in the edit form; its notes, status and time can still be changed and it can be reopened (Q-221) | R-139, R-179 |
 
 ### F-06 Cancellation
 

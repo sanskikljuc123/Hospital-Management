@@ -23,6 +23,7 @@ public sealed class InactiveDoctorTests : IDisposable
 
     private async Task<Visits> VisitsAsync()
     {
+        _bed.Offer(_bed.DoctorId, _bed.Db.Services.Single().Id); // "change the service" needs one the doctor offers (R-139)
         var own = await _bed.BookAsync(At(2, 9));
         var ofOther = await _bed.BookAsync(At(3, 9), doctorId: _bed.OtherDoctorId);
         var cancelled = await _bed.BookAsync(At(4, 9));
