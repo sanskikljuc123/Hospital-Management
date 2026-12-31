@@ -21,6 +21,7 @@ public class AdmissionRaceTests : IAsyncLifetime
     private const string Archived = "The patient is archived.";
     private const string ArchiveOpen = "The patient has an open admission. Discharge the patient before archiving.";
     private const string NotOpen = "This admission is already discharged or cancelled";
+    private const string NotDischarged = "Only a discharged admission can be reopened";
     private const string DepartmentOpen = "The department has an open admission and cannot be deleted";
 
     private readonly ApiFixture _fixture;
@@ -369,6 +370,20 @@ public class AdmissionRaceTests : IAsyncLifetime
         Assert.Equal(kept
             ? new[] { "Admission.Transferred", "Admission.Discharged", "Admission.Created" }
             : new[] { "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
+    }
+
+    [Fact]
+    [Trait("Risk", "R-160")]
+    [Trait("Scenario", "F-22.11")]
+    public async Task Reopening_TwiceAtOnce_IsDoneOnce()
+    {
+        var id = await _data.DischargedStayAsync(_doctorX, _patient, _x, _doctorXId);
+
+        await RunInOrderAsync(await RowLockHolder.LockAdmissionAsync(_fixture.ConnectionString, id), Reopen(id), HttpStatusCode.OK,
+            Reopen(id), HttpStatusCode.Conflict, NotDischarged);
+
+        Assert.Equal(new[] { "Admitted" }, await StatusesAsync());
+        Assert.Equal(new[] { "Admission.DischargeCorrected", "Admission.Discharged", "Admission.Created" }, await AuditedAsync());
     }
 
     [Fact]
