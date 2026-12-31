@@ -7,7 +7,7 @@ namespace HospitalManagement.E2E.Support;
 
 /// <summary>
 /// Creates and deletes temporary Keycloak users: one without a hospital role (BUSINESS_FLOWS F-01.6) and a patient
-/// whose email matches their patient record (R-008, Q-070). Also ends a session (F-13.2). Uses the Keycloak
+/// whose email matches their patient record (R-008, Q-070). Also takes a role away (F-01.7) and ends a session (F-13.2). Uses the Keycloak
 /// admin API of the master realm; the hospital realm itself allows no password grant (R-027).
 /// </summary>
 public sealed class KeycloakAdmin : IDisposable
@@ -44,12 +44,20 @@ public sealed class KeycloakAdmin : IDisposable
     }
 
     /// <summary>Gives the account a realm role of the hospital realm (Admin, Doctor, Nurse or Patient).</summary>
-    public async Task AssignRealmRoleAsync(string userId, string roleName)
+    public Task AssignRealmRoleAsync(string userId, string roleName) => ChangeRealmRoleAsync(HttpMethod.Post, userId, roleName);
+
+    /// <summary>Takes a realm role away from the account (F-01.7); its sessions and tokens stay.</summary>
+    public Task RemoveRealmRoleAsync(string userId, string roleName) => ChangeRealmRoleAsync(HttpMethod.Delete, userId, roleName);
+
+    private async Task ChangeRealmRoleAsync(HttpMethod method, string userId, string roleName)
     {
         await AuthenticateAsync();
         var role = await _http.GetFromJsonAsync<JsonElement>($"/admin/realms/{E2EConfig.Realm}/roles/{roleName}");
-        (await _http.PostAsJsonAsync($"/admin/realms/{E2EConfig.Realm}/users/{userId}/role-mappings/realm",
-            new[] { new { id = role.GetProperty("id").GetString(), name = roleName } })).EnsureSuccessStatusCode();
+        using var request = new HttpRequestMessage(method, $"/admin/realms/{E2EConfig.Realm}/users/{userId}/role-mappings/realm")
+        {
+            Content = JsonContent.Create(new[] { new { id = role.GetProperty("id").GetString(), name = roleName } })
+        };
+        (await _http.SendAsync(request)).EnsureSuccessStatusCode();
     }
 
     public async Task DeleteUserAsync(string id)

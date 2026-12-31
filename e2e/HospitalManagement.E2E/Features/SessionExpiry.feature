@@ -1,17 +1,17 @@
 @R-181 @F-13
 Feature: Working past the end of the sign-in
-  An access token lasts 15 minutes (accessTokenLifespan in the realm file). After that the web application gets a new one
+  An access token lasts 5 minutes (accessTokenLifespan in the realm file). After that the web application gets a new one
   from Keycloak without the user noticing, as long as the Keycloak session lives; when it has ended, the user is sent
   to the sign-in page (frontend-web/src/auth/keycloak.ts, UI_TEST_DESIGN UI-ST-05 and UI-ST-06).
 
-  Nobody waits 15 minutes: the test moves the browser's clock forward, and Keycloak, the API and the tokens are real. For
+  Nobody waits 5 minutes: the test moves the browser's clock forward, and Keycloak, the API and the tokens are real. For
   the API the old token is therefore still valid, so the scenarios check which token the browser sends; that the API refuses
   an expired token is proven by TokenValidationTests. The session is ended by an administrator, not by its 30 idle
   minutes. After a refused renewal keycloak-js redirects to the sign-in page too; what only the application does is hold
   back the save, so without its own redirect the second scenario fails on the save that is sent. Whether the typed input must survive the new sign-in is not decided (UI_TEST_DESIGN Q-e) and not checked.
 
   To repeat by hand: sign in as amelia.hart, open the developer tools on the Network tab, open a service's edit form and
-  wait 15 minutes before you save. For the second scenario, end the session first in the Keycloak admin console (hospital
+  wait 5 minutes before you save. For the second scenario, end the session first in the Keycloak admin console (hospital
   realm, Sessions).
 
   Background:

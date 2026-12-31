@@ -99,7 +99,7 @@ What the API checks on every request:
 | Signature | Realm signing keys, downloaded from `Keycloak:Authority` |
 | Issuer (`iss`) | `Keycloak:Issuer`, or `Keycloak:Authority` when no separate issuer is set |
 | Audience (`aud`) | `hospital-api` (added by an audience mapper on `hospital-web`) |
-| Lifetime | Access tokens live 15 minutes; 30 seconds clock skew |
+| Lifetime | Access tokens live 5 minutes (R-052); 30 seconds clock skew |
 
 **Login auditing.** The API does not handle the login itself, so it detects one: each interactive login
 creates a new Keycloak session id (`sid` claim). When a token arrives with a `sid` different from the
@@ -214,7 +214,7 @@ yet, so a changed realm file does not reach a running docker-compose stack (RISK
 -v` would import it again but also deletes the hospital database. Apply the change by hand in the admin console
 instead. For the user profile (R-082, Q-076): sign in at `http://localhost:8080/admin` as the Keycloak administrator,
 switch to **HospitalRealm**, open **Realm settings → User profile → email**, and under **Permissions → Who can edit**
-leave only **Admin** (Who can view keeps **User** and **Admin**); save. Aspire has no Keycloak volume and imports the
+leave only **Admin** (Who can view keeps **User** and **Admin**); save. For the access token's lifetime (R-052): **Realm settings → Tokens → Access Token Lifespan**, 5 minutes; save. Aspire has no Keycloak volume and imports the
 file on every run.
 
 **Checking A-008 (product owner, Q-077).** After the change above, open `http://localhost:8080/realms/HospitalRealm/account`

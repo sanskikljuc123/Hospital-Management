@@ -64,7 +64,7 @@ public sealed class SessionExpirySteps
     public async Task LifetimePasses()
     {
         var lifetime = _tokens.GetProperty("expires_in").GetInt32();
-        Assert.Equal(900, lifetime); // the 15 minutes the feature states (realm file)
+        Assert.Equal(300, lifetime); // the 5 minutes the feature states (realm file)
         var token = _tokens.GetProperty("access_token").GetString()!.Split('.')[1];
         var expires = Parse(Base64Url.DecodeFromChars(token)).GetProperty("exp").GetInt64();
         // Not FastForwardAsync: a timer of the page that is running at that moment can set the clock back (Playwright 1.48).

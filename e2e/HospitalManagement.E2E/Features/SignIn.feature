@@ -35,6 +35,17 @@ Feature: Signing in to the hospital web application
     Then the application shows "No access"
     And GET /api/User/me with that account's token is refused with 403
 
+  @F-01.7 @R-052
+  Scenario: A role taken away in Keycloak ends with the access token, after at most five minutes
+    Nobody waits: the test renews the token itself, as the application does before a request once the token has run out.
+    That the API refuses a token that has run out is proven by TokenValidationTests.
+
+    Given the browser's developer tools record the network log and every message box
+    And a Keycloak account with the role "Nurse" that has signed in to the web application
+    When the role "Nurse" is taken away from that account in Keycloak
+    Then GET /api/Patient with the access token from before is still answered with 200, and that token lasts 5 minutes
+    And GET /api/Patient with a renewed access token is refused with 403
+
   @F-13.3
   Scenario: Signing out ends the session
     Given I am signed in as "emily.carter"

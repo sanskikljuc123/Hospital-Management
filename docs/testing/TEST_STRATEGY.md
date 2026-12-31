@@ -462,7 +462,7 @@ Still known:
 
 | Feature | Scenarios |
 |---|---|
-| `SignIn.feature` | each role signs in and sees its name; no password-reset link; an account without a hospital role sees "No access" and its token gets 403; sign-out ends the Keycloak session |
+| `SignIn.feature` | each role signs in and sees its name; no password-reset link; an account without a hospital role sees "No access" and its token gets 403; a role taken away in Keycloak is gone from the renewed token, and a token lasts 5 minutes (R-052); sign-out ends the Keycloak session |
 | `CatalogueEditing.feature` | in the web application the administrator renames a doctor, renames a patient and changes a service's description, and every field the form does not change stays as stored (R-059); a birthday picked in the UTC+1 and UTC−5 time zones, and on a day without a local midnight (São Paulo, 2018-11-04), is stored and shown as that day (R-060). Browser time zone set per scenario with an `@timezone:` tag |
 | `CatalogueRoleActions.feature` | each role sees exactly the Add, View, Edit and Delete it may use on the Doctors, Services and Patients pages (R-067); a doctor, nurse or patient who sends POST, PUT or DELETE for doctors and services with their own browser token, and a nurse who archives a patient that way, gets 403 with an empty body and nothing changes; the administrator's same requests are accepted and stored (R-005) |
 | `CatalogueRefusals.feature` | deleting a service a patient uses, and archiving a patient with a future appointment, show the API's 409 reason on the page and keep the row and the record (R-019, R-062) |
@@ -473,7 +473,7 @@ Still known:
 | `Admission.feature` | on the pages: a nurse admits a patient and records the pulse on the stay, the patient does not see the draft, the doctor adds the diagnosis and signs, and the patient reads the signed record, which does not name the nurse; the patient sees the stay without a button, and it ends only when the doctor confirms the discharge (R-157, R-159, R-101, R-166, R-167) |
 | `StoredMarkupShownAsText.feature` | a service, a doctor and a patient whose names, description and address hold HTML and script are shown as typed on the three pages and their View panels; no message box opens, no image loads, no other site is called (R-023) |
 | `TokenNotInBrowserStorage.feature` | after sign-in no access, refresh or ID token is in `localStorage`, `sessionStorage` or `document.cookie`; a token the test writes there is found by the same check (R-023) |
-| `SessionExpiry.feature` | a save after the access token's 15 minutes renews the token first and carries the new one; after the Keycloak session has ended it leads to the sign-in page, and nothing is sent, saved or shown (F-13.1, F-13.2) |
+| `SessionExpiry.feature` | a save after the access token's 5 minutes renews the token first and carries the new one; after the Keycloak session has ended it leads to the sign-in page, and nothing is sent, saved or shown (F-13.1, F-13.2) |
 | `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the time is written, not limited (R-037) |
 
 How they run:
