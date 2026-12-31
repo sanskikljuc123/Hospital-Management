@@ -21,7 +21,7 @@ DIFF = "- id: diff"
 DETECTION = "- name: Change detection succeeded"
 SUMMARY = "- name: Undetected mutants on changed lines"
 AREAS_UNSET = {"SERVICES": "", "API": "", "AUTH": "", "FRONTEND": "", "CONTROLLERS": "", "INFRASTRUCTURE": "", "DATA": "",
-               "DTOS": "", "RULES": ""}
+               "ENDPOINTS": "", "DTOS": "", "RULES": ""}
 SKIPPED_SUMMARY = ("End-to-end journeys (G7): not run (not applicable): only docs, other tests, tooling or housekeeping "
                    "changed.\nNext step: to run the journeys anyway, add the label `e2e` to the pull request.\n")
 LABELLED_SUMMARY = ("End-to-end journeys (G7) run, because the pull request has the label `e2e`; the changed files alone "
@@ -48,7 +48,7 @@ def run_step(workflow, marker, reports=(), **env):
 class ChangeSummaryTests(unittest.TestCase):
     def test_e2e_only_skippable_files_changed_summary_says_not_run_not_applicable(self):
         for changed in ("docs/testing/README.md\nscripts/verify.sh\n.github/workflows/ci.yml\n",
-                        "tests/breaks/B-0001.json\n.github/workflows/red-evidence.yml\n", ""):
+                        "backend/tests/a.cs\n.github/workflows/mutation.yml\n", ""):
             with self.subTest(changed=changed):
                 run, _ = run_step(E2E, DIFF, STUB_CHANGED=changed)
                 self.assertEqual(run.code, 0, run.stderr)
@@ -80,7 +80,7 @@ class ChangeSummaryTests(unittest.TestCase):
         self.assertEqual(MUTATION.count(
             "        if: >-\n"
             "          env.SERVICES == 'true' || env.API == 'true' || env.AUTH == 'true' || env.FRONTEND != ''\n"
-            "          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true'\n        run: |\n          status=0"), 1)
+            "          || env.INFRASTRUCTURE == 'true' || env.DATA == 'true' || env.ENDPOINTS == 'true'\n        run: |\n          status=0"), 1)
 
     def test_mutation_changed_controllers_are_the_ones_whose_attributes_are_mutated(self):
         run, _ = run_step(MUTATION, DIFF, STUB_CHANGED="backend/api/Controllers/UserController.cs\n"

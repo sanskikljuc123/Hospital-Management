@@ -335,7 +335,6 @@ public class NurseDraftTests : IAsyncLifetime
         Assert.Empty(await DraftsOfVisitInDbAsync(_visitX));
     }
 
-    // Break exception: the service check (B-0502) and the database index (B-0505, B-0507) each refuse the second draft with this answer on their own, so no single find/replace break turns this end-to-end test green.
     [Fact]
     [Trait("Risk", "R-122")]
     [Trait("Scenario", "F-19.2")]

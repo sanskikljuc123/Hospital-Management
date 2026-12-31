@@ -516,9 +516,9 @@ with ratings and a fix order in [docs/testing/RISK_REGISTER.md](docs/testing/RIS
 
 | Gap | Where | Direction |
 |---|---|---|
-| **Failed outbox messages are only visible in the database** (`OutboxMessages.FailedAt`) | Outbox | An admin endpoint or a metric and alert (R-046) |
+| **Nobody is alerted when a notification fails for good.** `/health` and the outbox metrics show it (§7), but no alert is set up, and the message itself is only in the database (`OutboxMessages.FailedAt`) | Outbox | An alert (R-046) |
 | **Every `DbUpdateException` becomes 409** | `DbUpdateExceptionHandler` | Map only unique and foreign-key violations to 409 |
-| **No optimistic concurrency**, no database constraint against overlapping bookings | Appointments, medical records | Concurrency token; exclusion constraint |
+| **No optimistic concurrency** outside appointments (`Version`, D-12) and medical records (`Revision`, R-056): the later save overwrites the earlier one | Patients, doctors, services, departments, nurses | A mechanism per table when decided (D-12) |
 | **Instance-local state.** User-sync cache in memory; migrations and seed at startup | `UserService`, `DatabaseInitializer` | Decided: one instance (D-6); comes back with a second instance (R-038, R-039) |
 | **Domain model.** `Patient` requires a `Service`; entities hold no behavior (the identity fields and the E.164 phone came with R-044, 2026-12-07) | `Domain/Entities` | Move state transitions into the entities |
 | **No paging** on list endpoints | All `GET` lists | One paging convention |

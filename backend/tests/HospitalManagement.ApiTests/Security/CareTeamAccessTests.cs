@@ -404,7 +404,6 @@ public class CareTeamAccessTests : IAsyncLifetime
 
     // Assertion rule 11 exception: the patient registry and appointments stay open to all staff by decision (Q-139 5);
     // only the records are limited.
-    // Break exception: pins down that the care team does not limit the patient registry and appointments (Q-139 5); their Staff scope is unchanged and B-0005 and the BOLA tests break it.
     [Fact]
     [Trait("Risk", "R-107")]
     [Trait("Scenario", "F-17.6")]

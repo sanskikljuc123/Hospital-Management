@@ -52,6 +52,11 @@ class InfrastructureScope(unittest.TestCase):
         self.assertEqual("Data.csproj", data["project"])
         self.assertEqual(["**/*Locking.cs", "**/OwnTransaction.cs"], data["mutate"])
 
+    def test_every_controller_and_program_are_mutated(self):
+        endpoints = config("stryker-config.endpoints.json")  # Q-220
+        self.assertEqual("api.csproj", endpoints["project"])
+        self.assertEqual(["**/Controllers/*.cs", "**/Program.cs"], endpoints["mutate"])
+
     def test_both_run_against_the_api_and_the_unit_tests_and_break_below_80(self):
         # The unit tests are the only ones that run the outbox loop and the in-memory branch of the locks (Q-143 6).
         for name in ("stryker-config.infrastructure.json", "stryker-config.data.json"):
@@ -73,7 +78,8 @@ class NightlyJobs(unittest.TestCase):
             self.assertNotIn(other, services)
 
     def test_each_newer_area_runs_nightly_in_its_own_job(self):
-        expected = {"stryker-infrastructure": "stryker-config.data.json", "validation-attributes": "validation_mutants.py",
+        expected = {"stryker-infrastructure": "stryker-config.data.json", "stryker-endpoints": "stryker-config.endpoints.json",
+                    "validation-attributes": "validation_mutants.py",
                     "rule-mutants": "rule_mutants.py", "frontend-mutation": "--incremental"}
         for name, marker in expected.items():
             with self.subTest(name):

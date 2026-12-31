@@ -115,7 +115,6 @@ async function confirmRestore(user: User, name: RegExp) {
 }
 
 describe("the patient archive is offered to administrators only @R-067", () => {
-  // Break exception: only a row with two roles was removed (every account has one role, Q-115); the rest is unchanged and its breaks still apply.
   it.each([{ roles: ["Admin"] as HospitalRole[] }])(
     "PatientsPage_Admin_ShowsTheSwitchWithActiveSelectedAndLoadsOnlyActive ($roles)",
     async ({ roles }) => {
