@@ -1,0 +1,50 @@
+# Do the tests a pull request changes still catch what they caught before? (docs/testing/TEST_STRATEGY.md §10, R-074)
+# G9 breaks the code a pull request changes; this looks at the tests it changes: scripts/changed_tests.py lets
+# Stryker.NET break the code with only those tests running, with the pull request and with the base commit, and lists
+# what is no longer caught. Report only, by decision of the test owner (Q-223): what it finds never fails it, and it is
+# not in the ruleset. It is red only when it could not check. A pull request without a changed C# test does not start it.
+name: Changed tests
+
+on:
+  pull_request:
+    paths:
+      - backend/tests/HospitalManagement.UnitTests/**/*.cs
+      - backend/tests/HospitalManagement.ApiTests/**/*.cs
+      - scripts/changed_tests.py
+      - .github/workflows/changed-tests.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changed-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  changed-tests:
+    name: Changed tests still catch, ${{ matrix.project }} (report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false  # a failed project must not hide what the other finds
+      matrix:
+        project: [UnitTests, ApiTests]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2  # the merge commit and its first parent, master: their difference is what the pull request changes
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: What the changed tests catch, before and now
+        env:
+          PROJECT: ${{ matrix.project }}
+          TZ: Europe/Sarajevo  # R-051, R-109: a time not converted to UTC fails only outside UTC (test owner, 2026-12-21)
+          VSTEST_CONNECTION_TIMEOUT: "300"  # Stryker.NET starts several vstest hosts; the default 90 s is too short
+        run: python3 -I scripts/changed_tests.py "$(git rev-parse HEAD^1)" "$PROJECT"

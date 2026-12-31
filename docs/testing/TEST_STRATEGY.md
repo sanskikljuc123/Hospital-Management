@@ -501,6 +501,11 @@ breaks and the tests that failed are recorded in [RED_EVIDENCE.md](RED_EVIDENCE.
 code by itself:
 
 - **Each pull request:** G9 breaks the changed lines; a break no test notices blocks the merge.
+- **Each pull request that changes a C# test (report only, Q-223):** *Changed tests still catch* (`changed-tests.yml`,
+  `scripts/changed_tests.py`) breaks the code with only the new and changed unit and API tests running, before and after the
+  change, and lists the breaks they caught before and no longer catch, and a new test that caught nothing. It never
+  blocks the merge; the reviewer checks that each listed break is meant. For a changed test only: a new API test is tried on the
+  controllers, not on the services, which takes too long. Component and property tests are not checked.
 - **Each night:** the job *Tests that caught no mutant* (`mutation.yml`, `scripts/idle_tests.py`) reads the night's
   mutation reports the other way round and lists the **idle** tests: they ran mutated code and never failed. An idle
   unit test fails the run and so gets an issue (QUALITY_GATES §3); accept one that is right as it is with
@@ -510,7 +515,7 @@ code by itself:
 - **A fixed bug:** its new test is run on the code from before the fix and must fail there; the failure is pasted in the
   pull request.
 
-What this does not see, and `qe-reviewer` looks at instead: a weak new test before the next night; the message a test
+What this does not see, and `qe-reviewer` looks at instead: a component test made weaker; the message a test
 fails with (rule 21 (b)); and controls no tool breaks: a number inside an expression, a field that is not stored, the migrations, the
 sample data, the Keycloak realm.
 
