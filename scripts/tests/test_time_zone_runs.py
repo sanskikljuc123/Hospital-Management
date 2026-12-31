@@ -39,7 +39,7 @@ def dotnet_test_steps(name):
 class TimeZoneOfTheTestRuns(unittest.TestCase):
     def test_every_dotnet_test_step_sets_the_zone(self):
         # The number of steps per workflow, so a renamed command that the pattern no longer finds fails here (rule 4).
-        expected = {"ci.yml": 2, "flaky.yml": 3, "smoke.yml": 2, "mutation.yml": 14}
+        expected = {"ci.yml": 2, "flaky.yml": 3, "smoke.yml": 2, "mutation.yml": 16}
         for name, count in expected.items():
             steps = dotnet_test_steps(name)
             with self.subTest(workflow=name):

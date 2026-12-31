@@ -11,6 +11,7 @@ namespace Services.AppointmentService
 {
     public class AppointmentService : IAppointmentService
     {
+        // Rule mutant accepted: constant +1 `const int MaxDurationMinutes = 480;` : a wider pre-filter of the slot query, whose overlap check decides alone; the longest visit itself is limited by the DTO
         private const int MaxDurationMinutes = 480;
         private const int PatientBookingMinutes = 30;
         private const int PatientUpcomingLimit = 3;
