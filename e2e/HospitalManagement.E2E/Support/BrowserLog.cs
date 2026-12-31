@@ -26,8 +26,7 @@ public sealed class BrowserLog
 
     public static string TokenEndpoint => $"{E2EConfig.KeycloakUrl}/realms/{E2EConfig.Realm}/protocol/openid-connect/token";
 
-    [Given("the browser's developer tools record the network log and every message box")]
-    [Given("the test records every request and every message box of the browser from now on")]
+    [Given("the test records every request and every message box of the browser")]
     public void Start()
     {
         var page = _browser.Page;

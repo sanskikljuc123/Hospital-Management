@@ -8,8 +8,8 @@ Feature: Harmful code typed into a name, description or address is shown as text
     Why: code that runs on the page of an administrator could steal the sign-in of that administrator.
     Fails when: one of the texts opens a message box, loads an image or contacts an unknown site, or is not shown as typed.
 
-    Given administrator Amelia Hart has signed in
-    And administrator Amelia Hart has created a service, a doctor who offers it and a patient with these texts
+    Given the administrator has signed in
+    And the administrator has added a service, a doctor and a patient with these texts
       | record  | field       | text                                         |
       | service | name        | ... <img src=x onerror=alert(1)>             |
       | service | description | ... <script>alert(2)</script>                |
@@ -19,14 +19,17 @@ Feature: Harmful code typed into a name, description or address is shown as text
       | patient | first name  | <img src=x onerror=alert(6)>                 |
       | patient | last name   | ... <script>alert(7)</script>                |
     And the server has stored each text exactly as typed
-    And the test records every request and every message box of the browser from now on
-    When administrator Amelia Hart opens the Services, Doctors and Patients pages and clicks "View" next to each record
+    And the test records every request and every message box of the browser
+    And the test has recorded an image, an unknown site and a message box of its own
+    When the administrator opens the Services, Doctors and Patients pages
+    And the administrator clicks "View" next to each record
     Then each list and each "View" shows each text exactly as typed
-    When the test itself loads an image, contacts an unknown site and opens a message box, to show that they are recorded
-    Then the only image that was loaded is the one of the test
-    And the only unknown site that was contacted is the one of the test
-    And the only message box that opened is the one of the test
+    And no other image was loaded
+    And no other unknown site was contacted
+    And no other message box opened
 
+# The image, the site and the message box of the test itself show that all three are recorded, so finding no other means
+# something.
 # Known sites are the web application, its server, the sign-in server and Google Fonts, whose stylesheet the application
 # loads (UI_TEST_DESIGN UI-SEC-01, UI-SEC-06).
 # To repeat by hand: as amelia.hart create the three records through the API with the texts above, "XSS" and a code of your

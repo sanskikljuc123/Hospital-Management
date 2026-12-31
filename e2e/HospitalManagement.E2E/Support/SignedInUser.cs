@@ -34,12 +34,6 @@ public sealed class SignedInUser
         _person = person;
     }
 
-    // The wording of the features that do not name their people yet (TEST_STRATEGY §9).
-    [Given("{string} has signed in to the web application through the Keycloak login page")]
-    public Task SignInByUserNameAsync(string user) => SignInAsync(user == "the patient"
-        ? Person.Named("Nina Kovac")
-        : Person.Named(string.Join(' ', user.Split('.').Select(w => char.ToUpperInvariant(w[0]) + w[1..]))));
-
     /// <summary>Waits until the app shows the name of <paramref name="person"/>, whom the step says is using it.</summary>
     public Task ExpectAsync(Person person)
     {

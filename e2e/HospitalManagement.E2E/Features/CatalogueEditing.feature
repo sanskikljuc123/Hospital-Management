@@ -1,61 +1,58 @@
-Feature: Editing the catalogue in the web application keeps what the form does not change
-  The administrator edits doctors, patients and services through the web application. The API's PUT replaces
-  every field, so the form must send back what it does not show. Every check compares the web application with
-  what the API stored. Data is synthetic and created for each scenario (BUSINESS_FLOWS §4).
-
-  To repeat a scenario by hand: sign in as amelia.hart (Admin) and create the department, service, doctor or patient named in
-  the Given through the API (POST /api/Department, /api/Service, /api/Doctor, /api/Patient) with the administrator's
-  token, and note each record's GET /api/<Type>/:id before the edit. Open the browser's developer tools on the
-  Network tab before you save. The tests open each page by typing its address; the menu leads to the same page. For
-  the birthday scenarios, set the browser's time zone first (developer tools, Sensors, Timezone override).
+Feature: Editing doctors, patients and services keeps what was not changed
+  The administrator edits doctors, patients and services on the pages of the web application.
+  Some fields are not in the form, or are written differently there, and must still come back unchanged.
 
   Background:
-    Given the administrator has signed in to the web application through the Keycloak login page
+    Given the administrator has signed in
 
   @R-059
-  Scenario: Renaming a doctor keeps their birthday, department and services
-    Given a doctor born on "1980-01-02" with a department and a service
-    When the administrator changes the doctor's first name on the Doctors page and clicks "Update Doctor"
-    Then the browser's network log shows the save as a PUT answered with 200
-    And the list shows the doctor's new name
-    And GET /api/Doctor/:id shows the new first name and every other field unchanged, including birthday, department and services
+  Scenario Outline: Changing one field keeps every other field
+    Why: the form sends the whole record, so a field that it forgets would be lost without anybody noticing.
+    Fails when: the change is not stored, or any other field is different or empty afterwards.
 
-  @R-059
-  Scenario: Renaming a patient keeps their email address
-    Given a patient with an email address
-    When the administrator changes the patient's last name on the Patients page and clicks "Update Patient"
-    Then the browser's network log shows the save as a PUT answered with 200
-    And the list shows the patient's new name
-    And GET /api/Patient/:id shows the new name and every other field unchanged, including email address, phone and service
+    Given the administrator has added a service
+    And the administrator has added a doctor who offers that service
+    And the administrator has registered a patient for that service
+    And every field of the <record> that can be filled in has a value
+    When the administrator changes the <field> of the <record> on the <page> page
+    Then the list shows the new <field> of the <record>
+    And the new <field> of the <record> is stored
+    And every other field of the <record> is stored as before
 
-  @R-059
-  Scenario: Changing a service's description keeps its department
-    Given a service with a department
-    When the administrator changes the service's description on the Services page and clicks "Update Service"
-    Then the browser's network log shows the save as a PUT answered with 200
-    And GET /api/Service/:id shows the new description and every other field unchanged, including the department
+    Examples:
+      | record  | field       | page     |
+      | doctor  | first name  | Doctors  |
+      | patient | last name   | Patients |
+      | service | description | Services |
 
   @R-060
-  Scenario Outline: A birthday picked in the web application is saved as that day
-    Given a service with a department
-    When the administrator, in the time zone <zone>, adds a doctor born on "<birthday>" on the Doctors page with that service
-    Then the browser's network log shows the save as a POST answered with 201
-    And GET /api/Doctor/:id for the new doctor returns the birthday "<birthday>" at 00:00 UTC
-    And editing the new doctor shows the birthday "<birthday>"
+  Scenario Outline: A birthday is saved as the day that was picked
+    Why: a computer in another time zone could save the day before or after.
+    Fails when: the stored or the shown birthday is not the one that was picked.
+
+    Given the clock of the browser is in the time zone <time zone>
+    When the administrator adds a doctor born on <birthday> on the Doctors page
+    Then the birthday of the new doctor is stored as <birthday>
+    And the edit form of the new doctor shows the birthday <birthday>
 
     @timezone:Europe/Sarajevo
-    Examples: east of UTC
-      | zone            | birthday   |
+    Examples: where the day starts earlier than in London
+      | time zone       | birthday   |
       | Europe/Sarajevo | 1980-01-02 |
 
     @timezone:America/New_York
-    Examples: west of UTC
-      | zone             | birthday   |
+    Examples: where the day starts later than in London
+      | time zone        | birthday   |
       | America/New_York | 1980-01-02 |
 
-    # São Paulo moved its clocks from 23:59:59 to 01:00 on the night to 4 November 2018, so that day had no local
-    # midnight (tz database; UI_TEST_DESIGN UI-BND-07, Q-m).
     @timezone:America/Sao_Paulo
-    Examples: on a day without a local midnight
-      | zone              | birthday   |
+    Examples: on a day that had no midnight, because the clocks were moved from 23:59:59 to 01:00
+      | time zone         | birthday   |
       | America/Sao_Paulo | 2018-11-04 |
+
+# A save is a PUT answered with 200, a new doctor a POST answered with 201. The PUT replaces every field of the record. A
+# birthday is stored as that day at 00:00 UTC. The @timezone tags set the browser's time zone. São Paulo: tz database;
+# UI_TEST_DESIGN UI-BND-07, Q-m.
+# To repeat by hand: as amelia.hart create the service, doctor and patient through the API (POST /api/Service, /api/Doctor,
+# /api/Patient) and note each record's GET /api/<Type>/:id before the edit. Edit it on its page, and compare it with GET
+# afterwards. For the birthdays, set the browser's time zone first (developer tools, Sensors, Timezone override).

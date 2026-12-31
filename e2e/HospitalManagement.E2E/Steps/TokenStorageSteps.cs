@@ -26,7 +26,6 @@ public sealed class TokenStorageSteps
     private readonly SignedInUser _signedIn;
     private readonly BrowserLog _log;
     private (string Name, string Value)[] _tokens = Array.Empty<(string, string)>();
-    private string[][] _entries = Array.Empty<string[]>();
 
     public TokenStorageSteps(BrowserSession browser, SignedInUser signedIn, BrowserLog log)
     {
@@ -35,41 +34,42 @@ public sealed class TokenStorageSteps
         _log = log;
     }
 
-    [When("the signed-in user opens the Doctors page by typing its address")]
-    public async Task OpenDoctors()
-    {
-        await _signedIn.ExpectShownAsync();
-        var sent = await _browser.CaptureAccessTokenAsync(); // opens /doctor by its address
-        await _signedIn.ExpectShownAsync();
-        var answers = await _log.TokenAnswersAsync();
-        // Precondition (rule 18): the log saw Keycloak's token answers.
-        Assert.NotEmpty(answers);
-        var last = JsonDocument.Parse(answers[^1]).RootElement;
-        _tokens = TokenNames
-            .Select(n => (n, last.GetProperty(n).GetString()!)).ToArray();
-        // Precondition (rule 18): these are the tokens the page holds now. Compared without printing a token.
-        Assert.True(_tokens[0].Value == sent, "The access token the page sends is not the one of Keycloak's last answer");
-        Assert.Equal(Origin(E2EConfig.FrontendUrl), await _browser.Page.EvaluateAsync<string>("() => location.origin"));
-        _entries = await _browser.Page.EvaluateAsync<string[][]>(ReadStores);
-    }
-
-    [Then("no access, refresh or ID token is in the page's localStorage, sessionStorage or document.cookie")]
-    public void NoTokenStored() => Assert.Empty(Findings(_entries));
-
-    [Then("a refresh token the test itself writes to each of the three is found there by the same check")]
+    // Positive control of NoTokenStored (rule 4): the same check finds a token, and names it by store and key, in each store.
+    [Given("the test has put a key into the storage and into a cookie, found it there and removed it")]
     public async Task ControlFound()
     {
+        await _signedIn.ExpectShownAsync();
+        await ReadTokensAsync();
         await _browser.Page.EvaluateAsync(
             "t => { localStorage.setItem('e2e-control', t); sessionStorage.setItem('e2e-control', t); document.cookie = 'e2e-control=' + t + '; path=/'; }",
             _tokens[1].Value);
         var found = Findings(await _browser.Page.EvaluateAsync<string[][]>(ReadStores));
         await _browser.Page.EvaluateAsync(
             "() => { localStorage.removeItem('e2e-control'); sessionStorage.removeItem('e2e-control'); document.cookie = 'e2e-control=; path=/; max-age=0'; }");
-        // Positive control (rule 4): the same check finds a token, and names it by store and key, in each store.
         Assert.Equal(
             Stores
                 .SelectMany(s => new[] { $"{s} e2e-control: the refresh_token", $"{s} e2e-control: a JWT" }),
-            found);
+            found.Where(f => f.Contains("e2e-control", StringComparison.Ordinal))); // the application's own entries are the Then's
+    }
+
+    [Then("no key of the sign-in is in the browser's storage or in a cookie")]
+    public async Task NoTokenStored()
+    {
+        var sent = await _browser.CaptureAccessTokenAsync(); // opens the Doctors page again, to see the token it sends
+        await _signedIn.ExpectShownAsync();
+        await ReadTokensAsync();
+        // Precondition (rule 18): these are the tokens the page holds now. Compared without printing a token.
+        Assert.True(_tokens[0].Value == sent, "The access token the page sends is not the one of Keycloak's last answer");
+        Assert.Equal(Origin(E2EConfig.FrontendUrl), await _browser.Page.EvaluateAsync<string>("() => location.origin"));
+        Assert.Empty(Findings(await _browser.Page.EvaluateAsync<string[][]>(ReadStores)));
+    }
+
+    /// <summary>The tokens of Keycloak's last answer, which the open page holds.</summary>
+    private async Task ReadTokensAsync()
+    {
+        Assert.NotEmpty(_log.TokenStatuses); // precondition (rule 18): the log saw Keycloak's token answers
+        var last = JsonDocument.Parse(await _log.LastTokenAnswerAsync()).RootElement;
+        _tokens = TokenNames.Select(n => (n, last.GetProperty(n).GetString()!)).ToArray();
     }
 
     /// <summary>Store and key of each entry that holds one of the session's tokens or any JWT; never the value.</summary>

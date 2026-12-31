@@ -10,45 +10,53 @@ namespace HospitalManagement.E2E.Steps;
 public sealed class SignInSteps : IDisposable
 {
     private readonly BrowserSession _browser;
+    private readonly SignedInUser _signedIn;
     private readonly KeycloakAdmin _keycloak = new();
     private (string Id, string UserName, string Password)? _temporaryAccount;
 
-    public SignInSteps(BrowserSession browser) => _browser = browser;
+    public SignInSteps(BrowserSession browser, SignedInUser signedIn)
+    {
+        _browser = browser;
+        _signedIn = signedIn;
+    }
 
-    [Given("I open the web application")]
-    [When("I open the web application")]
-    public Task OpenApp() => _browser.OpenAppAsync();
+    [Given("{person} has opened the web application")]
+    [When("{person} opens the web application")]
+    public Task OpenApp(Person person) => _browser.OpenAppAsync();
 
-    [Then("I am asked to sign in on the Keycloak page")]
+    [Given("the sign-in page is shown")]
+    [Then("the sign-in page is shown")]
     public Task ExpectSignIn() => _browser.ExpectSignInPageAsync();
 
-    [When("I sign in as {string}")]
-    public Task SignIn(string user) => _browser.SignInAsync(user, E2EConfig.UsersPassword);
+    [When("{person} signs in with the user name {string}")]
+    public Task SignIn(Person person, string userName) => _browser.SignInAsync(userName, E2EConfig.UsersPassword);
 
-    [Given("I am signed in as {string}")]
-    public Task SignedInAs(string user) => _browser.SignInFromStartAsync(user, E2EConfig.UsersPassword);
-
-    [Then("the application shows {string} as the signed-in user")]
+    [Then("the application shows the name {string}")]
     public Task ExpectName(string name) => Assertions.Expect(_browser.SignedInName).ToHaveTextAsync(name);
 
-    [Then("the sign-in page offers no {string} link")]
+    [Then("the sign-in page has no {string} link")]
     public Task ExpectNoLink(string text) =>
         Assertions.Expect(_browser.Page.GetByRole(AriaRole.Link, new() { Name = text })).ToHaveCountAsync(0);
 
-    [When("I sign out")]
-    public Task SignOut() => _browser.SignOutAsync();
+    [When("{person} signs out")]
+    public async Task SignOut(Person person)
+    {
+        await _signedIn.ExpectAsync(person);
+        await _browser.SignOutAsync();
+        await _browser.ExpectSignInPageAsync(); // the sign-out has ended the session and shows the sign-in page
+    }
 
-    [Given("a Keycloak account without a hospital role")]
+    [Given("an account without a role in the hospital")]
     public async Task AccountWithoutRole() => _temporaryAccount = await _keycloak.CreateUserWithoutRoleAsync();
 
-    [When("that account signs in to the web application")]
+    [When("a person signs in with that account")]
     public Task TemporaryAccountSignsIn() =>
         _browser.SignInFromStartAsync(_temporaryAccount!.Value.UserName, _temporaryAccount.Value.Password);
 
     [Then("the application shows {string}")]
     public Task ExpectText(string text) => Assertions.Expect(_browser.Page.GetByText(text, new() { Exact = true })).ToBeVisibleAsync();
 
-    [Then("GET \\/api\\/User\\/me with that account's token is refused with 403")]
+    [Then("the server refuses the requests of that account")]
     public async Task ApiRefusesTemporaryAccount()
     {
         // The "No access" screen makes no API call, so obtain the account's real token from its Keycloak session.

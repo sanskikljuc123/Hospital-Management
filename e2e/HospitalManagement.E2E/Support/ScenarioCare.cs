@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace HospitalManagement.E2E.Support;
 
 /// <summary>
@@ -19,14 +17,15 @@ public sealed class ScenarioCare
 
     public Dictionary<Person, int> Stays { get; } = new();
 
-    /// <summary>The appointment "it" of the next step: the last one booked, with its patient.</summary>
-    public (Person Patient, int Id)? LastAppointment { get; private set; }
+    private readonly List<(Person Patient, Person Doctor, int Id)> _booked = new();
 
-    public void AddAppointment(Person patient, JsonElement appointment)
+    /// <summary>The newest appointment of the patient with the doctor.</summary>
+    public int LastAppointment(Person patient, Person doctor) => _booked.Last(a => a.Patient == patient && a.Doctor == doctor).Id;
+
+    public void AddAppointment(Person patient, Person doctor, int id)
     {
-        var id = appointment.GetProperty("id").GetInt32();
         if (!Appointments.TryGetValue(patient, out var ids)) Appointments[patient] = ids = [];
         ids.Add(id);
-        LastAppointment = (patient, id);
+        _booked.Add((patient, doctor, id));
     }
 }

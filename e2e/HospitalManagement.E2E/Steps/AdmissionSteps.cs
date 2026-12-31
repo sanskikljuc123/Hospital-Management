@@ -34,12 +34,13 @@ public sealed class AdmissionSteps
 
     // ---------- The Admissions page ----------
 
+    [Given("{person} has admitted {person} to the hospital on the Admissions page with")]
     [When("{person} admits {person} to the hospital on the Admissions page with")]
     public async Task Admit(Person nurse, Person patient, DataTable table)
     {
         var stay = table.Properties("Department", "Responsible doctor", "Type");
         _patient = patient;
-        _doctor = Person.Parse(stay["Responsible doctor"]);
+        _doctor = Person.Named(stay["Responsible doctor"]);
         await OpenAdmissions(nurse);
         await ButtonAsync("Admit a patient");
         await PickAsync("Patient", PatientOption(patient), search: _people.FullName(patient));
@@ -66,7 +67,7 @@ public sealed class AdmissionSteps
         var cells = StayRow(patient).GetByRole(AriaRole.Cell);
         await Assertions.Expect(cells.Nth(1)).ToHaveTextAsync(stay["Type"]);
         await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync(stay["Department"]);
-        await Assertions.Expect(cells.Nth(3)).ToHaveTextAsync(_people.FullName(Person.Parse(stay["Responsible doctor"])));
+        await Assertions.Expect(cells.Nth(3)).ToHaveTextAsync(_people.FullName(Person.Named(stay["Responsible doctor"])));
         await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync(stay["Status"]);
         await Assertions.Expect(cells.Nth(5)).ToHaveTextAsync(TimeCell(stay["Admitted"]));
         await Assertions.Expect(cells.Nth(6)).ToHaveTextAsync(TimeCell(stay["Discharged"]));
@@ -89,10 +90,10 @@ public sealed class AdmissionSteps
         await Assertions.Expect(_page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
     }
 
-    [When("{person} opens the discharge window of {person} with the Enter key")]
+    [Given("{person} has opened the discharge window of {person} on the Admissions page with the Enter key")]
     public async Task OpenDischargeWithTheKeyboard(Person doctor, Person patient)
     {
-        await _signedIn.ExpectAsync(doctor);
+        await OpenAdmissions(doctor);
         await DischargeButton(patient).FocusAsync();
         await _page.Keyboard.PressAsync("Enter");
         await Assertions.Expect(Dialog).ToContainTextAsync(_people.FullName(patient));
@@ -112,16 +113,25 @@ public sealed class AdmissionSteps
     [Then("the keyboard is back on the button that opened the discharge window")]
     public Task FocusIsBack() => Assertions.Expect(DischargeButton(_patient!)).ToBeFocusedAsync();
 
-    [Then("the status of the stay of {person} is still {string}")]
-    public Task StatusIsStill(Person patient, string status) =>
-        Assertions.Expect(StayRow(patient).GetByRole(AriaRole.Cell).Nth(4)).ToHaveTextAsync(status);
-
-    [When("{person} discharges {person} and confirms it in the discharge window")]
-    public async Task Discharge(Person doctor, Person patient)
+    [Then("the stay of {person} is still {string} when the page is opened again")]
+    public async Task StatusIsStill(Person patient, string status)
     {
-        await _signedIn.ExpectAsync(doctor);
+        await OpenFromMenuAsync("Admissions", "/api/Admission");
+        await Assertions.Expect(StayRow(patient).GetByRole(AriaRole.Cell).Nth(4)).ToHaveTextAsync(status);
+    }
+
+    [When("{person} clicks the discharge button of {person} on the Admissions page")]
+    public async Task ClickDischarge(Person doctor, Person patient)
+    {
+        await OpenAdmissions(doctor);
         await DischargeButton(patient).ClickAsync();
         await Assertions.Expect(Dialog).ToContainTextAsync(_people.FullName(patient)); // rule 18: the dialog of this patient
+    }
+
+    [When("{person} confirms the discharge")]
+    public async Task ConfirmDischarge(Person doctor)
+    {
+        await _signedIn.ExpectAsync(doctor);
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Discharge", Exact = true }).ClickAsync();
         await ShownAsync("Patient discharged.");
     }
@@ -167,9 +177,9 @@ public sealed class AdmissionSteps
         var cells = RecordRow.GetByRole(AriaRole.Cell);
         Assert.Equal("the hospital stay", record["Written about"]);
         await Assertions.Expect(cells.Nth(1)).ToHaveTextAsync(FromTheStay);
-        await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync(_people.FullName(Person.Parse(record["Doctor"])));
+        await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync(_people.FullName(Person.Named(record["Doctor"])));
         await Assertions.Expect(cells.Nth(3)).ToContainTextAsync(record["Status"].Replace(
-            _doctor!.ToString(), _people.FullName(_doctor), StringComparison.Ordinal)); // "Signed by Ana Babic <code>"
+            _doctor!.Name, _people.FullName(_doctor), StringComparison.Ordinal)); // "Signed by Ana Babic <code>"
         await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync(record["Diagnosis"] == "none" ? Empty : Exactly(record["Diagnosis"]));
         await Assertions.Expect(cells.Nth(7)).ToHaveTextAsync(record["Pulse"]);
     }

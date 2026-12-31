@@ -1,4 +1,3 @@
-using System.Net;
 using System.Text.Json;
 using HospitalManagement.E2E.Support;
 using Microsoft.Playwright;
@@ -18,15 +17,16 @@ public sealed class StoredMarkupSteps
     private readonly ScenarioApis _apis;
     private readonly BrowserLog _log;
     private readonly string _tag;
-    private readonly List<string> _createdPaths = new();
+    private readonly ScenarioCleanUp _cleanUp;
     private readonly List<string> _shown = new();
 
-    public StoredMarkupSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioApis apis, BrowserLog log)
+    public StoredMarkupSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioApis apis, ScenarioCleanUp cleanUp, BrowserLog log)
     {
         _browser = browser;
         _signedIn = signedIn;
         _tag = people.Code;
         _apis = apis;
+        _cleanUp = cleanUp;
         _log = log;
     }
 
@@ -53,13 +53,13 @@ public sealed class StoredMarkupSteps
     private string PatientFirstName => _texts["patient first name"];
     private string PatientLastName => _texts["patient last name"];
 
-    [Given("{person} has created a service, a doctor who offers it and a patient with these texts")]
+    [Given("{person} has added a service, a doctor and a patient with these texts")]
     public async Task Created(Person administrator, DataTable table)
     {
         Assert.Equal(Person.Administrator, administrator);
         _texts = table.Rows.ToDictionary(r => $"{r["record"]} {r["field"]}", r => r["text"].Replace("...", Tag, StringComparison.Ordinal));
         // The patient's own service, with a plain name: deleting the patient archives it, and a service an archived
-        // patient uses is kept on purpose (Q-094), like the one CatalogueEditingSteps leaves.
+        // patient uses is kept on purpose (Q-094).
         var patientServiceId = await CreateAsync("/api/Service", new { name = $"E2E patient service {_tag}", description = "E2E" });
         var serviceId = await CreateAsync("/api/Service", new { name = ServiceName, description = ServiceDescription });
         var doctorId = await CreateAsync("/api/Doctor", new
@@ -72,9 +72,9 @@ public sealed class StoredMarkupSteps
             firstName = PatientFirstName, lastName = PatientLastName, dateOfBirth = "1985-05-20", phone = "+447700900100",
             email = $"e2e.xss.patient.{_tag}@hospital.test", serviceId = patientServiceId,
         });
-        var service = await GetAsync($"/api/Service/{serviceId}");
-        var doctor = await GetAsync($"/api/Doctor/{doctorId}");
-        var patient = await GetAsync($"/api/Patient/{patientId}");
+        var service = await Admin.ReadExistingAsync($"/api/Service/{serviceId}");
+        var doctor = await Admin.ReadExistingAsync($"/api/Doctor/{doctorId}");
+        var patient = await Admin.ReadExistingAsync($"/api/Patient/{patientId}");
         _stored.AddRange([
             (ServiceName, Text(service, "name")), (ServiceDescription, Text(service, "description")),
             (DoctorFirstName, Text(doctor, "firstName")), (DoctorLastName, Text(doctor, "lastName")), (DoctorAddress, Text(doctor, "address")),
@@ -90,19 +90,36 @@ public sealed class StoredMarkupSteps
         Assert.Equal(_stored.Select(s => s.Text), _stored.Select(s => s.Stored));
     }
 
-    [When("{person} opens the Services, Doctors and Patients pages and clicks \"View\" next to each record")]
-    public async Task ViewAll(Person administrator)
+    // Each list is one page and the "View" next to a record is on it, so both steps run page by page.
+    [When("{person} opens the Services, Doctors and Patients pages")]
+    public Task OpenAll(Person administrator) => EachPageAsync(administrator, ReadRowAsync);
+
+    [When("{person} clicks \"View\" next to each record")]
+    public Task ViewAll(Person administrator) => EachPageAsync(administrator, ReadViewAsync);
+
+    private async Task EachPageAsync(Person administrator, Func<string, ILocator, Task> read)
     {
         await _signedIn.ExpectAsync(administrator);
-        await ViewAsync("Services", CataloguePage.Services(_browser.Page));
-        await ViewAsync("Doctors", CataloguePage.Doctors(_browser.Page));
-        await ViewAsync("Patients", CataloguePage.Patients(_browser.Page));
+        await OnPageAsync("Services", CataloguePage.Services(_browser.Page), read);
+        await OnPageAsync("Doctors", CataloguePage.Doctors(_browser.Page), read);
+        await OnPageAsync("Patients", CataloguePage.Patients(_browser.Page), read);
     }
 
-    // The positive control of the three steps below (rule 4): the log does see images, sites and message boxes. The image
-    // is answered like the payloads' "x" (the frontend serves both) and awaited, so every payload image of the last View
-    // has been answered too.
-    [When("the test itself loads an image, contacts an unknown site and opens a message box, to show that they are recorded")]
+    private async Task OnPageAsync(string name, CataloguePage page, Func<string, ILocator, Task> read)
+    {
+        await page.OpenAsync(); // by its address, which closes the drawer of the page before
+        var row = page.Row(Tag);
+        // Precondition (rule 18): the scenario's own record, found by the tag alone.
+        await Assertions.Expect(row).ToHaveCountAsync(1);
+        await read(name, row);
+        // An image of a payload runs its code only once it is answered: wait for every image on the page (rule 9).
+        await _browser.Page.EvaluateAsync(
+            "() => Promise.all([...document.images].filter(i => !i.complete).map(i => new Promise(done => { "
+            + "i.addEventListener('load', done); i.addEventListener('error', done); })))");
+    }
+
+    // The positive control of the three "no other" steps below (rule 4): the log does see images, sites and message boxes.
+    [Given("the test has recorded an image, an unknown site and a message box of its own")]
     public async Task OwnImageSiteAndMessageBox()
     {
         await _browser.Page.EvaluateAsync(
@@ -113,11 +130,11 @@ public sealed class StoredMarkupSteps
 
     private IRequest[] Requests => _log.Requests.Where(r => r.Url.StartsWith("http", StringComparison.Ordinal)).ToArray();
 
-    [Then("the only image that was loaded is the one of the test")]
+    [Then("no other image was loaded")]
     public void OnlyOwnImage() =>
         Assert.Equal(new[] { ControlImage }, Requests.Where(r => r.ResourceType == "image").Select(r => new Uri(r.Url).AbsolutePath));
 
-    [Then("the only unknown site that was contacted is the one of the test")]
+    [Then("no other unknown site was contacted")]
     public void OnlyOwnSite()
     {
         // The app's own font stylesheet is the one other site (styles/typography/headings.css imports Google Fonts,
@@ -127,7 +144,7 @@ public sealed class StoredMarkupSteps
         Assert.Equal(new[] { ForeignControl }, Requests.Select(r => Origin(r.Url)).Where(o => !known.Contains(o)).Distinct());
     }
 
-    [Then("the only message box that opened is the one of the test")]
+    [Then("no other message box opened")]
     public void OnlyOwnMessageBox() => Assert.Equal(ControlDialog, _log.Dialogs);
 
     [Then("each list and each \"View\" shows each text exactly as typed")]
@@ -150,17 +167,13 @@ public sealed class StoredMarkupSteps
         Assert.True(missing.Length == 0, $"Not shown as typed:\n{string.Join("\n", missing)}");
     }
 
-    /// <summary>
-    /// Opens the page, keeps the text of each cell of the scenario's row, clicks its View and keeps each line of the
-    /// drawer. The next page is opened by its address, which closes the drawer.
-    /// </summary>
-    private async Task ViewAsync(string name, CataloguePage page)
-    {
-        await page.OpenAsync();
-        var row = page.Row(Tag);
-        // Precondition (rule 18): the scenario's own record, found by the tag alone.
-        await Assertions.Expect(row).ToHaveCountAsync(1);
+    /// <summary>Keeps the text of each cell of the record's row.</summary>
+    private async Task ReadRowAsync(string name, ILocator row) =>
         _shown.AddRange((await row.GetByRole(AriaRole.Cell).AllInnerTextsAsync()).Select(t => $"{name} table: {t.Trim()}"));
+
+    /// <summary>Clicks the row's View and keeps each line of the drawer.</summary>
+    private async Task ReadViewAsync(string name, ILocator row)
+    {
         await row.GetByRole(AriaRole.Button, new() { Name = "View", Exact = true }).ClickAsync();
         var lines = _browser.Page.GetByRole(AriaRole.Dialog).GetByRole(AriaRole.Paragraph);
         await Assertions.Expect(lines.First).ToBeVisibleAsync();
@@ -171,29 +184,5 @@ public sealed class StoredMarkupSteps
 
     private static string? Text(JsonElement element, string property) => element.GetProperty(property).GetString();
 
-    private async Task<int> CreateAsync(string path, object body)
-    {
-        var (status, created) = await Admin.PostAsync(path, body);
-        Assert.Equal(HttpStatusCode.Created, status);
-        var id = created.GetProperty("id").GetInt32();
-        _createdPaths.Add($"{path}/{id}");
-        return id;
-    }
-
-    private async Task<JsonElement> GetAsync(string path)
-    {
-        var (status, body) = await Admin.GetAsync(path);
-        Assert.Equal(HttpStatusCode.OK, status);
-        return body;
-    }
-
-    [AfterScenario]
-    public async Task DeleteCreatedDataAsync()
-    {
-        // Doctors and patients first, then the service the doctor used.
-        var order = new[] { "/api/Doctor/", "/api/Patient/", "/api/Service/" };
-        // Assertion rule 18 exception: clean-up of synthetic data; a failure here would hide the scenario's own result.
-        foreach (var path in _createdPaths.OrderBy(p => Array.FindIndex(order, o => p.StartsWith(o, StringComparison.Ordinal))))
-            await Admin.DeleteAsync(path);
-    }
+    private Task<int> CreateAsync(string path, object body) => _cleanUp.CreateAsync(Admin, path, body);
 }

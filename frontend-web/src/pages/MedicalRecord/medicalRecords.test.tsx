@@ -897,7 +897,7 @@ describe("the drawer and the history close without saving @R-062", () => {
     expect(writes(requests)).toEqual([]);
   });
 
-  it("RecordHistory_Closed_IsGone", async () => {
+  it("RecordHistory_CloseClicked_HidesTheVersions", async () => {
     answerRecords({ me: { nurseId: 12 }, list: [record(51)] });
     server.use(http.get(`${API}/MedicalRecord/51/history`, () => HttpResponse.json([])));
     const { user } = await openAs(["Nurse"]);

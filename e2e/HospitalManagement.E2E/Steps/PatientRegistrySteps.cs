@@ -1,4 +1,3 @@
-using System.Net;
 using HospitalManagement.E2E.Support;
 using Microsoft.Playwright;
 using Reqnroll;
@@ -7,57 +6,37 @@ namespace HospitalManagement.E2E.Steps;
 
 /// <summary>
 /// What a browser receives on the Patients page (UI_TEST_DESIGN UI-NEG-05; R-003, R-067). The browser signs in as
-/// the user under test on the real Keycloak page; the administrator's real token prepares and removes the data.
+/// the person under test on the real Keycloak page.
 /// </summary>
 [Binding]
-public sealed class PatientRegistrySteps : IDisposable
+public sealed class PatientRegistrySteps
 {
     private readonly BrowserSession _browser;
     private readonly SignedInUser _signedIn;
-    private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
+    private readonly ScenarioPeople _people;
+    private readonly ScenarioApis _apis;
+    private readonly LastAnswer _answer;
     private readonly List<Recorded> _recorded = new();
     private readonly List<Task> _pending = new();
-    private HospitalApi? _admin;
-    private int _otherPatientId, _serviceId;
 
-    public PatientRegistrySteps(BrowserSession browser, SignedInUser signedIn)
+    public PatientRegistrySteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioApis apis, LastAnswer answer)
     {
         _browser = browser;
         _signedIn = signedIn;
+        _people = people;
+        _apis = apis;
+        _answer = answer;
     }
-
-    private string OtherName => $"E2E Other {_tag}";
-    private string OtherEmail => $"e2e.other.{_tag}@hospital.test";
-
-    // ---------- Arrange ----------
-
-    [Given("another patient is registered")]
-    public async Task AnotherPatientRegistered()
-    {
-        await _signedIn.SignInAsync(Person.Administrator);
-        _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
-        var (serviceStatus, service) = await _admin.PostAsync("/api/Service", new { name = $"E2E service {_tag}", description = "E2E" });
-        Assert.Equal(HttpStatusCode.Created, serviceStatus);
-        _serviceId = service.GetProperty("id").GetInt32();
-        var (status, patient) = await _admin.PostAsync("/api/Patient",
-            new { firstName = "E2E", dateOfBirth = "1985-05-20", phone = "+447700900100", lastName = OtherName, email = OtherEmail, serviceId = _serviceId });
-        Assert.Equal(HttpStatusCode.Created, status);
-        _otherPatientId = patient.GetProperty("id").GetInt32();
-    }
-
-    // The user under test signs in with "{string} has signed in to the web application through the Keycloak login
-    // page" (SignedInUser); after the Background the browser is signed in as amelia.hart (AnotherPatientRegistered).
 
     // ---------- Act ----------
 
-    [When("they open the Patients page by typing its address")]
-    [When("they open the Patients page by typing its address, because their menu has no link to it")]
-    public async Task OpenPatientsPage()
+    [When("{person} opens the Patients page by typing its address")]
+    public async Task OpenPatientsPage(Person person)
     {
         var page = _browser.Page;
         // Without this wait the token exchange of the sign-in ran into the navigation below, was recorded, and its body
         // was gone when read (flaky G7 on pull request #92; the trace shows the token POST of / sent 38 ms after the goto).
-        await _signedIn.ExpectShownAsync();
+        await _signedIn.ExpectAsync(person);
         page.Request += OnRequest;
         page.Response += OnResponse;
         await _browser.OpenAppAsync("/patient");
@@ -72,63 +51,35 @@ public sealed class PatientRegistrySteps : IDisposable
 
     // ---------- Assert: R-003 ----------
 
-    [Then("no fetch or XHR response in the browser's network log contains the other patient's name or email address")]
-    public void NoDataCarriesTheOtherPatient()
+    // The nurse's row of the scenario is the positive control of the patient's (rule 4): the same recorder and the same
+    // search find both values there.
+    [Then("^the name and email address of (\"[^\"]+\") are (received|not received) by the browser$")]
+    public void ReceivedByTheBrowser(string who, string received)
     {
+        var other = Person.Parse(who);
         AssertPageLoadRecorded();
-        // Positive control (rule 4): "A nurse on the Patients page receives the other patient" finds both values
-        // with the same recorder.
-        Assert.DoesNotContain(_recorded, r => r.Body.Contains(OtherName, StringComparison.Ordinal));
-        Assert.DoesNotContain(_recorded, r => r.Body.Contains(OtherEmail, StringComparison.Ordinal));
+        var found = new[] { _people.LastName(other), _people.Email(other) }.Select(text =>
+            _recorded.Any(r => r.Body.Contains(text, StringComparison.Ordinal)) ? "received" : "not received");
+        Assert.Equal(new[] { received, received }, found);
     }
 
-    [Then("the page shows nothing of the other patient")]
-    public async Task PageShowsNothingOfTheOtherPatient()
+    [Then("^the name of (\"[^\"]+\") is (shown|not shown) on the page$")]
+    public async Task ShownOnThePage(string who, string shown)
     {
-        var body = _browser.Page.Locator("body");
-        // Positive control: "the page lists the other patient" in the nurse scenario.
-        await Assertions.Expect(body).Not.ToContainTextAsync(OtherName);
-        // Assertion rule 4 exception: no page shows a patient's email address as text (neither the Patients table nor
-        // the details drawer has it: Patients.tsx and PatientDetails.tsx in frontend-web/src/pages/Patient), so no
-        // scenario can show this check finding it; it catches a column or view added later. The data itself is
-        // checked with a positive control in the network-log steps.
-        await Assertions.Expect(body).Not.ToContainTextAsync(OtherEmail);
+        var other = Person.Parse(who);
+        await Assertions.Expect(CataloguePage.Patients(_browser.Page).Row(_people.LastName(other))).ToHaveCountAsync(shown == "shown" ? 1 : 0);
+        // The email address of another patient is on this page for nobody: neither the table nor the details drawer has
+        // it (Patients.tsx and PatientDetails.tsx in frontend-web/src/pages/Patient).
+        // Assertion rule 4 exception: so no row can show this check finding it; it catches a column added later.
+        await Assertions.Expect(_browser.Page.Locator("body")).Not.ToContainTextAsync(_people.Email(other));
     }
 
-    [Then("the browser's network log has one GET \\/api\\/Patient whose response contains the other patient's name and email address")]
-    public void PatientListCarriesTheOtherPatient()
-    {
-        // Positive control for "shows no request to /api/Patient": the same request filter finds one here.
-        Assert.Single(_recorded, IsPatientListRequest);
-        var list = Assert.Single(_recorded, r => r.IsResponse && r.Method == "GET" && IsPatientList(r.Url));
-        Assert.Equal(200, list.Status);
-        Assert.Contains(OtherName, list.Body, StringComparison.Ordinal);
-        Assert.Contains(OtherEmail, list.Body, StringComparison.Ordinal);
-    }
-
-    [Then("the page lists the other patient")]
-    public Task PageListsTheOtherPatient() =>
-        Assertions.Expect(CataloguePage.Patients(_browser.Page).Row(OtherName)).ToBeVisibleAsync();
-
-    // The patient's browser no longer asks for the list (Q-018), so these two steps reach the API's control with the
-    // user's own real token (Q-052). The same call is the positive control in the nurse scenario (rule 4).
-    [Then("GET \\/api\\/Patient with their own token is refused with 403, with nothing of the other patient")]
-    public async Task ApiRefusesThePatientList()
-    {
-        var (status, body) = await PatientListWithOwnTokenAsync();
-        Assert.Equal(HttpStatusCode.Forbidden, status);
-        Assert.DoesNotContain(OtherName, body, StringComparison.Ordinal);
-        Assert.DoesNotContain(OtherEmail, body, StringComparison.Ordinal);
-    }
-
-    [Then("GET \\/api\\/Patient with their own token answers 200, with the other patient")]
-    public async Task ApiGivesThePatientList()
-    {
-        var (status, body) = await PatientListWithOwnTokenAsync();
-        Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Contains(OtherName, body, StringComparison.Ordinal);
-        Assert.Contains(OtherEmail, body, StringComparison.Ordinal);
-    }
+    // The patient's browser no longer asks for the list (Q-018), so this step reaches the API's control with the
+    // person's own real token (Q-052). The nurse's row is the positive control (rule 4).
+    [When("{person} asks the server for the list of patients")]
+    public async Task AskForPatients(Person person) =>
+        _answer.Set(await _apis.Of(person).GetTextAsync("/api/Patient"), list => Assert.Contains(list.EnumerateArray(),
+            p => p.GetProperty("email").GetString() == _people.Email(Person.Named("Marko Juric"))));
 
     // ---------- Assert: R-067 ----------
 
@@ -142,25 +93,15 @@ public sealed class PatientRegistrySteps : IDisposable
         Assertions.Expect(_browser.Page.GetByRole(AriaRole.Banner).GetByRole(AriaRole.Heading, new() { Level = 4 }))
             .ToHaveTextAsync(title);
 
-    [Then("the browser's network log shows no request to \\/api\\/Patient")]
+    [Then("the browser did not ask the server for patients")]
     public void NoPatientListRequest()
     {
         AssertPageLoadRecorded();
-        // Positive control: the nurse scenario finds exactly one request with the same filter (rule 4).
+        // Positive control: the page of the nurse, whose data the same recorder receives (rule 4).
         Assert.DoesNotContain(_recorded, IsPatientListRequest);
     }
 
     // ---------- Helpers ----------
-
-    /// <summary>
-    /// Asks GET /api/Patient with the token the frontend holds for the signed-in user. Capturing it opens another
-    /// page (BrowserSession.CaptureAccessTokenAsync), so this runs after the page checks.
-    /// </summary>
-    private async Task<(HttpStatusCode Status, string Body)> PatientListWithOwnTokenAsync()
-    {
-        using var api = new HospitalApi(await _browser.CaptureAccessTokenAsync());
-        return await api.GetTextAsync("/api/Patient");
-    }
 
     /// <summary>Precondition (rule 18): the recording covers the load of the Patients page.</summary>
     private void AssertPageLoadRecorded() =>
@@ -215,17 +156,4 @@ public sealed class PatientRegistrySteps : IDisposable
     {
         public override string ToString() => $"{(IsResponse ? "response" : "request")} {Method} {Url} {Status}";
     }
-
-    [AfterScenario]
-    public async Task DeleteCreatedDataAsync()
-    {
-        if (_admin == null) return;
-        // The patient before the service: the API refuses (409) to delete a service still in use.
-        // Assertion rule 18 exception: clean-up of synthetic data; a failure here would hide the scenario's result.
-        if (_otherPatientId != 0) await _admin.DeleteAsync($"/api/Patient/{_otherPatientId}");
-        // Assertion rule 18 exception: clean-up; the service is kept (409) while an archived patient still uses it.
-        if (_serviceId != 0) await _admin.DeleteAsync($"/api/Service/{_serviceId}");
-    }
-
-    public void Dispose() => _admin?.Dispose();
 }
