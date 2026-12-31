@@ -484,7 +484,7 @@ Still known:
 | `StoredMarkupShownAsText.feature` | a service, a doctor and a patient whose names, description and address hold HTML and script are shown as typed on the three pages and their View panels; no message box opens, no image loads, no other site is called (R-023) |
 | `TokenNotInBrowserStorage.feature` | after sign-in no access, refresh or ID token is in `localStorage`, `sessionStorage` or `document.cookie`; a token the test writes there is found by the same check (R-023) |
 | `SessionExpiry.feature` | a save after the access token's 15 minutes renews the token first and carries the new one; after the Keycloak session has ended it leads to the sign-in page, and nothing is sent, saved or shown (F-13.1, F-13.2) |
-| `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the time is written, not limited (R-037) |
+| `LongServiceList.feature` | 500 services are all in one table on the Services page and the last is reached by scrolling; the list appears within 10 seconds (R-037) |
 
 How they run:
 

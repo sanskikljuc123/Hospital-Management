@@ -30,7 +30,6 @@ public sealed class StoredMarkupSteps
         _log = log;
     }
 
-    private static readonly string[] AppFontOrigins = { "https://fonts.googleapis.com", "https://fonts.gstatic.com" };
     private static readonly string[] ControlDialog = { "alert: e2e control" };
 
     private HospitalApi Admin => _apis.Of(Person.Administrator);
@@ -130,6 +129,17 @@ public sealed class StoredMarkupSteps
 
     private IRequest[] Requests => _log.Requests.Where(r => r.Url.StartsWith("http", StringComparison.Ordinal)).ToArray();
 
+    [Then("the font of the page's text loads")]
+    public async Task FontLoads()
+    {
+        // Before the check of the sites contacted, so the font's own request is among them: a font that loads from nowhere
+        // would contact no other site either (Q-200).
+        var loaded = await _browser.Page.EvaluateAsync<string[]>(
+            "async () => (await document.fonts.load('16px ' + getComputedStyle(document.body).fontFamily)).map(f => f.family + ' ' + f.status)");
+        var font = Assert.Single(loaded);
+        Assert.Equal("Inter Variable loaded", font.Replace("\"", "", StringComparison.Ordinal));
+    }
+
     [Then("no other image was loaded")]
     public void OnlyOwnImage() =>
         Assert.Equal(new[] { ControlImage }, Requests.Where(r => r.ResourceType == "image").Select(r => new Uri(r.Url).AbsolutePath));
@@ -137,10 +147,7 @@ public sealed class StoredMarkupSteps
     [Then("no other unknown site was contacted")]
     public void OnlyOwnSite()
     {
-        // The app's own font stylesheet is the one other site (styles/typography/headings.css imports Google Fonts,
-        // UI_TEST_DESIGN UI-SEC-06); it is listed by name, so any other site still fails.
-        var known = new[] { E2EConfig.FrontendUrl, E2EConfig.ApiUrl, E2EConfig.KeycloakUrl }.Select(Origin)
-            .Concat(AppFontOrigins).ToHashSet();
+        var known = new[] { E2EConfig.FrontendUrl, E2EConfig.ApiUrl, E2EConfig.KeycloakUrl }.Select(Origin).ToHashSet();
         Assert.Equal(new[] { ForeignControl }, Requests.Select(r => Origin(r.Url)).Where(o => !known.Contains(o)).Distinct());
     }
 

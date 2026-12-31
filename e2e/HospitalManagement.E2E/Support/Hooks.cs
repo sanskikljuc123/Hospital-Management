@@ -44,9 +44,6 @@ public sealed class Hooks
             .FirstOrDefault(t => t.StartsWith("timezone:", StringComparison.Ordinal))?["timezone:".Length..];
         _context = await _browser!.NewContextAsync(new() { TimezoneId = timezone });
         _context.SetDefaultTimeout(15_000);
-        // The app's style sheet imports Google Fonts, and a page has not loaded until that site has answered: without this
-        // a slow answer from the internet fails a scenario after 15 seconds. The request is still made and recorded.
-        await _context.RouteAsync("https://fonts.googleapis.com/**", route => route.AbortAsync());
         await _context.Tracing.StartAsync(new() { Screenshots = true, Snapshots = true });
         _container.RegisterInstanceAs(new BrowserSession(await _context.NewPageAsync()));
     }
