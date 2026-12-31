@@ -30,7 +30,7 @@ public sealed class PatientRegistrationSteps
         _data = data;
     }
 
-    [Given("{person} has filled in the form for the new patient {person} on the Patients page")]
+    [Given("{person} has filled in the form for the new {person} on the Patients page")]
     public async Task FillNewPatient(Person nurse, Person patient)
     {
         await _signedIn.ExpectAsync(nurse);

@@ -40,19 +40,15 @@ public sealed record Person(string Name, string Role, bool IsSample)
         ?? throw new ArgumentException($"\"{name}\" is not one of the people of the scenarios ({nameof(Person)}.{nameof(Cast)})", nameof(name));
 
     /// <summary>
-    /// Reads <c>nurse "Emily Carter"</c>, for a patient also <c>"Nina Kovac"</c>, and <c>the nurse</c>: a step that is
-    /// about what a role may do names only the role, whose test account is the first sample person of that role.
+    /// Reads <c>nurse "Emily Carter"</c>, always with the role, and <c>the nurse</c> or <c>a nurse</c>: a step that is about
+    /// what a role may do names only the role, whose test account is the first sample person of that role.
     /// </summary>
     public static Person Parse(string text)
     {
-        if (text.StartsWith("the ", StringComparison.Ordinal))
-            return Cast.First(p => p.IsSample && RoleWords[p.Role] == text["the ".Length..]);
         var parts = text.Split('"');
+        if (parts.Length == 1) return Cast.First(p => p.IsSample && RoleWords[p.Role] == text.Split(' ')[1]);
         var person = Named(parts[1]);
-        var role = parts[0].TrimEnd();
-        if (role != RoleWords[person.Role] && !(role.Length == 0 && person.Role == "Patient"))
-            throw new ArgumentException($"{text}: write {person}", nameof(text));
-        return person;
+        return parts[0].TrimEnd() == RoleWords[person.Role] ? person : throw new ArgumentException($"{text}: write {person}", nameof(text));
     }
 
     /// <summary>The person of a table row with the columns "name" and "role".</summary>
@@ -66,6 +62,6 @@ public sealed record Person(string Name, string Role, bool IsSample)
 [Binding]
 public sealed class PersonTransformation
 {
-    [StepArgumentTransformation("(the (?:administrator|doctor|nurse|patient)|(?:(?:administrator|doctor|nurse|patient) )?\"[A-Z][a-z]+ [A-Z][a-z]+\")", Name = "person")]
+    [StepArgumentTransformation("((?:the|an?) (?:administrator|doctor|nurse|patient)|(?:administrator|doctor|nurse|patient) \"[A-Z][a-z]+ [A-Z][a-z]+\")", Name = "person")]
     public static Person ToPerson(string text) => Person.Parse(text);
 }

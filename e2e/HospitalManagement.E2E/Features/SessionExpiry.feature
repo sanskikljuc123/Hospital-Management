@@ -3,6 +3,7 @@ Feature: Working on after 15 minutes
   A sign-in is good for 15 minutes. The browser then renews it by itself, so the person can go on working. When the
   hospital has ended the sign-in in the meantime, the person must sign in again.
   Nobody waits 15 minutes: the test sets the clock of the browser forward.
+  The administrator signs in with the test account amelia.hart.
 
   Background:
     Given the test records every request and every message box of the browser

@@ -78,7 +78,7 @@ public sealed class CatalogueRefusalsSteps
     public async Task ServiceUnchanged() =>
         Assert.Equal(_before, (await Admin.ReadExistingAsync(_data.PathOf("service"))).GetRawText());
 
-    [Then("the patient {person} is stored as before")]
+    [Then("the {person} is stored as before")]
     public async Task PatientUnchanged(Person patient)
     {
         Assert.Equal(_before, (await Admin.ReadExistingAsync(PathOf(patient))).GetRawText());

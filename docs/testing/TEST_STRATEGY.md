@@ -183,7 +183,7 @@ after it. A deviation without that comment is a finding.
 | 4 | **Negative assertions can fail** | Give every "absent / empty / not called / not contains" a positive control: the same query or filter shown to find a matching item (in the same test or a named one). Prefer an allowlist of what may appear over a denylist of what may not. | `Assert.All` on a list that was empty because of the bug; a denylist of internal fields that a new field name passes. |
 | 5 | **Error side effects** | On every rejection (4xx, `Invalid`, `Conflict`, `Forbidden`, `NotFound`), assert that nothing the test created changed: stored state, audit entries, outbox messages and notifications. | A refused booking checked only for `Conflict`. |
 | 6 | **Boundaries** | Test a boundary at the exact value and at the nearest value on each side, so `<` and `<=` give different results. | Start time, 10 min overdue, 24 h failed window, 30 s clock skew. |
-| 7 | **Collections** | Assert the exact content (and the order, where the contract defines one) with `Equal` on the sequence, `Single` or `Contains` on the item the test created. `Assert.All` / `every` only after asserting the collection holds the expected item, since it passes on an empty one. | The E2E "Asking for the appointments of Marko Juric", where the list must be exactly the patient's own appointments, so an empty one fails too. |
+| 7 | **Collections** | Assert the exact content (and the order, where the contract defines one) with `Equal` on the sequence, `Single` or `Contains` on the item the test created. `Assert.All` / `every` only after asserting the collection holds the expected item, since it passes on an empty one. | The E2E "A patient who asks for the appointments of another patient receives only their own", where the list must be exactly the patient's own appointments, so an empty one fails too. |
 | 8 | **Null and empty** | Assert explicitly where the contract says null or empty (an empty 403 body, `lastEditedByDoctorId` null before the first edit), and test null, empty and whitespace inputs that the endpoint accepts. | |
 | 9 | **Async** | Await every task. Wait for a condition with a deadline and a message that says what the loop was doing, never a fixed sleep. Assert an absence only after the work that could produce it has provably finished. | `OutboxDispatcherTests` waits on a signal with a deadline and reports the loop's state. |
 | 10 | **Mock verification** | Let a fake record every argument the behavior depends on (recipient, content, entity ID) and assert them, with an exact count (`Single`, `toHaveBeenCalledTimes(1)`). Assert the calls that must not happen. | An e-mail checked only by subject while other tests' messages were delivered in the same run. |
@@ -441,8 +441,9 @@ Still known:
   scenario:
   1. **A role where the test is about rights, a name where it matters who the person is.** "The nurse" is enough for what
      a nurse may do; the top of the file names the test account of each role. Where two people have the same role, or the text
-     must tell them apart, each has a name in quotes, staff also their role (`nurse "Emily Carter"`, `"Nina Kovac"`), and the
-     top of the file says who they are and why they are in the test. Never "they" or "that doctor".
+     must tell them apart, each has a name in quotes with the role in front of it (`nurse "Emily Carter"`, `patient "Nina Kovac"`),
+     and the top of the file says who they are and why they are in the test. One column of a table has either
+     only roles or, for every person, the role and the name, never a mix. Never "they" or "that doctor".
   2. **One scenario checks one rule:** one When and one Then, with an "And" where it needs one. What must be there before is a
      `Given`, also a control that the test does itself. Only a journey whose parts continue each other may be longer, and its text says so.
   3. **One step says one thing**, is short, and is reused: `the administrator has registered these people` with a table, not

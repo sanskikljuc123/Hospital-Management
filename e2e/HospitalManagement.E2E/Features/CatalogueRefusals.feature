@@ -1,7 +1,7 @@
 Feature: When something cannot be deleted, the page says why
   A service that a patient still uses, and a patient who still has an appointment, cannot be deleted.
   Nina Kovac is the patient and Ana Babic the doctor of the appointment. On the screen a random code follows these names,
-  for example "Nina Kovac 4f2a91c0".
+  for example "Nina Kovac 4f2a91c0". The administrator signs in with the test account amelia.hart.
 
   @R-019 @R-062 @F-15.13
   Scenario: A service that a patient still uses cannot be deleted
@@ -29,12 +29,12 @@ Feature: When something cannot be deleted, the page says why
     And the administrator has booked these appointments
       | patient    | doctor    | time       |
       | Nina Kovac | Ana Babic | in 3 weeks |
-    When the administrator clicks "Delete" next to "Nina Kovac" on the Patients page
+    When the administrator clicks "Delete" next to patient "Nina Kovac" on the Patients page
     And the administrator confirms the question "Archive this patient? Their appointments and records stay."
     Then the page shows the message "The patient has future appointments. Cancel them before archiving the patient."
-    And "Nina Kovac" is still in the list on the page
+    And patient "Nina Kovac" is still in the list on the page
     And the patient "Nina Kovac" is stored as before
-    And the appointment of "Nina Kovac" with doctor "Ana Babic" has the status "Scheduled"
+    And the appointment of patient "Nina Kovac" with doctor "Ana Babic" has the status "Scheduled"
 
 # The server refuses each delete with 409 and the message, which the page shows as it is (UI_TEST_DESIGN UI-NEG-02,
 # UI-NEG-03, D-6; RISK_REGISTER Q-094).

@@ -7,6 +7,7 @@ Feature: Who may see an appointment or a medical record
 
   Nina Kovac is the patient who signs in. Marko Juric is another patient, whose data Nina Kovac must not see, and has no
   account. Doctor Ana Babic treats Nina Kovac and has an appointment with Marko Juric. Doctor Luka Peric treats Marko Juric.
+  Nurses Emily Carter and James Whitfield work in two different departments. Administrator Amelia Hart prepares the data.
   An "account" is what a person signs in with. On the screen a random code follows these names, for example "Nina Kovac 4f2a91c0".
   Appointments can be booked only for the future, so one that "has just started" is booked for three seconds later, and
   the doctor writes the medical record as soon as it starts.
@@ -33,41 +34,41 @@ Feature: Who may see an appointment or a medical record
     Why: patients make their own appointments, without calling the hospital.
     Fails when: the appointment is not stored, or belongs to another patient or doctor.
 
-    When "Nina Kovac" books an appointment with doctor "Ana Babic" in 2 weeks
-    Then the appointment of "Nina Kovac" with doctor "Ana Babic" has the status "Scheduled"
+    When patient "Nina Kovac" books an appointment with doctor "Ana Babic" in 2 weeks
+    Then the appointment of patient "Nina Kovac" with doctor "Ana Babic" has the status "Scheduled"
 
   @F-03.8
   Scenario: A patient cannot book an appointment for another patient
     Why: nobody but the hospital's staff may make appointments in another person's name.
     Fails when: the booking is accepted, or is refused but stored all the same.
 
-    When "Nina Kovac" tries to book an appointment for "Marko Juric" with doctor "Ana Babic"
+    When patient "Nina Kovac" tries to book an appointment for patient "Marko Juric" with doctor "Ana Babic"
     Then the request is refused
-    And no appointment was added for "Marko Juric"
+    And no appointment was added for patient "Marko Juric"
 
   @F-03.1 @F-10.1
-  Scenario Outline: Asking for the appointments of Marko Juric
+  Scenario Outline: A patient who asks for the appointments of another patient receives only their own
     Why: an appointment shows who is being treated and by which doctor.
     Fails when: Nina Kovac receives an appointment of Marko Juric.
-    A patient is not refused: the server answers with the patient's own appointments. The row of the administrator
+    Nina Kovac is not refused: the server answers with the appointments of Nina Kovac. The row of the administrator
     shows that the appointments of Marko Juric are there.
 
-    When <person> asks for the appointments of "Marko Juric"
-    Then the list has all appointments of <patient> and no other
+    When <person> asks for the appointments of patient "Marko Juric"
+    Then the list has all appointments of <owner> and no other
 
     Examples:
-      | person            | patient       |
-      | "Nina Kovac"      | "Nina Kovac"  |
-      | the administrator | "Marko Juric" |
+      | person                      | owner                 |
+      | patient "Nina Kovac"        | patient "Nina Kovac"  |
+      | administrator "Amelia Hart" | patient "Marko Juric" |
 
   @F-08.1 @F-08.2 @F-10.2 @F-16.4
   Scenario: A patient reads their own signed medical record
     Why: patients must know their diagnosis and the doctor who made it, and nobody else's.
     Fails when: the medical record is missing, names another doctor or diagnosis, or one of another patient is in the list.
 
-    Given doctor "Ana Babic" has signed the medical record of "Nina Kovac"
-    When "Nina Kovac" asks for the list of medical records
-    Then the list has only the medical record of "Nina Kovac"
+    Given doctor "Ana Babic" has signed the medical record of patient "Nina Kovac"
+    When patient "Nina Kovac" asks for the list of medical records
+    Then the list has only the medical record of patient "Nina Kovac"
     And that medical record has the diagnosis "Common cold" of doctor "Ana Babic"
 
   @F-10.2
@@ -75,20 +76,21 @@ Feature: Who may see an appointment or a medical record
     Why: a diagnosis is private. A doctor may read it after an appointment with the patient is booked.
     Fails when: Nina Kovac can open it, or doctor Ana Babic cannot.
 
-    When <person> opens the medical record of "Marko Juric"
+    When <person> opens the medical record of patient "Marko Juric"
     Then the request is <answer>
 
     Examples:
-      | person             | answer   |
-      | doctor "Ana Babic" | accepted |
-      | "Nina Kovac"       | refused  |
+      | person               | answer   |
+      | doctor "Ana Babic"   | accepted |
+      | patient "Nina Kovac" | refused  |
 
   @F-10.2
   Scenario: A patient cannot find out whether a medical record exists
     Why: knowing that a medical record exists already says something about somebody.
-    Fails when: the answer differs from the one for the medical record of Marko Juric.
+    Fails when: the answer differs from the one for the medical record of Marko Juric, which the scenario before this one
+    shows: also only "refused", without an explanation.
 
-    When "Nina Kovac" opens a medical record that does not exist
+    When patient "Nina Kovac" opens a medical record that does not exist
     Then the request is refused
 
   @F-09.1 @F-09.4
@@ -96,8 +98,8 @@ Feature: Who may see an appointment or a medical record
     Why: it must stay visible what was written before a change.
     Fails when: a version is missing or changed, or the order is wrong.
 
-    Given doctor "Ana Babic" has changed the diagnosis of "Nina Kovac" to "Seasonal influenza"
-    When doctor "Ana Babic" asks for the versions of the medical record of "Nina Kovac"
+    Given doctor "Ana Babic" has changed the diagnosis of patient "Nina Kovac" to "Seasonal influenza"
+    When doctor "Ana Babic" asks for the versions of the medical record of patient "Nina Kovac"
     Then the versions have these diagnoses
       | Common cold        |
       | Seasonal influenza |
@@ -110,17 +112,17 @@ Feature: Who may see an appointment or a medical record
 
     Given nurse "Emily Carter" works in the "Cardiology" department
     And nurse "James Whitfield" works in the "General Medicine" department
-    And doctor "Ana Babic" has changed the diagnosis of "Nina Kovac" to "Seasonal influenza"
-    And doctor "Ana Babic" has signed the medical record of "Nina Kovac"
+    And doctor "Ana Babic" has changed the diagnosis of patient "Nina Kovac" to "Seasonal influenza"
+    And doctor "Ana Babic" has signed the medical record of patient "Nina Kovac"
     And <person> has signed in
-    When <person> asks for the versions of the medical record of "Nina Kovac"
+    When <person> asks for the versions of the medical record of patient "Nina Kovac"
     Then the request is <answer>
 
     Examples:
       | person                  | answer   |
       | nurse "Emily Carter"    | accepted |
       | nurse "James Whitfield" | refused  |
-      | "Nina Kovac"            | refused  |
+      | patient "Nina Kovac"    | refused  |
 
 # "accepted" is the code 200 or 201 with the record asked for. "refused" is 403 without any explanation.
 # The requests: POST and GET /api/Appointment (?patientId= for those of one patient), GET /api/MedicalRecord,

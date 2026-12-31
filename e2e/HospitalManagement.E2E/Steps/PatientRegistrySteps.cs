@@ -53,7 +53,7 @@ public sealed class PatientRegistrySteps
 
     // The nurse's row of the scenario is the positive control of the patient's (rule 4): the same recorder and the same
     // search find both values there.
-    [Then("^the name and email address of (\"[^\"]+\") are (received|not received) by the browser$")]
+    [Then("^the name and email address of (patient \"[^\"]+\") are (received|not received) by the browser$")]
     public void ReceivedByTheBrowser(string who, string received)
     {
         var other = Person.Parse(who);
@@ -63,7 +63,7 @@ public sealed class PatientRegistrySteps
         Assert.Equal(new[] { received, received }, found);
     }
 
-    [Then("^the name of (\"[^\"]+\") is (shown|not shown) on the page$")]
+    [Then("^the name of (patient \"[^\"]+\") is (shown|not shown) on the page$")]
     public async Task ShownOnThePage(string who, string shown)
     {
         var other = Person.Parse(who);
@@ -76,7 +76,7 @@ public sealed class PatientRegistrySteps
 
     // The patient's browser no longer asks for the list (Q-018), so this step reaches the API's control with the
     // person's own real token (Q-052). The nurse's row is the positive control (rule 4).
-    [When("{person} asks the server for the list of patients")]
+    [When("{person} asks for the list of patients")]
     public async Task AskForPatients(Person person) =>
         _answer.Set(await _apis.Of(person).GetTextAsync("/api/Patient"), list => Assert.Contains(list.EnumerateArray(),
             p => p.GetProperty("email").GetString() == _people.Email(Person.Named("Marko Juric"))));

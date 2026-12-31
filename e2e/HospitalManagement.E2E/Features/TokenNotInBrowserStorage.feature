@@ -2,6 +2,7 @@
 Feature: The browser does not store the sign-in
   While a person is signed in, the browser holds secret keys that prove who the person is. They are kept only in the
   memory of the open page, not in the browser's storage or in a cookie, where harmful code could look for them.
+  The administrator signs in with the test account amelia.hart.
 
   Scenario: No key of the sign-in is in the browser's storage or in a cookie
     Why: whoever gets a key can act as the administrator until it expires.

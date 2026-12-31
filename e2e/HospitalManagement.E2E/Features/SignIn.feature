@@ -1,7 +1,7 @@
 @R-006 @R-015 @F-13
 Feature: Signing in to the hospital web application
   Staff and patients sign in on the hospital's sign-in page. Only people with a role in the hospital get in.
-  An "account" is what a person signs in with.
+  An "account" is what a person signs in with. The table of the first scenario names the test account of each role.
 
   Scenario Outline: Each role signs in and sees their own name
     Why: staff and patients must get in, and see that they are not using somebody else's account.
@@ -57,8 +57,8 @@ Feature: Signing in to the hospital web application
     Given the administrator has registered these people
       | name       | role    | department | account |
       | Nina Kovac | patient |            | no      |
-    And "Nina Kovac" has an account with the same email address
-    When "Nina Kovac" signs in for the first time
+    And patient "Nina Kovac" has an account with the same email address
+    When patient "Nina Kovac" signs in for the first time
     Then the account is connected to the patient "Nina Kovac"
     And the audit log has "User.Provisioned", "User.Login" and "User.AutoLinked" once each for the account
 

@@ -7,7 +7,8 @@ Feature: A patient's browser receives nothing of another patient
   account. Doctor Ana Babic treats Nina Kovac and has an appointment with Marko Juric. Doctor Luka Peric treats Marko Juric.
   An "account" is what a person signs in with. On the screen a random code follows these names, for example "Nina Kovac 4f2a91c0".
   An appointment that has "just started" is booked for three seconds later, because the past cannot be booked.
-  Whether a patient can open the patient record of another patient is checked by PatientRegistry.feature.
+  The administrator signs in with the test account amelia.hart.
+  PatientRegistry.feature checks what a patient receives who asks for the list of all patients.
 
   Background:
     Given the administrator has registered these people
@@ -36,9 +37,9 @@ Feature: A patient's browser receives nothing of another patient
     Fails when: the server sends Nina Kovac the name, number, email address or diagnosis of Marko Juric, or a page or
     data is added that this test does not know.
 
-    Given the administrator finds both appointments and the hospital stay of "Marko Juric" in the lists
-    And "Nina Kovac" has signed in to the web application
-    When "Nina Kovac" opens each of these pages from the menu
+    Given the administrator finds both appointments and the hospital stay of patient "Marko Juric" in the lists
+    And patient "Nina Kovac" has signed in to the web application
+    When patient "Nina Kovac" opens each of these pages from the menu
       | Page            | Data that the page asks the server for                                               |
       | Home            |                                                                                      |
       | Doctors List    | doctors, departments, services                                                       |
@@ -46,13 +47,13 @@ Feature: A patient's browser receives nothing of another patient
       | Appointments    | own account, doctors, services, appointments                                         |
       | Admissions      | own account, hospital stays, departments                                             |
       | Medical Records | own account, medical records, requests for correction, appointments, hospital stays   |
-    And "Nina Kovac" opens the Patients page by typing its address, because the menu has no link to it
-    Then the menu showed "Nina Kovac" exactly the pages of the table
+    And patient "Nina Kovac" opens the Patients page by typing its address, because the menu has no link to it
+    Then the menu showed patient "Nina Kovac" exactly the pages of the table
     And each page asked the server for exactly the data of the table
     And the Patients page asked the server for nothing
-    And the answers have the name, number, email address and diagnosis of "Nina Kovac"
-    And every patient name and patient number in the answers is that of "Nina Kovac"
-    And no answer has the name, email address or diagnosis of "Marko Juric"
+    And the answers have the name, number, email address and diagnosis of patient "Nina Kovac"
+    And every patient name and patient number in the answers is that of patient "Nina Kovac"
+    And no answer has the name, email address or diagnosis of patient "Marko Juric"
 
 # The first step shows that the data of Marko Juric exists, and the answers with the data of Nina Kovac show that the search
 # works, so finding nothing means something (assertion rule 21).

@@ -3,6 +3,7 @@ Feature: Harmful code typed into a name, description or address is shown as text
   Somebody could type a piece of code instead of a name. If a page ran that code, the code could act as the person who
   looks at the page. Each text below would open a message box with its own number, so a failure shows which one ran.
   A random code goes in front of the names marked with "...", so the test always finds the records it created.
+  The administrator signs in with the test account amelia.hart.
 
   Scenario: Code stored for a service, a doctor and a patient is shown exactly as typed
     Why: code that runs on the page of an administrator could steal the sign-in of that administrator.

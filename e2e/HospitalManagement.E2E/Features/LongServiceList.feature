@@ -1,5 +1,6 @@
 @R-037 @F-15.16
 Feature: The Services page shows every service, however many there are
+  The administrator signs in with the test account amelia.hart.
 
   Scenario: All 500 services are in one list, and the last one can be reached
     Why: a service that is not in the list cannot be found, chosen or changed.

@@ -1,6 +1,7 @@
 Feature: Editing doctors, patients and services keeps what was not changed
   The administrator edits doctors, patients and services on the pages of the web application.
   Some fields are not in the form, or are written differently there, and must still come back unchanged.
+  The administrator signs in with the test account amelia.hart.
 
   Background:
     Given the administrator has signed in

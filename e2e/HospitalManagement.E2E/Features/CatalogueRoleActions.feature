@@ -3,6 +3,7 @@ Feature: Each role may do only its own actions on doctors, services and patients
   The pages show nobody a button they may not use, and the server refuses the change when it is sent without the button.
   Each role signs in with its own test account: amelia.hart (administrator), oliver.bennett (doctor), emily.carter
   (nurse) and lucy.fletcher (patient).
+  The patient of the test uses another service, because a service that a patient uses cannot be deleted.
 
   Background:
     Given the administrator has signed in

@@ -1,5 +1,6 @@
 Feature: Registering a patient by a double click registers the person once
   Nina Kovac is the new patient. On the screen a random code follows this name, for example "Nina Kovac 4f2a91c0".
+  The administrator signs in with the test account amelia.hart, the nurse with emily.carter.
 
   @R-049 @F-02.8
   Scenario: A double click on "Create Patient" registers the person once
@@ -11,7 +12,7 @@ Feature: Registering a patient by a double click registers the person once
     And the nurse has signed in to the web application
     And the nurse has filled in the form for the new patient "Nina Kovac" on the Patients page
     When the nurse double-clicks "Create Patient"
-    Then "Nina Kovac" is in the list of patients once
+    Then patient "Nina Kovac" is in the list of patients once
     And the browser sent the registration once
 
 # The registration is one POST /api/Patient, answered with 201 (UI_TEST_DESIGN UI-CON-01; RISK_REGISTER Q-053, Q-054, Q-055).

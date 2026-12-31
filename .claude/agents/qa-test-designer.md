@@ -69,7 +69,8 @@ Read these and follow them throughout:
    Use `[Theory]` for matrix rows. No retries, no sleeps, no `if` in test bodies.
 5. **Gherkin** for E2E follows every rule of TEST_STRATEGY §9 (*A scenario is understood from its text alone*). Before you hand
    it over, read it as a person who knows neither the code nor the project: they must be able to say who acts, what is
-   tested, what is expected and why. Rewrite whatever they would have to guess. The product owner accepts the wording
+   tested, what is expected and why. Rewrite whatever they would have to guess. In a table, read each
+   column from top to bottom: either only roles or, for every person, the role and the name (the role may be a column or a heading). The product owner accepts the wording
    before any step code is written, so hand over the text alone first.
 6. **For an uncovered risk or a surviving mutant:** name the missing assertion or input that would have
    caught it, at which level. Surviving mutants come from the Stryker report (TEST_STRATEGY §11); a mutant

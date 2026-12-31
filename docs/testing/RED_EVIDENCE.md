@@ -953,7 +953,7 @@ Control on the unchanged application: all 64 cases passed. "Other cases" of an o
 | Break | Scenario that failed | Message |
 |---|---|---|
 | `Policies.cs`: `AdminOnly` for every signed-in account (R-005) | "Changing doctors and services without the buttons" and "Archiving a patient without the button", rows doctor, nurse and patient | expected `POST /api/Doctor 403 ""`, was `201`; expected `DELETE /api/Patient/:id 403 ""`, was `204` |
-| `Policies.cs`: `Staff` also for a patient (R-003) | "Who may ask the server for the list of patients", row Nina Kovac | expected `(Forbidden, "")`, was `(OK, "[{…")` |
+| `Policies.cs`: `Staff` also for a patient (R-003) | "Only hospital staff may see the list of patients", row patient | expected `(Forbidden, "")`, was `(OK, "[{…")` |
 | `PatientAccessPolicy.cs`: any linked patient passes the ownership check (R-001, R-002) | "A patient cannot book an appointment for another patient"; "Who may open the medical record of Marko Juric", row Nina Kovac | expected `(Forbidden, "")`, was `(Created, …)` and `(OK, …)` |
 | `AppointmentController`: the list is narrowed only when `patientId` is sent (R-002) | "Nothing of another patient reaches a patient's browser on any page" | `GET /api/Appointment 200 carries patientId "5", not the signed-in patient's` |
 | `MedicalRecordController`: the versions without `ClinicalStaff` (R-107) | "Who may read the versions of a medical record", row Nina Kovac | expected `(Forbidden, "")`, was `(OK, "[{…")` |
@@ -978,7 +978,7 @@ Control on the unchanged application: all 64 cases passed. "Other cases" of an o
 | `Services.tsx`: 100 rows a page (R-037) | "All 500 services are in one list, and the last one can be reached" | one page control, expected 0 |
 
 Without a break of their own: "A patient books an appointment", "A patient reads their own signed medical record", "A patient
-cannot find out whether a medical record exists", "Every version of a medical record is kept", "Asking for the appointments of
-Marko Juric", "Who receives the data of another patient", "Each role signs in and sees their own name", "The sign-in page does
+cannot find out whether a medical record exists", "Every version of a medical record is kept", "A patient who asks for the
+appointments of another patient receives only their own", "Only hospital staff receive the data of another patient on the Patients page", "Each role signs in and sees their own name", "The sign-in page does
 not offer to reset a password", "A patient with a future appointment cannot be archived", "The Admissions page shows a new
 hospital stay to the nurse" and "A hospital stay ends when a doctor confirms the discharge".

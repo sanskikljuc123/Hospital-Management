@@ -6,6 +6,7 @@ Feature: A stay in hospital, from admission to discharge
   Nina Kovac is the patient, doctor Ana Babic is the doctor of the stay, and nurse Emily Carter works in the same
   department. An "account" is what a person signs in with. On the screen a random code follows the names in the table
   below, for example "Nina Kovac 4f2a91c0", so the test always finds the person it created.
+  The administrator signs in with the test account amelia.hart, nurse Emily Carter with emily.carter.
 
   Background:
     Given the administrator has registered these people
@@ -22,37 +23,37 @@ Feature: A stay in hospital, from admission to discharge
     This scenario is longer than the others because each part continues the one before.
 
     Given nurse "Emily Carter" has signed in to the web application
-    When nurse "Emily Carter" admits "Nina Kovac" to the hospital on the Admissions page with
+    When nurse "Emily Carter" admits patient "Nina Kovac" to the hospital on the Admissions page with
       | Department         | Cardiology       |
       | Responsible doctor | Ana Babic        |
       | Type               | Emergency        |
-    And nurse "Emily Carter" records a pulse of 72 bpm about that stay of "Nina Kovac" on the Medical Records page
-    Then the Medical Records page shows nurse "Emily Carter" one medical record of "Nina Kovac" with
+    And nurse "Emily Carter" records a pulse of 72 bpm about that stay of patient "Nina Kovac" on the Medical Records page
+    Then the Medical Records page shows nurse "Emily Carter" one medical record of patient "Nina Kovac" with
       | Written about | the hospital stay |
       | Doctor        | Ana Babic         |
       | Status        | Draft             |
       | Diagnosis     | none              |
       | Pulse         | 72 bpm            |
 
-    When "Nina Kovac" signs in to the web application
-    And "Nina Kovac" opens the Medical Records page
-    Then the Medical Records page shows "Nina Kovac" no medical record
+    When patient "Nina Kovac" signs in to the web application
+    And patient "Nina Kovac" opens the Medical Records page
+    Then the Medical Records page shows patient "Nina Kovac" no medical record
 
     When doctor "Ana Babic" signs in to the web application
-    And doctor "Ana Babic" opens the medical records of "Nina Kovac" on the Medical Records page
+    And doctor "Ana Babic" opens the medical records of patient "Nina Kovac" on the Medical Records page
     Then the history of the medical record tells doctor "Ana Babic" that nurse "Emily Carter" wrote in it
     When doctor "Ana Babic" adds the diagnosis "Seasonal influenza" to the medical record
     And doctor "Ana Babic" signs the medical record
 
-    When "Nina Kovac" signs in to the web application again
-    And "Nina Kovac" opens the Medical Records page
-    Then the Medical Records page shows "Nina Kovac" one medical record of "Nina Kovac" with
+    When patient "Nina Kovac" signs in to the web application again
+    And patient "Nina Kovac" opens the Medical Records page
+    Then the Medical Records page shows patient "Nina Kovac" one medical record of patient "Nina Kovac" with
       | Written about | the hospital stay          |
       | Doctor        | Ana Babic                  |
       | Status        | Signed by Ana Babic        |
       | Diagnosis     | Seasonal influenza         |
       | Pulse         | 72 bpm                     |
-    And nothing that "Nina Kovac" received on the Medical Records page names nurse "Emily Carter"
+    And nothing that patient "Nina Kovac" received on the Medical Records page names nurse "Emily Carter"
 
   @F-22.1 @F-22.18
   Scenario: The Admissions page shows a new hospital stay to the nurse
@@ -60,12 +61,12 @@ Feature: A stay in hospital, from admission to discharge
     Fails when: the stay is missing or shows something else than the nurse chose.
 
     Given nurse "Emily Carter" has signed in to the web application
-    When nurse "Emily Carter" admits "Nina Kovac" to the hospital on the Admissions page with
+    When nurse "Emily Carter" admits patient "Nina Kovac" to the hospital on the Admissions page with
       | Department         | Cardiology       |
       | Responsible doctor | Ana Babic        |
       | Type               | Emergency        |
     And nurse "Emily Carter" opens the Admissions page
-    Then the Admissions page shows nurse "Emily Carter" one stay of "Nina Kovac" with
+    Then the Admissions page shows nurse "Emily Carter" one stay of patient "Nina Kovac" with
       | Department         | Cardiology       |
       | Responsible doctor | Ana Babic        |
       | Type               | Emergency        |
@@ -77,7 +78,7 @@ Feature: A stay in hospital, from admission to discharge
 
     Background:
       Given nurse "Emily Carter" has signed in to the web application
-      And nurse "Emily Carter" has admitted "Nina Kovac" to the hospital on the Admissions page with
+      And nurse "Emily Carter" has admitted patient "Nina Kovac" to the hospital on the Admissions page with
         | Department         | Cardiology       |
         | Responsible doctor | Ana Babic        |
         | Type               | Emergency        |
@@ -87,16 +88,16 @@ Feature: A stay in hospital, from admission to discharge
       Why: patients may know the state of their stay, but only a doctor decides when it ends.
       Fails when: Nina Kovac does not see the stay, or is offered a button.
 
-      Given "Nina Kovac" has signed in to the web application
-      When "Nina Kovac" opens the Admissions page
-      Then the Admissions page shows "Nina Kovac" one stay of "Nina Kovac" with
+      Given patient "Nina Kovac" has signed in to the web application
+      When patient "Nina Kovac" opens the Admissions page
+      Then the Admissions page shows patient "Nina Kovac" one stay of patient "Nina Kovac" with
         | Department         | Cardiology       |
         | Responsible doctor | Ana Babic        |
         | Type               | Emergency        |
         | Status             | Open             |
         | Admitted           | a date and time  |
         | Discharged         | not yet          |
-      And the Admissions page offers "Nina Kovac" no button
+      And the Admissions page offers patient "Nina Kovac" no button
 
     @F-22.20
     Scenario: Closing the discharge window does not end the hospital stay
@@ -104,10 +105,10 @@ Feature: A stay in hospital, from admission to discharge
       Fails when: the stay is over, or a person who works with the keyboard does not get back to where they were.
 
       Given doctor "Ana Babic" has signed in to the web application
-      And doctor "Ana Babic" has opened the discharge window of "Nina Kovac" on the Admissions page with the Enter key
+      And doctor "Ana Babic" has opened the discharge window of patient "Nina Kovac" on the Admissions page with the Enter key
       When doctor "Ana Babic" closes the discharge window with the Escape key
       Then the keyboard is back on the button that opened the discharge window
-      And the stay of "Nina Kovac" is still "Open" when the page is opened again
+      And the stay of patient "Nina Kovac" is still "Open" when the page is opened again
 
     @F-22.11 @F-22.20
     Scenario: A hospital stay ends when a doctor confirms the discharge
@@ -115,11 +116,11 @@ Feature: A stay in hospital, from admission to discharge
       Fails when: the stay is still open after the discharge, or has no end.
 
       Given doctor "Ana Babic" has signed in to the web application
-      When doctor "Ana Babic" clicks the discharge button of "Nina Kovac" on the Admissions page
+      When doctor "Ana Babic" clicks the discharge button of patient "Nina Kovac" on the Admissions page
       And doctor "Ana Babic" confirms the discharge
-      And "Nina Kovac" signs in to the web application
-      And "Nina Kovac" opens the Admissions page
-      Then the Admissions page shows "Nina Kovac" one stay of "Nina Kovac" with
+      And patient "Nina Kovac" signs in to the web application
+      And patient "Nina Kovac" opens the Admissions page
+      Then the Admissions page shows patient "Nina Kovac" one stay of patient "Nina Kovac" with
         | Department         | Cardiology       |
         | Responsible doctor | Ana Babic        |
         | Type               | Emergency        |

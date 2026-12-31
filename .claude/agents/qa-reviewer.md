@@ -100,8 +100,10 @@ Check and report each item:
    expects to be refused, hidden or unchanged was first shown to exist. A test without red evidence of its own is a
    finding.
 12. **Gherkin scenarios** (TEST_STRATEGY §9, *A scenario is understood from its text alone*): for every new or changed one, read
-   only the feature file first and write down who acts, what is tested, what is expected and why. Only then read its step code and
-   compare. Each broken rule, each difference between the text and the code, and everything you had to guess is a finding.
+   only the feature file first and write down who acts, what is tested, what is expected and why. Read each
+   column of a table from top to bottom: roles mixed with names, or a name whose role neither the cell nor another
+   column or its heading gives, is a finding. Only then read the
+   step code and compare. Each broken rule, each difference between the text and the code, and everything you had to guess is a finding.
 
 Output, in the evidence-rules format; its **Summary** says in a few plain lines whether the change does what it
 claims, what is wrong, and what a person must decide. Then these sections:

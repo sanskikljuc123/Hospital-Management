@@ -119,7 +119,7 @@ public sealed class PeopleSteps
     [When("{person} signs in for the first time")]
     public Task SignsInForTheFirstTime(Person patient) => FirstSignInAsync(patient);
 
-    [Then("the account is connected to the patient {person}")]
+    [Then("the account is connected to the {person}")]
     public async Task AccountConnected(Person patient) =>
         Assert.Equal(_people.PatientId(patient), await LinkedPatientIdAsync(patient));
 
