@@ -27,6 +27,7 @@ SKIPPED_SUMMARY = ("End-to-end journeys (G7): not run (not applicable): only doc
 LABELLED_SUMMARY = ("End-to-end journeys (G7) run, because the pull request has the label `e2e`; the changed files alone "
                     "would not need them.\n")
 NOTHING_TO_MUTATE = "Mutation testing of changed code: not applicable: no mutation-tested code changed.\n"
+CHECKED_BEFORE = "Mutation testing of changed code: not run again: the pull request passed it with exactly this content: https://x/1\n"
 NO_REPORT = "not applicable: Stryker found no mutable code on the changed lines (no report)."
 SERVICES_REPORT = "stryker-services/reports/mutation-report.json"
 
@@ -150,6 +151,11 @@ class ChangeSummaryTests(unittest.TestCase):
         run, _ = run_step(MUTATION, DETECTION, RESULT="success")
         self.assertEqual(run.code, 0, run.stderr)
         self.assertEqual(run.summary, NOTHING_TO_MUTATE)
+
+    def test_mutation_content_checked_before_says_not_run_again_and_where_it_passed(self):
+        run, _ = run_step(MUTATION, DETECTION, RESULT="success", CHECKED="https://x/1")
+        self.assertEqual(run.code, 0, run.stderr)
+        self.assertEqual(run.summary, CHECKED_BEFORE)
 
     def test_mutation_one_area_changed_no_not_applicable_line(self):
         for area, value in (("SERVICES", "true"), ("API", "true"), ("AUTH", "true"), ("FRONTEND", "src/App.tsx:3-4"),

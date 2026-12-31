@@ -246,8 +246,8 @@ Steps: sign in, work, token refresh, sign out. API ✅ · UI ✅
 
 | ID | Scenario | Expected | Risks |
 |---|---|---|---|
-| F-13.1 | Work longer than the access-token lifetime | Token refreshed silently before the call | R-006 |
-| F-13.2 | Refresh token expired or revoked | Back to the login page, no data shown | R-006 |
+| F-13.1 | Work longer than the access-token lifetime | Token refreshed silently before the call | R-181 |
+| F-13.2 | Refresh token expired or revoked | Back to the login page, no data shown | R-181 |
 | F-13.3 | Sign out | Keycloak session ended; back button shows no data | R-006 |
 | F-13.4 | Password grant attempted against the token endpoint | 400 `unauthorized_client` | R-027 |
 | F-13.5 | Signed in, a script on the page reads `localStorage`, `sessionStorage` and `document.cookie` | No access, refresh or ID token and nothing shaped like a token in any of them; keycloak-js keeps them in memory | R-023 |
@@ -274,7 +274,7 @@ change only through Swagger (Q-117). API ✅ · UI ✅ (Doctors and Services pag
 | F-15.4 | The department list cannot be loaded | "Department unavailable" in the column (a row without a department still says "No department"); the picker is locked with "Departments could not be loaded. The department is kept as it is."; a save sends the stored id (Q-118) | R-059, R-064 |
 | F-15.5 | The stored department no longer exists | "Unknown department"; a save sends the same id, and the API's 400 is shown with the form open (Q-120) | R-059, R-062 |
 | F-15.6 | Any role opens the Doctors or Services page | The department column is shown (Q-119); only Admin sees Add, Edit and Delete | R-067 |
-| F-15.7 | Admin deletes a department through Swagger | 409 "The department still has doctors, nurses or services. Move them to another department, and end temporary assignments to it, before deleting it." while a doctor, a nurse, a service or an active temporary assignment is in it, or is moved into it first at the same moment; nothing changes. Once everyone is moved to another department or to none: 204, the moved ones keep their new department, ended assignments stay without one. A save into it after the deletion: 409, nothing stored. With an open stay in it: that 409 first (F-22.15, Q-222) | R-096 |
+| F-15.7 | Admin deletes a department through Swagger | 409 "The department still has doctors, nurses or services. Move them to another department, and end temporary assignments to it, before deleting it." while a doctor, a nurse, a service or an active temporary assignment is in it, or is moved into it first at the same moment; nothing changes. Once everyone is moved to another department or to none: 204, the moved ones keep their new department, ended assignments stay without one. A save into it after the deletion: 409, nothing stored. With an open stay in it: that 409 first (F-22.15, Q-223) | R-096 |
 | F-15.8 | A non-admin creates, changes or deletes a department | 403 | R-005 |
 | F-15.9 | The department list is still loading | The column cell is empty (a row without a department says "No department"); the picker is locked and a save sends the stored id (Q-125, Q-127) | R-059 |
 | F-15.10 | Admin saves a doctor with only first and last name, or a service with only a name; or clears a doctor's address or a service's description, or leaves only spaces in it | Saved: address, birthday and description sent as `null`, services as none; every other field unchanged (Q-137) | R-059, R-106 |

@@ -13,97 +13,125 @@ namespace HospitalManagement.E2E.Steps;
 [Binding]
 public sealed class AdmissionSteps
 {
-    private const string Nurse = "Emily Carter"; // Accounts.DisplayNames, and her sample nurse profile
     private static readonly Regex LocalTime = new(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$");
     private static readonly Regex FromTheStay = new(@"^Stay from \d{4}-\d{2}-\d{2} \d{2}:\d{2}$");
     private static readonly Regex Empty = new("^$");
 
     private readonly IPage _page;
     private readonly SignedInUser _signedIn;
-    private readonly ScenarioPatients _people;
-    private string _staffHistory = "", _patientRecords = "";
+    private readonly ScenarioPeople _people;
+    private readonly ScenarioApis _apis;
+    private Person? _patient, _doctor; // of the stay, set when it is admitted
+    private string _receivedRecords = "";
 
-    public AdmissionSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPatients people)
+    public AdmissionSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioApis apis)
     {
         _page = browser.Page;
         _signedIn = signedIn;
         _people = people;
+        _apis = apis;
     }
 
     // ---------- The Admissions page ----------
 
-    [When("the nurse admits the patient to Cardiology under the linked doctor on the Admissions page")]
-    public async Task Admit()
+    [When("{person} admits {person} to the hospital on the Admissions page with")]
+    public async Task Admit(Person nurse, Person patient, DataTable table)
     {
-        await OpenAsync("Admissions", "/api/Admission");
+        var stay = table.Properties("Department", "Responsible doctor", "Type");
+        _patient = patient;
+        _doctor = Person.Parse(stay["Responsible doctor"]);
+        await OpenAdmissions(nurse);
         await ButtonAsync("Admit a patient");
-        await PickAsync("Patient", new Regex($"^{Regex.Escape(_people.PatientName)} \\("), search: _people.PatientName);
-        await PickAsync("Department", new Regex("^Cardiology$"));
-        await PickAsync("Responsible doctor", new Regex($"^{Regex.Escape(_people.DoctorName)}$"), search: _people.DoctorName);
-        await PickAsync("Type", new Regex("^Emergency$"));
+        await PickAsync("Patient", PatientOption(patient), search: _people.FullName(patient));
+        await PickAsync("Department", Exactly(stay["Department"]));
+        await PickAsync("Responsible doctor", Exactly(_people.FullName(_doctor)), search: _people.FullName(_doctor));
+        await PickAsync("Type", Exactly(stay["Type"]));
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Admit", Exact = true }).ClickAsync();
         await ShownAsync("Patient admitted.");
     }
 
-    [Then("the Admissions page lists the patient's stay in Cardiology under that doctor as {string}")]
-    public async Task StayListed(string status)
+    [When("{person} opens the Admissions page")]
+    public async Task OpenAdmissions(Person person)
     {
-        await OpenAsync("Admissions", "/api/Admission");
-        var cells = PatientsRow.GetByRole(AriaRole.Cell);
-        await Assertions.Expect(cells.Nth(1)).ToHaveTextAsync("Emergency");
-        await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync("Cardiology");
-        await Assertions.Expect(cells.Nth(3)).ToHaveTextAsync(_people.DoctorName);
-        await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync(status);
-        await Assertions.Expect(cells.Nth(5)).ToHaveTextAsync(LocalTime);
-        await Assertions.Expect(cells.Nth(6)).ToHaveTextAsync(status == "Discharged" ? LocalTime : Empty);
+        await _signedIn.ExpectAsync(person);
+        await OpenFromMenuAsync("Admissions", "/api/Admission");
     }
+
+    [Then("the Admissions page shows {person} one stay of {person} with")]
+    public async Task StayShown(Person reader, Person patient, DataTable table)
+    {
+        await _signedIn.ExpectAsync(reader);
+        var stay = table.Properties("Department", "Responsible doctor", "Type", "Status", "Admitted", "Discharged");
+        await Assertions.Expect(StayRow(patient)).ToHaveCountAsync(1);
+        var cells = StayRow(patient).GetByRole(AriaRole.Cell);
+        await Assertions.Expect(cells.Nth(1)).ToHaveTextAsync(stay["Type"]);
+        await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync(stay["Department"]);
+        await Assertions.Expect(cells.Nth(3)).ToHaveTextAsync(_people.FullName(Person.Parse(stay["Responsible doctor"])));
+        await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync(stay["Status"]);
+        await Assertions.Expect(cells.Nth(5)).ToHaveTextAsync(TimeCell(stay["Admitted"]));
+        await Assertions.Expect(cells.Nth(6)).ToHaveTextAsync(TimeCell(stay["Discharged"]));
+    }
+
+    private static Regex TimeCell(string text) => text switch
+    {
+        "a date and time" => LocalTime,
+        "not yet" => Empty,
+        _ => throw new ArgumentException($"Write \"a date and time\" or \"not yet\", not \"{text}\"", nameof(text)),
+    };
 
     // The stay is listed (the step before), so its row is there and has no button; the discharge step finds one by the
     // same row as the doctor (positive control, rule 4).
-    [Then("the Admissions page offers the patient no action")]
-    public async Task NoAction()
+    [Then("the Admissions page offers {person} no button")]
+    public async Task NoButton(Person patient)
     {
-        await Assertions.Expect(PatientsRow).ToHaveCountAsync(1);
+        await _signedIn.ExpectAsync(patient);
+        await Assertions.Expect(StayRow(patient)).ToHaveCountAsync(1);
         await Assertions.Expect(_page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button)).ToHaveCountAsync(0);
     }
 
-    [When("the doctor opens the discharge of the patient with the keyboard on the Admissions page and closes it with Escape")]
-    public async Task OpenAndCloseWithTheKeyboard()
+    [When("{person} opens the discharge window of {person} with the Enter key")]
+    public async Task OpenDischargeWithTheKeyboard(Person doctor, Person patient)
     {
-        await OpenAsync("Admissions", "/api/Admission");
-        await DischargeButton.FocusAsync();
+        await _signedIn.ExpectAsync(doctor);
+        await DischargeButton(patient).FocusAsync();
         await _page.Keyboard.PressAsync("Enter");
-        await Assertions.Expect(Dialog).ToContainTextAsync(_people.PatientName);
+        await Assertions.Expect(Dialog).ToContainTextAsync(_people.FullName(patient));
         // The focus moves into the dialog once it has opened; only then does Escape reach it.
-        await Assertions.Expect(DischargeButton).Not.ToBeFocusedAsync();
+        await Assertions.Expect(DischargeButton(patient)).Not.ToBeFocusedAsync();
+    }
+
+    [When("{person} closes the discharge window with the Escape key")]
+    public async Task CloseWithEscape(Person doctor)
+    {
+        await _signedIn.ExpectAsync(doctor);
         await _page.Keyboard.PressAsync("Escape");
         await Assertions.Expect(Dialog).ToBeHiddenAsync();
     }
 
     // antd's focus handling runs only with its animations, which the component tests turn off (render.tsx).
-    [Then("the focus is back on the button that opened it, and the stay is still {string}")]
-    public async Task FocusIsBack(string status)
-    {
-        await Assertions.Expect(DischargeButton).ToBeFocusedAsync();
-        await StayListed(status);
-    }
+    [Then("the keyboard is back on the button that opened the discharge window")]
+    public Task FocusIsBack() => Assertions.Expect(DischargeButton(_patient!)).ToBeFocusedAsync();
 
-    [When("the doctor discharges the patient on the Admissions page")]
-    public async Task Discharge()
+    [Then("the status of the stay of {person} is still {string}")]
+    public Task StatusIsStill(Person patient, string status) =>
+        Assertions.Expect(StayRow(patient).GetByRole(AriaRole.Cell).Nth(4)).ToHaveTextAsync(status);
+
+    [When("{person} discharges {person} and confirms it in the discharge window")]
+    public async Task Discharge(Person doctor, Person patient)
     {
-        await OpenAsync("Admissions", "/api/Admission");
-        await DischargeButton.ClickAsync();
-        await Assertions.Expect(Dialog).ToContainTextAsync(_people.PatientName); // rule 18: the dialog of this patient
+        await _signedIn.ExpectAsync(doctor);
+        await DischargeButton(patient).ClickAsync();
+        await Assertions.Expect(Dialog).ToContainTextAsync(_people.FullName(patient)); // rule 18: the dialog of this patient
         await Dialog.GetByRole(AriaRole.Button, new() { Name = "Discharge", Exact = true }).ClickAsync();
         await ShownAsync("Patient discharged.");
     }
 
     // ---------- The Medical Records page ----------
 
-    [When("the nurse records a pulse of {int} bpm on that stay on the Medical Records page")]
-    public async Task RecordPulse(int pulse)
+    [When("{person} records a pulse of {int} bpm about that stay of {person} on the Medical Records page")]
+    public async Task RecordPulse(Person nurse, int pulse, Person patient)
     {
-        await OpenRecordsAsync();
+        await OpenRecordsOf(nurse, patient);
         await ButtonAsync("Create a record");
         // The patient has no visit and one stay, so one source is offered.
         await PickAsync("Visit or stay", FromTheStay);
@@ -112,87 +140,123 @@ public sealed class AdmissionSteps
         await ShownAsync("Medical record created");
     }
 
-    [Then("the Medical Records page lists that record with {string}, documented on the stay, as {string}")]
-    public async Task RecordListed(string vitals, string status)
+    /// <summary>Opens the Medical Records page as staff and chooses the patient, whose records it then loads.</summary>
+    [When("{person} opens the medical records of {person} on the Medical Records page")]
+    public async Task OpenRecordsOf(Person staff, Person patient)
     {
+        await _signedIn.ExpectAsync(staff);
+        await _page.GetByRole(AriaRole.Menuitem, new() { Name = "Medical Records", Exact = true }).ClickAsync();
+        await ListAfterAsync(
+            () => PickAsync("Patient", PatientOption(patient), search: _people.FullName(patient)), "/api/MedicalRecord");
+    }
+
+    [When("{person} opens the Medical Records page")]
+    public async Task OpenOwnRecords(Person patient)
+    {
+        await _signedIn.ExpectAsync(patient);
+        _receivedRecords = await OpenFromMenuAsync("Medical Records", "/api/MedicalRecord");
+    }
+
+    [Then("the Medical Records page shows {person} one medical record of {person} with")]
+    public async Task RecordShown(Person reader, Person patient, DataTable table)
+    {
+        await _signedIn.ExpectAsync(reader);
+        Assert.Equal(_patient, patient); // the page lists the records of the patient chosen or signed in
+        var record = table.Properties("Written about", "Doctor", "Status", "Diagnosis", "Pulse");
+        await Assertions.Expect(RecordRow).ToHaveCountAsync(1);
         var cells = RecordRow.GetByRole(AriaRole.Cell);
+        Assert.Equal("the hospital stay", record["Written about"]);
         await Assertions.Expect(cells.Nth(1)).ToHaveTextAsync(FromTheStay);
-        await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync(_people.DoctorName);
-        await Assertions.Expect(cells.Nth(3)).ToContainTextAsync(status);
-        await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync(Empty); // no diagnosis yet
-        await Assertions.Expect(cells.Nth(7)).ToHaveTextAsync(vitals);
+        await Assertions.Expect(cells.Nth(2)).ToHaveTextAsync(_people.FullName(Person.Parse(record["Doctor"])));
+        await Assertions.Expect(cells.Nth(3)).ToContainTextAsync(record["Status"].Replace(
+            _doctor!.ToString(), _people.FullName(_doctor), StringComparison.Ordinal)); // "Signed by Ana Babic <code>"
+        await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync(record["Diagnosis"] == "none" ? Empty : Exactly(record["Diagnosis"]));
+        await Assertions.Expect(cells.Nth(7)).ToHaveTextAsync(record["Pulse"]);
     }
 
     // The draft exists (the nurse's list showed it), so the empty list means that it is hidden (R-101).
-    [Then("the Medical Records page shows the patient no record")]
-    public async Task NoRecord()
+    [Then("the Medical Records page shows {person} no medical record")]
+    public async Task NoRecord(Person patient)
     {
-        Assert.Equal("[]", await OpenAsync("Medical Records", "/api/MedicalRecord"));
+        await _signedIn.ExpectAsync(patient);
+        Assert.Equal("[]", _receivedRecords);
         await Assertions.Expect(RecordRow).ToHaveCountAsync(0);
     }
 
-    [When("the doctor adds the diagnosis {string} to that record and signs it on the Medical Records page")]
-    public async Task AddDiagnosisAndSign(string diagnosis)
+    // Who wrote each version, as staff see it: the positive control of NurseNotNamed (rule 4).
+    [Then("the history of the medical record tells {person} that {person} wrote in it")]
+    public async Task HistoryNames(Person doctor, Person nurse)
     {
-        await OpenRecordsAsync();
-        // Who wrote each version, as staff see it: the positive control of NurseNotNamed (rule 4).
-        _staffHistory = await ReadHistoryAsync();
+        await _signedIn.ExpectAsync(doctor);
+        Assert.Contains(_people.FullName(nurse), await ReadHistoryAsync(), StringComparison.Ordinal);
+    }
+
+    [When("{person} adds the diagnosis {string} to the medical record")]
+    public async Task AddDiagnosis(Person doctor, string diagnosis)
+    {
+        await _signedIn.ExpectAsync(doctor);
         await RecordRow.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
         await _page.GetByLabel("Diagnosis", new() { Exact = true }).FillAsync(diagnosis);
         await ButtonAsync("Save");
         await ShownAsync("Medical record saved");
         await Assertions.Expect(RecordRow).ToContainTextAsync(diagnosis); // the page signs the revision it shows
+    }
+
+    [When("{person} signs the medical record")]
+    public async Task Sign(Person doctor)
+    {
+        await _signedIn.ExpectAsync(doctor);
         await RecordRow.GetByRole(AriaRole.Button, new() { Name = "Sign", Exact = true }).ClickAsync();
         await _page.GetByRole(AriaRole.Tooltip).GetByRole(AriaRole.Button, new() { Name = "Sign", Exact = true }).ClickAsync();
         await ShownAsync("Medical record signed");
     }
 
-    [Then("the Medical Records page shows the patient {string} and {string}, signed by that doctor and documented on the stay")]
-    public async Task PatientReadsTheRecord(string diagnosis, string vitals)
+    [Then("nothing that {person} received on the Medical Records page names {person}")]
+    public async Task NurseNotNamed(Person patient, Person nurse)
     {
-        _patientRecords = await OpenAsync("Medical Records", "/api/MedicalRecord");
-        var cells = RecordRow.GetByRole(AriaRole.Cell);
-        await Assertions.Expect(cells.Nth(1)).ToHaveTextAsync(FromTheStay);
-        await Assertions.Expect(cells.Nth(3)).ToContainTextAsync($"Signed by {_people.DoctorName}");
-        await Assertions.Expect(cells.Nth(4)).ToHaveTextAsync(diagnosis);
-        await Assertions.Expect(cells.Nth(7)).ToHaveTextAsync(vitals);
+        await _signedIn.ExpectAsync(patient);
+        Assert.Contains(_people.FullName(_doctor!), _receivedRecords, StringComparison.Ordinal); // rule 18: the record arrived
+        Assert.DoesNotContain(_people.FullName(nurse), _receivedRecords, StringComparison.Ordinal);
+        await Assertions.Expect(_page.GetByRole(AriaRole.Main)).Not.ToContainTextAsync(_people.FullName(nurse));
     }
 
-    [Then("nothing the Medical Records page received names the nurse who measured")]
-    public async Task NurseNotNamed()
+    /// <summary>No scenario leaves a patient in the hospital: a stay still open at its end is discharged by its doctor.</summary>
+    [AfterScenario]
+    public async Task DischargeOpenStayAsync()
     {
-        Assert.Contains(Nurse, _staffHistory, StringComparison.Ordinal); // positive control: the doctor's history names her
-        Assert.DoesNotContain(Nurse, _patientRecords, StringComparison.Ordinal);
-        await Assertions.Expect(_page.GetByRole(AriaRole.Main)).Not.ToContainTextAsync(Nurse);
+        if (_patient == null || _doctor == null) return;
+        var doctor = _apis.Of(_doctor);
+        // Assertion rule 18 exception: clean-up of synthetic data; a failure here would hide the scenario's own result.
+        var (_, stays) = await doctor.GetAsync("/api/Admission");
+        if (stays.ValueKind != System.Text.Json.JsonValueKind.Array) return;
+        var patientId = _people.PatientId(_patient);
+        foreach (var stay in stays.EnumerateArray().Where(s => s.GetProperty("patientId").GetInt32() == patientId
+                     && s.GetProperty("status").GetString() == "Open").ToList())
+            // Assertion rule 18 exception: clean-up, as above.
+            await doctor.PostAsync($"/api/Admission/{stay.GetProperty("id").GetInt32()}/discharge", new { });
     }
 
     // ---------- Helpers: roles, labels and names only (UI_TEST_DESIGN §8) ----------
 
     private ILocator Dialog => _page.GetByRole(AriaRole.Dialog);
-    private ILocator PatientsRow => _page.GetByRole(AriaRole.Row).Filter(new() { HasText = _people.PatientName });
-    private ILocator DischargeButton =>
-        PatientsRow.GetByRole(AriaRole.Button, new() { Name = $"Discharge: {_people.PatientName} (" });
+    private ILocator StayRow(Person patient) => _page.GetByRole(AriaRole.Row).Filter(new() { HasText = _people.FullName(patient) });
+    private ILocator DischargeButton(Person patient) =>
+        StayRow(patient).GetByRole(AriaRole.Button, new() { Name = $"Discharge: {_people.FullName(patient)} (" });
     /// <summary>The scenario's only record: the row of the doctor who is new in this scenario.</summary>
-    private ILocator RecordRow => _page.GetByRole(AriaRole.Row).Filter(new() { HasText = _people.DoctorName });
+    private ILocator RecordRow => _page.GetByRole(AriaRole.Row).Filter(new() { HasText = _people.FullName(_doctor!) });
+
+    private static Regex Exactly(string text) => new($"^{Regex.Escape(text)}$");
+
+    /// <summary>The patient in a list to choose from, where the date of birth follows the name.</summary>
+    private Regex PatientOption(Person patient) => new($"^{Regex.Escape(_people.FullName(patient))} \\(");
 
     /// <summary>Opens a page from the menu and returns the body of the list it loaded (rule 9).</summary>
-    private async Task<string> OpenAsync(string menuItem, string listPath)
+    private async Task<string> OpenFromMenuAsync(string menuItem, string listPath)
     {
-        await _signedIn.ExpectShownAsync();
         // From another page, so the list is loaded anew even if this page is already open.
         await _page.GetByRole(AriaRole.Menuitem, new() { Name = "Home", Exact = true }).ClickAsync();
         return await ListAfterAsync(
             () => _page.GetByRole(AriaRole.Menuitem, new() { Name = menuItem, Exact = true }).ClickAsync(), listPath);
-    }
-
-    /// <summary>Opens the Medical Records page as staff and chooses the patient, whose records it then loads.</summary>
-    private async Task<string> OpenRecordsAsync()
-    {
-        await _signedIn.ExpectShownAsync();
-        await _page.GetByRole(AriaRole.Menuitem, new() { Name = "Medical Records", Exact = true }).ClickAsync();
-        return await ListAfterAsync(
-            () => PickAsync("Patient", new Regex($"^{Regex.Escape(_people.PatientName)} \\("), search: _people.PatientName),
-            "/api/MedicalRecord");
     }
 
     /// <summary>Opens the record's history as staff, returns what the API sent for it, and closes it again.</summary>

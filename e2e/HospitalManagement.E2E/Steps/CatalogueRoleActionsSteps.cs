@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using HospitalManagement.E2E.Support;
 using Microsoft.Playwright;
 using Reqnroll;
@@ -13,196 +14,229 @@ namespace HospitalManagement.E2E.Steps;
 /// and removes the data.
 /// </summary>
 [Binding]
-public sealed class CatalogueRoleActionsSteps : IDisposable
+public sealed class CatalogueRoleActionsSteps
 {
-    private static readonly string[] AcceptedAnswers =
-    {
-        "POST /api/Doctor 201", "PUT /api/Doctor/:id 200", "DELETE /api/Doctor/:id 204",
-        "POST /api/Service 201", "PUT /api/Service/:id 200", "DELETE /api/Service/:id 204",
-    };
+    private const string SearchButton = "search"; // the accessible name of the search box's button
 
     private readonly BrowserSession _browser;
     private readonly SignedInUser _signedIn;
-    private readonly ScenarioAccounts _accounts;
-    private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
+    private readonly ScenarioPeople _people;
+    private readonly ScenarioApis _apis;
     private readonly List<string> _createdPaths = new(); // deleted after the scenario, doctors and patients first
+    private readonly Dictionary<string, int> _services = new(); // by the name in the text
+    private readonly Dictionary<string, JsonElement> _before = new(); // what the API stored before the requests, by path
     private readonly List<(string Request, HttpStatusCode Status, string Body)> _answers = new();
-    private HospitalApi? _admin;
-    private int _doctorId, _serviceId, _patientId;
-    private JsonElement _doctorBefore, _serviceBefore, _patientBefore;
+    private Person? _sender;
 
-    public CatalogueRoleActionsSteps(BrowserSession browser, SignedInUser signedIn, ScenarioAccounts accounts)
+    public CatalogueRoleActionsSteps(BrowserSession browser, SignedInUser signedIn, ScenarioPeople people, ScenarioApis apis)
     {
         _browser = browser;
         _signedIn = signedIn;
-        _accounts = accounts;
+        _people = people;
+        _apis = apis;
     }
 
-    private HospitalApi Admin => _admin ?? throw new InvalidOperationException("The administrator is not signed in.");
-    private string DoctorLastName => $"E2E-Role-{_tag}";
-    private string ServiceName => $"E2E role service {_tag}";
-    private string PatientLastName => $"E2E Role Patient {_tag}";
-    private string NewDoctorLastName => $"E2E-Forced-{_tag}";
-    private string NewServiceName => $"E2E forced service {_tag}";
+    private HospitalApi Admin => _apis.Of(Person.Administrator);
+    private string OnScreen(string serviceName) => $"{serviceName} {_people.Code}";
+    private string NewDoctorLastName => $"Forced {_people.Code}";
+    private string NewServiceName => $"Forced service {_people.Code}";
 
     // ---------- Arrange ----------
 
-    // The doctor has no services and no patient uses the scenario's own service, so the administrator's own DELETE of both is
-    // accepted (204): that is the positive control of the refusals. The patient is registered to a second service.
-    [Given("the administrator has created a doctor, a service and a patient through the API")]
-    public async Task CatalogueCreated()
+    [Given("{person} has added {string} to the list of services")]
+    public async Task ServiceAdded(Person administrator, string name)
     {
-        await _signedIn.SignInAsync(Accounts.Admin);
-        _admin = new HospitalApi(await _browser.CaptureAccessTokenAsync());
-        // The patient's service is one already there, when there is one: a service an archived patient uses cannot be
-        // deleted, so every new one stays on the stack and fills the service pickers of later scenarios.
-        var existing = (await GetAsync("/api/Service")).EnumerateArray().Select(x => x.GetProperty("id").GetInt32()).ToArray();
-        var patientServiceId = existing.Length > 0
-            ? existing.Min()
-            : await CreateAsync("/api/Service", new { name = $"E2E role patient service {_tag}", description = "E2E" });
-        _serviceId = await CreateAsync("/api/Service", new { name = ServiceName, description = "E2E" });
-        _doctorId = await CreateAsync("/api/Doctor", new
-        {
-            firstName = "Before", lastName = DoctorLastName, address = "1 Test Street", birthday = "1980-01-02",
-            serviceIds = Array.Empty<int>(), email = $"e2e.role.doctor.{_tag}@hospital.test", employeeNumber = $"E2E-R{_tag}",
-        });
-        _patientId = await CreateAsync("/api/Patient", new
-        {
-            firstName = "E2E", dateOfBirth = "1985-05-20", phone = "+447700900100", lastName = PatientLastName,
-            email = $"e2e.role.patient.{_tag}@hospital.test", serviceId = patientServiceId,
-        });
-        _doctorBefore = await GetAsync($"/api/Doctor/{_doctorId}");
-        _serviceBefore = await GetAsync($"/api/Service/{_serviceId}");
-        _patientBefore = await GetAsync($"/api/Patient/{_patientId}");
+        var (status, service) = await _apis.Of(administrator).PostAsync("/api/Service",
+            new { name = OnScreen(name), description = "E2E" });
+        Assert.Equal(HttpStatusCode.Created, status);
+        _services[name] = service.GetProperty("id").GetInt32();
+        _createdPaths.Add($"/api/Service/{_services[name]}");
     }
-
-    [Given("a new patient account with no patient record")]
-    public Task PatientAccount() =>
-        // No patient has this email, so the first sign-in links the account to nothing (Q-105).
-        _accounts.CreatePatientAccountAsync($"e2e.norecord.{_tag}@hospital.test");
 
     // ---------- What the pages offer (R-067) ----------
 
-    [Then("the catalogue pages offer exactly these actions")]
-    public async Task PagesOfferExactly(DataTable table)
+    [When("{person} opens the Doctors page")]
+    public Task OpenDoctors(Person person) => OpenAsync(person, CataloguePage.Doctors(_browser.Page));
+
+    [When("{person} opens the Services page")]
+    public Task OpenServices(Person person) => OpenAsync(person, CataloguePage.Services(_browser.Page));
+
+    [When("{person} opens the Patients page")]
+    public Task OpenPatients(Person person) => OpenAsync(person, CataloguePage.Patients(_browser.Page));
+
+    private async Task OpenAsync(Person person, CataloguePage page)
     {
-        await _signedIn.ExpectShownAsync(); // rule 18: the browser is the user the scenario names
-        var expected = table.Rows.Select(r => (Page: r["page"], Above: Names(r["above the list"]), Row: Names(r["on the row"]))).ToList();
-        Assert.NotEmpty(expected); // rule 7: the loop below checks something
-        var actual = new List<(string Page, string[] Above, string[] Row)>();
-        foreach (var (pageName, _, _) in expected)
+        await _signedIn.ExpectAsync(person);
+        await page.OpenAsync();
+    }
+
+    [Then("^the only button above the list of (doctors|services|patients) is the search button$")]
+    public Task OnlySearchAbove(string list) => ButtonsAboveAsync(list, SearchButton);
+
+    [Then("^the only buttons above the list of (doctors|services|patients) are the search button and \"([^\"]+)\"$")]
+    public Task ButtonsAbove(string list, string button) => ButtonsAboveAsync(list, SearchButton, button);
+
+    // An allowlist: a button not in the text fails as well as a missing one (rule 4).
+    private async Task ButtonsAboveAsync(string list, params string[] expected)
+    {
+        await Assertions.Expect(_browser.Page.GetByRole(AriaRole.Row).Nth(1)).ToBeVisibleAsync(); // rule 18: the list is there
+        Assert.Equal($"above the list of {list}: {Sorted(expected)}", $"above the list of {list}: {Sorted(await ButtonsAboveTheListAsync())}");
+    }
+
+    [Then("^the only buttons? next to (.+) (?:is|are) (\"View\".*)$")]
+    public async Task ButtonsNextTo(string who, string buttons)
+    {
+        var service = who.StartsWith('"') ? who.Trim('"') : null;
+        var row = _browser.Page.GetByRole(AriaRole.Row).Filter(new()
         {
-            var (page, rowText) = pageName switch
-            {
-                "Doctors" => (CataloguePage.Doctors(_browser.Page), DoctorLastName),
-                "Services" => (CataloguePage.Services(_browser.Page), ServiceName),
-                "Patients" => (CataloguePage.Patients(_browser.Page), PatientLastName),
-                _ => throw new ArgumentException($"Unknown page \"{pageName}\"", nameof(table)),
-            };
-            await page.OpenAsync();
-            var row = page.Row(rowText);
-            // Precondition (rule 18): the scenario's own record is listed, so its row's buttons can be read.
-            await Assertions.Expect(row).ToBeVisibleAsync();
-            actual.Add((pageName, await ButtonsAboveTheListAsync(), await ButtonNamesAsync(row.GetByRole(AriaRole.Button))));
+            HasText = service != null ? OnScreen(service) : _people.LastName(Person.Parse(who)),
+        });
+        // Precondition (rule 18): the scenario's own record is listed, so its row's buttons can be read.
+        await Assertions.Expect(row).ToHaveCountAsync(1);
+        await Assertions.Expect(row).ToBeVisibleAsync();
+        var expected = Regex.Matches(buttons, "\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToArray();
+        Assert.Equal($"next to {who}: {string.Join(", ", expected)}",
+            $"next to {who}: {string.Join(", ", await ButtonNamesAsync(row.GetByRole(AriaRole.Button)))}");
+    }
+
+    private static string Sorted(IEnumerable<string> names) => string.Join(", ", names.Order(StringComparer.Ordinal));
+
+    // ---------- Requests without the buttons (R-005) ----------
+
+    [When("{person} sends these requests straight to the server, without the buttons")]
+    [When("{person} sends this request straight to the server, without the button")]
+    public async Task SendRequests(Person sender, DataTable table)
+    {
+        _sender = sender;
+        _answers.Clear();
+        var api = _apis.Of(sender);
+        // The first line of the table is Reqnroll's header row; it is a request like the others.
+        foreach (var (what, request) in table.Rows.Select(r => (r[0], r[1])).Prepend((table.Header.First(), table.Header.Last())))
+            await SendAsync(api, what, request);
+    }
+
+    /// <summary>
+    /// The bodies are ones the API accepts from an administrator (the positive-control scenario), so a 403 is the role
+    /// check's, not validation's (rule 21).
+    /// </summary>
+    private async Task SendAsync(HospitalApi api, string what, string request)
+    {
+        switch (what, request)
+        {
+            case ("add a new doctor", "POST /api/Doctor"):
+                await RecordAsync(request, api.PostTextAsync("/api/Doctor", new
+                {
+                    firstName = "New", lastName = NewDoctorLastName, serviceIds = Array.Empty<int>(),
+                    email = $"e2e.forced.doctor.{_people.Code}@hospital.test", employeeNumber = $"E2E-F{_people.Code}",
+                }));
+                break;
+            case ("add a new service", "POST /api/Service"):
+                await RecordAsync(request, api.PostTextAsync("/api/Service", new { name = NewServiceName, description = "Forced" }));
+                break;
+            default:
+                var (verb, name) = (what.Split(' ')[0], what[(what.IndexOf(' ') + 1)..]);
+                var path = PathOf(name);
+                if (request != $"{Verbs[verb]} {path[..path.LastIndexOf('/')]}/:id")
+                    throw new InvalidOperationException($"The text says {request}, which is not how to {what}");
+                if (!_before.ContainsKey(path)) _before[path] = await GetAsync(path);
+                await RecordAsync(request, verb == "change"
+                    ? api.PutTextAsync(path, WithChanged(_before[path], ChangedField(path), "Forced"))
+                    : api.DeleteTextAsync(path));
+                break;
         }
-        // Every page is compared before the step fails, and the message names each page that differs with both lists
-        // in full (rule 19). An allowlist: a button not in the table fails as well as a missing one (rule 4).
-        var differences = Describe(expected).Zip(Describe(actual), (e, a) => e == a ? null : $"expected {e}\n  but was {a}")
-            .OfType<string>().ToArray();
-        Assert.True(differences.Length == 0, string.Join("\n", differences));
     }
 
-    // ---------- Forced requests (R-005) ----------
+    private static readonly Dictionary<string, string> Verbs = new() { ["change"] = "PUT", ["delete"] = "DELETE", ["archive"] = "DELETE" };
 
-    [When("they send POST, PUT and DELETE to \\/api\\/Doctor and \\/api\\/Service with the token their browser holds")]
-    public async Task ForceCatalogueWrites()
+    private static string ChangedField(string path) => path.StartsWith("/api/Doctor/", StringComparison.Ordinal) ? "address" : "description";
+
+    /// <summary>The API path of a doctor or patient ("doctor Ana Babic") or of a service (its name in quotes).</summary>
+    private string PathOf(string name)
     {
-        await _signedIn.ExpectShownAsync();
-        using var api = new HospitalApi(await _browser.CaptureAccessTokenAsync());
-        // Bodies the API accepts from an administrator (the positive-control scenario), so a 403 is the role check's,
-        // not validation's (rule 21).
-        await SendAsync("POST /api/Doctor", () => api.PostTextAsync("/api/Doctor", new
-        {
-            firstName = "Forced", lastName = NewDoctorLastName, serviceIds = Array.Empty<int>(),
-            email = $"e2e.forced.doctor.{_tag}@hospital.test", employeeNumber = $"E2E-F{_tag}",
-        }));
-        await SendAsync("PUT /api/Doctor/:id", () => api.PutTextAsync($"/api/Doctor/{_doctorId}", WithChanged(_doctorBefore, "firstName", "Forced")));
-        await SendAsync("DELETE /api/Doctor/:id", () => api.DeleteTextAsync($"/api/Doctor/{_doctorId}"));
-        await SendAsync("POST /api/Service", () => api.PostTextAsync("/api/Service", new { name = NewServiceName, description = "Forced" }));
-        await SendAsync("PUT /api/Service/:id", () => api.PutTextAsync($"/api/Service/{_serviceId}", WithChanged(_serviceBefore, "description", "Forced")));
-        await SendAsync("DELETE /api/Service/:id", () => api.DeleteTextAsync($"/api/Service/{_serviceId}"));
+        if (name.StartsWith('"')) return $"/api/Service/{_services[name.Trim('"')]}";
+        var person = Person.Parse(name);
+        return person.Role == "Doctor" ? $"/api/Doctor/{_people.DoctorId(person)}" : $"/api/Patient/{_people.PatientId(person)}";
     }
 
-    [When("they send DELETE \\/api\\/Patient\\/:id for the patient with the token their browser holds")]
-    public async Task ForcePatientArchive()
-    {
-        await _signedIn.ExpectShownAsync();
-        using var api = new HospitalApi(await _browser.CaptureAccessTokenAsync());
-        await SendAsync("DELETE /api/Patient/:id", () => api.DeleteTextAsync($"/api/Patient/{_patientId}"));
-    }
+    [Then("^the server accepts them with the codes ([0-9, and]+)$")]
+    public void Accepted(string codes) =>
+        Assert.Equal(Regex.Matches(codes, "[0-9]+").Select(m => m.Value),
+            _answers.Select(a => ((int)a.Status).ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
-    [Then("the six requests are answered 201, 200 and 204 for the doctor and 201, 200 and 204 for the service")]
-    public void AllAccepted() =>
-        Assert.Equal(AcceptedAnswers, _answers.Select(a => $"{a.Request} {(int)a.Status}"));
+    [Then("all six requests of {person} are refused, without any explanation in the answer \\(403)")]
+    public void AllRefused(Person sender) => AssertRefusedWithEmptyBody(sender, count: 6);
 
-    [Then("each of the six requests is answered 403 with an empty body")]
-    public void AllRefused()
-    {
-        Assert.Equal(6, _answers.Count); // precondition: every request was sent
-        AssertRefusedWithEmptyBody();
-    }
+    [Then("the request of {person} is refused, without any explanation in the answer \\(403)")]
+    public void Refused(Person sender) => AssertRefusedWithEmptyBody(sender, count: 1);
 
-    [Then("the request is answered 403 with an empty body")]
-    public void Refused()
+    // Positive control for the refusals' "no new doctor and no new service" (rule 4): the same name filter finds both here.
+    [Then("{person} finds the new doctor and the new service")]
+    public async Task FindsNew(Person administrator)
     {
-        Assert.Single(_answers);
-        AssertRefusedWithEmptyBody();
-    }
-
-    // Positive control for the refusals' "no new doctor or service" (rule 4): the same name filter finds both here.
-    [Then("the administrator finds the new doctor and the new service, and neither of the two deleted")]
-    public async Task AdministratorFindsTheChanges()
-    {
+        Assert.Equal(Person.Administrator, administrator);
         Assert.Single(await DoctorsNamedAsync(NewDoctorLastName));
         Assert.Single(await ServicesNamedAsync(NewServiceName));
-        // Assertion rule 21 exception: the 404 is the outcome asserted (the record is gone), not a refusal with a reason.
-        Assert.Equal(HttpStatusCode.NotFound, (await Admin.GetAsync($"/api/Doctor/{_doctorId}")).Status);
-        // Assertion rule 21 exception: as above, for the deleted service.
-        Assert.Equal(HttpStatusCode.NotFound, (await Admin.GetAsync($"/api/Service/{_serviceId}")).Status);
     }
 
-    [Then("the administrator finds the doctor and the service unchanged, and no new doctor or service")]
-    public async Task AdministratorFindsNothingChanged()
+    [Then("{person} finds no new doctor and no new service")]
+    public async Task FindsNothingNew(Person administrator)
     {
-        Assert.Equal(_doctorBefore.GetRawText(), (await GetAsync($"/api/Doctor/{_doctorId}")).GetRawText());
-        Assert.Equal(_serviceBefore.GetRawText(), (await GetAsync($"/api/Service/{_serviceId}")).GetRawText());
+        Assert.Equal(Person.Administrator, administrator);
         Assert.Empty(await DoctorsNamedAsync(NewDoctorLastName));
         Assert.Empty(await ServicesNamedAsync(NewServiceName));
     }
 
-    [Then("the administrator finds the patient active and unchanged")]
-    public async Task AdministratorFindsThePatientActive()
+    [Then("{person} finds {person} and {string} changed as sent")]
+    public async Task FindsChanged(Person administrator, Person doctor, string service)
     {
-        var after = await GetAsync($"/api/Patient/{_patientId}");
+        Assert.Equal(Person.Administrator, administrator);
+        Assert.Equal("Forced", (await GetAsync(PathOf(doctor.ToString()))).GetProperty("address").GetString());
+        Assert.Equal("Forced", (await GetAsync($"/api/Service/{_services[service]}")).GetProperty("description").GetString());
+    }
+
+    [Then("{person} finds {person} and {string} unchanged")]
+    public async Task FindsUnchanged(Person administrator, Person doctor, string service)
+    {
+        Assert.Equal(Person.Administrator, administrator);
+        var (doctorPath, servicePath) = (PathOf(doctor.ToString()), $"/api/Service/{_services[service]}");
+        Assert.Equal(_before[doctorPath].GetRawText(), (await GetAsync(doctorPath)).GetRawText());
+        Assert.Equal(_before[servicePath].GetRawText(), (await GetAsync(servicePath)).GetRawText());
+    }
+
+    [Then("{person} no longer finds {person} or {string} \\(404)")]
+    public async Task FindsNeither(Person administrator, Person doctor, string service)
+    {
+        // Assertion rule 21 exception: the 404 is the outcome asserted (the record is gone), not a refusal with a reason.
+        Assert.Equal(HttpStatusCode.NotFound, (await _apis.Of(administrator).GetAsync(PathOf(doctor.ToString()))).Status);
+        // Assertion rule 21 exception: as above, for the deleted service.
+        Assert.Equal(HttpStatusCode.NotFound, (await _apis.Of(administrator).GetAsync($"/api/Service/{_services[service]}")).Status);
+    }
+
+    [Then("{person} finds {person} in the list of patients and unchanged")]
+    public async Task FindsThePatientActive(Person administrator, Person patient)
+    {
         // The active list is the one an archive leaves the patient out of (F-02.12).
-        var (status, active) = await Admin.GetAsync("/api/Patient");
+        var (status, active) = await _apis.Of(administrator).GetAsync("/api/Patient");
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Contains(active.EnumerateArray(), p => p.GetProperty("id").GetInt32() == _patientId);
-        Assert.Equal(_patientBefore.GetRawText(), after.GetRawText());
+        Assert.Contains(active.EnumerateArray(), p => p.GetProperty("id").GetInt32() == _people.PatientId(patient));
+        var path = PathOf(patient.ToString());
+        Assert.Equal(_before[path].GetRawText(), (await GetAsync(path)).GetRawText());
     }
 
     // ---------- Helpers ----------
 
-    private void AssertRefusedWithEmptyBody()
+    private void AssertRefusedWithEmptyBody(Person sender, int count)
     {
+        Assert.Equal(sender, _sender);
+        Assert.Equal(count, _answers.Count); // precondition: every request was sent
         // The role check answers 403 with no body (R-017); a 403 with a reason, or a 400 or 404, comes from another
         // check (rule 21). One comparison, so a failure lists every answer (rule 19).
         Assert.Equal(_answers.Select(a => $"{a.Request} 403 \"\""), _answers.Select(a => $"{a.Request} {(int)a.Status} \"{a.Body}\""));
     }
 
-    private async Task SendAsync(string request, Func<Task<(HttpStatusCode Status, string Body)>> send)
+    private async Task RecordAsync(string request, Task<(HttpStatusCode Status, string Body)> send)
     {
-        var (status, body) = await send();
+        var (status, body) = await send;
         _answers.Add((request, status, body));
         // Anything a broken check let through is removed after the scenario too.
         if (status == HttpStatusCode.Created && request.StartsWith("POST", StringComparison.Ordinal))
@@ -230,35 +264,15 @@ public sealed class CatalogueRoleActionsSteps : IDisposable
 
     /// <summary>
     /// The buttons of the page's main area that are not in a table row: the "Add a new …" button and the search box's
-    /// own button. The search button is shown to every role (it searches nothing yet, UI_TEST_DESIGN D-10) and is left
-    /// out by its name; every other button counts.
+    /// own button (it searches nothing yet, UI_TEST_DESIGN D-10).
     /// </summary>
-    private async Task<string[]> ButtonsAboveTheListAsync()
-    {
-        var all = _browser.Page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button);
-        var names = await all.EvaluateAllAsync<string[]>(
+    private Task<string[]> ButtonsAboveTheListAsync() =>
+        _browser.Page.GetByRole(AriaRole.Main).GetByRole(AriaRole.Button).EvaluateAllAsync<string[]>(
             "els => els.filter(e => !e.closest('tr')).map(e => (e.getAttribute('aria-label') || e.textContent || e.querySelector('[aria-label]')?.getAttribute('aria-label') || '').trim())");
-        return names.Where(n => n != "search").ToArray();
-    }
 
     /// <summary>The accessible name of each button: its aria-label (the row's icon buttons) or its text.</summary>
     private static Task<string[]> ButtonNamesAsync(ILocator buttons) =>
         buttons.EvaluateAllAsync<string[]>("els => els.map(e => (e.getAttribute('aria-label') || e.textContent || '').trim())");
-
-    private static string[] Names(string cell) =>
-        cell.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-
-    private static string[] Describe(IEnumerable<(string Page, string[] Above, string[] Row)> pages) =>
-        pages.Select(p => $"{p.Page}: above the list [{string.Join(", ", p.Above)}], on the row [{string.Join(", ", p.Row)}]").ToArray();
-
-    private async Task<int> CreateAsync(string path, object body)
-    {
-        var (status, created) = await Admin.PostAsync(path, body);
-        Assert.Equal(HttpStatusCode.Created, status);
-        var id = created.GetProperty("id").GetInt32();
-        _createdPaths.Add($"{path}/{id}");
-        return id;
-    }
 
     private async Task<JsonElement> GetAsync(string path)
     {
@@ -270,15 +284,14 @@ public sealed class CatalogueRoleActionsSteps : IDisposable
     [AfterScenario]
     public async Task DeleteCreatedDataAsync()
     {
-        if (_admin == null) return;
+        if (_services.Count == 0) return;
+        _createdPaths.AddRange(new[] { PathOf("doctor Ana Babic"), PathOf("Marko Juric") });
         // Doctors and patients before services: the API refuses (409) to delete a service still in use. Deleting a
         // patient archives it (Q-094), so its service stays in use and is kept: the E2E stack starts empty on every run.
         var order = new[] { "/api/Doctor/", "/api/Patient/", "/api/Service/" };
         // Assertion rule 18 exception: clean-up of synthetic data; a record the scenario already deleted answers 404, a
         // service still in use 409, and a failure here would hide the scenario's own result.
         foreach (var path in _createdPaths.OrderBy(p => Array.FindIndex(order, o => p.StartsWith(o, StringComparison.Ordinal))))
-            await _admin.DeleteAsync(path);
+            await Admin.DeleteAsync(path);
     }
-
-    public void Dispose() => _admin?.Dispose();
 }

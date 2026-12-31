@@ -139,7 +139,7 @@ Create, update and delete are audited (`Service.*`).
 | GET | `/api/Department/{id}` | Get one department | Any | – | `DepartmentDto` |
 | POST | `/api/Department` | Create a department (409 on duplicate name) | Admin | `DepartmentDto` | 201 + `DepartmentDto` |
 | PUT | `/api/Department/{id}` | Update a department | Admin | `DepartmentDto` | `DepartmentDto` |
-| DELETE | `/api/Department/{id}` | Delete a department. 409 "The department has an open admission and cannot be deleted" while a patient is admitted to it, then 409 "The department still has doctors, nurses or services. Move them to another department, and end temporary assignments to it, before deleting it." while it has a doctor, a nurse, a service or an active temporary assignment (Q-222) | Admin | – | 204 |
+| DELETE | `/api/Department/{id}` | Delete a department. 409 "The department has an open admission and cannot be deleted" while a patient is admitted to it, then 409 "The department still has doctors, nurses or services. Move them to another department, and end temporary assignments to it, before deleting it." while it has a doctor, a nurse, a service or an active temporary assignment (Q-223) | Admin | – | 204 |
 
 ```jsonc
 // DepartmentDto (id is ignored on input)
