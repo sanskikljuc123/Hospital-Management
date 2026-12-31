@@ -1,21 +1,24 @@
 ## Hospital Management System
 
-The Hospital Management System is a project developed for managing hospital operations efficiently. It consists of a backend API built with ASP.NET Core EF 8, following the principles of Clean Architecture, and a web frontend developed using React TypeScript that signs in through Keycloak.
+The Hospital Management System is a project developed for managing hospital operations efficiently. It consists of a backend API built with ASP.NET Core and Entity Framework Core on .NET 10, following the principles of Clean Architecture, and a web frontend developed using React TypeScript that signs in through Keycloak.
 
 ### Features
 
-- CRUD operations for doctors
-- CRUD operations for patients
-- CRUD operations for services
-- Relationship between doctors and services (many-to-many)
-- Relationship between services and patients (one-to-many)
+- Doctors, departments and services: add, edit and delete, with the services each doctor offers (many-to-many)
+- Nurses: add and edit, and assign to another department for a limited time
+- Patients: register, edit, archive and restore; each patient belongs to one service (one-to-many)
+- Appointments: book, confirm, reschedule, cancel and close
+- Admissions: admit a patient to a department, transfer and discharge
+- Medical records: a draft that a doctor signs, with version history, addenda and correction requests; only the
+  patient's care team reads them, or a doctor or nurse with emergency access
+- Sign-in through Keycloak with four roles (Admin, Doctor, Nurse, Patient), and an audit log of every change
 
 ### Technologies Used
 
 #### Backend (APIs)
 
 - ASP.NET Core with Clean Architecture
-- Entity Framework Core 8
+- Entity Framework Core 10, PostgreSQL
 
 #### Frontend (Web)
 
@@ -84,15 +87,14 @@ The API decides what each role may do; the full list per endpoint is the role ma
 | Sign in as | Web frontend (Doctors, Patients, Services, Appointments, Admissions, Medical records, Nurses pages) | API only (Swagger) |
 |---|---|---|
 | Admin | Everything: list, add, edit and delete doctors (with their official email and employee number, and whether each is linked to an account), patients and services; the Nurses page: add and edit nurse profiles (name, official email, employee number, department), assign one to another department for at most 14 days and end it, and see whether each profile is linked to an account ("Linked: <user name>") or waits for the nurse's first sign-in ("Waiting for first sign-in"); appointments, with status corrections; read all admissions, reopen a discharge and correct a transfer. No medical records | Departments, users and account links, audit log, deleting appointments |
-| Doctor | List doctors, patients and services. Add and Edit on the Patients page are still shown but refused (403) until the web frontend hides them (R-067). Appointments (also marking them `Completed`); medical records of their care team; admit, transfer and discharge patients of their own department (the sample doctors are linked; a new doctor account is linked at its first sign-in to the doctor profile with the same email) | – |
+| Doctor | List doctors, patients and services. Appointments (also marking them `Completed`); medical records of their care team; admit, transfer and discharge patients of their own department (the sample doctors are linked; a new doctor account is linked at its first sign-in to the doctor profile with the same email) | – |
 | Nurse | List doctors, patients and services; add and edit patients (the email of an existing patient only an admin changes); appointments; read medical records and write vital signs and notes on drafts; admit patients to her own department and cancel her own admission (a new nurse account is linked at its first sign-in to the nurse profile with the same email) | – |
 | Patient | List doctors (name, department and services; a doctor's birthday and address only an admin sees, as for doctors and nurses) and services. The Patients page only explains that it is for staff. Own appointments, admissions and signed medical records, once the account is linked to a patient record (at sign-in, by email) | – |
 
 Things to know when you try the frontend:
 
-- **The frontend shows every button to every role.** Add, edit and delete are visible even when the role may
-  not use them. The API refuses the request with 403, the page shows "You are not allowed to do this.", and the list or form
-  does not change. Use an admin account to manage doctors and services.
+- **Each page shows only what your role may do.** Add, edit and delete are hidden from a role that may not use them, and
+  the API refuses the request with 403 in any case. Use an admin account to manage doctors and services.
 - **A new account is linked differently from the sample ones.** A new patient account with a verified email is linked
   at its first sign-in to the patient with the same email. A new doctor account with the Doctor role and a verified
   email is linked at its first sign-in to the doctor profile with the same email (an admin adds that profile on the

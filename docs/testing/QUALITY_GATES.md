@@ -126,8 +126,8 @@ written in its own row only. Production code comments and the pull request templ
 limits are listed at the top of the script. Risk R-070.
 
 **G4 is a ratchet.** A risk enters the gate when the test owner sets it to `Covered` after its tests pass;
-from then on it can never lose its tests unnoticed. Risks of level *Config* and *Ops* join the gate in wave 3
-(QUALITY_GATES §7), when their checks exist. The list of uncovered Critical/High risks is printed on every
+from then on it can never lose its tests unnoticed. A risk of level *Config* is proven by its
+check in (k); a risk of level *Ops* joins when its procedure exists (wave 3, §7). The list of uncovered Critical/High risks is printed on every
 run so the gap stays visible without keeping CI permanently red.
 
 **Known gaps.** A test for a risk that is still open is written now, for the *correct* behavior, and skipped
@@ -324,12 +324,12 @@ locally only (Q-006, Q-008); they stay here as the plan for the day a deployment
 | Wave | Goal | Risks | Needs |
 |---|---|---|---|
 | **1 — Clean the repository and the dev defaults** ✅ done 2026-11-15 | Nothing secret or dev-only is public or on by default | R-030 (legacy projects deleted, build output ignored; rotate the old password wherever it is used), R-027 (password grant off on `hospital-web`, no replacement test client), R-029 (sample data and Swagger only in `docker-compose.override.yml`), R-043 (password reset off until SMTP exists) | Q-009 answered: delete |
-| **2 — Phase 2: tests and CI** | Every change is checked automatically | R-035: API test project (role matrix, BOLA, tokens, deactivation, record author/editor, known gaps), unit tests for the appointment rules (R-009, R-014, R-018, R-022), `TimeProvider` in the services (A-004), GitHub Actions with gates G1–G6, CODEOWNERS and the PR template; R-012 (gitleaks); R-040 (pinned image tags in CI). Remaining unit tests: phase 3; E2E: phase 4 | – |
+| **2 — Tests and CI** ✅ built | Every change is checked automatically | R-035: API test project (role matrix, BOLA, tokens, deactivation, record author/editor, known gaps), unit tests for the appointment rules (R-009, R-014, R-018, R-022), `TimeProvider` in the services (A-004), GitHub Actions with gates G1–G6, CODEOWNERS and the PR template; R-012 (gitleaks); R-040 (pinned image tags in CI). The remaining unit tests and the E2E journeys followed | – |
 | **3 — Production deployment** ⏸ not planned (local only, Q-006) | A deployable, encrypted, least-privilege stack | R-025 (TLS everywhere, HSTS), R-026 (Keycloak `start` with a production realm, no sample users), R-033 (static frontend image behind a web server), R-034 (hostnames, issuer, CORS and redirect URIs from configuration), R-031 (separate database users, least privilege), R-032 (backups and a restore drill), R-036 (security headers, rate limiting), R-038 (migrations as a release step), R-039 (shared cache or short expiry) | Q-006, Q-008 |
-| **4a — Real-life flows: data and API** | Every flow in [BUSINESS_FLOWS.md](BUSINESS_FLOWS.md) works end to end on realistic synthetic data, without leakage | R-054 (DTOs instead of entities), R-051 (time zones), R-049 (duplicate patients), R-044 (patient model and the deterministic data generator, BUSINESS_FLOWS §4), R-048 (concurrent booking), R-056 (record version check), R-053 (records only for completed appointments), R-050 (closing past appointments), R-055 (offboarded doctors' appointments), R-042 (no personal data in logs) | – |
-| **4b — Real-life flows: frontend** | Each actor can do their flows in `frontend-web`, not only through Swagger | Screens for the flows marked "UI ❌" in BUSINESS_FLOWS (appointments, records and history, patient's own data, user linking, status correction, audit) | 4a |
+| **4a — Real-life flows: data and API** ✅ built, except what the row of R-042 names | Every flow in [BUSINESS_FLOWS.md](BUSINESS_FLOWS.md) works end to end on realistic synthetic data, without leakage | R-054 (DTOs instead of entities), R-051 (time zones), R-049 (duplicate patients), R-044 (patient model and the deterministic data generator, BUSINESS_FLOWS §4), R-048 (concurrent booking), R-056 (record version check), R-053 (records only for completed appointments), R-050 (closing past appointments), R-055 (offboarded doctors' appointments), R-042 (no personal data in logs) | – |
+| **4b — Real-life flows: frontend** — partly built | Each actor can do their flows in `frontend-web`, not only through Swagger | Built: appointments, records and history, the patient's own data, status correction. Still without a screen, as BUSINESS_FLOWS marks them: linking and deactivating accounts (F-01, F-12) and the audit trail (F-14) | 4a |
 | **4c — Health-data security** | Security as if the data were real | R-028 (MFA and password policy for staff), R-041 (append-only audit store, retention), R-045 (retention and export mechanisms), R-052 (shorter token lifetime or role re-check) | – |
 | **5 — Operate** ⏸ not planned (local only, Q-006), except R-037, which is code | Problems are seen and handled | R-046 (telemetry export, alerts, central logs including Keycloak events), R-047 (runbooks for deploy, rollback, secret rotation, restore), R-037 (paging) | Wave 3 |
 
-Wave 1 is small enough to do before phase 2. Phase 2 (wave 2) is the foundation for the others: from then on
+The state of each risk is in its row of RISK_REGISTER, not here. Wave 2 is the foundation for the others: from then on
 every fix in waves 3–5 lands with the test or configuration check that proves it.

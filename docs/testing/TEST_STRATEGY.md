@@ -110,7 +110,7 @@ A property test runs at the level the rule needs, as any other test, and adds to
 | Frontend component tests | Vitest in jsdom, React Testing Library and user-event, MSW for the API, jest-dom matchers |
 | E2E scenarios | Reqnroll (Gherkin) |
 | E2E driver | Playwright for .NET: browser for user journeys through `frontend-web`, API request context for API-only journeys |
-| Mutation testing (phase 5) | Stryker.NET on the services and the patient access policy (unit tests) and on the rest of `backend/api/Auth/` (API tests); StrykerJS (Vitest runner) on `frontend-web` (§11) |
+| Mutation testing | Stryker.NET on the services and the patient access policy (unit tests) and on the rest of `backend/api/Auth/` (API tests); StrykerJS (Vitest runner) on `frontend-web` (§11) |
 | Lint | ESLint with typescript-eslint and the React hook rules (`frontend-web/eslint.config.js`) |
 | Formatting | `dotnet format whitespace` with `.editorconfig`; Prettier with `frontend-web/.prettierrc.json` (G1) |
 | Code analysis | .NET analyzers, rule set `10.0-recommended`, every warning an error (`Directory.Build.props`, G1) |
@@ -123,16 +123,22 @@ A property test runs at the level the rule needs, as any other test, and adds to
 ```
 backend/tests/
   HospitalManagement.UnitTests/
-    Appointments/…Tests.cs
-    MedicalRecords/…Tests.cs
+    one folder per area, e.g. Appointments/, MedicalRecords/, Users/
+    Architecture/     rules about the code itself, e.g. that every write is audited
+    Support/          helpers the tests share
   HospitalManagement.ApiTests/
     Infrastructure/   ApiFactory, TestTokenIssuer, TestIdentities, database fixture
     Security/         authorization matrix, BOLA, token validation
     Contracts/        status codes, validation and error bodies per endpoint
+    Catalog/          patients, doctors, services: duplicates, archive
+    Reliability/      concurrent requests, transactions, outbox, migrations, sample data
+    PropertyBased/    rules checked on random data (Property tests, below)
+  Shared/             the shuffled test order (§8)
 e2e/
   HospitalManagement.E2E/
     Features/*.feature
     Steps/
+    Support/          browser, API and Keycloak helpers
 ```
 
 Rules for every test:
@@ -426,8 +432,8 @@ Still known:
 
 ## 9. End-to-end approach
 
-- **Few journeys, high value.** 3–5 scenarios: sign in per role, book an appointment as a patient, a doctor
-  records a diagnosis, a patient cannot see another patient's record.
+- **Few journeys, high value.** Only what a lower level cannot prove: sign in per role, book an appointment as a
+  patient, a doctor records a diagnosis, a patient cannot see another patient's record. The table below lists them all.
 - **Gherkin describes behavior first:** what the user does and gets, in domain words
   (`Given a new patient's own Keycloak account is linked to their new patient record at its first sign-in`, `When the patient books an
   appointment with the linked doctor through POST /api/Appointment`), not a script of every click. A step names a page or button only where a
@@ -446,7 +452,7 @@ Still known:
   sign in as a sample user. Journey steps that check the API itself or prepare data (booking for another patient, amending a record) call the deployed API with the real Keycloak token the frontend sends, captured from the browser's own
   API request. The realm allows no password grant (R-027), so tokens cannot be requested with a password.
 
-**Implemented (phase 4)** in `e2e/HospitalManagement.E2E` — Reqnroll features with risk and scenario tags
+**Implemented** in `e2e/HospitalManagement.E2E` — Reqnroll features with risk and scenario tags
 (`@R-001`, `@F-03.1`), Playwright for .NET (Chromium):
 
 | Feature | Scenarios |
@@ -457,6 +463,8 @@ Still known:
 | `CatalogueRefusals.feature` | deleting a service a patient uses, and archiving a patient with a future appointment, show the API's 409 reason on the page and keep the row and the record (R-019, R-062) |
 | `ClinicalJourney.feature` | a patient books and sees only own appointments; cannot book for another patient; the doctor's diagnosis reaches the patient with the linked doctor as author, another patient's and a missing record give 403; an amendment shows in the history for clinical staff and is refused to the patient |
 | `PatientDataIsolation.feature` | a linked patient opens every page they can reach, and no fetch or XHR response names another patient: id, name, email address or diagnosis (UI-SEC-04, R-001, R-002, R-162) |
+| `PatientRegistration.feature` | a double click on "Create Patient" sends one request and registers the person once (R-049) |
+| `PatientRegistry.feature` | a patient who opens the Patients page gets an explanation, and nothing of another patient reaches the browser; a nurse on the same page receives the other patient (R-003, R-067) |
 | `Admission.feature` | on the pages: a nurse admits a patient and records the pulse on the stay, the patient sees the stay but not the draft, the doctor adds the diagnosis, signs and discharges, and the patient reads the signed record, which does not name the nurse (R-157, R-159, R-101, R-166, R-167) |
 | `StoredMarkupShownAsText.feature` | a service, a doctor and a patient whose names, description and address hold HTML and script are shown as typed on the three pages and their View panels; no message box opens, no image loads, no other site is called (R-023) |
 | `TokenNotInBrowserStorage.feature` | after sign-in no access, refresh or ID token is in `localStorage`, `sessionStorage` or `document.cookie`; a token the test writes there is found by the same check (R-023) |

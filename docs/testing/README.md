@@ -74,17 +74,17 @@ stale in one of them.
 ## Test projects
 
 ```
-backend/tests/HospitalManagement.UnitTests/   business rules of every service, access policy,    phase 2 ✅, phase 3 ✅
+backend/tests/HospitalManagement.UnitTests/   business rules of every service, access policy,
                                                outbox delivery, architecture rules (fixed clock)
-backend/tests/HospitalManagement.ApiTests/    authorization matrix, tokens, BOLA, record author, phase 2 ✅ — real PostgreSQL
-                                               catalogue, transactions, outbox
-frontend-web/src/**/*.test.ts(x)               forms, tables and slices of the web frontend —     2026-11-23 ✅
+backend/tests/HospitalManagement.ApiTests/    authorization matrix, tokens, BOLA, record author,
+                                               catalogue, transactions, outbox — real PostgreSQL
+frontend-web/src/**/*.test.ts(x)               forms, tables and slices of the web frontend —
                                                Vitest in jsdom, API mocked with MSW
-e2e/HospitalManagement.E2E/                    sign-in and clinical journeys — real Keycloak,      phase 4 ✅
+e2e/HospitalManagement.E2E/                    sign-in and clinical journeys — real Keycloak,
                                                API, PostgreSQL and the production frontend build
 ```
 
-Mutation testing (phase 5 ✅) checks that the tests notice broken rules: on every pull request for the lines it
+Mutation testing checks that the tests notice broken rules: on every pull request for the lines it
 changes (G9), and nightly for whole files — see [TEST_STRATEGY.md §11](TEST_STRATEGY.md#11-mutation-testing).
 
 Risk/skip and documentation-reference checks run on every push to a non-`master` branch. All unit and API tests
