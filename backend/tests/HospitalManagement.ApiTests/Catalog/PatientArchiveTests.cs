@@ -123,6 +123,30 @@ public class PatientArchiveTests : IAsyncLifetime
     [Fact]
     [Trait("Scenario", "F-02.13")]
     [Trait("Risk", "R-044")]
+    public async Task Restore_TwiceAtOnce_IsDoneOnce_TheSecondGets409()
+    {
+        using var admin = _data.Admin;
+        var id = await CreateAsync(admin, $"Twice {Tag()}");
+        using (var archived = await admin.DeleteAsync($"/api/Patient/{id}"))
+            Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode); // rule 18
+
+        await using var locked = await RowLockHolder.LockPatientAsync(_fixture.ConnectionString, id);
+        var sending = new[] { admin.PostAsync($"/api/Patient/{id}/restore", null), admin.PostAsync($"/api/Patient/{id}/restore", null) };
+        await RowLocks.WaitUntilWaitingAsync(_fixture.ConnectionString, locked.ProcessId, 2, TimeSpan.FromSeconds(30),
+            "both restores to wait on the patient's row");
+        await locked.ReleaseAsync();
+        var responses = await Task.WhenAll(sending);
+
+        Assert.Equal(new[] { HttpStatusCode.OK, HttpStatusCode.Conflict }, responses.Select(r => r.StatusCode).Order().ToArray());
+        await ErrorBody.AssertRefusedAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict, NotArchivedDetail);
+        Assert.Equal(JsonValueKind.Null, (await ReadAsync(admin, id)).GetProperty("archivedAt").ValueKind); // rule 20
+        Assert.Equal(new[] { "Patient.Restored", "Patient.Archived", "Patient.Created" }, await _data.AuditActionsAsync("Patient", id));
+        foreach (var r in responses) r.Dispose();
+    }
+
+    [Fact]
+    [Trait("Scenario", "F-02.13")]
+    [Trait("Risk", "R-044")]
     public async Task Restore_AnActivePatient_Returns409_AndChangesNothing()
     {
         using var admin = _data.Admin;
@@ -254,10 +278,12 @@ public class PatientArchiveTests : IAsyncLifetime
         using var admin = _data.Admin;
         var tag = Tag();
         var email = $"fields.{tag}@hospital.test";
+        // One day inside the limit of 130 years (Q-094), so the test also passes when UTC midnight comes while it runs.
+        var dateOfBirth = DateTime.UtcNow.AddYears(-130).AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         using var response = await admin.PostAsJsonAsync("/api/Patient", new
         {
-            firstName = "  Ana ", lastName = $"Maria Zz{tag}", dateOfBirth = "1896-12-31", phone = "+123456789012345",
+            firstName = "  Ana ", lastName = $"Maria Zz{tag}", dateOfBirth, phone = "+123456789012345",
             email, serviceId = await _data.ServiceIdAsync()
         }, TestData.Json);
 
@@ -265,7 +291,7 @@ public class PatientArchiveTests : IAsyncLifetime
         var id = (await response.Content.ReadFromJsonAsync<JsonElement>(TestData.Json)).GetProperty("id").GetInt32();
         _data.RegisterPatient(id);
         var read = await ReadAsync(admin, id); // independent read (rule 2)
-        Assert.Equal(("Ana", $"Maria Zz{tag}", "1896-12-31", "+123456789012345", email, JsonValueKind.Null),
+        Assert.Equal(("Ana", $"Maria Zz{tag}", dateOfBirth, "+123456789012345", email, JsonValueKind.Null),
             (read.GetProperty("firstName").GetString(), read.GetProperty("lastName").GetString(), read.GetProperty("dateOfBirth").GetString(),
              read.GetProperty("phone").GetString(), read.GetProperty("email").GetString(), read.GetProperty("archivedAt").ValueKind));
     }

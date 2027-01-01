@@ -227,6 +227,19 @@ public sealed class UserServiceTests : IDisposable
     }
 
     [Fact]
+    [Trait("Risk", "R-007")]
+    public async Task Activate_Yourself_IsAccepted_AndChangesNothing()
+    {
+        var me = _db.AddUser(_caller.Subject!, _caller.UserName!);
+
+        var result = await Service.SetActiveAsync(me.Id, true);
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (result.Status, result.Error)); // only deactivating yourself is refused
+        Assert.True((await _db.Users.AsNoTracking().SingleAsync()).IsActive, "the account must stay active");
+        Assert.Empty(_audit.Entries);
+    }
+
+    [Fact]
     [Trait("Risk", "R-013")]
     public async Task SetActive_NoChange_WritesNoAuditEntry()
     {
@@ -597,6 +610,32 @@ public sealed class UserServiceTests : IDisposable
         Assert.True(await Service.SyncCurrentUserAsync(), "a known session is served from the cache, even after the user was deactivated (R-039)");
     }
 
+    /// <summary>The accepted limit of R-039 is 5 minutes: another instance refuses a deactivated user from then on.</summary>
+    [Fact]
+    [Trait("Risk", "R-039")]
+    [Trait("Scenario", "F-12.1")]
+    public async Task KnownSession_IsTrustedUntilJustBefore5Minutes_ThenReadAgain()
+    {
+        using var cache = new MemoryCache(new MemoryCacheOptions { Clock = new CacheClock(_clock) });
+        var service = ServiceOf(_db, _caller, cache);
+        Assert.True(await service.SyncCurrentUserAsync(), "the first request of an active user must be let in"); // rule 18
+        (await _db.Users.SingleAsync()).IsActive = false; // as another instance deactivates
+        await _db.SaveChangesAsync();
+
+        _clock.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromMicroseconds(1));
+        var justBefore = await service.SyncCurrentUserAsync();
+        _clock.Advance(TimeSpan.FromMicroseconds(1));
+        var at5Minutes = await service.SyncCurrentUserAsync();
+
+        Assert.Equal((true, false), (justBefore, at5Minutes));
+    }
+
+    /// <summary>The test's clock in the form the memory cache takes.</summary>
+    private sealed class CacheClock(TimeProvider time) : Microsoft.Extensions.Internal.ISystemClock
+    {
+        public DateTimeOffset UtcNow => time.GetUtcNow();
+    }
+
     [Fact]
     [Trait("Risk", "R-015")]
     [Trait("Risk", "R-024")]
@@ -848,6 +887,7 @@ public sealed class UserServiceTests : IDisposable
         ["email one character short"] = (caller, _, _) => caller.Email = "nurse.user@hospital.tes",
         ["Nurse and Doctor"] = (caller, _, _) => caller.RoleSet.Add(Roles.Doctor),
         ["Nurse and Admin"] = (caller, _, _) => caller.RoleSet.Add(Roles.Admin),
+        ["no hospital role"] = (caller, _, _) => caller.RoleSet.Clear(),
         ["Patient only"] = (caller, _, _) => caller.As(Roles.Patient),
         ["Doctor only"] = (caller, _, _) => caller.As(Roles.Doctor),
         ["older profile without email"] = (_, db, nurse) =>
@@ -859,6 +899,18 @@ public sealed class UserServiceTests : IDisposable
         {
             var user = db.AddUser(caller.Subject!, caller.UserName!, email: NurseEmail);
             db.AddDoctor("Linked").UserId = user.Id;
+            db.SaveChanges();
+        },
+        ["account linked to another nurse"] = (caller, db, _) =>
+        {
+            var user = db.AddUser(caller.Subject!, caller.UserName!, email: NurseEmail);
+            db.Nurses.Add(new Nurse { FirstName = "Test", LastName = "Linked", UserId = user.Id });
+            db.SaveChanges();
+        },
+        ["account linked to a patient"] = (caller, db, _) =>
+        {
+            var user = db.AddUser(caller.Subject!, caller.UserName!, email: NurseEmail);
+            db.AddPatient(db.AddService().Id).UserId = user.Id;
             db.SaveChanges();
         },
         ["link removed by an admin"] = (caller, db, _) =>
@@ -1116,6 +1168,7 @@ public sealed class UserServiceTests : IDisposable
         ["Doctor and Nurse"] = (caller, _, _) => caller.RoleSet.Add(Roles.Nurse),
         ["Doctor and Admin"] = (caller, _, _) => caller.RoleSet.Add(Roles.Admin),
         ["Doctor and Patient"] = (caller, _, _) => caller.RoleSet.Add(Roles.Patient),
+        ["no hospital role"] = (caller, _, _) => caller.RoleSet.Clear(),
         ["Nurse only"] = (caller, _, _) => caller.As(Roles.Nurse),
         ["Patient only"] = (caller, _, _) => caller.As(Roles.Patient),
         ["older profile without email"] = (_, db, doctor) =>
@@ -1411,6 +1464,7 @@ public sealed class UserServiceTests : IDisposable
         ["blank email"] = (caller, _, _) => caller.Email = "   ",
         ["email one character short"] = (caller, _, _) => caller.Email = "auto.link@hospital.tes",
         ["Patient and Doctor"] = (caller, _, _) => caller.RoleSet.Add(Roles.Doctor),
+        ["no hospital role"] = (caller, _, _) => caller.RoleSet.Clear(),
         ["Nurse only"] = (caller, _, _) => caller.As(Roles.Nurse),
         ["patient archived"] = (_, db, patient) =>
         {

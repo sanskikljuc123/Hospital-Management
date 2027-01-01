@@ -28,6 +28,7 @@ namespace Domain.Constants
         {
             if (phone == null) return false;
             var match = Regex.Match(phone, E164Pattern);
+            // Rule mutant accepted: operand removed `match.Index == 0` : the pattern starts with "^", so a match always begins at index 0
             return match.Success && match.Index == 0 && match.Length == phone.Length;
         }
     }

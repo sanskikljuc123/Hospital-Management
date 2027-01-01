@@ -39,6 +39,10 @@ public sealed class RowLockHolder : IAsyncDisposable
     public static Task<RowLockHolder> LockAppointmentAsync(string connectionString, int appointmentId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Appointments" WHERE "Id" = @id FOR UPDATE""", appointmentId);
 
+    /// <summary>Holds a lock on a medical record, as its signature, deletion and addenda take it (R-100, R-105).</summary>
+    public static Task<RowLockHolder> LockMedicalRecordAsync(string connectionString, int recordId) =>
+        LockAsync(connectionString, """SELECT 1 FROM "MedicalRecords" WHERE "Id" = @id FOR UPDATE""", recordId);
+
     /// <summary>Holds a lock on a stay, as its discharge, cancellation and reopening take it (R-160).</summary>
     public static Task<RowLockHolder> LockAdmissionAsync(string connectionString, int admissionId) =>
         LockAsync(connectionString, """SELECT 1 FROM "Admissions" WHERE "Id" = @id FOR UPDATE""", admissionId);
@@ -60,15 +64,30 @@ public sealed class RowLockHolder : IAsyncDisposable
         LockAsync(connectionString, """UPDATE "Users" SET "IsActive" = false WHERE "Id" = @id RETURNING 1""", userId);
 
     /// <summary>A nurse profile linked to an account, not saved yet: committed on release (R-128).</summary>
-    public static async Task<RowLockHolder> LinkNurseUncommittedAsync(string connectionString, int nurseId, int userId)
+    public static Task<RowLockHolder> LinkNurseUncommittedAsync(string connectionString, int nurseId, int userId) =>
+        UpdateUncommittedAsync(connectionString, """UPDATE "Nurses" SET "UserId" = @value WHERE "Id" = @id""", nurseId, userId);
+
+    /// <summary>As <see cref="LinkNurseUncommittedAsync"/>, for a doctor profile (R-134).</summary>
+    public static Task<RowLockHolder> LinkDoctorUncommittedAsync(string connectionString, int doctorId, int userId) =>
+        UpdateUncommittedAsync(connectionString, """UPDATE "Doctors" SET "UserId" = @value WHERE "Id" = @id""", doctorId, userId);
+
+    /// <summary>A nurse profile with another email, not saved yet: committed on release (R-128).</summary>
+    public static Task<RowLockHolder> ChangeNurseEmailUncommittedAsync(string connectionString, int nurseId, string email) =>
+        UpdateUncommittedAsync(connectionString, """UPDATE "Nurses" SET "Email" = @value WHERE "Id" = @id""", nurseId, email);
+
+    /// <summary>As <see cref="ChangeNurseEmailUncommittedAsync"/>, for a doctor profile (R-134).</summary>
+    public static Task<RowLockHolder> ChangeDoctorEmailUncommittedAsync(string connectionString, int doctorId, string email) =>
+        UpdateUncommittedAsync(connectionString, """UPDATE "Doctors" SET "Email" = @value WHERE "Id" = @id""", doctorId, email);
+
+    private static async Task<RowLockHolder> UpdateUncommittedAsync(string connectionString, string sql, int id, object value)
     {
         var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         var transaction = await connection.BeginTransactionAsync();
-        await using var link = new NpgsqlCommand("""UPDATE "Nurses" SET "UserId" = @user WHERE "Id" = @id""", connection, transaction);
-        link.Parameters.AddWithValue("id", nurseId);
-        link.Parameters.AddWithValue("user", userId);
-        Assert.Equal(1, await link.ExecuteNonQueryAsync());
+        await using var update = new NpgsqlCommand(sql, connection, transaction);
+        update.Parameters.AddWithValue("id", id);
+        update.Parameters.AddWithValue("value", value);
+        Assert.Equal(1, await update.ExecuteNonQueryAsync()); // rule 18
         return new RowLockHolder(connection, transaction);
     }
 

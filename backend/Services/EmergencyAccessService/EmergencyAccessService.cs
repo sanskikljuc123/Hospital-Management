@@ -127,6 +127,7 @@ namespace Services.EmergencyAccessService
             if (grant == null) return ServiceResult<bool>.Denied();
 
             var subject = _caller.Subject;
+            // Rule mutant accepted: operand removed `subject != null` : KeycloakId is required, so no account matches a null subject
             var byHolder = subject != null && await _context.Users.AnyAsync(
                 u => u.Id == grant.HolderUserId && u.KeycloakId == subject, cancellationToken);
             // Anyone else learns nothing, not even that the access exists (R-156).

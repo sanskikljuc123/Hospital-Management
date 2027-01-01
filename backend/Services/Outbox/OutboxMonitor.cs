@@ -39,6 +39,7 @@ namespace Services.Outbox
             var dueBefore = now - OverdueAfter;
 
             var recentlyFailed = await _context.OutboxMessages
+                // Rule mutant accepted: operand removed `m.FailedAt != null` : a missing time is never at or after another
                 .CountAsync(m => m.FailedAt != null && m.FailedAt >= failedSince, cancellationToken);
             var overdue = await _context.OutboxMessages
                 .CountAsync(m => m.ProcessedAt == null && m.FailedAt == null && m.NextAttemptAt <= dueBefore, cancellationToken);

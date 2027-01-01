@@ -53,7 +53,7 @@ public sealed class OutboxMonitorTests : IDisposable
     [Trait("Risk", "R-046")]
     public async Task Overdue_StartsExactlyTenMinutesAfterTheMessageWasDue(int secondsLater, int expectedOverdue)
     {
-        await AddAsync(Now - OutboxMonitor.OverdueAfter + TimeSpan.FromSeconds(secondsLater));
+        await AddAsync(Now.AddMinutes(-10).AddSeconds(secondsLater));
 
         Assert.Equal(new OutboxState(0, expectedOverdue), await Monitor.GetStateAsync());
     }
