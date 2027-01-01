@@ -119,6 +119,27 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         Assert.Equal(grant.Id, await Service.GetActiveGrantIdAsync(_patientId)); // the same grant, linked again (rule 4)
     }
 
+    // As below: a grant that waits for its first instant is not active, so it does not count toward the limit of three yet.
+    [Fact]
+    [Trait("Risk", "R-155")]
+    [Trait("Scenario", "F-21.8")]
+    public async Task Grant_OneOfThreeStartsIn1Microsecond_DoesNotCountYet_AtItsFirstInstantItDoes()
+    {
+        var waiting = await GrantAsync();
+        await GrantAsync(NewPatient());
+        await GrantAsync(NewPatient());
+        _db.EmergencyAccessGrants.Single(g => g.Id == waiting.Id).StartsAt = Start.AddMicroseconds(1);
+        await _db.SaveChangesAsync();
+
+        var before = await Service.GrantAsync(Request(NewPatient()));
+        Assert.True((await Service.EndAsync(before.Value!.Id)).Success, "the extra access must be ended"); // rule 18: two and the waiting one
+        _clock.Advance(TimeSpan.FromMicroseconds(1));
+        var atItsStart = await Service.GrantAsync(Request(NewPatient()));
+
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (before.Status, before.Error));
+        Assert.Equal((ResultStatus.Conflict, LimitReached), (atItsStart.Status, atItsStart.Error));
+    }
+
     // The server's clock can be set back after a grant; the access then waits for its first instant again.
     [Fact]
     [Trait("Risk", "R-153")]

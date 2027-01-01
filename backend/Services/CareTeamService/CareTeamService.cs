@@ -53,6 +53,7 @@ namespace Services.CareTeamService
                     n.DepartmentId,
                     // Active from its first instant until just before its end (Q-140 5).
                     AssignedDepartmentId = n.Assignments
+                        // Rule mutant accepted: operand removed `a.DepartmentId != null` : a nurse has at most one active assignment (Q-140 5), and a missing department is dropped again below
                         .Where(a => a.StartsAt <= now && now < a.EndsAt && a.DepartmentId != null)
                         .Select(a => a.DepartmentId)
                         .FirstOrDefault()

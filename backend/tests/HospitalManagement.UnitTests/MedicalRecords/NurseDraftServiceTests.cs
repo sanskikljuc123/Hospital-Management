@@ -172,13 +172,15 @@ public sealed class NurseDraftServiceTests : IDisposable
         Assert.Empty(_db.MedicalRecords);
     }
 
-    [Fact]
+    [Theory]
+    [InlineData("Nurse's diagnosis", null)]
+    [InlineData(null, "Nurse's treatment")]
     [Trait("Risk", "R-140")]
     [Trait("Scenario", "F-19.4")]
-    public async Task Create_ByNurse_WithADiagnosisOrTreatment_IsForbiddenWithReason_AndStoresNothing()
+    public async Task Create_ByNurse_WithADiagnosisOrTreatment_IsForbiddenWithReason_AndStoresNothing(string? diagnosis, string? treatment)
     {
         var draft = NewDraft(_patientId, Visit());
-        draft.Treatment = "Nurse's treatment";
+        (draft.Diagnosis, draft.Treatment) = (diagnosis, treatment);
 
         var result = await _service.CreateAsync(draft, Nurse);
 
@@ -533,6 +535,23 @@ public sealed class NurseDraftServiceTests : IDisposable
         var caller = kind.StartsWith("her draft", StringComparison.Ordinal) ? RecordEditor.Nurse(_nurseId, new[] { _departmentY }) : Nurse;
 
         var result = await _service.DeleteDraftAsync(id, caller);
+
+        Assert.Equal((ResultStatus.Forbidden, DeleteRule), (result.Status, result.Error));
+        Assert.Null(_db.MedicalRecords.Single().DeletedAt);
+        Assert.DoesNotContain(AuditActions.MedicalRecordDraftDeleted, _audit.Actions);
+        // Positive control (rule 4): the record's doctor deletes the same draft.
+        Assert.True((await _service.DeleteDraftAsync(id, Doctor)).Success, "the record's doctor");
+    }
+
+    [Fact]
+    [Trait("Risk", "R-105")]
+    [Trait("Scenario", "F-19.7")]
+    public async Task DeleteDraft_ByANurseWhoOnlySavedTheDoctorsDraft_IsForbiddenWithReason()
+    {
+        var id = await DoctorsDraftAsync();
+        Assert.True((await _service.UpdateAsync(id, Save(1, notes: "Nurse's note"), Nurse)).Success, "her save must be accepted"); // rule 18
+
+        var result = await _service.DeleteDraftAsync(id, Nurse);
 
         Assert.Equal((ResultStatus.Forbidden, DeleteRule), (result.Status, result.Error));
         Assert.Null(_db.MedicalRecords.Single().DeletedAt);

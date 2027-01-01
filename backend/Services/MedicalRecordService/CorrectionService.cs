@@ -63,6 +63,7 @@ namespace Services.MedicalRecordService
         private async Task<ServiceResult<T>?> CheckAuthorAsync<T>(MedicalRecord record, string? field, RecordEditor editor,
             CancellationToken cancellationToken)
         {
+            // Rule mutant accepted: operand removed `field == null` : the list holds no null, so a missing field is refused by the same answer
             if (field == null || !AddendumFields.Doctor.Contains(field))
                 return ServiceResult<T>.Invalid($"Unknown field '{field}'. Use one of: {string.Join(", ", AddendumFields.Doctor)}");
             if (editor.NurseId == null) return null;
@@ -98,8 +99,10 @@ namespace Services.MedicalRecordService
             CancellationToken cancellationToken = default)
         {
             // Locked, so two requests for one record at the same moment are serialized; the unique index backs it (R-149).
+            // Rule mutant accepted: lock removed `FindMedicalRecordForUpdateAsync(recordId, cancellationToken)` : the unique index refuses the second request with the same answer (DbUpdateExceptionHandler)
             var record = await _context.FindMedicalRecordForUpdateAsync(recordId, cancellationToken);
             // The controller lets a patient reach only their own signed records; a draft is as unknown (R-101, R-148).
+            // Rule mutant accepted: operand removed `record.DeletedAt != null` : only a draft can be deleted, and a draft is refused by the status
             if (record == null || record.DeletedAt != null || record.Status != MedicalRecordStatus.Signed)
                 return ServiceResult<CorrectionRequestDto>.NotFound($"Medical record with ID {recordId} not found");
 
@@ -162,6 +165,7 @@ namespace Services.MedicalRecordService
             var (request, refused) = await OpenRequestAsync(requestId, cancellationToken);
             if (refused != null) return refused;
 
+            // Rule mutant accepted: lock removed `FindMedicalRecordForUpdateAsync(request!.MedicalRecordId, cancellationToken)` : the request is locked above, and its record is signed, so it no longer changes
             var record = await _context.FindMedicalRecordForUpdateAsync(request!.MedicalRecordId, cancellationToken);
             var editor = RecordEditor.Doctor(doctorId);
             var invalid = await CheckAuthorAsync<CorrectionRequestDto>(record!, dto.Field, editor, cancellationToken);
