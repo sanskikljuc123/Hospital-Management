@@ -7,7 +7,7 @@
   "loginWithEmailAllowed": true,
   "resetPasswordAllowed": false,
   "bruteForceProtected": true,
-  "accessTokenLifespan": 900,
+  "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "eventsEnabled": true,
   "eventsExpiration": 2592000,

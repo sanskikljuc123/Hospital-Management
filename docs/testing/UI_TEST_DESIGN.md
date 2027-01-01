@@ -169,7 +169,7 @@ Business value: the catalogue (doctors, services, patients) is the data every bo
 | UI-ST-06 | Low | Session ends while a form is filled (F-13.2) | Fill form → end the Keycloak session → move the browser's clock past the token's lifetime → submit | Sign-in page, nothing sent or saved, no data shown (tested); per Q-e: input kept or a warning before redirect (not tested) | Silent loss of input (`keycloak.ts:35`) | E2E (`SessionExpiry.feature`, without Q-e) | P3 |
 | UI-ST-07 | Medium | Close a half-edited form and reopen | Edit → change field → close → Edit again | Original values, not the abandoned edit | Stale form state | Comp | P2 |
 | UI-ST-08 | Medium | Create after Edit starts empty | Edit doctor A → close → Add | Empty form | Values from A leak into the new record | Comp | P2 |
-| UI-ST-09 | Medium | Role removed in Keycloak while signed in (R-052) | Remove role via Keycloak admin → keep working | Documented behavior: access until token expiry (≤ 900 s, realm file) | Access longer than the token lifetime | E2E | P3 |
+| UI-ST-09 | Medium | Role removed in Keycloak while signed in (R-052) | Remove role via Keycloak admin → keep working | Documented behavior: access until token expiry (≤ 300 s, realm file) | Access longer than the token lifetime | E2E | P3 |
 
 ### 6.5 Concurrency — double clicks and parallel edits
 
@@ -330,7 +330,7 @@ All use Playwright route interception on API requests; the stack itself stays re
 | R-037 | UI-BND-09 | Comp, E2E | E2E passes locally with 500 services (`LongServiceList.feature`, 2026-12-25; limit of 10 s since 2026-12-31, Q-199); the component test `CatalogueTable_ElevenRows_ShowsAllInOneTableThatScrolls` shows that each catalogue table keeps every row in one scrolling table (`catalogueTables.test.tsx`) |
 | R-044 | UI-BND-04 | Comp, E2E | passes (`PatientForm.test.tsx`; the API and database rule in `PatientModelTests`, `PatientModelMigrationTests`) |
 | R-049 | UI-CON-01 | Comp, E2E | component test passes for the patient form since 2026-12-01 (`patientRegistration.test.tsx`, requests counted); `PatientRegistration.feature` written, not run yet (G7) |
-| R-052 | UI-ST-09 | E2E | not tested |
+| R-052 | UI-ST-09 | E2E | the API side passes locally (`RoleRemoval.feature`, 2026-12-31): old token 200, renewed token 403; what the open page shows then is not tested |
 
 ### B. Edge-case coverage by page
 
