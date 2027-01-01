@@ -132,11 +132,11 @@ public sealed class EmergencyAccessServiceTests : IDisposable
         await _db.SaveChangesAsync();
 
         var before = await Service.GrantAsync(Request(NewPatient()));
+        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (before.Status, before.Error));
         Assert.True((await Service.EndAsync(before.Value!.Id)).Success, "the extra access must be ended"); // rule 18: two and the waiting one
         _clock.Advance(TimeSpan.FromMicroseconds(1));
         var atItsStart = await Service.GrantAsync(Request(NewPatient()));
 
-        Assert.Equal<(ResultStatus, string?)>((ResultStatus.Ok, null), (before.Status, before.Error));
         Assert.Equal((ResultStatus.Conflict, LimitReached), (atItsStart.Status, atItsStart.Error));
     }
 
